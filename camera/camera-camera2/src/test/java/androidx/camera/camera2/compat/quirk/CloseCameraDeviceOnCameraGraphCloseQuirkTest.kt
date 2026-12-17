@@ -150,6 +150,13 @@ class CloseCameraDeviceOnCameraGraphCloseQuirkTest(
                 // Oppo-family API 30-33 vs API 34.
                 arrayOf<Any>("OPPO", "CPH2451", "OP5913L1", "mt6983", "mt6983", 33, T, T, T),
                 arrayOf<Any>("OPPO", "CPH2451", "OP5913L1", "mt6983", "mt6983", 34, F, F, F),
+                // OPPO A5 2020 (CPH1931 / OP4B79L1) API 28 (b/589649866).
+                arrayOf<Any>("OPPO", "CPH1931", "OP4B79L1", "qcom", "trinket", 28, T, T, T),
+                arrayOf<Any>("OPPO", "cph1931", "other", "qcom", "trinket", 28, T, T, T),
+                arrayOf<Any>("OPPO", "other", "op4b79l1", "qcom", "trinket", 28, T, T, T),
+                arrayOf<Any>("OPPO", "CPH1931", "OP4B79L1", "qcom", "trinket", 27, F, F, F),
+                arrayOf<Any>("OPPO", "CPH1931", "OP4B79L1", "qcom", "trinket", 29, F, F, F),
+                arrayOf<Any>("OPPO", "CPH2451", "OP5913L1", "mt6983", "mt6983", 28, F, F, F),
                 // Vivo: unconditional.
                 arrayOf<Any>("vivo", "V2250", "PD2241", "qcom", "kalama", 35, T, T, T),
                 // Sony Xperia 1 V: unconditional.
