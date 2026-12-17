@@ -61,6 +61,29 @@ class StyleStateTest {
         assertTrue(state.isDisabled)
     }
 
+    @Suppress("DEPRECATION")
+    @Test
+    fun deprecatedShims_mirrorNewApis() {
+        val state = MutableStyleState(null)
+        assertTrue(state.isEnabled)
+        assertTrue(state[StyleStateKey.Enabled])
+
+        state.isEnabled = false
+        assertTrue(state.isDisabled)
+        assertFalse(state[StyleStateKey.Enabled])
+
+        state[StyleStateKey.Enabled] = true
+        assertFalse(state.isDisabled)
+        assertTrue(state.isEnabled)
+
+        state.isDisabled = true
+        assertFalse(state.isEnabled)
+
+        state[StyleStateKey.Toggle] = ToggleableState.Indeterminate
+        assertEquals(ToggleableState.Indeterminate, state[StyleStateKey.Toggled])
+        assertEquals(ToggleableState.Indeterminate, state.triStateToggle)
+    }
+
     @Test
     fun testPredefinedStates_partial_set() {
         val state = MutableStyleState(null)

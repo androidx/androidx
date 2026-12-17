@@ -15,6 +15,8 @@
  */
 
 @file:OptIn(ExperimentalFoundationStyleApi::class)
+// TODO(b/597804722): Remove once CommonStyleScope implements the *StyleStateScope interfaces.
+@file:Suppress("DEPRECATION")
 
 package androidx.compose.foundation.style
 
@@ -370,22 +372,110 @@ class StyleCollectorTest {
 
     @Test
     fun optInStateScopes_applyLayerWhenStateIsActive() {
-        fun assertStateBlock(
-            style: CommonStyle,
-            activate: (MutableStyleState) -> Unit,
-            deactivate: (MutableStyleState) -> Unit,
-        ) {
-            val state = MutableStyleState(null)
-            deactivate(state)
-            collect(style, state) { assertEquals(10f, customFloat) }
+        // TODO(b/597804722): Remove the casts once CommonStyleScope implements the
+        // *StyleStateScope interfaces.
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as PressedStyleStateScope).pressed { customFloat(50f) }
+                    customFloat(10f)
+                },
+            activate = { it.isPressed = true },
+            deactivate = { it.isPressed = false },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as HoveredStyleStateScope).hovered { customFloat(50f) }
+                    customFloat(10f)
+                },
+            activate = { it.isHovered = true },
+            deactivate = { it.isHovered = false },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as FocusedStyleStateScope).focused { customFloat(50f) }
+                    customFloat(10f)
+                },
+            activate = { it.isFocused = true },
+            deactivate = { it.isFocused = false },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as DraggedStyleStateScope).dragged { customFloat(50f) }
+                    customFloat(10f)
+                },
+            activate = { it.isDragged = true },
+            deactivate = { it.isDragged = false },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as SelectedStyleStateScope).selected { customFloat(50f) }
+                    customFloat(10f)
+                },
+            activate = { it.isSelected = true },
+            deactivate = { it.isSelected = false },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as DisabledStyleStateScope).disabled { customFloat(50f) }
+                    customFloat(10f)
+                },
+            activate = { it.isDisabled = true },
+            deactivate = { it.isDisabled = false },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as CheckedStyleStateScope).checked { customFloat(50f) }
+                    customFloat(10f)
+                },
+            activate = { it.isChecked = true },
+            deactivate = { it.isChecked = false },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as ToggleableStateStyleStateScope).toggleableState(ToggleableState.On) {
+                        customFloat(50f)
+                    }
+                    customFloat(10f)
+                },
+            activate = { it.triStateToggle = ToggleableState.On },
+            deactivate = { it.triStateToggle = ToggleableState.Off },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as ToggleableStateStyleStateScope).toggleableState(ToggleableState.Off) {
+                        customFloat(50f)
+                    }
+                    customFloat(10f)
+                },
+            activate = { it.triStateToggle = ToggleableState.Off },
+            deactivate = { it.triStateToggle = ToggleableState.On },
+        )
+        assertStateBlock(
+            style =
+                CommonStyle {
+                    (this as ToggleableStateStyleStateScope).toggleableState(
+                        ToggleableState.Indeterminate
+                    ) {
+                        customFloat(50f)
+                    }
+                    customFloat(10f)
+                },
+            activate = { it.triStateToggle = ToggleableState.Indeterminate },
+            deactivate = { it.triStateToggle = ToggleableState.Off },
+        )
+    }
 
-            activate(state)
-            collect(style, state) { assertEquals(50f, customFloat) }
-
-            deactivate(state)
-            collect(style, state) { assertEquals(10f, customFloat) }
-        }
-
+    @Test
+    fun deprecatedStateExtensions_applyLayerWhenStateIsActive() {
         assertStateBlock(
             style =
                 CommonStyle {
@@ -412,15 +502,6 @@ class StyleCollectorTest {
                 },
             activate = { it.isFocused = true },
             deactivate = { it.isFocused = false },
-        )
-        assertStateBlock(
-            style =
-                CommonStyle {
-                    dragged { customFloat(50f) }
-                    customFloat(10f)
-                },
-            activate = { it.isDragged = true },
-            deactivate = { it.isDragged = false },
         )
         assertStateBlock(
             style =
@@ -452,7 +533,7 @@ class StyleCollectorTest {
         assertStateBlock(
             style =
                 CommonStyle {
-                    toggleableState(ToggleableState.On) { customFloat(50f) }
+                    triStateToggleOn { customFloat(50f) }
                     customFloat(10f)
                 },
             activate = { it.triStateToggle = ToggleableState.On },
@@ -461,7 +542,7 @@ class StyleCollectorTest {
         assertStateBlock(
             style =
                 CommonStyle {
-                    toggleableState(ToggleableState.Off) { customFloat(50f) }
+                    triStateToggleOff { customFloat(50f) }
                     customFloat(10f)
                 },
             activate = { it.triStateToggle = ToggleableState.Off },
@@ -470,7 +551,7 @@ class StyleCollectorTest {
         assertStateBlock(
             style =
                 CommonStyle {
-                    toggleableState(ToggleableState.Indeterminate) { customFloat(50f) }
+                    triStateToggleIndeterminate { customFloat(50f) }
                     customFloat(10f)
                 },
             activate = { it.triStateToggle = ToggleableState.Indeterminate },
@@ -493,17 +574,21 @@ class StyleCollectorTest {
         }
 
         fun CustomClickableCardStyle.toCommonStyle(): CommonStyle = CommonStyle {
+            // TODO(b/597804722): Delegate with "PressedStyleStateScope by this" once
+            // CommonStyleScope implements it.
             val scope =
-                object :
-                    CustomClickableCardStyleScope,
-                    CustomStyleScope by this,
-                    PressedStyleStateScope by this,
-                    HoveredStyleStateScope by this {
+                object : CustomClickableCardStyleScope, CustomStyleScope by this {
                     override fun background(color: Color) =
                         with(this@CommonStyle) { customBackground(color) }
 
                     override fun elevation(value: Float) =
                         with(this@CommonStyle) { customFloat(value) }
+
+                    override fun pressed(block: () -> Unit) =
+                        with(this@CommonStyle) { state(StyleStateKey.Pressed, block) }
+
+                    override fun hovered(block: () -> Unit) =
+                        with(this@CommonStyle) { state(StyleStateKey.Hovered, block) }
                 }
             with(scope) { applyStyle() }
         }
@@ -549,6 +634,22 @@ private interface CustomClickableCardStyleScope :
 }
 
 private fun interface CustomClickableCardStyle : CustomStyle<CustomClickableCardStyleScope>
+
+private fun assertStateBlock(
+    style: CommonStyle,
+    activate: (MutableStyleState) -> Unit,
+    deactivate: (MutableStyleState) -> Unit,
+) {
+    val state = MutableStyleState(null)
+    deactivate(state)
+    collect(style, state) { assertEquals(10f, customFloat) }
+
+    activate(state)
+    collect(style, state) { assertEquals(50f, customFloat) }
+
+    deactivate(state)
+    collect(style, state) { assertEquals(10f, customFloat) }
+}
 
 private val customBackgroundProperty =
     stylePropertyOf("customBackground") { Fill(Color.Transparent) }

@@ -178,11 +178,29 @@ public open class StyleStateKey<T>(internal val defaultValue: T) {
             BooleanPredefinedKey("Disabled", DisabledStateMask)
 
         /**
+         * The style state key for the enabled state of a style.
+         *
+         * @see StyleState
+         */
+        @Deprecated("Use StyleStateKey.Disabled instead, which has the inverse value.")
+        public val Enabled: StyleStateKey<Boolean>
+            get() = PredefinedEnabledStateKey
+
+        /**
          * The style state key for the toggled state of a style.
          *
          * @see StyleState
          */
         public val Toggled: StyleStateKey<ToggleableState>
+            get() = PredefinedToggleStateKey
+
+        /**
+         * The style state key for the toggled state of a style.
+         *
+         * @see StyleState
+         */
+        @Deprecated("Renamed to Toggled.", ReplaceWith("Toggled"))
+        public val Toggle: StyleStateKey<ToggleableState>
             get() = PredefinedToggleStateKey
     }
 }
@@ -204,6 +222,23 @@ internal class BooleanPredefinedKey(
     }
 
     override fun toString(): String = "$name style key"
+}
+
+// TODO(b/597804722): Remove together with the deprecated StyleStateKey.Enabled.
+/**
+ * Backs the deprecated [StyleStateKey.Enabled] by reading and writing the inverse of the
+ * [StyleStateKey.Disabled] flag in [MutableStyleState.predefinedState].
+ */
+@ExperimentalFoundationStyleApi
+internal object PredefinedEnabledStateKey : StyleStateKey<Boolean>(true), PredefinedKey {
+    override fun getValueFrom(state: MutableStyleState): Boolean =
+        !state.predefinedState.getFlag(DisabledStateMask)
+
+    override fun setValueTo(value: Boolean, state: MutableStyleState) {
+        state.predefinedState.updateFlag(DisabledStateMask, !value)
+    }
+
+    override fun toString(): String = "Enabled style key"
 }
 
 /**
@@ -256,6 +291,10 @@ public sealed class StyleState {
      * `!enabled`.
      */
     public abstract val isDisabled: Boolean
+
+    /** [isEnabled] is `true` when the stylable component is enabled. */
+    @Deprecated("Use isDisabled instead, which has the inverse value.", ReplaceWith("!isDisabled"))
+    public abstract val isEnabled: Boolean
 
     /**
      * [isFocused] is `true` when the stylable component is focused.
@@ -375,6 +414,158 @@ public sealed class StyleState {
     internal abstract val interactionSource: InteractionSource?
 }
 
+// TODO(b/597804722): Remove these deprecated extensions once CommonStyleScope implements the
+// *StyleStateScope interfaces.
+/**
+ * Applies [block] when the component is pressed.
+ *
+ * @param block the block to apply when pressed
+ * @see StyleState.isPressed
+ */
+@Deprecated(
+    "Implement PressedStyleStateScope on the style scope and use its pressed member instead. " +
+        "CommonStyleScope will implement PressedStyleStateScope in a future release, at which " +
+        "point this extension will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.pressed(block: () -> Unit) {
+    state(StyleStateKey.Pressed, block) { _, state -> state.isPressed }
+}
+
+/**
+ * Applies [block] when the component is hovered.
+ *
+ * @param block the block to apply when hovered
+ * @see StyleState.isHovered
+ */
+@Deprecated(
+    "Implement HoveredStyleStateScope on the style scope and use its hovered member instead. " +
+        "CommonStyleScope will implement HoveredStyleStateScope in a future release, at which " +
+        "point this extension will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.hovered(block: () -> Unit) {
+    state(StyleStateKey.Hovered, block) { _, state -> state.isHovered }
+}
+
+/**
+ * Applies [block] when the component is focused.
+ *
+ * @param block the block to apply when focused
+ * @see StyleState.isFocused
+ */
+@Deprecated(
+    "Implement FocusedStyleStateScope on the style scope and use its focused member instead. " +
+        "CommonStyleScope will implement FocusedStyleStateScope in a future release, at which " +
+        "point this extension will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.focused(block: () -> Unit) {
+    state(StyleStateKey.Focused, block) { _, state -> state.isFocused }
+}
+
+/**
+ * Applies [block] when the component is selected.
+ *
+ * @param block the block to apply when selected
+ * @see StyleState.isSelected
+ */
+@Deprecated(
+    "Implement SelectedStyleStateScope on the style scope and use its selected member instead. " +
+        "CommonStyleScope will implement SelectedStyleStateScope in a future release, at which " +
+        "point this extension will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.selected(block: () -> Unit) {
+    state(StyleStateKey.Selected, block) { _, state -> state.isSelected }
+}
+
+/**
+ * Applies [block] when the component is disabled.
+ *
+ * @param block the block to apply when disabled
+ * @see StyleState.isDisabled
+ */
+@Deprecated(
+    "Implement DisabledStyleStateScope on the style scope and use its disabled member instead. " +
+        "CommonStyleScope will implement DisabledStyleStateScope in a future release, at which " +
+        "point this extension will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.disabled(block: () -> Unit) {
+    state(StyleStateKey.Disabled, block) { _, state -> state.isDisabled }
+}
+
+/**
+ * Applies [block] when the component is checked.
+ *
+ * @param block the block to apply when checked
+ * @see StyleState.isChecked
+ */
+@Deprecated(
+    "Implement CheckedStyleStateScope on the style scope and use its checked member instead. " +
+        "CommonStyleScope will implement CheckedStyleStateScope in a future release, at which " +
+        "point this extension will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.checked(block: () -> Unit) {
+    state(StyleStateKey.Toggled, block) { _, state -> state.isChecked }
+}
+
+/**
+ * Applies [block] when the component's [StyleState.triStateToggle] is [ToggleableState.On].
+ *
+ * @param block the block to apply when on
+ * @see StyleState.triStateToggle
+ */
+@Deprecated(
+    "Implement ToggleableStateStyleStateScope on the style scope and use " +
+        "toggleableState(ToggleableState.On, block) instead. CommonStyleScope will implement " +
+        "ToggleableStateStyleStateScope in a future release, at which point this extension " +
+        "will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.triStateToggleOn(block: () -> Unit) {
+    state(StyleStateKey.Toggled, block) { _, state -> state.triStateToggle == ToggleableState.On }
+}
+
+/**
+ * Applies [block] when the component's [StyleState.triStateToggle] is [ToggleableState.Off].
+ *
+ * @param block the block to apply when off
+ * @see StyleState.triStateToggle
+ */
+@Deprecated(
+    "Implement ToggleableStateStyleStateScope on the style scope and use " +
+        "toggleableState(ToggleableState.Off, block) instead. CommonStyleScope will implement " +
+        "ToggleableStateStyleStateScope in a future release, at which point this extension " +
+        "will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.triStateToggleOff(block: () -> Unit) {
+    state(StyleStateKey.Toggled, block) { _, state -> state.triStateToggle == ToggleableState.Off }
+}
+
+/**
+ * Applies [block] when the component's [StyleState.triStateToggle] is
+ * [ToggleableState.Indeterminate].
+ *
+ * @param block the block to apply when indeterminate
+ * @see StyleState.triStateToggle
+ */
+@Deprecated(
+    "Implement ToggleableStateStyleStateScope on the style scope and use " +
+        "toggleableState(ToggleableState.Indeterminate, block) instead. CommonStyleScope will " +
+        "implement ToggleableStateStyleStateScope in a future release, at which point this " +
+        "extension will be removed."
+)
+@ExperimentalFoundationStyleApi
+public fun StyleStateScope.triStateToggleIndeterminate(block: () -> Unit) {
+    state(StyleStateKey.Toggled, block) { _, state ->
+        state.triStateToggle == ToggleableState.Indeterminate
+    }
+}
+
 /**
  * The state a style that can be updated to reflect the current state of a component. This value
  * should be created in a component and updated to select the style parameter to be set for the
@@ -400,6 +591,13 @@ constructor(override val interactionSource: InteractionSource?) : StyleState() {
         get() = predefinedState.getFlag(DisabledStateMask)
         set(value) {
             predefinedState.updateFlag(DisabledStateMask, value)
+        }
+
+    @Deprecated("Use isDisabled instead, which has the inverse value.")
+    override var isEnabled: Boolean
+        get() = !isDisabled
+        set(value) {
+            isDisabled = !value
         }
 
     override var isFocused: Boolean

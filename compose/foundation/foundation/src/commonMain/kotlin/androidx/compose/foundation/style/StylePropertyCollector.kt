@@ -47,7 +47,16 @@ private object UnspecifiedAnimationSpec : FiniteAnimationSpec<Float> {
 }
 
 @ExperimentalFoundationStyleApi
-internal class StylePropertyCollector : CommonStyleScope {
+internal class StylePropertyCollector :
+    CommonStyleScope,
+    PressedStyleStateScope,
+    HoveredStyleStateScope,
+    FocusedStyleStateScope,
+    DraggedStyleStateScope,
+    SelectedStyleStateScope,
+    DisabledStyleStateScope,
+    CheckedStyleStateScope,
+    ToggleableStateStyleStateScope {
     private var node: StyleResolverNode? = null
     private var _density: Float = 1f
     private var _fontScale: Float = 1f

@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -220,38 +219,6 @@ internal fun simpleScope() =
             active: (key: StyleStateKey<T>, state: StyleState) -> Boolean,
         ) {
             if (active(key, state)) block()
-        }
-
-        override fun pressed(block: () -> Unit) {
-            state(StyleStateKey.Pressed, block) { _, s -> s.isPressed }
-        }
-
-        override fun hovered(block: () -> Unit) {
-            state(StyleStateKey.Hovered, block) { _, s -> s.isHovered }
-        }
-
-        override fun focused(block: () -> Unit) {
-            state(StyleStateKey.Focused, block) { _, s -> s.isFocused }
-        }
-
-        override fun dragged(block: () -> Unit) {
-            state(StyleStateKey.Dragged, block) { _, s -> s.isDragged }
-        }
-
-        override fun selected(block: () -> Unit) {
-            state(StyleStateKey.Selected, block) { _, s -> s.isSelected }
-        }
-
-        override fun disabled(block: () -> Unit) {
-            state(StyleStateKey.Disabled, block) { _, s -> s.isDisabled }
-        }
-
-        override fun checked(block: () -> Unit) {
-            state(StyleStateKey.Toggled, block) { _, s -> s.isChecked }
-        }
-
-        override fun toggleableState(state: ToggleableState, block: () -> Unit) {
-            this.state(StyleStateKey.Toggled, block) { _, s -> s.triStateToggle == state }
         }
 
         override fun provideNestedStyle(key: NestedStyleKey, style: CommonStyle) {}

@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.Density
  * [FocusedStyleStateScope], [DraggedStyleStateScope], [SelectedStyleStateScope],
  * [DisabledStyleStateScope], [CheckedStyleStateScope], and [ToggleableStateStyleStateScope]), which
  * should be added for those features to be usable in the corresponding [CustomStyle] type.
- * [CommonStyleScope] can be used instead, which includes all of them.
+ * [CommonStyleScope] can be used instead, which includes [AnimateStyleScope] and [StyleStateScope].
  *
  * @sample androidx.compose.foundation.samples.StyleStateKeySample
  * @see CommonStyleScope

@@ -31,7 +31,10 @@ import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
 import androidx.compose.foundation.style.Fill
 import androidx.compose.foundation.style.StyleStateKey
 import androidx.compose.foundation.style.appearance
+import androidx.compose.foundation.style.disabled
+import androidx.compose.foundation.style.hovered
 import androidx.compose.foundation.style.placement
+import androidx.compose.foundation.style.pressed
 import androidx.compose.foundation.style.rememberStyleResolver
 import androidx.compose.foundation.style.rememberUpdatedStyleState
 import androidx.compose.foundation.style.state
@@ -44,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+// TODO(b/597804722): Remove once CommonStyleScope implements the *StyleStateScope interfaces.
+@Suppress("DEPRECATION")
 @Composable
 @Sampled
 fun StyleStateSample() {
