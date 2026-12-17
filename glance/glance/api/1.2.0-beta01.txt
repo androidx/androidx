@@ -2,11 +2,11 @@
 package androidx.glance {
 
   public final class BackgroundKt {
-    method @KotlinOnly public static androidx.glance.GlanceModifier background(androidx.glance.GlanceModifier, androidx.compose.ui.graphics.Color color);
-    method @KotlinOnly public static androidx.glance.GlanceModifier background(androidx.glance.GlanceModifier, androidx.glance.ImageProvider imageProvider, optional androidx.glance.layout.ContentScale contentScale, optional androidx.glance.ColorFilter? colorFilter);
-    method @KotlinOnly public static androidx.glance.GlanceModifier background(androidx.glance.GlanceModifier, androidx.glance.ImageProvider imageProvider, @FloatRange(from=0.0, to=1.0) float alpha, optional androidx.glance.layout.ContentScale contentScale, optional androidx.glance.ColorFilter? colorFilter);
-    method public static androidx.glance.GlanceModifier background(androidx.glance.GlanceModifier, androidx.glance.unit.ColorProvider colorProvider);
-    method public static androidx.glance.GlanceModifier background(androidx.glance.GlanceModifier, @ColorRes int color);
+    method @KotlinOnly public static androidx.glance.GlanceModifier background(receiver androidx.glance.GlanceModifier, androidx.compose.ui.graphics.Color color);
+    method @KotlinOnly public static androidx.glance.GlanceModifier background(receiver androidx.glance.GlanceModifier, androidx.glance.ImageProvider imageProvider, optional androidx.glance.layout.ContentScale contentScale, optional androidx.glance.ColorFilter? colorFilter);
+    method @KotlinOnly public static androidx.glance.GlanceModifier background(receiver androidx.glance.GlanceModifier, androidx.glance.ImageProvider imageProvider, @FloatRange(from=0.0, to=1.0) float alpha, optional androidx.glance.layout.ContentScale contentScale, optional androidx.glance.ColorFilter? colorFilter);
+    method public static androidx.glance.GlanceModifier background(receiver androidx.glance.GlanceModifier, androidx.glance.unit.ColorProvider colorProvider);
+    method public static androidx.glance.GlanceModifier background(receiver androidx.glance.GlanceModifier, @ColorRes int color);
     method @BytecodeOnly public static androidx.glance.GlanceModifier background-4WTKRHQ(androidx.glance.GlanceModifier, long);
     method @BytecodeOnly public static androidx.glance.GlanceModifier background-PLcKuY0(androidx.glance.GlanceModifier, androidx.glance.ImageProvider, int, androidx.glance.ColorFilter?);
     method @BytecodeOnly public static androidx.glance.GlanceModifier! background-PLcKuY0$default(androidx.glance.GlanceModifier!, androidx.glance.ImageProvider!, int, androidx.glance.ColorFilter!, int, Object!);
@@ -130,7 +130,7 @@ package androidx.glance {
   }
 
   public final class VisibilityKt {
-    method public static androidx.glance.GlanceModifier visibility(androidx.glance.GlanceModifier, androidx.glance.Visibility visibility);
+    method public static androidx.glance.GlanceModifier visibility(receiver androidx.glance.GlanceModifier, androidx.glance.Visibility visibility);
   }
 
 }
@@ -141,13 +141,13 @@ package androidx.glance.action {
   }
 
   public final class ActionKt {
-    method public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, androidx.glance.action.Action onClick);
-    method public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, androidx.glance.action.Action onClick, optional @DrawableRes int rippleOverride);
-    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, optional @DrawableRes int rippleOverride, kotlin.jvm.functions.Function0<kotlin.Unit> block);
+    method public static androidx.glance.GlanceModifier clickable(receiver androidx.glance.GlanceModifier, androidx.glance.action.Action onClick);
+    method public static androidx.glance.GlanceModifier clickable(receiver androidx.glance.GlanceModifier, androidx.glance.action.Action onClick, optional @DrawableRes int rippleOverride);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(receiver androidx.glance.GlanceModifier, optional @DrawableRes int rippleOverride, kotlin.jvm.functions.Function0<kotlin.Unit> block);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, @DrawableRes int, kotlin.jvm.functions.Function0<kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
-    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, optional String? key, optional @DrawableRes int rippleOverride, kotlin.jvm.functions.Function0<kotlin.Unit> block);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(receiver androidx.glance.GlanceModifier, optional String? key, optional @DrawableRes int rippleOverride, kotlin.jvm.functions.Function0<kotlin.Unit> block);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, String?, @DrawableRes int, kotlin.jvm.functions.Function0<kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
-    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, kotlin.jvm.functions.Function0<kotlin.Unit> block);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(receiver androidx.glance.GlanceModifier, kotlin.jvm.functions.Function0<kotlin.Unit> block);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.glance.GlanceModifier clickable(androidx.glance.GlanceModifier, kotlin.jvm.functions.Function0<kotlin.Unit!>, androidx.compose.runtime.Composer?, int);
     method @BytecodeOnly public static androidx.glance.GlanceModifier! clickable$default(androidx.glance.GlanceModifier!, androidx.glance.action.Action!, int, int, Object!);
     property public static int NoRippleOverride;
@@ -175,9 +175,9 @@ package androidx.glance.action {
   public final class ActionParametersKt {
     method public static androidx.glance.action.ActionParameters actionParametersOf(androidx.glance.action.ActionParameters.Pair<?>... pairs);
     method public static androidx.glance.action.MutableActionParameters mutableActionParametersOf(androidx.glance.action.ActionParameters.Pair<?>... pairs);
-    method public static androidx.glance.action.MutableActionParameters toMutableParameters(androidx.glance.action.ActionParameters);
-    method public static androidx.glance.action.ActionParameters toParameters(androidx.glance.action.ActionParameters);
-    method public static <T> androidx.glance.action.ActionParameters.Key<T> toParametersKey(androidx.datastore.preferences.core.Preferences.Key<T>);
+    method public static androidx.glance.action.MutableActionParameters toMutableParameters(receiver androidx.glance.action.ActionParameters);
+    method public static androidx.glance.action.ActionParameters toParameters(receiver androidx.glance.action.ActionParameters);
+    method public static <T> androidx.glance.action.ActionParameters.Key<T> toParametersKey(receiver androidx.datastore.preferences.core.Preferences.Key<T>);
   }
 
   public final class LambdaActionKt {
@@ -368,7 +368,7 @@ package androidx.glance.layout {
   }
 
   public interface ColumnScope {
-    method public androidx.glance.GlanceModifier defaultWeight(androidx.glance.GlanceModifier);
+    method public androidx.glance.GlanceModifier defaultWeight(receiver androidx.glance.GlanceModifier);
   }
 
   @kotlin.jvm.JvmInline public final value class ContentScale {
@@ -389,17 +389,17 @@ package androidx.glance.layout {
   }
 
   public final class PaddingKt {
-    method @KotlinOnly public static androidx.glance.GlanceModifier absolutePadding(androidx.glance.GlanceModifier, optional androidx.compose.ui.unit.Dp left, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp right, optional androidx.compose.ui.unit.Dp bottom);
-    method public static androidx.glance.GlanceModifier absolutePadding(androidx.glance.GlanceModifier, optional @DimenRes int left, optional @DimenRes int top, optional @DimenRes int right, optional @DimenRes int bottom);
+    method @KotlinOnly public static androidx.glance.GlanceModifier absolutePadding(receiver androidx.glance.GlanceModifier, optional androidx.compose.ui.unit.Dp left, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp right, optional androidx.compose.ui.unit.Dp bottom);
+    method public static androidx.glance.GlanceModifier absolutePadding(receiver androidx.glance.GlanceModifier, optional @DimenRes int left, optional @DimenRes int top, optional @DimenRes int right, optional @DimenRes int bottom);
     method @BytecodeOnly public static androidx.glance.GlanceModifier! absolutePadding$default(androidx.glance.GlanceModifier!, int, int, int, int, int, Object!);
     method @BytecodeOnly public static androidx.glance.GlanceModifier absolutePadding-qDBjuR0(androidx.glance.GlanceModifier, float, float, float, float);
     method @BytecodeOnly public static androidx.glance.GlanceModifier! absolutePadding-qDBjuR0$default(androidx.glance.GlanceModifier!, float, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.glance.GlanceModifier padding(androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp all);
-    method @KotlinOnly public static androidx.glance.GlanceModifier padding(androidx.glance.GlanceModifier, optional androidx.compose.ui.unit.Dp horizontal, optional androidx.compose.ui.unit.Dp vertical);
-    method @KotlinOnly public static androidx.glance.GlanceModifier padding(androidx.glance.GlanceModifier, optional androidx.compose.ui.unit.Dp start, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp end, optional androidx.compose.ui.unit.Dp bottom);
-    method public static androidx.glance.GlanceModifier padding(androidx.glance.GlanceModifier, @DimenRes int all);
-    method public static androidx.glance.GlanceModifier padding(androidx.glance.GlanceModifier, optional @DimenRes int horizontal, optional @DimenRes int vertical);
-    method public static androidx.glance.GlanceModifier padding(androidx.glance.GlanceModifier, optional @DimenRes int start, optional @DimenRes int top, optional @DimenRes int end, optional @DimenRes int bottom);
+    method @KotlinOnly public static androidx.glance.GlanceModifier padding(receiver androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp all);
+    method @KotlinOnly public static androidx.glance.GlanceModifier padding(receiver androidx.glance.GlanceModifier, optional androidx.compose.ui.unit.Dp horizontal, optional androidx.compose.ui.unit.Dp vertical);
+    method @KotlinOnly public static androidx.glance.GlanceModifier padding(receiver androidx.glance.GlanceModifier, optional androidx.compose.ui.unit.Dp start, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp end, optional androidx.compose.ui.unit.Dp bottom);
+    method public static androidx.glance.GlanceModifier padding(receiver androidx.glance.GlanceModifier, @DimenRes int all);
+    method public static androidx.glance.GlanceModifier padding(receiver androidx.glance.GlanceModifier, optional @DimenRes int horizontal, optional @DimenRes int vertical);
+    method public static androidx.glance.GlanceModifier padding(receiver androidx.glance.GlanceModifier, optional @DimenRes int start, optional @DimenRes int top, optional @DimenRes int end, optional @DimenRes int bottom);
     method @BytecodeOnly public static androidx.glance.GlanceModifier! padding$default(androidx.glance.GlanceModifier!, int, int, int, int, int, Object!);
     method @BytecodeOnly public static androidx.glance.GlanceModifier! padding$default(androidx.glance.GlanceModifier!, int, int, int, Object!);
     method @BytecodeOnly public static androidx.glance.GlanceModifier padding-3ABfNKs(androidx.glance.GlanceModifier, float);
@@ -415,28 +415,28 @@ package androidx.glance.layout {
   }
 
   public interface RowScope {
-    method public androidx.glance.GlanceModifier defaultWeight(androidx.glance.GlanceModifier);
+    method public androidx.glance.GlanceModifier defaultWeight(receiver androidx.glance.GlanceModifier);
   }
 
   public final class SizeModifiersKt {
-    method public static androidx.glance.GlanceModifier fillMaxHeight(androidx.glance.GlanceModifier);
-    method public static androidx.glance.GlanceModifier fillMaxSize(androidx.glance.GlanceModifier);
-    method public static androidx.glance.GlanceModifier fillMaxWidth(androidx.glance.GlanceModifier);
-    method @KotlinOnly public static androidx.glance.GlanceModifier height(androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp height);
-    method public static androidx.glance.GlanceModifier height(androidx.glance.GlanceModifier, @DimenRes int height);
+    method public static androidx.glance.GlanceModifier fillMaxHeight(receiver androidx.glance.GlanceModifier);
+    method public static androidx.glance.GlanceModifier fillMaxSize(receiver androidx.glance.GlanceModifier);
+    method public static androidx.glance.GlanceModifier fillMaxWidth(receiver androidx.glance.GlanceModifier);
+    method @KotlinOnly public static androidx.glance.GlanceModifier height(receiver androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp height);
+    method public static androidx.glance.GlanceModifier height(receiver androidx.glance.GlanceModifier, @DimenRes int height);
     method @BytecodeOnly public static androidx.glance.GlanceModifier height-3ABfNKs(androidx.glance.GlanceModifier, float);
-    method @KotlinOnly public static androidx.glance.GlanceModifier size(androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp size);
-    method @KotlinOnly public static androidx.glance.GlanceModifier size(androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp width, androidx.compose.ui.unit.Dp height);
-    method public static androidx.glance.GlanceModifier size(androidx.glance.GlanceModifier, @DimenRes int size);
-    method public static androidx.glance.GlanceModifier size(androidx.glance.GlanceModifier, @DimenRes int width, @DimenRes int height);
+    method @KotlinOnly public static androidx.glance.GlanceModifier size(receiver androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp size);
+    method @KotlinOnly public static androidx.glance.GlanceModifier size(receiver androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp width, androidx.compose.ui.unit.Dp height);
+    method public static androidx.glance.GlanceModifier size(receiver androidx.glance.GlanceModifier, @DimenRes int size);
+    method public static androidx.glance.GlanceModifier size(receiver androidx.glance.GlanceModifier, @DimenRes int width, @DimenRes int height);
     method @BytecodeOnly public static androidx.glance.GlanceModifier size-3ABfNKs(androidx.glance.GlanceModifier, float);
     method @BytecodeOnly public static androidx.glance.GlanceModifier size-VpY3zN4(androidx.glance.GlanceModifier, float, float);
-    method @KotlinOnly public static androidx.glance.GlanceModifier width(androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp width);
-    method public static androidx.glance.GlanceModifier width(androidx.glance.GlanceModifier, @DimenRes int width);
+    method @KotlinOnly public static androidx.glance.GlanceModifier width(receiver androidx.glance.GlanceModifier, androidx.compose.ui.unit.Dp width);
+    method public static androidx.glance.GlanceModifier width(receiver androidx.glance.GlanceModifier, @DimenRes int width);
     method @BytecodeOnly public static androidx.glance.GlanceModifier width-3ABfNKs(androidx.glance.GlanceModifier, float);
-    method public static androidx.glance.GlanceModifier wrapContentHeight(androidx.glance.GlanceModifier);
-    method public static androidx.glance.GlanceModifier wrapContentSize(androidx.glance.GlanceModifier);
-    method public static androidx.glance.GlanceModifier wrapContentWidth(androidx.glance.GlanceModifier);
+    method public static androidx.glance.GlanceModifier wrapContentHeight(receiver androidx.glance.GlanceModifier);
+    method public static androidx.glance.GlanceModifier wrapContentSize(receiver androidx.glance.GlanceModifier);
+    method public static androidx.glance.GlanceModifier wrapContentWidth(receiver androidx.glance.GlanceModifier);
   }
 
   public final class SpacerKt {
@@ -457,7 +457,7 @@ package androidx.glance.semantics {
   }
 
   public final class SemanticsModifierKt {
-    method public static androidx.glance.GlanceModifier semantics(androidx.glance.GlanceModifier, kotlin.jvm.functions.Function1<? super androidx.glance.semantics.SemanticsPropertyReceiver,kotlin.Unit> properties);
+    method public static androidx.glance.GlanceModifier semantics(receiver androidx.glance.GlanceModifier, kotlin.jvm.functions.Function1<? super androidx.glance.semantics.SemanticsPropertyReceiver,kotlin.Unit> properties);
   }
 
   public final class SemanticsProperties {
@@ -469,10 +469,10 @@ package androidx.glance.semantics {
   }
 
   public final class SemanticsPropertiesKt {
-    method @InaccessibleFromKotlin public static String getContentDescription(androidx.glance.semantics.SemanticsPropertyReceiver);
-    method @InaccessibleFromKotlin public static String getTestTag(androidx.glance.semantics.SemanticsPropertyReceiver);
-    method @InaccessibleFromKotlin public static void setContentDescription(androidx.glance.semantics.SemanticsPropertyReceiver, String);
-    method @InaccessibleFromKotlin public static void setTestTag(androidx.glance.semantics.SemanticsPropertyReceiver, String);
+    method @InaccessibleFromKotlin public static String getContentDescription(receiver androidx.glance.semantics.SemanticsPropertyReceiver);
+    method @InaccessibleFromKotlin public static String getTestTag(receiver androidx.glance.semantics.SemanticsPropertyReceiver);
+    method @InaccessibleFromKotlin public static void setContentDescription(receiver androidx.glance.semantics.SemanticsPropertyReceiver, String);
+    method @InaccessibleFromKotlin public static void setTestTag(receiver androidx.glance.semantics.SemanticsPropertyReceiver, String);
     property public static String androidx.glance.semantics.SemanticsPropertyReceiver.contentDescription;
     property public static String androidx.glance.semantics.SemanticsPropertyReceiver.testTag;
   }

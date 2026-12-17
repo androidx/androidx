@@ -106,6 +106,7 @@ androidx {
     samples(project(":glance:glance-appwidget:glance-appwidget-samples"))
     addGoldenImageAssets()
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }
 
 LayoutGeneratorTask.registerLayoutGenerator(

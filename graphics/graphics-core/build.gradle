@@ -92,5 +92,6 @@ androidx {
         enableAlsoRunningOnPhysicalDevices = true
     }
     additionalDeviceTestTags.add("graphics_core")
+    metalavaIncludeReceiverKeyword = true
 }
 

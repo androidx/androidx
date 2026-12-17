@@ -47,7 +47,7 @@ package androidx.ink.strokes {
   }
 
   public final class MeshCreation {
-    method public static androidx.ink.geometry.PartitionedMesh createClosedShape(androidx.ink.strokes.StrokeInputBatch);
+    method public static androidx.ink.geometry.PartitionedMesh createClosedShape(receiver androidx.ink.strokes.StrokeInputBatch);
   }
 
   public final class MutableStrokeInputBatch extends androidx.ink.strokes.StrokeInputBatch {

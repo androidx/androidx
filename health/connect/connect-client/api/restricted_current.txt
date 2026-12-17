@@ -73,9 +73,9 @@ package androidx.health.connect.client {
   }
 
   public final class HealthConnectClientExt {
-    method @KotlinOnly public static suspend inline <reified T extends androidx.health.connect.client.records.Record> Object? deleteRecords(androidx.health.connect.client.HealthConnectClient, androidx.health.connect.client.time.TimeRangeFilter timeRangeFilter, kotlin.coroutines.Continuation<? super java.lang.Void>);
-    method @KotlinOnly public static suspend inline <reified T extends androidx.health.connect.client.records.Record> Object? deleteRecords(androidx.health.connect.client.HealthConnectClient, java.util.List<java.lang.String> recordIdsList, java.util.List<java.lang.String> clientRecordIdsList, kotlin.coroutines.Continuation<? super java.lang.Void>);
-    method @KotlinOnly public static suspend inline <reified T extends androidx.health.connect.client.records.Record> Object? readRecord(androidx.health.connect.client.HealthConnectClient, String recordId, kotlin.coroutines.Continuation<? super androidx.health.connect.client.response.ReadRecordResponse<T>>);
+    method @KotlinOnly public static suspend inline <reified T extends androidx.health.connect.client.records.Record> Object? deleteRecords(receiver androidx.health.connect.client.HealthConnectClient, androidx.health.connect.client.time.TimeRangeFilter timeRangeFilter, kotlin.coroutines.Continuation<? super java.lang.Void>);
+    method @KotlinOnly public static suspend inline <reified T extends androidx.health.connect.client.records.Record> Object? deleteRecords(receiver androidx.health.connect.client.HealthConnectClient, java.util.List<java.lang.String> recordIdsList, java.util.List<java.lang.String> clientRecordIdsList, kotlin.coroutines.Continuation<? super java.lang.Void>);
+    method @KotlinOnly public static suspend inline <reified T extends androidx.health.connect.client.records.Record> Object? readRecord(receiver androidx.health.connect.client.HealthConnectClient, String recordId, kotlin.coroutines.Continuation<? super androidx.health.connect.client.response.ReadRecordResponse<T>>);
   }
 
   public interface HealthConnectFeatures {

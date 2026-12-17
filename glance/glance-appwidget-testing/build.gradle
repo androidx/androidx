@@ -57,4 +57,5 @@ androidx {
     description = "This library provides APIs for developers to use for testing their appWidget specific Glance composables."
     samples(project(":glance:glance-appwidget-testing:glance-appwidget-testing-samples"))
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

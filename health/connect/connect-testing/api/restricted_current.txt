@@ -128,10 +128,10 @@ package androidx.health.connect.client.testing {
   }
 
   public final class MetadataTestHelper {
-    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(androidx.health.connect.client.records.metadata.Metadata);
-    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(androidx.health.connect.client.records.metadata.Metadata, optional String id);
-    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(androidx.health.connect.client.records.metadata.Metadata, optional String id, optional androidx.health.connect.client.records.metadata.DataOrigin dataOrigin);
-    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(androidx.health.connect.client.records.metadata.Metadata, optional String id, optional androidx.health.connect.client.records.metadata.DataOrigin dataOrigin, optional java.time.Instant lastModifiedTime);
+    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(receiver androidx.health.connect.client.records.metadata.Metadata);
+    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(receiver androidx.health.connect.client.records.metadata.Metadata, optional String id);
+    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(receiver androidx.health.connect.client.records.metadata.Metadata, optional String id, optional androidx.health.connect.client.records.metadata.DataOrigin dataOrigin);
+    method public static androidx.health.connect.client.records.metadata.Metadata populatedWithTestValues(receiver androidx.health.connect.client.records.metadata.Metadata, optional String id, optional androidx.health.connect.client.records.metadata.DataOrigin dataOrigin, optional java.time.Instant lastModifiedTime);
     method @BytecodeOnly public static androidx.health.connect.client.records.metadata.Metadata! populatedWithTestValues$default(androidx.health.connect.client.records.metadata.Metadata!, String!, androidx.health.connect.client.records.metadata.DataOrigin!, java.time.Instant!, int, Object!);
   }
 
@@ -153,9 +153,9 @@ package androidx.health.connect.client.testing.stubs {
     method public static <R> androidx.health.connect.client.testing.stubs.MutableStub<java.lang.Object?,R> MutableStub(Throwable defaultError);
     method public static <R> androidx.health.connect.client.testing.stubs.MutableStub<java.lang.Object?,R> MutableStub(R? defaultResponse);
     method public static inline <T, R> androidx.health.connect.client.testing.stubs.Stub<T,R> buildStub(kotlin.jvm.functions.Function1<? super androidx.health.connect.client.testing.stubs.MutableStub<T,R>,kotlin.Unit> builder);
-    method public static <R> void enqueue(androidx.health.connect.client.testing.stubs.MutableStub<? extends java.lang.Object?,R>, Iterable<? extends R> values);
-    method public static <R> void enqueue(androidx.health.connect.client.testing.stubs.MutableStub<? extends java.lang.Object?,R>, R... values);
-    method public static operator <R> void plusAssign(androidx.health.connect.client.testing.stubs.MutableStub<? extends java.lang.Object?,R>, R value);
+    method public static <R> void enqueue(receiver androidx.health.connect.client.testing.stubs.MutableStub<? extends java.lang.Object?,R>, Iterable<? extends R> values);
+    method public static <R> void enqueue(receiver androidx.health.connect.client.testing.stubs.MutableStub<? extends java.lang.Object?,R>, R... values);
+    method public static operator <R> void plusAssign(receiver androidx.health.connect.client.testing.stubs.MutableStub<? extends java.lang.Object?,R>, R value);
   }
 
   public fun interface Stub<T, R> {

@@ -72,4 +72,5 @@ androidx {
     description = "Integrate Fragments with Compose to provide helper APIs for using Fragments in" +
             "Compose or Compose inside of Fragments"
     samples(project(":fragment:fragment-compose:fragment-compose-samples"))
+    metalavaIncludeReceiverKeyword = true
 }
