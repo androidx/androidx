@@ -19,21 +19,20 @@ package androidx.compose.remote.creation.compose.state
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.annotation.RememberInComposition
 import kotlin.reflect.KClass
 
 /**
  * Read-only supertype for all remote 64-bit integer representations.
  *
  * [RemoteLong] represents a 64-bit signed integer value that may be a constant, a named variable,
- * or a dynamic expression. For writable long variables, see [MutableRemoteLong].
+ * or a dynamic expression.
  *
  * Operations on [RemoteLong] are evaluated dynamically on the remote player at runtime unless all
  * inputs are known constants, in which case constant folding evaluates the result immediately at
  * creation time (see [RemoteValue]).
  *
  * Comparing [RemoteLong] values with `==` checks structural equality (matching constant values or
- * expression DAGs), whereas [MutableRemoteLong] instances compare by identity; see [RemoteValue].
+ * expression DAGs); see [RemoteValue].
  */
 @Stable
 public sealed interface RemoteLong : RemoteValue<Long> {
@@ -79,7 +78,8 @@ public sealed interface RemoteLong : RemoteValue<Long> {
          * @return A [RemoteLong] referencing the ID.
          */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-        public fun createForId(id: Int): RemoteLong = MutableRemoteLong.createMutableForId(id)
+        public fun createForId(id: Int): RemoteLong =
+            dynamicRemoteLong(cacheKey = RemoteStateIdKey(id)) { id }
 
         /**
          * Creates a [RemoteLong] from low and high [RemoteInt]s.
@@ -107,14 +107,31 @@ public sealed interface RemoteLong : RemoteValue<Long> {
             name: String,
             defaultValue: Long,
             domain: RemoteValue.Domain = RemoteValue.Domain.User,
-        ): RemoteLong {
-            return MutableRemoteLongImpl(
-                constantValueOrNull = null,
-                cacheKey = RemoteNamedCacheKey(domain, name),
-            ) { creationState ->
+        ): RemoteLong =
+            dynamicRemoteLong(cacheKey = RemoteNamedCacheKey(domain, name)) { creationState ->
                 creationState.document.addNamedLong(domain.prefixed(name), defaultValue).id
             }
-        }
+
+        private fun dynamicRemoteLong(
+            cacheKey: RemoteStateCacheKey,
+            idProvider: (creationState: RemoteComposeCreationState) -> Int,
+        ): RemoteLong =
+            RemoteLongImpl(
+                low =
+                    RemoteInt(null, RemoteStateInstanceKey()) {
+                        throw UnsupportedOperationException(
+                            "Cannot extract low from dynamic RemoteLong"
+                        )
+                    },
+                high =
+                    RemoteInt(null, RemoteStateInstanceKey()) {
+                        throw UnsupportedOperationException(
+                            "Cannot extract high from dynamic RemoteLong"
+                        )
+                    },
+                cacheKey = cacheKey,
+                idProvider = idProvider,
+            )
     }
 }
 
@@ -251,7 +268,7 @@ private abstract class BaseRemoteLong(cacheKey: RemoteStateCacheKey) :
 }
 
 private fun RemoteLong.foldableConstantOrNull(): Long? =
-    if (this is MutableRemoteLong || !cacheKey.canConstantFold()) null else constantValueOrNull
+    if (!cacheKey.canConstantFold()) null else constantValueOrNull
 
 private class RemoteLongImpl(
     override val low: RemoteInt,
@@ -271,53 +288,6 @@ private class RemoteLongImpl(
 }
 
 /**
- * A mutable implementation of [RemoteLong].
- *
- * Distinct [MutableRemoteLong] instances represent separate mutable variables and compare by
- * identity with `==`.
- */
-@Stable
-public sealed interface MutableRemoteLong : RemoteLong, MutableRemoteValue<Long> {
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public companion object {
-        /**
-         * Maps an existing mutable ID to a state instance.
-         *
-         * @param id The existing mutable ID.
-         * @return A [MutableRemoteLong] instance mapping to the ID.
-         */
-        internal fun createMutableForId(id: Int): MutableRemoteLong =
-            MutableRemoteLongImpl(
-                constantValueOrNull = null,
-                cacheKey = RemoteStateIdKey(id),
-                idProvider = { id },
-            )
-    }
-}
-
-private class MutableRemoteLongImpl(
-    override val constantValueOrNull: Long?,
-    cacheKey: RemoteStateCacheKey,
-    override val low: RemoteInt =
-        constantValueOrNull?.let { RemoteInt(it.toInt()) }
-            ?: RemoteInt(null, RemoteStateInstanceKey()) {
-                throw UnsupportedOperationException("Cannot extract low from dynamic RemoteLong")
-            },
-    override val high: RemoteInt =
-        constantValueOrNull?.let { RemoteInt((it shr 32).toInt()) }
-            ?: RemoteInt(null, RemoteStateInstanceKey()) {
-                throw UnsupportedOperationException("Cannot extract high from dynamic RemoteLong")
-            },
-    private val idProvider: (creationState: RemoteComposeCreationState) -> Int,
-) : BaseRemoteLong(cacheKey), MutableRemoteLong {
-    override fun writeToDocument(creationState: RemoteComposeCreationState): Int =
-        idProvider(creationState)
-
-    override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
-        if (candidate is MutableRemoteLong) candidate else this
-}
-
-/**
  * Creates a [RemoteLong] from a constant [Long] [value].
  *
  * @param value The constant [Long] value.
@@ -329,20 +299,6 @@ public fun RemoteLong(value: Long): RemoteLong =
         high = RemoteInt((value shr 32).toInt()),
         cacheKey = RemoteConstantCacheKey(value, retainState = false),
         idProvider = { creationState -> creationState.document.addLongConstant(value).id },
-    )
-
-/**
- * Creates a [MutableRemoteLong] initialized with [initialValue].
- *
- * @param initialValue The initial [Long] value.
- * @return A [MutableRemoteLong] initialized with [initialValue].
- */
-@RememberInComposition
-public fun MutableRemoteLong(initialValue: Long): MutableRemoteLong =
-    MutableRemoteLongImpl(
-        constantValueOrNull = initialValue,
-        cacheKey = RemoteStateInstanceKey(),
-        idProvider = { creationState -> creationState.document.addMutableLong(initialValue).id },
     )
 
 internal enum class RemoteLongOp(val symbol: String? = null) : RemoteOperation {

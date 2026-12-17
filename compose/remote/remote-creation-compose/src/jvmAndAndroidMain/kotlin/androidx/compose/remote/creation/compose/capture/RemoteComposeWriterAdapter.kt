@@ -1306,8 +1306,8 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         srcValueId: RemoteIntId,
     ) {
         delegate.addValueIntegerExpressionChangeActionOperation(
-            targetValueId.id.toLong(),
-            srcValueId.id.toLong(),
+            targetValueId.toLongEncodedId(),
+            srcValueId.toLongEncodedId(),
         )
     }
 

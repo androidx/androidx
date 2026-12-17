@@ -17,7 +17,6 @@
 package androidx.wear.compose.remote.integration.demos.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
@@ -76,9 +75,9 @@ fun RemoteSplitCheckboxButtonDemos(modifier: Modifier = Modifier) {
                 val checked = remember { MutableRemoteBoolean(false) }
                 RemoteSplitCheckboxButton(
                     checked = checked,
-                    onCheckedChange = valueChangeAction(checked, !checked),
+                    onCheckedChange = checked.setValueAction(!checked),
                     toggleContentDescription = "Toggle animation".rs,
-                    onContainerClick = valueChangeAction(checked, !checked),
+                    onContainerClick = checked.setValueAction(!checked),
                     secondaryLabel = {
                         RemoteText(checked.select("State: Checked".rs, "State: Unchecked".rs))
                     },

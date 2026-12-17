@@ -17,20 +17,23 @@
 package androidx.compose.remote.creation.compose.action
 
 import androidx.annotation.RestrictTo
-import androidx.compose.remote.creation.actions.Action as CreationAction
-import androidx.compose.remote.creation.compose.state.RemoteStateScope
+import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
+import androidx.compose.remote.document.RemoteDocumentWriter
 import androidx.compose.runtime.Stable
 
 /** A RemoteCompose frontend model of Actions that can be converted to RemoteCompose operations. */
 @Stable
-public sealed interface RemoteAction {
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun RemoteStateScope.toRemoteAction(): CreationAction
-
+public abstract class RemoteAction
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+protected constructor() {
     public companion object {
-        /** A `RemoteAction` that performs no operation when invoked. */
-        public val None: RemoteAction = combinedAction()
+        /** A [RemoteAction] that performs no operation when invoked. */
+        public val None: RemoteAction = NoOpRemoteAction
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public interface InternalRemoteAction : RemoteAction
+private object NoOpRemoteAction : RemoteAction(), RemoteActionAccess {
+    override fun toDocumentAction(
+        creationState: RemoteComposeCreationState
+    ): ((RemoteDocumentWriter) -> Unit)? = null
+}

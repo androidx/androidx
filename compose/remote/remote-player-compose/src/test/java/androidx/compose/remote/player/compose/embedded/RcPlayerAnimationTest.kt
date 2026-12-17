@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec
 import androidx.compose.remote.core.operations.utilities.easing.GeneralEasing
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -195,7 +194,7 @@ class RcPlayerAnimationTest {
                     modifier =
                         RemoteModifier.size(100.rdp, 40.rdp)
                             .background(Color.Blue.rc)
-                            .clickable(onClick = valueChangeAction(targetWidth, 150f.rf))
+                            .clickable(onClick = targetWidth.setValueAction(150f.rf))
                 )
                 RemoteBox(
                     modifier =
@@ -414,7 +413,7 @@ class RcPlayerAnimationTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "toggleButton".rs }
                             .size(20.rdp)
-                            .clickable(onClick = valueChangeAction(checked, !checked))
+                            .clickable(onClick = checked.setValueAction(!checked))
                 )
                 RemoteAllStatesLayout(currentState = checked) { state ->
                     if (!state) {
@@ -494,7 +493,7 @@ class RcPlayerAnimationTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "nextStateButton".rs }
                             .size(20.rdp)
-                            .clickable(onClick = valueChangeAction(stateIndex, RemoteInt(1)))
+                            .clickable(onClick = stateIndex.setValueAction(RemoteInt(1)))
                 )
                 RemoteAllStatesLayout(currentState = stateIndex, stateCount = 2) { state ->
                     if (state == 0) {
@@ -579,7 +578,7 @@ class RcPlayerAnimationTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "toggleBtn".rs }
                             .size(20.rdp)
-                            .clickable(onClick = valueChangeAction(state, !state))
+                            .clickable(onClick = state.setValueAction(!state))
                 )
                 RemoteAllStatesLayout(currentState = state) { isState1 ->
                     if (!isState1) {
@@ -697,7 +696,7 @@ class RcPlayerAnimationTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "snapToggle".rs }
                             .size(20.rdp)
-                            .clickable(onClick = valueChangeAction(state, !state))
+                            .clickable(onClick = state.setValueAction(!state))
                 )
                 RemoteAllStatesLayout(currentState = state) { isState1 ->
                     if (!isState1) {
@@ -848,7 +847,7 @@ class RcPlayerAnimationTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "disabledToggle".rs }
                             .size(20.rdp)
-                            .clickable(onClick = valueChangeAction(checked, !checked))
+                            .clickable(onClick = checked.setValueAction(!checked))
                 )
                 RemoteAllStatesLayout(currentState = checked) { state ->
                     if (!state) {
@@ -972,7 +971,7 @@ class RcPlayerAnimationTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "springToggle".rs }
                             .size(40.rdp)
-                            .clickable(onClick = valueChangeAction(checked, !checked))
+                            .clickable(onClick = checked.setValueAction(!checked))
                 )
                 RemoteBox(
                     modifier =
@@ -1018,7 +1017,7 @@ class RcPlayerAnimationTest {
                         modifier =
                             RemoteModifier.semantics { contentDescription = "enterExitToggle".rs }
                                 .size(20.rdp)
-                                .clickable(onClick = valueChangeAction(checked, !checked))
+                                .clickable(onClick = checked.setValueAction(!checked))
                     )
                     RemoteAllStatesLayout(currentState = checked) { state ->
                         if (!state) {

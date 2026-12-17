@@ -81,7 +81,8 @@ private enum class MutableFloatArrayOperationKey : RemoteOperation {
 }
 
 private class RemoteMutableFloatArrayImpl(override val size: Int) :
-    BaseRemoteValue<List<RemoteFloat>>(RemoteStateArrayKey(size)), RemoteMutableFloatArray {
+    BaseRemoteValue<List<RemoteFloat>>(RemoteStateArrayKey(size), isMutable = true),
+    RemoteMutableFloatArray {
     override val equalityType: KClass<*>
         get() = RemoteMutableFloatArray::class
 

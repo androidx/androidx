@@ -22,7 +22,6 @@ import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.creation.RemoteComposeWriter
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -145,12 +144,7 @@ class RcPlayerCustomVisibilityAnimationScreenshotTest(private val case: Case) {
                 modifier =
                     RemoteModifier.size(WIDTH_DP.rdp, 24.rdp)
                         .background(Color.DarkGray.rc)
-                        .clickable(
-                            valueChangeAction(
-                                remoteValue = shown.remoteInt,
-                                updatedValue = (shown.remoteInt + 1.ri) % 2.ri,
-                            )
-                        )
+                        .clickable(shown.remoteInt.setValueAction((shown.remoteInt + 1.ri) % 2.ri))
                         .semantics { contentDescription = TOGGLE.rs },
                 contentAlignment = RemoteAlignment.Center,
             ) {

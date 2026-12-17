@@ -21,6 +21,9 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.ColorExpression
 import androidx.compose.remote.core.operations.FloatConstant
 import androidx.compose.remote.core.operations.NamedVariable
+import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.RemoteActionAccess
+import androidx.compose.remote.creation.compose.action.ValueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.layout.RemoteComponent
 import androidx.compose.remote.creation.compose.layout.RemoteComponentToken
@@ -179,14 +182,6 @@ class RemoteExpressionJvmTest {
         val sp = 14f.rsp
         assertThat(sp.type).isEqualTo(RemoteTextUnitType.Sp)
         assertThat(sp.constantValue).isEqualTo(14f)
-    }
-
-    @Test
-    fun testMutableRemoteImageBitmap() {
-        val mutableBitmap = MutableRemoteImageBitmap.createMutableForId(42)
-        val creationState = RemoteComposeCreationState()
-        assertThat(mutableBitmap.writeToDocument(creationState)).isEqualTo(42)
-        assertThat(mutableBitmap.cacheKey).isEqualTo(RemoteStateIdKey(42))
     }
 
     enum class TestStatus {
@@ -398,7 +393,6 @@ class RemoteExpressionJvmTest {
     fun testCreation_mutableForId_isStandardized() {
         val state = RemoteComposeCreationState()
         assertThat(MutableRemoteInt.createMutableForId(42L).writeToDocument(state)).isEqualTo(42)
-        assertThat(MutableRemoteLong.createMutableForId(42).writeToDocument(state)).isEqualTo(42)
         assertThat(MutableRemoteBoolean.createMutableForId(42L).writeToDocument(state))
             .isEqualTo(42)
         assertThat(MutableRemoteString.createMutableForId(42).writeToDocument(state)).isEqualTo(42)
@@ -453,16 +447,12 @@ class RemoteExpressionJvmTest {
             object : RemoteValue<Float> {
                 override val constantValueOrNull: Float? = null
             }
-        val unsupportedMutable =
-            object : MutableRemoteValue<Float> {
-                override val constantValueOrNull: Float? = null
-            }
 
+        assertThat(unsupported.isMutable).isFalse()
         assertThrows(IllegalArgumentException::class.java) { unsupported.cacheKey }
         assertThrows(IllegalArgumentException::class.java) { state.asEncoded(unsupported) }
-        assertThrows(IllegalArgumentException::class.java) {
-            state.asEncodedMutable(unsupportedMutable)
-        }
+        assertThrows(IllegalArgumentException::class.java) { state.asEncodedMutable(unsupported) }
+        assertThrows(IllegalArgumentException::class.java) { state.asEncodedMutable(1.ri) }
         assertThat(1f.rf == unsupported).isFalse()
         assertThat(unsupported == 1f.rf).isFalse()
         assertThrows(IllegalArgumentException::class.java) {
@@ -474,6 +464,42 @@ class RemoteExpressionJvmTest {
         assertThrows(IllegalArgumentException::class.java) {
             state.getFloatId(unsupported)
         }
+    }
+
+    private enum class SampleMutableEnum {
+        A,
+        B,
+    }
+
+    @Test
+    fun testIsMutable_reflectsMutability() {
+        assertThat(1.ri.isMutable).isFalse()
+        assertThat(1f.rf.isMutable).isFalse()
+        assertThat(true.rb.isMutable).isFalse()
+        assertThat("hello".rs.isMutable).isFalse()
+        assertThat(RemoteEnum(SampleMutableEnum.A).isMutable).isFalse()
+        assertThat(RemoteLong(1L).isMutable).isFalse()
+        assertThat(RemoteColor(0xFF0000FF.toInt()).isMutable).isFalse()
+        assertThat(RemoteDp(16f.rf).isMutable).isFalse()
+
+        assertThat(MutableRemoteInt(1).isMutable).isTrue()
+        assertThat(MutableRemoteFloat(1f).isMutable).isTrue()
+        assertThat(MutableRemoteBoolean(true).isMutable).isTrue()
+        assertThat(MutableRemoteString("hello").isMutable).isTrue()
+        assertThat(MutableRemoteEnum(SampleMutableEnum.A).isMutable).isTrue()
+        assertThat(RemoteMutableFloatArray(2).isMutable).isTrue()
+
+        val state = RemoteComposeCreationState()
+        val mutableInt = MutableRemoteInt(1)
+        assertThat(state.asEncodedMutable(mutableInt)).isSameInstanceAs(mutableInt)
+        val mutableFloat = MutableRemoteFloat(1f)
+        assertThat(state.asEncodedMutable(mutableFloat)).isSameInstanceAs(mutableFloat)
+        val mutableString = MutableRemoteString("hello")
+        assertThat(state.asEncodedMutable(mutableString)).isSameInstanceAs(mutableString)
+        val mutableBool = MutableRemoteBoolean(true)
+        assertThat(state.asEncodedMutable(mutableBool)).isInstanceOf(MutableRemoteInt::class.java)
+        val mutableEnum = MutableRemoteEnum(SampleMutableEnum.A)
+        assertThat(state.asEncodedMutable(mutableEnum)).isSameInstanceAs(mutableEnum.remoteInt)
     }
 
     @Test
@@ -517,5 +543,114 @@ class RemoteExpressionJvmTest {
         assertThrows(IllegalArgumentException::class.java) {
             NanEncoding.decodeLongId(NanEncoding.LONG_ID_OFFSET - 1L)
         }
+    }
+
+    @Test
+    fun testValueChangeAction_readOnlyTarget_throwsImmediately() {
+        assertThrows(IllegalArgumentException::class.java) { ValueChangeAction(1.ri, 2.ri) }
+    }
+
+    @Test
+    fun testValueChangeAction_unsupportedMutableTarget_throws() {
+        val array = RemoteMutableFloatArray(2)
+        val action = ValueChangeAction(array, array)
+        assertThrows(IllegalStateException::class.java) {
+            action.toDocumentAction(RemoteComposeCreationState())
+        }
+    }
+
+    @Test
+    fun testValueChangeAction_toDocumentAction_emitsExpectedWriterCalls() {
+        var nextId = 100
+        val calls = mutableListOf<String>()
+        val recordingWriter =
+            Proxy.newProxyInstance(
+                RemoteDocumentWriter::class.java.classLoader,
+                arrayOf(RemoteDocumentWriter::class.java),
+            ) { _, method, _ ->
+                val name = method.name.substringBefore('-')
+                calls.add(name)
+                when (name) {
+                    "addMutableInt",
+                    "addIntegerExpression",
+                    "addMutableFloat",
+                    "addFloatExpression",
+                    "addMutableText",
+                    "addText" -> nextId++
+                    "addValueIntegerChangeAction",
+                    "addValueIntegerExpressionChangeAction",
+                    "addValueFloatExpressionChangeAction",
+                    "addValueStringChangeAction" -> Unit
+                    else -> throw UnsupportedOperationException(method.name)
+                }
+            } as RemoteDocumentWriter
+
+        val state = RemoteComposeCreationState().apply { document = recordingWriter }
+
+        // 1. Constant int -> addValueIntegerChangeAction (two-phase: IDs resolved before emit)
+        val intVar = MutableRemoteInt(1)
+        val constIntEmit =
+            (intVar.setValueAction(42.ri) as RemoteActionAccess).toDocumentAction(state)!!
+        assertThat(calls).contains("addMutableInt")
+        assertThat(calls).doesNotContain("addValueIntegerChangeAction")
+        constIntEmit(recordingWriter)
+        assertThat(calls.last()).isEqualTo("addValueIntegerChangeAction")
+
+        // 2. Dynamic int -> addValueIntegerExpressionChangeAction
+        calls.clear()
+        val dynIntEmit =
+            (intVar.setValueAction(intVar + 1.ri) as RemoteActionAccess).toDocumentAction(state)!!
+        assertThat(calls).contains("addIntegerExpression")
+        assertThat(calls).doesNotContain("addValueIntegerExpressionChangeAction")
+        dynIntEmit(recordingWriter)
+        assertThat(calls.last()).isEqualTo("addValueIntegerExpressionChangeAction")
+
+        // 3. Float -> addValueFloatExpressionChangeAction
+        calls.clear()
+        val floatVar = MutableRemoteFloat(0f)
+        val floatEmit =
+            (floatVar.setValueAction(floatVar + 1f.rf) as RemoteActionAccess).toDocumentAction(
+                state
+            )!!
+        assertThat(calls).contains("addFloatExpression")
+        assertThat(calls).doesNotContain("addValueFloatExpressionChangeAction")
+        floatEmit(recordingWriter)
+        assertThat(calls.last()).isEqualTo("addValueFloatExpressionChangeAction")
+
+        // 4. String -> addValueStringChangeAction
+        calls.clear()
+        val stringVar = MutableRemoteString("a")
+        val stringEmit =
+            (stringVar.setValueAction("b".rs) as RemoteActionAccess).toDocumentAction(state)!!
+        assertThat(calls).contains("addText")
+        assertThat(calls).doesNotContain("addValueStringChangeAction")
+        stringEmit(recordingWriter)
+        assertThat(calls.last()).isEqualTo("addValueStringChangeAction")
+
+        // 5. Boolean & Enum delegate to int actions
+        calls.clear()
+        val boolVar = MutableRemoteBoolean(false)
+        (boolVar.setValueAction(true.rb) as RemoteActionAccess).toDocumentAction(state)!!(
+            recordingWriter
+        )
+        assertThat(calls.last()).isEqualTo("addValueIntegerChangeAction")
+
+        calls.clear()
+        val enumVar = MutableRemoteEnum(SampleMutableEnum.A)
+        (enumVar.setValueAction(RemoteEnum(SampleMutableEnum.B)) as RemoteActionAccess)
+            .toDocumentAction(state)!!(recordingWriter)
+        assertThat(calls.last()).isEqualTo("addValueIntegerChangeAction")
+    }
+
+    @Test
+    fun testRemoteAction_none_implementsRemoteActionAccess() {
+        assertThat(RemoteAction.None).isInstanceOf(RemoteActionAccess::class.java)
+        assertThat(RemoteAction.None).isSameInstanceAs(RemoteAction.None)
+        assertThat(
+                (RemoteAction.None as RemoteActionAccess).toDocumentAction(
+                    RemoteComposeCreationState()
+                )
+            )
+            .isNull()
     }
 }

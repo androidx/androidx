@@ -26,7 +26,6 @@ import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
 import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.LocalRemoteDensity
 import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
@@ -765,9 +764,9 @@ ROOT [-2:-1] = [0.0, 0.0, 715.0, 825.0] VISIBLE
                     currentState = checked,
                     modifier =
                         RemoteModifier.fillMaxSize()
-                            .onTouchDown(valueChangeAction(checked, RemoteEnum(Checked.Off)))
-                            .onTouchUp(valueChangeAction(checked, RemoteEnum(Checked.On)))
-                            .onTouchCancel(valueChangeAction(checked, RemoteEnum(Checked.On))),
+                            .onTouchDown(checked.setValueAction(RemoteEnum(Checked.Off)))
+                            .onTouchUp(checked.setValueAction(RemoteEnum(Checked.On)))
+                            .onTouchCancel(checked.setValueAction(RemoteEnum(Checked.On))),
                 ) { state ->
                     when (state) {
                         Checked.Off -> {

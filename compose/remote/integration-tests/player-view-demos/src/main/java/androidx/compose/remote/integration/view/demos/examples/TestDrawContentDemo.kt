@@ -19,7 +19,6 @@
 package androidx.compose.remote.integration.view.demos.examples
 
 import androidx.compose.remote.core.operations.layout.Component
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteRow
@@ -55,12 +54,7 @@ fun TestDrawContentDemo() {
                 RemoteModifier.Companion.height(rcFloat)
                     .width(rcFloat)
                     .border(1.rdp, Color.Companion.Red.rc)
-                    .clickable(
-                        valueChangeAction(
-                            remoteValue = visibility,
-                            updatedValue = (visibility + 1.ri) % 2.ri,
-                        )
-                    )
+                    .clickable(visibility.setValueAction((visibility + 1.ri) % 2.ri))
         ) {
             RemoteText(text = "Hello world!".rs)
         }

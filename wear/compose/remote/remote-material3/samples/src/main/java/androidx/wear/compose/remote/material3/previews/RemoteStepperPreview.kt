@@ -16,7 +16,6 @@
 
 package androidx.wear.compose.remote.material3.previews
 
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -48,8 +47,8 @@ public fun RemoteStepperDefault() {
     RemoteStepper(
         value = value,
         steps = 4,
-        decreaseAction = valueChangeAction(value, max(value - 1f.rf, 0f.rf)),
-        increaseAction = valueChangeAction(value, min(value + 1f.rf, 5f.rf)),
+        decreaseAction = value.setValueAction(max(value - 1f.rf, 0f.rf)),
+        increaseAction = value.setValueAction(min(value + 1f.rf, 5f.rf)),
     ) {
         RemoteText(value.toRemoteInt().toRemoteString())
     }
@@ -91,8 +90,8 @@ public fun RemoteStepperCustomColors() {
                 buttonContainerColor = RemoteColor(Color(0xFFFF6F61)),
                 buttonIconColor = RemoteColor(Color.Black),
             ),
-        decreaseAction = valueChangeAction(value, max(value - 1f.rf, 0f.rf)),
-        increaseAction = valueChangeAction(value, min(value + 1f.rf, 5f.rf)),
+        decreaseAction = value.setValueAction(max(value - 1f.rf, 0f.rf)),
+        increaseAction = value.setValueAction(min(value + 1f.rf, 5f.rf)),
     ) {
         RemoteText(value.toRemoteInt().toRemoteString())
     }

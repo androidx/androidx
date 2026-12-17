@@ -19,7 +19,6 @@ package androidx.xr.glimmer.remote.samples
 import androidx.annotation.Sampled
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -88,9 +87,9 @@ fun PlayerStateSurfaceSample() {
         // responds immediately.
         modifier =
             RemoteModifier.surface(pressed = pressed, focused = true.rb)
-                .onTouchDown(valueChangeAction(pressed, true.rb))
-                .onTouchUp(valueChangeAction(pressed, false.rb))
-                .onTouchCancel(valueChangeAction(pressed, false.rb))
+                .onTouchDown(pressed.setValueAction(true.rb))
+                .onTouchUp(pressed.setValueAction(false.rb))
+                .onTouchCancel(pressed.setValueAction(false.rb))
     ) {
         RemoteText(
             text = "This is a pressable surface".rs,
@@ -112,16 +111,16 @@ fun HostActionSurfaceSample() {
         // A cancelled touch only resets the pressed state and doesn't count as a click.
         modifier =
             RemoteModifier.surface(pressed = pressed, focused = true.rb)
-                .onTouchDown(valueChangeAction(pressed, true.rb))
+                .onTouchDown(pressed.setValueAction(true.rb))
                 .onTouchUp(
                     combinedAction(
                         // visual response
-                        valueChangeAction(pressed, false.rb),
+                        pressed.setValueAction(false.rb),
                         // host callback
                         hostAction(name = "onSurfaceClick".rs),
                     )
                 )
-                .onTouchCancel(valueChangeAction(pressed, false.rb))
+                .onTouchCancel(pressed.setValueAction(false.rb))
     ) {
         RemoteText(
             text = "This is a clickable surface".rs,

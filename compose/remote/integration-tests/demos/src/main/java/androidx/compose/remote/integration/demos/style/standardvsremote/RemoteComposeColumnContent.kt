@@ -17,7 +17,6 @@
 package androidx.compose.remote.integration.demos.style.standardvsremote
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -180,7 +179,7 @@ internal fun RemoteComposeColumnContent() {
             RemoteColumn(verticalArrangement = RemoteArrangement.spacedBy(8.rdp)) {
                 RemoteStyledButton(
                     text = "Clicked: ".rs + buttonClicks.toRemoteString(),
-                    onClick = valueChangeAction(buttonClicks, buttonClicks + 1.ri),
+                    onClick = buttonClicks.setValueAction(buttonClicks + 1.ri),
                     width = 120.rdp,
                     height = 36.rdp,
                 )
@@ -210,7 +209,7 @@ internal fun RemoteComposeColumnContent() {
                                     Color(0xFFBDBDBD).rc,
                                 )
                             )
-                            .clickable(valueChangeAction(switchChecked, !switchChecked))
+                            .clickable(switchChecked.setValueAction(!switchChecked))
                             .padding(4.rdp),
                     contentAlignment = RemoteAlignment.CenterStart,
                 ) {
@@ -252,7 +251,7 @@ internal fun RemoteComposeColumnContent() {
                                         Color(0xFFE0F2F1).rc,
                                     )
                                 )
-                                .clickable(valueChangeAction(selectedPill, index.ri))
+                                .clickable(selectedPill.setValueAction(index.ri))
                                 .padding(horizontal = 12.rdp, vertical = 6.rdp),
                         contentAlignment = RemoteAlignment.Center,
                     ) {
@@ -293,7 +292,7 @@ internal fun RemoteComposeColumnContent() {
                                 ),
                             shape = cardShape,
                         )
-                        .clickable(valueChangeAction(cardHighlighted, !cardHighlighted))
+                        .clickable(cardHighlighted.setValueAction(!cardHighlighted))
                         .padding(10.rdp),
                 verticalArrangement = RemoteArrangement.spacedBy(4.rdp),
             ) {

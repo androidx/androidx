@@ -16,9 +16,12 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.CheckResult
 import androidx.annotation.ColorInt
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.utilities.IntegerExpressionEvaluator
+import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.ValueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.fromRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
@@ -267,8 +270,10 @@ internal fun RemoteBoolean(
 public val RemoteBoolean.intValue: RemoteInt
     get() = (this as BaseRemoteBoolean).intValue
 
-private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
-    BaseRemoteValue<Boolean>(cacheKey), RemoteBoolean {
+private abstract class BaseRemoteBoolean(
+    cacheKey: RemoteStateCacheKey,
+    isMutable: Boolean = false,
+) : BaseRemoteValue<Boolean>(cacheKey, isMutable), RemoteBoolean {
     override val equalityType: KClass<*>
         get() = RemoteBoolean::class
 
@@ -328,7 +333,7 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         }
 
         if (ifTrue.cacheKey == ifFalse.cacheKey) {
-            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+            return if (ifTrue.isMutable && !ifFalse.isMutable) {
                 ifFalse
             } else {
                 ifTrue
@@ -389,7 +394,7 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         }
 
         if (ifTrue.cacheKey == ifFalse.cacheKey) {
-            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+            return if (ifTrue.isMutable && !ifFalse.isMutable) {
                 ifFalse
             } else {
                 ifTrue
@@ -414,7 +419,7 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         }
 
         if (ifTrue.cacheKey == ifFalse.cacheKey) {
-            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+            return if (ifTrue.isMutable && !ifFalse.isMutable) {
                 ifFalse
             } else {
                 ifTrue
@@ -431,7 +436,7 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
 
     override fun select(ifTrue: RemoteBoolean, ifFalse: RemoteBoolean): RemoteBoolean {
         if (ifTrue.cacheKey == ifFalse.cacheKey) {
-            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+            return if (ifTrue.isMutable && !ifFalse.isMutable) {
                 ifFalse
             } else {
                 ifTrue
@@ -517,7 +522,7 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         }
 
         if (ifTrue.cacheKey == ifFalse.cacheKey) {
-            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+            return if (ifTrue.isMutable && !ifFalse.isMutable) {
                 ifFalse
             } else {
                 ifTrue
@@ -756,14 +761,27 @@ internal enum class BooleanOperationKey(override val precedence: Int = 100) : Re
 }
 
 /**
- * A mutable implementation of [RemoteBoolean].
+ * A mutable implementation of [RemoteBoolean] whose value can be updated at runtime (for example,
+ * via [setValueAction]).
  *
  * Two [MutableRemoteBoolean] instances are `==` only if they reference the same underlying mutable
  * variable; separately created instances (e.g., via `MutableRemoteBoolean(initialValue)`) represent
  * distinct mutable variables and are never `==`.
  */
 @Stable
-public sealed interface MutableRemoteBoolean : RemoteBoolean, MutableRemoteValue<Boolean> {
+public sealed interface MutableRemoteBoolean : RemoteBoolean {
+    /**
+     * Creates a [RemoteAction] that updates this [MutableRemoteBoolean] to [updatedValue] when
+     * executed.
+     *
+     * The returned [RemoteAction] must be attached to an event handler to take effect.
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.SetValueActionSample
+     * @param updatedValue The new [RemoteBoolean] value to assign when the action runs.
+     * @return A [RemoteAction] representing the value change.
+     */
+    @CheckResult @Stable public fun setValueAction(updatedValue: RemoteBoolean): RemoteAction
+
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {
         /**
@@ -783,7 +801,10 @@ public sealed interface MutableRemoteBoolean : RemoteBoolean, MutableRemoteValue
 private class MutableRemoteBooleanImpl(
     override val intValue: MutableRemoteInt,
     cacheKey: RemoteStateCacheKey,
-) : BaseRemoteBoolean(cacheKey), MutableRemoteBoolean {
+) : BaseRemoteBoolean(cacheKey, isMutable = true), MutableRemoteBoolean {
+    override fun setValueAction(updatedValue: RemoteBoolean): RemoteAction =
+        ValueChangeAction(this, updatedValue)
+
     override val asEncodedMutable: MutableRemoteInt
         get() = intValue
 

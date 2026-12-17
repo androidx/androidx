@@ -31,6 +31,10 @@ public interface RemoteValueAccess {
     /** The cache key identifying this [RemoteValue] within [RemoteComposeCreationState]. */
     public val cacheKey: RemoteStateCacheKey
 
+    /** Whether this [RemoteValue] represents a mutable variable. */
+    public val isMutable: Boolean
+        get() = false
+
     /** The static [RemoteValueKind] domain of this [RemoteValue]. */
     public val valueKind: RemoteValueKind
         get() = RemoteValueKind.OTHER
@@ -39,9 +43,14 @@ public interface RemoteValueAccess {
     public val asEncoded: RemoteValue<*>
         get() = this as RemoteValue<*>
 
-    /** The underlying encoded [MutableRemoteValue] representation for this value. */
-    public val asEncodedMutable: MutableRemoteValue<*>
-        get() = this as MutableRemoteValue<*>
+    /** The underlying encoded mutable [RemoteValue] representation for this value. */
+    public val asEncodedMutable: RemoteValue<*>
+        get() {
+            require(this is RemoteValue<*> && isMutable) {
+                "Expected a mutable RemoteValue, got ${this::class.simpleName}"
+            }
+            return this
+        }
 
     /**
      * Adapts [candidate] to match this value's concrete [RemoteValue] type (preserving mutability
@@ -80,6 +89,11 @@ public interface RemoteValueAccess {
         creationState: RemoteComposeCreationState
     ): MaybeVariableFloat = getFloatId(creationState).toMaybeVariableFloat()
 }
+
+/** Whether this [RemoteValue] represents a mutable variable. */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public val RemoteValue<*>.isMutable: Boolean
+    get() = (this as? RemoteValueAccess)?.isMutable == true
 
 internal fun RemoteValue<*>.requireRemoteValueAccess(): RemoteValueAccess =
     this as? RemoteValueAccess

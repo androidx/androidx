@@ -17,7 +17,6 @@
 package androidx.compose.remote.creation.compose.state
 
 import androidx.compose.remote.core.operations.Utils
-import androidx.compose.remote.document.RemoteBitmapId
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1208,31 +1207,8 @@ class RemoteStateVisitorTest {
             ((frozen.cacheKey as RemoteOperationCacheKey).args[0] as RemoteOperationCacheKey)
                 .args[0]
                 as BaseRemoteStateCacheKey
-        assertThat(leftArg.getState()).isNotInstanceOf(MutableRemoteValue::class.java)
-
-        // MutableRemote* vs immutable Remote* sharing a RemoteNamedCacheKey must remain distinct.
-        val immutableImg =
-            RemoteImageBitmap.createNamedRemoteImageBitmap("avatar", "https://example.com/a.png")
-        val mutableImg =
-            MutableRemoteImageBitmap(
-                constantValueOrNull = null,
-                cacheKey = RemoteNamedCacheKey(RemoteValue.Domain.User, "avatar"),
-            ) {
-                RemoteBitmapId(1)
-            }
-        val imgExpr = mutableImg.width * mutableImg.width + immutableImg.width
-        val remappedImg = imgExpr.transform { node ->
-            if (node is MutableRemoteImageBitmap) {
-                RemoteImageBitmap("https://example.com/mut.png")
-            } else {
-                null
-            }
-        }
-        assertThat(remappedImg.cacheKey.toDebugString())
-            .isEqualTo(
-                "\"https://example.com/mut.png\".width * \"https://example.com/mut.png\".width + " +
-                    "user:avatar.width"
-            )
+        assertThat(leftArg.getState()).isNotInstanceOf(MutableRemoteFloat::class.java)
+        assertThat(leftArg.getState()?.isMutable).isFalse()
     }
 
     @Test

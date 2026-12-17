@@ -24,7 +24,6 @@ import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationSta
 import androidx.compose.remote.document.RemoteBitmapId
 import androidx.compose.remote.document.floatArrayOf
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.annotation.RememberInComposition
 import kotlin.reflect.KClass
 
 /** Provides a [RemoteBitmapId] for a [RemoteImageBitmap] when written into [creationState]. */
@@ -40,8 +39,7 @@ public fun interface BitmapIdProvider {
  * offscreen buffer.
  *
  * Comparing [RemoteImageBitmap] values with `==` checks structural equality (matching constant
- * values or expression DAGs), whereas [MutableRemoteImageBitmap] instances compare by identity; see
- * [RemoteValue].
+ * values or expression DAGs); see [RemoteValue].
  */
 @Stable
 public sealed interface RemoteImageBitmap : RemoteValue<Any> {
@@ -285,74 +283,6 @@ private class RemoteImageBitmapImpl(
     override fun writeToDocument(creationState: RemoteComposeCreationState): Int =
         idProvider.provide(creationState).id
 }
-
-/**
- * A mutable implementation of [RemoteImageBitmap] that holds its value in a
- * [MutableRemoteValue<Any>].
- *
- * Distinct [MutableRemoteImageBitmap] instances represent separate mutable variables and compare by
- * identity with `==`.
- */
-@Stable
-public sealed interface MutableRemoteImageBitmap : RemoteImageBitmap, MutableRemoteValue<Any> {
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public companion object {
-        /**
-         * Maps an existing mutable ID to a state instance.
-         *
-         * @param id The existing mutable ID.
-         * @return A [MutableRemoteImageBitmap] instance mapping to the ID.
-         */
-        internal fun createMutableForId(id: Int): MutableRemoteImageBitmap =
-            MutableRemoteImageBitmapImpl(
-                cacheKey = RemoteStateIdKey(id),
-                constantValueOrNull = null,
-            ) {
-                RemoteBitmapId(id)
-            }
-    }
-}
-
-private class MutableRemoteImageBitmapImpl(
-    cacheKey: RemoteStateCacheKey,
-    override val constantValueOrNull: Any?,
-    declaredWidth: Int? = null,
-    declaredHeight: Int? = null,
-    private val idProvider: BitmapIdProvider,
-) :
-    BaseRemoteImageBitmap(
-        cacheKey = cacheKey,
-        declaredWidth = declaredWidth,
-        declaredHeight = declaredHeight,
-    ),
-    MutableRemoteImageBitmap {
-    override fun writeToDocument(creationState: RemoteComposeCreationState): Int =
-        idProvider.provide(creationState).id
-
-    override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
-        if (candidate is MutableRemoteImageBitmap) candidate else this
-}
-
-/**
- * Creates a [MutableRemoteImageBitmap] with the given [constantValueOrNull], [cacheKey], optional
- * [declaredWidth] and [declaredHeight], and [idProvider].
- */
-@RememberInComposition
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun MutableRemoteImageBitmap(
-    constantValueOrNull: Any?,
-    cacheKey: RemoteStateCacheKey? = null,
-    declaredWidth: Int? = null,
-    declaredHeight: Int? = null,
-    idProvider: BitmapIdProvider,
-): MutableRemoteImageBitmap =
-    MutableRemoteImageBitmapImpl(
-        cacheKey = cacheKey ?: RemoteStateInstanceKey(),
-        constantValueOrNull = constantValueOrNull,
-        declaredWidth = declaredWidth,
-        declaredHeight = declaredHeight,
-        idProvider = idProvider,
-    )
 
 /**
  * Creates a read-only [RemoteImageBitmap] with the given [constantValueOrNull], [cacheKey],

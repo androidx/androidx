@@ -20,7 +20,6 @@ import androidx.annotation.RestrictTo
 import androidx.collection.MutableObjectIntMap
 import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.creation.compose.layout.RemoteComponentToken
-import androidx.compose.remote.creation.compose.state.MutableRemoteValue
 import androidx.compose.remote.creation.compose.state.RemoteNamedCacheKey
 import androidx.compose.remote.creation.compose.state.RemoteStateCacheKey
 import androidx.compose.remote.creation.compose.state.RemoteValue
@@ -374,8 +373,8 @@ public open class RemoteComposeCreationState(
     public fun asEncoded(value: RemoteValue<*>): RemoteValue<*> =
         value.requireRemoteValueAccess().asEncoded
 
-    /** Returns the underlying encoded [MutableRemoteValue] representation for [value]. */
-    public fun asEncodedMutable(value: MutableRemoteValue<*>): MutableRemoteValue<*> =
+    /** Returns the underlying encoded mutable [RemoteValue] representation for [value]. */
+    public fun asEncodedMutable(value: RemoteValue<*>): RemoteValue<*> =
         value.requireRemoteValueAccess().asEncodedMutable
 }
 

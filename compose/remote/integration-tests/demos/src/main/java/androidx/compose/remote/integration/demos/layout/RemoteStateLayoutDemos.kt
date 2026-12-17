@@ -35,7 +35,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.remote.core.CoreDocument
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
@@ -163,7 +162,7 @@ private fun RemoteStateLayoutCardExpansion() {
             RemoteModifier.padding(12.rdp)
                 .clip(RemoteRoundedCornerShape(16.rdp))
                 .background(Color(0xFF1E1E2C).rc)
-                .clickable(onClick = valueChangeAction(isExpanded, !isExpanded))
+                .clickable(onClick = isExpanded.setValueAction(!isExpanded))
                 .padding(16.rdp),
         contentAlignment = RemoteAlignment.Center,
     ) {
@@ -324,7 +323,7 @@ private fun RemoteStateLayoutMediaPlayer() {
         modifier =
             RemoteModifier.clip(RemoteRoundedCornerShape(20.rdp))
                 .background(Color(0xFF141419).rc)
-                .clickable(onClick = valueChangeAction(isFullScreen, !isFullScreen))
+                .clickable(onClick = isFullScreen.setValueAction(!isFullScreen))
                 .padding(16.rdp),
         contentAlignment = RemoteAlignment.Center,
     ) {
@@ -502,7 +501,7 @@ private fun RemoteStateLayoutMorphGrid() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(12.rdp))
                         .background(Color(0xFF381E72).rc)
-                        .clickable(onClick = valueChangeAction(morphState, 0.ri))
+                        .clickable(onClick = morphState.setValueAction(0.ri))
                         .padding(horizontal = 12.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -513,7 +512,7 @@ private fun RemoteStateLayoutMorphGrid() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(12.rdp))
                         .background(Color(0xFF381E72).rc)
-                        .clickable(onClick = valueChangeAction(morphState, 1.ri))
+                        .clickable(onClick = morphState.setValueAction(1.ri))
                         .padding(horizontal = 12.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -524,7 +523,7 @@ private fun RemoteStateLayoutMorphGrid() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(12.rdp))
                         .background(Color(0xFF381E72).rc)
-                        .clickable(onClick = valueChangeAction(morphState, 2.ri))
+                        .clickable(onClick = morphState.setValueAction(2.ri))
                         .padding(horizontal = 12.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -539,7 +538,7 @@ private fun RemoteStateLayoutMorphGrid() {
                     .height(200.rdp)
                     .clip(RemoteRoundedCornerShape(16.rdp))
                     .background(Color(0xFF1E1E2C).rc)
-                    .clickable(onClick = valueChangeAction(morphState, (morphState + 1.ri) % 3.ri))
+                    .clickable(onClick = morphState.setValueAction((morphState + 1.ri) % 3.ri))
                     .padding(16.rdp),
             contentAlignment = RemoteAlignment.Center,
         ) {
@@ -714,7 +713,7 @@ private fun RemoteStateLayoutModifierTransitions() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(8.rdp))
                         .background(Color(0xFF381E72).rc)
-                        .clickable(onClick = valueChangeAction(styleState, 0.ri))
+                        .clickable(onClick = styleState.setValueAction(0.ri))
                         .padding(horizontal = 10.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -724,7 +723,7 @@ private fun RemoteStateLayoutModifierTransitions() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(8.rdp))
                         .background(Color(0xFF381E72).rc)
-                        .clickable(onClick = valueChangeAction(styleState, 1.ri))
+                        .clickable(onClick = styleState.setValueAction(1.ri))
                         .padding(horizontal = 10.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -734,7 +733,7 @@ private fun RemoteStateLayoutModifierTransitions() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(8.rdp))
                         .background(Color(0xFF381E72).rc)
-                        .clickable(onClick = valueChangeAction(styleState, 2.ri))
+                        .clickable(onClick = styleState.setValueAction(2.ri))
                         .padding(horizontal = 10.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -749,7 +748,7 @@ private fun RemoteStateLayoutModifierTransitions() {
                     .height(180.rdp)
                     .clip(RemoteRoundedCornerShape(16.rdp))
                     .background(Color(0xFF1E1E2C).rc)
-                    .clickable(onClick = valueChangeAction(styleState, (styleState + 1.ri) % 3.ri))
+                    .clickable(onClick = styleState.setValueAction((styleState + 1.ri) % 3.ri))
                     .padding(16.rdp),
             contentAlignment = RemoteAlignment.Center,
         ) {
@@ -1017,7 +1016,7 @@ private fun RemoteStateLayoutTabContent() {
                     modifier =
                         RemoteModifier.width(88.rdp)
                             .height(32.rdp)
-                            .clickable(onClick = valueChangeAction(activeTab, 0.ri)),
+                            .clickable(onClick = activeTab.setValueAction(0.ri)),
                     contentAlignment = RemoteAlignment.Center,
                 ) {
                     RemoteText("Overview".rs, color = Color.White.rc, fontSize = 12.rsp)
@@ -1026,7 +1025,7 @@ private fun RemoteStateLayoutTabContent() {
                     modifier =
                         RemoteModifier.width(88.rdp)
                             .height(32.rdp)
-                            .clickable(onClick = valueChangeAction(activeTab, 1.ri)),
+                            .clickable(onClick = activeTab.setValueAction(1.ri)),
                     contentAlignment = RemoteAlignment.Center,
                 ) {
                     RemoteText("Metrics".rs, color = Color.White.rc, fontSize = 12.rsp)
@@ -1035,7 +1034,7 @@ private fun RemoteStateLayoutTabContent() {
                     modifier =
                         RemoteModifier.width(88.rdp)
                             .height(32.rdp)
-                            .clickable(onClick = valueChangeAction(activeTab, 2.ri)),
+                            .clickable(onClick = activeTab.setValueAction(2.ri)),
                     contentAlignment = RemoteAlignment.Center,
                 ) {
                     RemoteText("Settings".rs, color = Color.White.rc, fontSize = 12.rsp)
@@ -1292,7 +1291,7 @@ private fun RemoteStateLayoutStepperInterruption() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(8.rdp))
                         .background(Color(0xFF2C3048).rc)
-                        .clickable(onClick = valueChangeAction(step, (step + 3.ri) % 4.ri))
+                        .clickable(onClick = step.setValueAction((step + 3.ri) % 4.ri))
                         .padding(horizontal = 14.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -1309,7 +1308,7 @@ private fun RemoteStateLayoutStepperInterruption() {
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(8.rdp))
                         .background(Color(0xFF00CEC9).rc)
-                        .clickable(onClick = valueChangeAction(step, (step + 1.ri) % 4.ri))
+                        .clickable(onClick = step.setValueAction((step + 1.ri) % 4.ri))
                         .padding(horizontal = 14.rdp, vertical = 6.rdp),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -1347,7 +1346,7 @@ private fun RemoteStateLayoutNestedDashboard() {
             modifier =
                 RemoteModifier.clip(RemoteRoundedCornerShape(8.rdp))
                     .background(Color(0xFF4A4E69).rc)
-                    .clickable(onClick = valueChangeAction(outerExpanded, !outerExpanded))
+                    .clickable(onClick = outerExpanded.setValueAction(!outerExpanded))
                     .padding(horizontal = 12.rdp, vertical = 6.rdp),
             contentAlignment = RemoteAlignment.Center,
         ) {
@@ -1438,7 +1437,7 @@ private fun NestedStatusWidget(innerStatus: MutableRemoteInt) {
     RemoteBox(
         modifier =
             RemoteModifier.clickable(
-                onClick = valueChangeAction(innerStatus, (innerStatus + 1.ri) % 3.ri)
+                onClick = innerStatus.setValueAction((innerStatus + 1.ri) % 3.ri)
             )
     ) {
         RemoteAllStatesLayout(currentState = innerStatus, stateCount = 3) { st ->

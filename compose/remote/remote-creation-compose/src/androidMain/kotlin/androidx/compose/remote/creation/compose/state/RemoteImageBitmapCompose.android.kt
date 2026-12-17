@@ -18,11 +18,9 @@
 
 package androidx.compose.remote.creation.compose.state
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.annotation.RememberInComposition
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -86,38 +84,6 @@ public fun rememberNamedRemoteImageBitmap(
     return remember(name, defaultValue, domain) {
         RemoteImageBitmap.createNamedRemoteImageBitmap(name, defaultValue, domain)
     }
-}
-
-/**
- * Creates a [MutableRemoteImageBitmap] with an [initialValue].
- *
- * @param initialValue The initial [ImageBitmap] value.
- * @return a [MutableRemoteImageBitmap] initialized with [initialValue]
- */
-@RememberInComposition
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun MutableRemoteImageBitmap(initialValue: ImageBitmap): MutableRemoteImageBitmap =
-    MutableRemoteImageBitmap(
-        constantValueOrNull = initialValue,
-        cacheKey = RemoteStateInstanceKey(),
-        declaredWidth = initialValue.width,
-        declaredHeight = initialValue.height,
-        idProvider = { creationState ->
-            creationState.document.addBitmap(initialValue.asAndroidBitmap())
-        },
-    )
-
-/**
- * Factory for mutable remote bitmap state.
- *
- * @param initialValue The initial [ImageBitmap] value.
- * @return A [MutableRemoteImageBitmap] instance that will be remembered across recompositions.
- */
-@RemoteComposable
-@Composable
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun rememberMutableRemoteImageBitmap(initialValue: ImageBitmap): MutableRemoteImageBitmap {
-    return remember { MutableRemoteImageBitmap(initialValue) }
 }
 
 /**

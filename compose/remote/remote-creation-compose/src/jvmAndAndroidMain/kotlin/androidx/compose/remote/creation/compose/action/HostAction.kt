@@ -127,7 +127,7 @@ internal data class HostAction(
     public val name: RemoteString,
     public val type: Type = Type.NONE,
     public val value: RemoteValue<*>? = null,
-) : RemoteAction {
+) : InternalRemoteAction() {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public enum class Type(public val value: Int) {
@@ -166,7 +166,7 @@ internal data class HostAction(
 
 /** Run the host action with a stable integer [id], and optional [metadata], when invoked. */
 internal data class HostIdAction(public val id: Int, public val metadata: RemoteString? = null) :
-    RemoteAction {
+    InternalRemoteAction() {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction =

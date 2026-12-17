@@ -1,5 +1,18 @@
 // Signature format: 5.0
 // - surface=public
+package androidx.compose.remote.creation.compose.action {
+
+  @androidx.compose.runtime.Stable public abstract class RemoteAction {
+    field public static final androidx.compose.remote.creation.compose.action.RemoteAction.Companion Companion;
+  }
+
+  public static final class RemoteAction.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.action.RemoteAction getNone();
+    property public androidx.compose.remote.creation.compose.action.RemoteAction None;
+  }
+
+}
+
 package androidx.compose.remote.creation.compose.capture {
 
   @androidx.compose.runtime.Immutable public final class RemoteDensity {
@@ -59,30 +72,26 @@ package androidx.compose.remote.creation.compose.layout {
 
 package androidx.compose.remote.creation.compose.state {
 
-  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteBoolean extends androidx.compose.remote.creation.compose.state.RemoteBoolean androidx.compose.remote.creation.compose.state.MutableRemoteValue<java.lang.Boolean> {
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteBoolean extends androidx.compose.remote.creation.compose.state.RemoteBoolean {
+    method @CheckResult @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.action.RemoteAction setValueAction(androidx.compose.remote.creation.compose.state.RemoteBoolean updatedValue);
   }
 
-  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteEnum<T extends java.lang.Enum<T>> extends androidx.compose.remote.creation.compose.state.RemoteEnum<T> androidx.compose.remote.creation.compose.state.MutableRemoteValue<T> {
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteEnum<T extends java.lang.Enum<T>> extends androidx.compose.remote.creation.compose.state.RemoteEnum<T> {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.MutableRemoteInt getRemoteInt();
+    method @CheckResult @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.action.RemoteAction setValueAction(androidx.compose.remote.creation.compose.state.RemoteEnum<T> updatedValue);
     property public abstract androidx.compose.remote.creation.compose.state.MutableRemoteInt remoteInt;
   }
 
-  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteFloat extends androidx.compose.remote.creation.compose.state.RemoteFloat androidx.compose.remote.creation.compose.state.MutableRemoteValue<java.lang.Float> {
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteFloat extends androidx.compose.remote.creation.compose.state.RemoteFloat {
+    method @CheckResult @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.action.RemoteAction setValueAction(androidx.compose.remote.creation.compose.state.RemoteFloat updatedValue);
   }
 
-  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteImageBitmap extends androidx.compose.remote.creation.compose.state.RemoteImageBitmap androidx.compose.remote.creation.compose.state.MutableRemoteValue<java.lang.Object> {
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteInt extends androidx.compose.remote.creation.compose.state.RemoteInt {
+    method @CheckResult @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.action.RemoteAction setValueAction(androidx.compose.remote.creation.compose.state.RemoteInt updatedValue);
   }
 
-  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteInt extends androidx.compose.remote.creation.compose.state.RemoteInt androidx.compose.remote.creation.compose.state.MutableRemoteValue<java.lang.Integer> {
-  }
-
-  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteLong extends androidx.compose.remote.creation.compose.state.RemoteLong androidx.compose.remote.creation.compose.state.MutableRemoteValue<java.lang.Long> {
-  }
-
-  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteString extends androidx.compose.remote.creation.compose.state.RemoteString androidx.compose.remote.creation.compose.state.MutableRemoteValue<java.lang.String> {
-  }
-
-  @androidx.compose.runtime.Stable public interface MutableRemoteValue<T> extends androidx.compose.remote.creation.compose.state.RemoteValue<T> {
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface MutableRemoteString extends androidx.compose.remote.creation.compose.state.RemoteString {
+    method @CheckResult @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.action.RemoteAction setValueAction(androidx.compose.remote.creation.compose.state.RemoteString updatedValue);
   }
 
   public final class RemoteAnimationKt {
@@ -464,7 +473,6 @@ package androidx.compose.remote.creation.compose.state {
   }
 
   public final class RemoteLongKt {
-    method @androidx.compose.runtime.annotation.RememberInComposition public static androidx.compose.remote.creation.compose.state.MutableRemoteLong MutableRemoteLong(long initialValue);
     method public static androidx.compose.remote.creation.compose.state.RemoteLong RemoteLong(long value);
   }
 

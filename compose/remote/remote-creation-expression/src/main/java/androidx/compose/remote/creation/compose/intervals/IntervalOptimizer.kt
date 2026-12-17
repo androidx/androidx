@@ -18,7 +18,6 @@ package androidx.compose.remote.creation.compose.intervals
 
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.BooleanOperationKey
-import androidx.compose.remote.creation.compose.state.MutableRemoteValue
 import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteDp
@@ -37,6 +36,7 @@ import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.remote.creation.compose.state.RemoteValueKind
 import androidx.compose.remote.creation.compose.state.adaptToType
 import androidx.compose.remote.creation.compose.state.cacheKey
+import androidx.compose.remote.creation.compose.state.isMutable
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.valueKind
@@ -287,7 +287,7 @@ private constructor(
         val memoKey =
             OptimizeMemoKey(
                 valueKind = value.valueKind,
-                isMutable = value is MutableRemoteValue<*>,
+                isMutable = value.isMutable,
                 enumEntries = (value as? RemoteEnum<*>)?.enumEntries,
                 cacheKey = value.cacheKey,
             )

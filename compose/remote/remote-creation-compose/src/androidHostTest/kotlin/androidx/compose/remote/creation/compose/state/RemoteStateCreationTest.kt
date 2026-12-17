@@ -429,7 +429,7 @@ class RemoteStateCreationTest {
                 .apply { eraseColor(android.graphics.Color.GREEN) }
                 .asImageBitmap()
         remoteCaptureRule.captureDocument(context) {
-            val bitmap = remember { MutableRemoteImageBitmap(imageBitmap) }
+            val bitmap = remember { RemoteImageBitmap(imageBitmap) }
             RemoteBox(
                 modifier = RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(bitmap))
             )
@@ -497,7 +497,6 @@ class RemoteStateCreationTest {
             val state = LocalRemoteComposeCreationState.current
             state.getId(remember { MutableRemoteInt(1) })
             state.getId(remember { MutableRemoteFloat(1f) })
-            state.getId(remember { MutableRemoteLong(1L) })
             state.getId(remember { MutableRemoteBoolean(true) })
             state.getId(remember { MutableRemoteString("h") })
             // Color and Dp do not have MutableRemoteX.create versions.

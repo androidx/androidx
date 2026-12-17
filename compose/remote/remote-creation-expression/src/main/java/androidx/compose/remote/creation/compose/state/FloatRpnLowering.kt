@@ -536,7 +536,7 @@ internal sealed class SelectFloatCondition {
 
         override fun createSelect(ifTrue: RemoteFloat, ifFalse: RemoteFloat): RemoteFloat {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                return if (ifTrue.isMutable && !ifFalse.isMutable) {
                     ifFalse
                 } else {
                     ifTrue
@@ -647,7 +647,7 @@ internal sealed class SelectFloatCondition {
 
         override fun createSelect(ifTrue: RemoteFloat, ifFalse: RemoteFloat): RemoteFloat {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                return if (ifTrue.isMutable && !ifFalse.isMutable) {
                     ifFalse
                 } else {
                     ifTrue
@@ -963,7 +963,7 @@ internal fun RemoteFloat.singleLiteralOrNull(creationState: RemoteComposeCreatio
     constantValueOrNull?.let {
         return it
     }
-    if (this is MutableRemoteValue<*>) return null
+    if (this.isMutable) return null
     creationState.floatArrayCache[cacheKey]?.let {
         return it.singleLiteralOrNull()
     }
@@ -1027,7 +1027,7 @@ private class PureLoweringEvaluator(private val creationState: RemoteComposeCrea
     }
 
     private fun evalFloatImpl(key: RemoteStateCacheKey, depth: Int): Float? {
-        if (key !is BaseRemoteStateCacheKey || key.getState() is MutableRemoteValue<*>) return null
+        if (key !is BaseRemoteStateCacheKey || key.getState()?.isMutable == true) return null
         if (key is RemoteConstantCacheKey) {
             val v = (key.value as? Number)?.toFloat() ?: return null
             return if (v.isNaN()) null else v
@@ -1172,7 +1172,7 @@ private class PureLoweringEvaluator(private val creationState: RemoteComposeCrea
     }
 
     private fun evalIntImpl(key: RemoteStateCacheKey, depth: Int): Int? {
-        if (key !is BaseRemoteStateCacheKey || key.getState() is MutableRemoteValue<*>) return null
+        if (key !is BaseRemoteStateCacheKey || key.getState()?.isMutable == true) return null
         if (key is RemoteConstantCacheKey) {
             return when (val v = key.value) {
                 is Int -> v

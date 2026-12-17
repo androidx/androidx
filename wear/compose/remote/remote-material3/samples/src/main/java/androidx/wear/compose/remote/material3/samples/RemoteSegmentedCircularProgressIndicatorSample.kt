@@ -17,7 +17,6 @@
 package androidx.wear.compose.remote.material3.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.clickable
@@ -73,7 +72,7 @@ public fun RemoteSegmentedCircularProgressIndicatorAnimatedSample(
     modifier: RemoteModifier = RemoteModifier.size(150.rdp)
 ) {
     val progress = remember { MutableRemoteFloat(0.2f) }
-    val incrementAction = valueChangeAction(progress, (progress + 0.2f.rf) % 1.2f.rf)
+    val incrementAction = progress.setValueAction((progress + 0.2f.rf) % 1.2f.rf)
 
     // The indicator animates the progress changes.
     RemoteSegmentedCircularProgressIndicator(

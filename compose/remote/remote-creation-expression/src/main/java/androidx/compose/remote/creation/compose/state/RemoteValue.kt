@@ -26,9 +26,9 @@ import kotlin.reflect.KClass
  *
  * [RemoteValue] represents a value available during remote document creation — either a known
  * constant or a dynamic expression evaluated on the remote player at runtime. Typed subtypes (such
- * as [RemoteFloat] and [RemoteInt]) are read-only supertypes, while [MutableRemoteValue] subtypes
- * (such as [MutableRemoteFloat] and [MutableRemoteInt]) represent writable variables, analogous to
- * `State` and `MutableState`.
+ * as [RemoteFloat] and [RemoteInt]) are read-only supertypes, while mutable subtypes (such as
+ * [MutableRemoteFloat] and [MutableRemoteInt]) represent writable variables, analogous to `State`
+ * and `MutableState`.
  *
  * **Dynamic evaluation and constant folding:** Operations on [RemoteValue] values typically record
  * expressions that are evaluated dynamically on the remote player at runtime as inputs change.
@@ -39,11 +39,11 @@ import kotlin.reflect.KClass
  * checks structural equality rather than reference identity: constant values are equal when their
  * types and constant values match, and dynamic expressions are equal when their types and
  * expression trees match (for example, identical operations over identical operands or named
- * variables with the same domain and name). By contrast, [MutableRemoteValue] instances compare by
+ * variables with the same domain and name). By contrast, mutable [RemoteValue] instances compare by
  * their underlying mutable variable rather than expression equivalence, so separately created
- * mutable variables are never `==` and a read-only [RemoteValue] is never `==` to a
- * [MutableRemoteValue] (even when wrapping the same backing value). Use [RemoteFloat.isEqualTo] (or
- * the equivalent `isEqualTo` method on typed subclasses) when you need a runtime [RemoteBoolean]
+ * mutable variables are never `==` and a read-only [RemoteValue] is never `==` to a mutable
+ * [RemoteValue] (even when wrapping the same backing value). Use [RemoteFloat.isEqualTo] (or the
+ * equivalent `isEqualTo` method on typed subclasses) when you need a runtime [RemoteBoolean]
  * evaluated on the remote player.
  *
  * Custom external implementations of [RemoteValue] are not supported; implementations must come
@@ -216,11 +216,13 @@ public interface RemoteValue<T> {
 /**
  * Common base class for all Remote types.
  *
- * Implements structural [equals] and [hashCode] using [equalityType], mutability
- * ([MutableRemoteValue]), and [cacheKey].
+ * Implements structural [equals] and [hashCode] using [equalityType], mutability ([isMutable]), and
+ * [cacheKey].
  */
-internal abstract class BaseRemoteValue<T : Any>(initialCacheKey: RemoteStateCacheKey) :
-    RemoteValue<T>, RemoteValueAccess {
+internal abstract class BaseRemoteValue<T : Any>(
+    initialCacheKey: RemoteStateCacheKey,
+    final override val isMutable: Boolean = false,
+) : RemoteValue<T>, RemoteValueAccess {
     override val cacheKey: RemoteStateCacheKey = initialCacheKey
 
     init {
@@ -240,12 +242,12 @@ internal abstract class BaseRemoteValue<T : Any>(initialCacheKey: RemoteStateCac
         this === other ||
             (other is BaseRemoteValue<*> &&
                 equalityType == other.equalityType &&
-                (this is MutableRemoteValue<*>) == (other is MutableRemoteValue<*>) &&
+                isMutable == other.isMutable &&
                 cacheKey == other.cacheKey)
 
     override fun hashCode(): Int {
         var result = equalityType.hashCode()
-        result = 31 * result + (this is MutableRemoteValue<*>).hashCode()
+        result = 31 * result + isMutable.hashCode()
         result = 31 * result + cacheKey.hashCode()
         return result
     }
@@ -282,13 +284,3 @@ internal abstract class BaseRemoteValue<T : Any>(initialCacheKey: RemoteStateCac
         )
     }
 }
-
-/**
- * A readable and writable Remote Compose value.
- *
- * It represents a direct value (var) that can be modified, typically resulting in a variable being
- * allocated in the remote document.
- *
- * @param T The type of the value held by this [MutableRemoteValue].
- */
-@Stable public interface MutableRemoteValue<T> : RemoteValue<T>

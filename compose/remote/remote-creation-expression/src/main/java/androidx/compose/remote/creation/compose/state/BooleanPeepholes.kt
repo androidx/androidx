@@ -377,7 +377,7 @@ internal object BooleanPeepholes {
     }
 
     private fun preferNonMutable(a: RemoteBoolean, b: RemoteBoolean): RemoteBoolean =
-        if (a is MutableRemoteValue<*> && b !is MutableRemoteValue<*>) b else a
+        if (a.isMutable && !b.isMutable) b else a
 
     private fun matchBinaryBoolean(
         value: RemoteBoolean,

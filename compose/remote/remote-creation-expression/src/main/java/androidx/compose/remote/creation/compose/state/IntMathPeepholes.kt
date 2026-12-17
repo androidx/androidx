@@ -489,7 +489,7 @@ internal object IntMathPeepholes {
     // endregion
 
     private fun preferNonMutable(a: RemoteInt, b: RemoteInt): RemoteInt =
-        if (a is MutableRemoteValue<*> && b !is MutableRemoteValue<*>) b else a
+        if (a.isMutable && !b.isMutable) b else a
 
     private fun unwrapNeg(expr: RemoteInt): RemoteInt? =
         if (expr is UnaryRemoteIntOp && expr.op == RemoteIntOperationKey.Neg) expr.operand else null

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.operations.TimeAttribute
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
@@ -108,7 +107,7 @@ class RcPlayerClockIdleTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "toggle".rs }
                             .size(20.rdp)
-                            .clickable(onClick = valueChangeAction(checked, !checked))
+                            .clickable(onClick = checked.setValueAction(!checked))
                 )
                 RemoteAllStatesLayout(currentState = checked) { state -> branch(state) }
             }

@@ -18,7 +18,6 @@
 package androidx.compose.remote.integration.view.demos.examples
 
 import androidx.compose.remote.core.operations.layout.Component
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
@@ -122,12 +121,7 @@ enum class SwitchState(val visibility: RemoteInt) {
 @RemoteComposable
 fun SwitchWidget(value: MutableRemoteEnum<SwitchState>) {
     val modifier =
-        RemoteModifier.clickable(
-            valueChangeAction(
-                remoteValue = value.remoteInt,
-                updatedValue = (value.remoteInt + 1.ri) % 2.ri,
-            )
-        )
+        RemoteModifier.clickable(value.remoteInt.setValueAction((value.remoteInt + 1.ri) % 2.ri))
 
     RemoteBox(
         modifier = RemoteModifier.padding(4.rdp),

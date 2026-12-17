@@ -140,7 +140,7 @@ internal object StringPeepholes {
                 a.cacheKey.isDeterministic() &&
                 b.cacheKey.isDeterministic()
         ) {
-            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+            return if (ifTrue.isMutable && !ifFalse.isMutable) {
                 ifFalse
             } else {
                 ifTrue
@@ -176,7 +176,7 @@ internal object StringPeepholes {
                 a.cacheKey.isDeterministic() &&
                 b.cacheKey.isDeterministic()
         ) {
-            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+            return if (ifTrue.isMutable && !ifFalse.isMutable) {
                 ifFalse
             } else {
                 ifTrue

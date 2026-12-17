@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.Profile
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
@@ -618,7 +617,7 @@ class RemoteRoundButtonPressAnimationTest {
             val checked = remember { MutableRemoteBoolean(false) }
             RemoteIconToggleButton(
                 checked = checked,
-                onCheckedChange = valueChangeAction(checked, !checked),
+                onCheckedChange = checked.setValueAction(!checked),
                 shapes =
                     RemoteIconToggleButtonDefaults.variantShapes(
                         uncheckedShape = customCornerShape,
@@ -643,7 +642,7 @@ class RemoteRoundButtonPressAnimationTest {
             val checked = remember { MutableRemoteBoolean(true) }
             RemoteIconToggleButton(
                 checked = checked,
-                onCheckedChange = valueChangeAction(checked, !checked),
+                onCheckedChange = checked.setValueAction(!checked),
                 shapes = RemoteIconToggleButtonDefaults.variantAnimatedShapes(),
                 colors =
                     RemoteIconToggleButtonDefaults.colors(
@@ -674,7 +673,7 @@ class RemoteRoundButtonPressAnimationTest {
             val checked = remember { MutableRemoteBoolean(false) }
             RemoteTextToggleButton(
                 checked = checked,
-                onCheckedChange = valueChangeAction(checked, !checked),
+                onCheckedChange = checked.setValueAction(!checked),
                 shapes = RemoteTextToggleButtonDefaults.variantShapes(),
                 colors =
                     RemoteTextToggleButtonDefaults.colors(
@@ -699,7 +698,7 @@ class RemoteRoundButtonPressAnimationTest {
             val checked = remember { MutableRemoteBoolean(false) }
             RemoteTextToggleButton(
                 checked = checked,
-                onCheckedChange = valueChangeAction(checked, !checked),
+                onCheckedChange = checked.setValueAction(!checked),
                 shapes = RemoteTextToggleButtonDefaults.animatedShapes(),
                 colors =
                     RemoteTextToggleButtonDefaults.colors(

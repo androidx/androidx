@@ -29,7 +29,6 @@ import androidx.compose.remote.creation.RemoteComposeContext
 import androidx.compose.remote.creation.RemoteComposeContextAndroid
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.actions.ValueIntegerExpressionChange
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
@@ -229,7 +228,7 @@ fun StateLayoutRowToColumnDemo() {
                     .height(48.rdp)
                     .clip(RemoteRoundedCornerShape(12.rdp))
                     .background(ComposeColor.DarkGray.rc)
-                    .clickable(valueChangeAction(isEndState, !isEndState)),
+                    .clickable(isEndState.setValueAction(!isEndState)),
             contentAlignment = RemoteAlignment.Center,
         ) {
             RemoteText(

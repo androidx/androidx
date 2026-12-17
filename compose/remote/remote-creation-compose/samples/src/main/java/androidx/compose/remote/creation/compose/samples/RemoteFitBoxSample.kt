@@ -17,7 +17,6 @@
 package androidx.compose.remote.creation.compose.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -53,7 +52,7 @@ fun RemoteFitBoxSample() {
             modifier =
                 RemoteModifier.padding(10.rdp)
                     .size(150.rdp, 50.rdp)
-                    .clickable(valueChangeAction(useLargeSize, !useLargeSize))
+                    .clickable(useLargeSize.setValueAction(!useLargeSize))
                     .background(Color.Blue.rc),
             contentAlignment = RemoteAlignment.Center,
         ) {

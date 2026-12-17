@@ -17,7 +17,6 @@
 package androidx.compose.remote.player.compose.embedded
 
 import androidx.compose.remote.core.operations.layout.Component
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
@@ -192,12 +191,7 @@ class RcPlayerSwitchDemoTest {
     @RemoteComposable
     fun SwitchWidget(value: MutableRemoteEnum<SwitchState>, description: String? = null) {
         var modifier =
-            Modifier.clickable(
-                valueChangeAction(
-                    remoteValue = value.remoteInt,
-                    updatedValue = (value.remoteInt + 1.ri) % 2.ri,
-                )
-            )
+            Modifier.clickable(value.remoteInt.setValueAction((value.remoteInt + 1.ri) % 2.ri))
         if (description != null) {
             modifier = modifier.semantics { contentDescription = description.rs }
         }

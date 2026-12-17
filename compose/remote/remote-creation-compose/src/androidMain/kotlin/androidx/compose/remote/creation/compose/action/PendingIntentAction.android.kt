@@ -111,7 +111,7 @@ public fun rememberPendingIntentAction(
 public class PendingIntentAction(
     public val pendingIntent: () -> PendingIntent,
     public val extras: List<Pair<String, RemoteString>> = emptyList(),
-) : InternalRemoteAction {
+) : InternalRemoteAction() {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction {

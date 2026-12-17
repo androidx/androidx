@@ -20,7 +20,6 @@ import androidx.annotation.Sampled
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.toRemoteImageVector
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
@@ -52,7 +51,7 @@ fun RemoteButtonSimpleSample(modifier: RemoteModifier = RemoteModifier) {
     val tapCount = remember { MutableRemoteInt(0) }
     val countSuffix = " (".rs + tapCount.toRemoteString() + " taps)".rs
 
-    RemoteButton(valueChangeAction(tapCount, tapCount + 1.ri), modifier = modifier) {
+    RemoteButton(tapCount.setValueAction(tapCount + 1.ri), modifier = modifier) {
         RemoteText("Tap me!".rs + countSuffix)
     }
 }

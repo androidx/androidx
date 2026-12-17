@@ -378,7 +378,7 @@ internal sealed class SelectIntCondition {
 
         override fun createSelect(ifTrue: RemoteInt, ifFalse: RemoteInt): RemoteInt {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                return if (ifTrue.isMutable && !ifFalse.isMutable) {
                     ifFalse
                 } else {
                     ifTrue
@@ -470,7 +470,7 @@ internal sealed class SelectIntCondition {
 
         override fun createSelect(ifTrue: RemoteInt, ifFalse: RemoteInt): RemoteInt {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                return if (ifTrue.isMutable && !ifFalse.isMutable) {
                     ifFalse
                 } else {
                     ifTrue
@@ -1014,7 +1014,7 @@ internal fun RemoteInt.singleLiteralOrNull(creationState: RemoteComposeCreationS
     constantValueOrNull?.let {
         return it
     }
-    if (this is MutableRemoteValue<*>) return null
+    if (this.isMutable) return null
     creationState.longArrayCache[cacheKey]?.let {
         return it.singleLiteralOrNull()
     }

@@ -246,15 +246,6 @@ class RemoteLongTest {
             .isEqualTo(0x1000000100000000L - 0x0000000000000001L)
     }
 
-    @Test
-    fun mutableRemoteLong_smokeTest() {
-        val mutableLong = MutableRemoteLong(100L)
-        val resultId = creationState.getId(mutableLong)
-        makeAndPaintCoreDocument()
-
-        assertThat(context.getLong(resultId)).isEqualTo(100L)
-    }
-
     private fun makeAndPaintCoreDocument() =
         CoreDocument().apply {
             val buffer = creationState.document.buffer
