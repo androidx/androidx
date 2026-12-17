@@ -62,6 +62,7 @@ import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
 import androidx.camera.core.impl.ImageInputConfig
 import androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES
+import androidx.camera.core.impl.ImageOutputConfig
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.Observable
 import androidx.camera.core.impl.SessionConfig
@@ -431,6 +432,7 @@ class StreamSharingTest {
         streamSharing.onSuggestedStreamSpecUpdated(StreamSpec.builder(size).build(), null)
         // Assert: surface processor is not applied, the sharing input edge is the camera edge.
         assertThat(streamSharing.sharingInputEdge).isEqualTo(streamSharing.cameraEdge)
+        assertThat(child1.hasUpstreamEffect).isFalse()
     }
 
     @Test
@@ -1830,7 +1832,12 @@ class StreamSharingTest {
                 if (withEffect) listOf(effect) else emptyList(),
             )
         bindAndStartSession(parentCamera)
-        assertThat(requireNotNull(transformationInfo).rotationDegrees).isEqualTo(0)
+        val initialInfo = requireNotNull(transformationInfo)
+        assertThat(initialInfo.rotationDegrees).isEqualTo(0)
+        assertThat(initialInfo.targetRotation)
+            .isEqualTo(
+                if (withEffect) ImageOutputConfig.ROTATION_NOT_SPECIFIED else Surface.ROTATION_0
+            )
         val adapter = streamSharing.virtualCameraAdapter
         val cameraEdgeBefore = streamSharing.cameraEdge
         val previewEdge = requireNotNull(adapter.mChildrenEdges[preview])
@@ -1872,10 +1879,122 @@ class StreamSharingTest {
         // the sharing node. E.g. for the front camera (sensor 270), the VirtualCamera reports
         // 0 - 270 = 90, which is flipped to 270 because the shared stream is mirrored.
         val updatedInfo = requireNotNull(transformationInfo)
-        assertThat(updatedInfo.targetRotation).isEqualTo(Surface.ROTATION_90)
+        assertThat(updatedInfo.targetRotation)
+            .isEqualTo(
+                if (withEffect) ImageOutputConfig.ROTATION_NOT_SPECIFIED else Surface.ROTATION_90
+            )
         assertThat(updatedInfo.rotationDegrees).isEqualTo(270)
         assertThat(updatedInfo.hasCameraTransform()).isFalse()
         assertThat(updatedInfo.isMirroring).isFalse()
+    }
+
+    @Test
+    fun setTargetRotationOnPreviewWithSubGroupEffect_clearsTargetRotation() {
+        var transformationInfo: SurfaceRequest.TransformationInfo? = null
+        val preview = Preview.Builder().setTargetRotation(Surface.ROTATION_0).build()
+        preview.setSurfaceProvider(mainThreadExecutor()) { request ->
+            request.setTransformationInfoListener(directExecutor()) { transformationInfo = it }
+            provideTestSurface(request)
+        }
+        val imageCapture = ImageCapture.Builder().build()
+        val videoCapture = createVideoCapture(::provideTestSurface)
+        val previewImageEffect =
+            object :
+                CameraEffect(
+                    PREVIEW or IMAGE_CAPTURE,
+                    OUTPUT_OPTION_ONE_FOR_EACH_TARGET,
+                    TRANSFORMATION_ARBITRARY,
+                    mainThreadExecutor(),
+                    effectProcessor,
+                    {},
+                ) {}
+        streamSharing =
+            StreamSharing(
+                camera,
+                null,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                setOf(preview, imageCapture, videoCapture),
+                listOf(previewImageEffect),
+                useCaseConfigFactory,
+            )
+        bindAndStartSession(camera)
+
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffect)
+        assertThat(preview.hasUpstreamEffect).isTrue()
+        assertThat(imageCapture.hasUpstreamEffect).isTrue()
+        assertThat(videoCapture.hasUpstreamEffect).isFalse()
+        assertThat(requireNotNull(transformationInfo).targetRotation)
+            .isEqualTo(ImageOutputConfig.ROTATION_NOT_SPECIFIED)
+
+        preview.targetRotation = Surface.ROTATION_90
+        shadowOf(getMainLooper()).idle()
+
+        val updatedInfo = requireNotNull(transformationInfo)
+        assertThat(updatedInfo.targetRotation).isEqualTo(ImageOutputConfig.ROTATION_NOT_SPECIFIED)
+        assertThat(updatedInfo.rotationDegrees).isEqualTo(270)
+    }
+
+    @Test
+    fun clearEffectOnStreamSharing_restoresPreviewTargetRotation() {
+        var transformationInfo: SurfaceRequest.TransformationInfo? = null
+        val preview = Preview.Builder().setTargetRotation(Surface.ROTATION_90).build()
+        preview.setSurfaceProvider(mainThreadExecutor()) { request ->
+            request.setTransformationInfoListener(directExecutor()) { transformationInfo = it }
+            provideTestSurface(request)
+        }
+        val videoCapture = createVideoCapture()
+        streamSharing =
+            createSingleCameraStreamSharing(camera, setOf(preview, videoCapture), listOf(effect))
+        bindAndStartSession(camera)
+        assertThat(preview.hasUpstreamEffect).isTrue()
+        assertThat(requireNotNull(transformationInfo).targetRotation)
+            .isEqualTo(ImageOutputConfig.ROTATION_NOT_SPECIFIED)
+
+        streamSharing.effect = null
+        streamSharing.updateSuggestedStreamSpec(StreamSpec.builder(size).build(), null)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(preview.hasUpstreamEffect).isFalse()
+        assertThat(requireNotNull(transformationInfo).targetRotation).isEqualTo(Surface.ROTATION_90)
+    }
+
+    @Test
+    fun unbindStreamSharing_resetsPreviewHasUpstreamEffectAndAllowsStandaloneReuse() {
+        var transformationInfo: SurfaceRequest.TransformationInfo? = null
+        val preview = Preview.Builder().setTargetRotation(Surface.ROTATION_90).build()
+        preview.setSurfaceProvider(mainThreadExecutor()) { request ->
+            request.setTransformationInfoListener(directExecutor()) { transformationInfo = it }
+            provideTestSurface(request)
+        }
+        val videoCapture = createVideoCapture()
+        streamSharing =
+            createSingleCameraStreamSharing(camera, setOf(preview, videoCapture), listOf(effect))
+        bindAndStartSession(camera)
+        assertThat(preview.hasUpstreamEffect).isTrue()
+        assertThat(requireNotNull(transformationInfo).targetRotation)
+            .isEqualTo(ImageOutputConfig.ROTATION_NOT_SPECIFIED)
+
+        streamSharing.onSessionStop()
+        streamSharing.unbindFromCamera(camera)
+        assertThat(preview.hasUpstreamEffect).isFalse()
+
+        preview.bindToCamera(
+            camera,
+            null,
+            null,
+            preview.getDefaultConfig(true, useCaseConfigFactory),
+        )
+        preview.updateSuggestedStreamSpec(StreamSpec.builder(size).build(), null)
+        preview.onSessionStart()
+        shadowOf(getMainLooper()).idle()
+        try {
+            assertThat(requireNotNull(transformationInfo).targetRotation)
+                .isEqualTo(Surface.ROTATION_90)
+        } finally {
+            preview.onSessionStop()
+            preview.unbindFromCamera(camera)
+        }
     }
 
     @Test
@@ -2219,6 +2338,9 @@ class StreamSharingTest {
             assertThat(streamSharing.subSharingInputEdge).isNotNull()
             assertThat(effectProcessor.surfaceRequest).isNull()
             assertThat(stage2Processor.surfaceRequest).isNotNull()
+            assertThat(preview1.hasUpstreamEffect).isFalse()
+            assertThat(preview2.hasUpstreamEffect).isFalse()
+            assertThat(videoCapture.hasUpstreamEffect).isFalse()
         } finally {
             DefaultSurfaceProcessor.Factory.setSupplier { sharingProcessor }
             stage1Processor.cleanUp()
@@ -2766,6 +2888,9 @@ class StreamSharingTest {
                         .containsExactly(VIDEO_CAPTURE, PREVIEW)
                     assertThat(localEffectProcessor.surfaceRequest).isNotNull()
                     assertThat(localEffectProcessor.surfaceOutputs.keys).containsExactly(PREVIEW)
+                    assertThat(preview1.hasUpstreamEffect).isTrue()
+                    assertThat(preview2.hasUpstreamEffect).isTrue()
+                    assertThat(videoCapture.hasUpstreamEffect).isFalse()
                     if (outputOption == CameraEffect.OUTPUT_OPTION_ONE_FOR_ALL_TARGETS) {
                         assertThat(localCopyProcessor.surfaceRequest).isNotNull()
                         assertThat(localCopyProcessor.surfaceOutputs.keys).containsExactly(PREVIEW)
@@ -2837,6 +2962,8 @@ class StreamSharingTest {
                 // top-level effect node must not apply front-camera mirroring again.
                 assertThat(effectProcessor.surfaceRequest).isNotNull()
                 assertThat(localCopyProcessor.surfaceRequest).isNotNull()
+                assertThat(preview.hasUpstreamEffect).isTrue()
+                assertThat(videoCapture.hasUpstreamEffect).isTrue()
                 assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[preview]!!.isMirroring)
                     .isFalse()
             }
@@ -2853,6 +2980,60 @@ class StreamSharingTest {
             DefaultSurfaceProcessor.Factory.setSupplier { sharingProcessor }
             dualProcessor.cleanUp()
             localCopyProcessor.cleanUp()
+        }
+    }
+
+    @Test
+    fun dualCameraWithoutEffect_keepsPreviewTargetRotation() {
+        val dualProcessor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        try {
+            withFakeDualProcessor(dualProcessor) {
+                var transformationInfo: SurfaceRequest.TransformationInfo? = null
+                val preview =
+                    Preview.Builder().setTargetRotation(Surface.ROTATION_90).build().apply {
+                        setSurfaceProvider(mainThreadExecutor()) { request ->
+                            request.setTransformationInfoListener(directExecutor()) {
+                                transformationInfo = it
+                            }
+                            provideTestSurface(request)
+                        }
+                    }
+                val videoCapture = createVideoCapture(::provideTestSurface)
+                streamSharing =
+                    StreamSharing(
+                        camera,
+                        secondaryCamera,
+                        CompositionSettings.DEFAULT,
+                        CompositionSettings.DEFAULT,
+                        setOf(preview, videoCapture),
+                        emptyList(),
+                        useCaseConfigFactory,
+                    )
+
+                streamSharing.bindToCamera(camera, secondaryCamera, null, defaultConfig)
+                streamSharing.updateSuggestedStreamSpec(
+                    StreamSpec.builder(size).build(),
+                    StreamSpec.builder(size).build(),
+                )
+                streamSharing.onSessionStart()
+                shadowOf(getMainLooper()).idle()
+
+                assertThat(preview.hasUpstreamEffect).isFalse()
+                assertThat(videoCapture.hasUpstreamEffect).isFalse()
+                assertThat(requireNotNull(transformationInfo).targetRotation)
+                    .isEqualTo(Surface.ROTATION_90)
+            }
+        } finally {
+            if (streamSharing.isInSession) {
+                streamSharing.onSessionStop()
+            }
+            if (streamSharing.camera != null) {
+                streamSharing.unbindFromCamera(camera)
+            }
+            if (streamSharing.secondaryCamera != null) {
+                streamSharing.unbindFromCamera(secondaryCamera)
+            }
+            dualProcessor.cleanUp()
         }
     }
 

@@ -480,15 +480,18 @@ class VirtualCameraAdapter implements UseCase.StateChangeCallback {
     }
 
     /**
-     * Update children {@link SurfaceEdge} calculated by {@link StreamSharing}.
+     * Updates children {@link SurfaceEdge}, selected sizes, and upstream effect state calculated
+     * by {@link StreamSharing}.
      */
     void setChildrenEdges(@NonNull Map<UseCase, SurfaceEdge> childrenEdges,
-            @NonNull Map<UseCase, @NonNull Size> selectedChildSizes) {
+            @NonNull Map<UseCase, @NonNull Size> selectedChildSizes,
+            @NonNull Set<UseCase> effectAppliedChildren) {
         mChildrenEdges.clear();
         mChildrenEdges.putAll(childrenEdges);
         for (Map.Entry<UseCase, SurfaceEdge> entry : mChildrenEdges.entrySet()) {
             UseCase useCase = entry.getKey();
             SurfaceEdge surfaceEdge = entry.getValue();
+            useCase.setHasUpstreamEffect(effectAppliedChildren.contains(useCase));
             useCase.setViewPortCropRect(surfaceEdge.getCropRect());
             useCase.setSensorToBufferTransformMatrix(surfaceEdge.getSensorToBufferTransform());
             StreamSpec streamSpec = getChildStreamSpec(useCase, surfaceEdge.getStreamSpec(),

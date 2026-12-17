@@ -34,6 +34,7 @@ import static androidx.camera.core.impl.utils.TransformUtils.sizeToRect;
 import static androidx.core.util.Preconditions.checkNotNull;
 import static androidx.core.util.Preconditions.checkState;
 
+import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.requireNonNull;
@@ -590,7 +591,14 @@ public class StreamSharing extends UseCase {
         Map<UseCase, Size> selectedChildSizeMap = mVirtualCameraAdapter.getSelectedChildSizes(
                 inputSurfaceEdge, isViewportSet);
 
-        mVirtualCameraAdapter.setChildrenEdges(outputEdges, selectedChildSizeMap);
+        CameraEffect effect = getEffect();
+        Set<UseCase> effectAppliedChildren =
+                effect != null && effect.getTransformation()
+                        != CameraEffect.TRANSFORMATION_PASSTHROUGH
+                        ? getChildren()
+                        : emptySet();
+        mVirtualCameraAdapter.setChildrenEdges(outputEdges, selectedChildSizeMap,
+                effectAppliedChildren);
     }
 
     private void partitionSubSharingChildren(
@@ -676,7 +684,12 @@ public class StreamSharing extends UseCase {
                         directChildren, isViewportSet));
         selectedChildSizeMap.putAll(mVirtualCameraAdapter.getSelectedChildSizes(
                 subInputEdge, subGroupChildren, isViewportSet));
-        mVirtualCameraAdapter.setChildrenEdges(outputEdges, selectedChildSizeMap);
+        Set<UseCase> effectAppliedChildren =
+                subSharingEffect.getTransformation() != CameraEffect.TRANSFORMATION_PASSTHROUGH
+                        ? subGroupChildren
+                        : emptySet();
+        mVirtualCameraAdapter.setChildrenEdges(outputEdges, selectedChildSizeMap,
+                effectAppliedChildren);
     }
 
     private @NonNull SurfaceEdge transformSubGroupAndOutput(
@@ -821,7 +834,8 @@ public class StreamSharing extends UseCase {
             Map<UseCase, Size> primarySelectedChildSizes =
                     mVirtualCameraAdapter.getSelectedChildSizes(inputSurfacePrimary, isViewportSet);
 
-            mVirtualCameraAdapter.setChildrenEdges(outputEdges, primarySelectedChildSizes);
+            mVirtualCameraAdapter.setChildrenEdges(outputEdges, primarySelectedChildSizes,
+                    emptySet());
         }
     }
 
