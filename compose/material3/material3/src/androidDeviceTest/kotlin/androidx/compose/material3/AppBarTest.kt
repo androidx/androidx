@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,9 @@ import androidx.compose.material3.tokens.AppBarTokens
 import androidx.compose.material3.tokens.BottomAppBarTokens
 import androidx.compose.material3.tokens.TypographyKeyTokens
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,11 +66,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -2180,6 +2186,515 @@ class AppBarTest {
             .assertLeftPositionInRootIsEqualTo(appBarBounds.width - 16.dp - fabBounds.width)
             // FAB should be 12.dp from the bottom
             .assertTopPositionInRootIsEqualTo(rule.rootHeight() - 12.dp - fabBounds.height)
+    }
+
+    @Test
+    fun bottomAppBar_defaultFixedHeight_keepsFillMaxHeightBounded() {
+        rule.setMaterialContent(lightColorScheme()) {
+            Scaffold(
+                contentWindowInsets = WindowInsets(),
+                bottomBar = {
+                    BottomAppBar(
+                        modifier = Modifier.testTag(BottomAppBarTestTag),
+                        windowInsets = WindowInsets(),
+                    ) {
+                        Box(Modifier.fillMaxHeight().width(24.dp))
+                    }
+                },
+            ) { innerPadding ->
+                Box(Modifier.padding(innerPadding))
+            }
+        }
+
+        rule
+            .onNodeWithTag(BottomAppBarTestTag)
+            .assertHeightIsEqualTo(BottomAppBarTokens.ContainerHeight)
+    }
+
+    @Test
+    fun flexibleBottomAppBar_defaultFixedHeight_keepsFillMaxHeightBounded() {
+        rule.setMaterialContent(lightColorScheme()) {
+            Scaffold(
+                contentWindowInsets = WindowInsets(),
+                bottomBar = {
+                    FlexibleBottomAppBar(
+                        modifier = Modifier.testTag(BottomAppBarTestTag),
+                        windowInsets = WindowInsets(),
+                    ) {
+                        Box(Modifier.fillMaxHeight().width(24.dp))
+                    }
+                },
+            ) { innerPadding ->
+                Box(Modifier.padding(innerPadding))
+            }
+        }
+
+        rule
+            .onNodeWithTag(BottomAppBarTestTag)
+            .assertHeightIsEqualTo(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+    }
+
+    @Test
+    fun flexibleBottomAppBar_maxExpandedHeightInfinity_expandsWithPaddingAndFontScaling() {
+        var didOverflowHeight = true
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2.0f)) {
+                Scaffold(
+                    contentWindowInsets = WindowInsets(),
+                    bottomBar = {
+                        FlexibleBottomAppBar(
+                            modifier = Modifier.testTag(BottomAppBarTestTag),
+                            windowInsets = WindowInsets(),
+                            maxExpandedHeight = Dp.Infinity,
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Button(modifier = Modifier.testTag("button"), onClick = {}) {
+                                    Text(
+                                        text = "Complete an action",
+                                        onTextLayout = { didOverflowHeight = it.didOverflowHeight },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                ) { innerPadding ->
+                    Box(Modifier.padding(innerPadding))
+                }
+            }
+        }
+
+        val barBounds = rule.onNodeWithTag(BottomAppBarTestTag).getUnclippedBoundsInRoot()
+        val buttonBounds = rule.onNodeWithTag("button").getUnclippedBoundsInRoot()
+        assertThat(barBounds.height).isGreaterThan(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+        assertThat(buttonBounds.top).isAtLeast(barBounds.top)
+        assertThat(buttonBounds.bottom).isAtMost(barBounds.bottom)
+        assertThat(didOverflowHeight).isFalse()
+    }
+
+    @Test
+    fun flexibleBottomAppBar_maxExpandedHeightUnspecified_expandsForTallContent() {
+        val contentHeight = 100.dp
+        rule
+            .setMaterialContentForSizeAssertions {
+                FlexibleBottomAppBar(
+                    windowInsets = WindowInsets(),
+                    maxExpandedHeight = Dp.Unspecified,
+                ) {
+                    Box(Modifier.height(contentHeight))
+                }
+            }
+            .assertHeightIsEqualTo(contentHeight)
+            .assertWidthIsEqualTo(rule.rootWidth())
+    }
+
+    @Test
+    fun flexibleBottomAppBar_maxExpandedHeightUnspecified_keepsExpandedHeightFloor() {
+        val expandedHeight = 72.dp
+        rule
+            .setMaterialContentForSizeAssertions {
+                FlexibleBottomAppBar(
+                    windowInsets = WindowInsets(),
+                    expandedHeight = expandedHeight,
+                    maxExpandedHeight = Dp.Unspecified,
+                ) {
+                    Box(Modifier.height(24.dp))
+                }
+            }
+            .assertHeightIsEqualTo(expandedHeight)
+            .assertWidthIsEqualTo(rule.rootWidth())
+    }
+
+    @Test
+    fun flexibleBottomAppBar_finiteMaxExpandedHeight_clampsFillMaxHeightChild() {
+        val maxExpandedHeight = 100.dp
+        rule.setMaterialContent(lightColorScheme()) {
+            Scaffold(
+                contentWindowInsets = WindowInsets(),
+                bottomBar = {
+                    FlexibleBottomAppBar(
+                        modifier = Modifier.testTag(BottomAppBarTestTag),
+                        windowInsets = WindowInsets(),
+                        expandedHeight = 64.dp,
+                        maxExpandedHeight = maxExpandedHeight,
+                    ) {
+                        Box(Modifier.fillMaxHeight().width(24.dp))
+                    }
+                },
+            ) { innerPadding ->
+                Box(Modifier.padding(innerPadding))
+            }
+        }
+
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(maxExpandedHeight)
+    }
+
+    @Test
+    fun flexibleBottomAppBar_maxExpandedHeight_capsTallContent() {
+        rule
+            .setMaterialContentForSizeAssertions {
+                FlexibleBottomAppBar(
+                    windowInsets = WindowInsets(),
+                    expandedHeight = 72.dp,
+                    maxExpandedHeight = 100.dp,
+                ) {
+                    Box(Modifier.height(150.dp))
+                }
+            }
+            .assertHeightIsEqualTo(100.dp)
+            .assertWidthIsEqualTo(rule.rootWidth())
+    }
+
+    @Test
+    fun flexibleBottomAppBar_maxExpandedHeight_coercesBelowExpandedHeight() {
+        rule
+            .setMaterialContentForSizeAssertions {
+                FlexibleBottomAppBar(
+                    windowInsets = WindowInsets(),
+                    expandedHeight = 80.dp,
+                    maxExpandedHeight = 40.dp,
+                ) {
+                    Box(Modifier.height(150.dp))
+                }
+            }
+            .assertHeightIsEqualTo(80.dp)
+            .assertWidthIsEqualTo(rule.rootWidth())
+    }
+
+    @Test
+    fun flexibleBottomAppBar_unspecifiedExpandedHeight_defaultsToFixedHeight() {
+        rule
+            .setMaterialContentForSizeAssertions {
+                FlexibleBottomAppBar(
+                    windowInsets = WindowInsets(),
+                    expandedHeight = Dp.Unspecified,
+                ) {
+                    Box(Modifier.height(100.dp))
+                }
+            }
+            .assertHeightIsEqualTo(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+            .assertWidthIsEqualTo(rule.rootWidth())
+    }
+
+    @Test
+    fun flexibleBottomAppBar_unspecifiedExpandedHeight_withMaxExpandedHeightInfinity_expands() {
+        val contentHeight = 100.dp
+        rule
+            .setMaterialContentForSizeAssertions {
+                FlexibleBottomAppBar(
+                    windowInsets = WindowInsets(),
+                    expandedHeight = Dp.Unspecified,
+                    maxExpandedHeight = Dp.Infinity,
+                ) {
+                    Box(Modifier.height(contentHeight))
+                }
+            }
+            .assertHeightIsEqualTo(contentHeight)
+            .assertWidthIsEqualTo(rule.rootWidth())
+    }
+
+    @Test
+    fun flexibleBottomAppBar_infiniteExpandedHeight_defaultsToFixedHeight() {
+        rule
+            .setMaterialContentForSizeAssertions {
+                FlexibleBottomAppBar(
+                    windowInsets = WindowInsets(),
+                    expandedHeight = Dp.Infinity,
+                ) {
+                    Box(Modifier.height(100.dp))
+                }
+            }
+            .assertHeightIsEqualTo(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+            .assertWidthIsEqualTo(rule.rootWidth())
+    }
+
+    @Test
+    fun flexibleBottomAppBar_dynamicHeightChangeWhileCollapsed_clampsAndStaysCollapsed() {
+        var contentHeight by mutableStateOf(120.dp)
+        lateinit var scrollBehavior: BottomAppBarScrollBehavior
+        var densityScale = 0f
+        rule.setMaterialContent(lightColorScheme()) {
+            densityScale = LocalDensity.current.density
+            scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+            Scaffold(
+                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentWindowInsets = WindowInsets(),
+                bottomBar = {
+                    FlexibleBottomAppBar(
+                        modifier = Modifier.testTag(BottomAppBarTestTag),
+                        windowInsets = WindowInsets(),
+                        maxExpandedHeight = Dp.Infinity,
+                        scrollBehavior = scrollBehavior,
+                    ) {
+                        Box(Modifier.height(contentHeight))
+                    }
+                },
+            ) { innerPadding ->
+                Box(Modifier.padding(innerPadding))
+            }
+        }
+
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(120.dp)
+
+        // Partial collapse smaller than the upcoming heights: heightOffset should stay unchanged
+        // across 120.dp -> 80.dp -> 160.dp resizes instead of snapping.
+        val partialOffset = -(40f * densityScale)
+        rule.runOnIdle { scrollBehavior.state.heightOffset = partialOffset }
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(80.dp)
+
+        contentHeight = 80.dp
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(40.dp)
+        rule.runOnIdle {
+            assertThat(scrollBehavior.state.heightOffsetLimit)
+                .isWithin(1f)
+                .of(-(80f * densityScale))
+            assertThat(scrollBehavior.state.heightOffset).isWithin(0.5f).of(partialOffset)
+        }
+
+        contentHeight = 160.dp
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(120.dp)
+        rule.runOnIdle {
+            assertThat(scrollBehavior.state.heightOffsetLimit)
+                .isWithin(1f)
+                .of(-(160f * densityScale))
+            assertThat(scrollBehavior.state.heightOffset).isWithin(0.5f).of(partialOffset)
+        }
+
+        // Reset to 120.dp and collapse completely.
+        contentHeight = 120.dp
+        rule.waitForIdle()
+        rule.runOnIdle {
+            scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(0.dp)
+        assertThat(scrollBehavior.state.collapsedFraction).isEqualTo(1f)
+
+        // Shrink content while collapsed: heightOffset should clamp to the new smaller limit.
+        contentHeight = 80.dp
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(0.dp)
+        rule.runOnIdle {
+            val expectedLimit = -(80f * densityScale)
+            assertThat(scrollBehavior.state.heightOffsetLimit).isWithin(1f).of(expectedLimit)
+            assertThat(scrollBehavior.state.heightOffset)
+                .isEqualTo(scrollBehavior.state.heightOffsetLimit)
+            assertThat(scrollBehavior.state.collapsedFraction).isEqualTo(1f)
+        }
+
+        // Grow content while collapsed: bar should remain collapsed instead of popping back in.
+        contentHeight = 160.dp
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(0.dp)
+        rule.runOnIdle {
+            val expectedLimit = -(160f * densityScale)
+            assertThat(scrollBehavior.state.heightOffsetLimit).isWithin(1f).of(expectedLimit)
+            assertThat(scrollBehavior.state.heightOffset)
+                .isEqualTo(scrollBehavior.state.heightOffsetLimit)
+            assertThat(scrollBehavior.state.collapsedFraction).isEqualTo(1f)
+        }
+
+        // Expand fully and verify the bar reflects the grown height.
+        rule.runOnIdle { scrollBehavior.state.heightOffset = 0f }
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(160.dp)
+
+        // Partially collapse beyond the upcoming height, then shrink: heightOffset must clamp.
+        rule.runOnIdle { scrollBehavior.state.heightOffset = -(120f * densityScale) }
+        rule.waitForIdle()
+        contentHeight = 80.dp
+        rule.waitForIdle()
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(0.dp)
+        rule.runOnIdle {
+            val expectedLimit = -(80f * densityScale)
+            assertThat(scrollBehavior.state.heightOffsetLimit).isWithin(1f).of(expectedLimit)
+            assertThat(scrollBehavior.state.heightOffset)
+                .isEqualTo(scrollBehavior.state.heightOffsetLimit)
+            assertThat(scrollBehavior.state.collapsedFraction).isEqualTo(1f)
+        }
+    }
+
+    @Test
+    fun flexibleBottomAppBar_intrinsicHeight_tracksResizesWhilePartiallyCollapsed() {
+        var contentHeight by mutableStateOf(120.dp)
+        val state = BottomAppBarState()
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.width(IntrinsicSize.Min).height(IntrinsicSize.Min)) {
+                FlexibleBottomAppBar(
+                    modifier = Modifier.testTag(BottomAppBarTestTag),
+                    windowInsets = WindowInsets(),
+                    expandedHeight = 64.dp,
+                    maxExpandedHeight = Dp.Unspecified,
+                    scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(state),
+                ) {
+                    Box(Modifier.width(100.dp).height(contentHeight))
+                }
+            }
+        }
+
+        val offset = with(rule.density) { -40.dp.roundToPx().toFloat() }
+        rule.runOnIdle { state.heightOffset = offset }
+        for (height in listOf(120.dp, 80.dp, 160.dp)) {
+            rule.runOnIdle { contentHeight = height }
+            rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(height - 40.dp)
+            rule.runOnIdle {
+                val limit = with(rule.density) { -height.roundToPx().toFloat() }
+                assertThat(state.heightOffsetLimit).isEqualTo(limit)
+                assertThat(state.heightOffset).isEqualTo(offset)
+                assertThat(state.collapsedFraction).isEqualTo(offset / limit)
+            }
+        }
+    }
+
+    @Test
+    fun flexibleBottomAppBar_fillMaxHeight_doesNotGrowWhileScrolling() {
+        val state = BottomAppBarState()
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.height(160.dp)) {
+                FlexibleBottomAppBar(
+                    modifier = Modifier.testTag(BottomAppBarTestTag),
+                    windowInsets = WindowInsets(),
+                    maxExpandedHeight = Dp.Unspecified,
+                    scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(state),
+                ) {
+                    Box(Modifier.fillMaxHeight().width(24.dp))
+                }
+            }
+        }
+
+        val bar = rule.onNodeWithTag(BottomAppBarTestTag)
+        bar.assertHeightIsEqualTo(160.dp)
+        val limit = rule.runOnIdle { state.heightOffsetLimit }
+        rule.runOnIdle { state.heightOffset = limit / 2 }
+        bar.assertHeightIsEqualTo(80.dp)
+        rule.runOnIdle { state.heightOffset = limit }
+        bar.assertHeightIsEqualTo(0.dp)
+        rule.runOnIdle { assertThat(state.heightOffsetLimit).isEqualTo(limit) }
+    }
+
+    @Test
+    fun flexibleBottomAppBar_intrinsicsWithScrollBehavior_preservesScrollState() {
+        lateinit var scrollBehavior: BottomAppBarScrollBehavior
+        var useIntrinsicSize by mutableStateOf(false)
+        var densityScale = 0f
+        rule.setMaterialContent(lightColorScheme()) {
+            densityScale = LocalDensity.current.density
+            scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+            val containerModifier =
+                if (useIntrinsicSize) {
+                    Modifier.width(IntrinsicSize.Min).height(IntrinsicSize.Min)
+                } else {
+                    Modifier
+                }
+            Box(containerModifier) {
+                FlexibleBottomAppBar(
+                    modifier = Modifier.testTag(BottomAppBarTestTag),
+                    windowInsets = WindowInsets(),
+                    expandedHeight = 120.dp,
+                    scrollBehavior = scrollBehavior,
+                ) {
+                    Box(Modifier.width(100.dp).height(40.dp))
+                }
+            }
+        }
+
+        // Collapse completely, then wrap with IntrinsicSize.Min width and height.
+        val collapsedOffset = scrollBehavior.state.heightOffsetLimit
+        rule.runOnIdle { scrollBehavior.state.heightOffset = collapsedOffset }
+        rule.waitForIdle()
+        assertThat(scrollBehavior.state.heightOffset).isEqualTo(collapsedOffset)
+        assertThat(scrollBehavior.state.collapsedFraction).isEqualTo(1f)
+
+        useIntrinsicSize = true
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollBehavior.state.heightOffsetLimit).isEqualTo(collapsedOffset)
+            assertThat(scrollBehavior.state.heightOffset).isEqualTo(collapsedOffset)
+            assertThat(scrollBehavior.state.collapsedFraction).isEqualTo(1f)
+        }
+
+        // Partially collapse, then re-wrap with IntrinsicSize.Min width and height.
+        useIntrinsicSize = false
+        rule.waitForIdle()
+        val partialOffset = -(40f * densityScale)
+        rule.runOnIdle { scrollBehavior.state.heightOffset = partialOffset }
+        rule.waitForIdle()
+        val expectedPartialFraction = scrollBehavior.state.collapsedFraction
+
+        useIntrinsicSize = true
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollBehavior.state.heightOffsetLimit).isEqualTo(collapsedOffset)
+            assertThat(scrollBehavior.state.heightOffset).isWithin(0.5f).of(partialOffset)
+            assertThat(scrollBehavior.state.collapsedFraction)
+                .isWithin(0.01f)
+                .of(expectedPartialFraction)
+        }
+    }
+
+    @Test
+    fun flexibleBottomAppBar_lookaheadWithIntrinsics_preservesScrollState() {
+        val state = BottomAppBarState()
+        rule.setMaterialContent(lightColorScheme()) {
+            LookaheadScope {
+                Box(Modifier.width(IntrinsicSize.Min).height(IntrinsicSize.Min)) {
+                    FlexibleBottomAppBar(
+                        modifier = Modifier.testTag(BottomAppBarTestTag),
+                        windowInsets = WindowInsets(),
+                        expandedHeight = 120.dp,
+                        scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(state),
+                    ) {
+                        Box(Modifier.width(100.dp).height(40.dp))
+                    }
+                }
+            }
+        }
+
+        val collapsedOffset = rule.runOnIdle { state.heightOffsetLimit }
+        assertThat(collapsedOffset).isEqualTo(with(rule.density) { -120.dp.roundToPx().toFloat() })
+
+        rule.runOnIdle { state.heightOffset = collapsedOffset }
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(0.dp)
+        rule.runOnIdle {
+            assertThat(state.heightOffsetLimit).isEqualTo(collapsedOffset)
+            assertThat(state.heightOffset).isEqualTo(collapsedOffset)
+            assertThat(state.collapsedFraction).isEqualTo(1f)
+        }
+    }
+
+    @Test
+    fun flexibleBottomAppBar_tallerSiblingWithIntrinsics_preservesScrollState() {
+        val state = BottomAppBarState()
+        var densityScale = 0f
+        rule.setMaterialContent(lightColorScheme()) {
+            densityScale = LocalDensity.current.density
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                Box(Modifier.width(20.dp).height(100.dp))
+                FlexibleBottomAppBar(
+                    modifier = Modifier.testTag(BottomAppBarTestTag),
+                    windowInsets = WindowInsets(),
+                    expandedHeight = 120.dp,
+                    scrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(state),
+                ) {
+                    Box(Modifier.width(100.dp).height(40.dp))
+                }
+            }
+        }
+
+        val collapsedOffset = rule.runOnIdle { state.heightOffsetLimit }
+        val partialOffset = -(40f * densityScale)
+        rule.runOnIdle { state.heightOffset = partialOffset }
+        rule.onNodeWithTag(BottomAppBarTestTag).assertHeightIsEqualTo(80.dp)
+        rule.runOnIdle {
+            assertThat(state.heightOffsetLimit).isEqualTo(collapsedOffset)
+            assertThat(state.heightOffset).isWithin(0.5f).of(partialOffset)
+            assertThat(state.collapsedFraction).isWithin(0.01f).of(40f / 120f)
+        }
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
