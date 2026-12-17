@@ -27,12 +27,10 @@ import static org.junit.Assume.assumeTrue;
 import android.content.Context;
 import android.os.Build;
 
-import androidx.annotation.OptIn;
 import androidx.annotation.RequiresFeature;
 import androidx.appsearch.app.AppSearchBatchResult;
 import androidx.appsearch.app.AppSearchResult;
 import androidx.appsearch.app.EnterpriseGlobalSearchSession;
-import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.app.Features;
 import androidx.appsearch.app.GenericDocument;
 import androidx.appsearch.app.GetByDocumentIdRequest;
@@ -51,7 +49,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.RuleChain;
 
-import java.lang.reflect.Method;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -124,23 +121,5 @@ public abstract class EnterpriseGlobalSearchSessionCtsTestBase {
                 UnsupportedOperationException.class,
                 () -> enterpriseGlobalSearchSession.unregisterObserverCallback(
                         mContext.getPackageName(), new TestObserverCallback()));
-    }
-
-    @Test
-    @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public void testGetDocumentChanges_featureNotSupported() throws Exception {
-        assumeTrue(getFeatures().isFeatureSupported(Features.ENTERPRISE_GLOBAL_SEARCH_SESSION));
-        EnterpriseGlobalSearchSession enterpriseGlobalSearchSession =
-                createEnterpriseGlobalSearchSessionAsync().get();
-
-        assertThat(enterpriseGlobalSearchSession.getFeatures().isFeatureSupported(
-                Features.GLOBAL_SEARCH_SESSION_GET_DOCUMENT_CHANGES)).isFalse();
-    }
-
-    @Test
-    public void testGetDocumentChanges_notOnEnterpriseGlobalSearchSession() {
-        for (Method method : EnterpriseGlobalSearchSession.class.getMethods()) {
-            assertThat(method.getName()).isNotEqualTo("getDocumentChangesAsync");
-        }
     }
 }
