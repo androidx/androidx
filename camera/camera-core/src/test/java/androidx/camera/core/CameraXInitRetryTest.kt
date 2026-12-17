@@ -38,6 +38,7 @@ import androidx.camera.core.impl.CameraThreadConfig
 import androidx.camera.core.impl.Observable
 import androidx.camera.core.impl.UseCaseConfigFactory
 import androidx.camera.core.impl.utils.ContextUtilTest
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.internal.StreamSpecsCalculator
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
@@ -50,6 +51,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.internal.os.HandlerExecutor
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.Deferred
@@ -662,6 +667,474 @@ class CameraXInitRetryTest {
         assertThat(cameraX.isInitialized).isTrue()
         assertThat(callCount).isEqualTo(0)
         cameraX.shutdown().get()
+    }
+
+    @Test
+    fun shutdownAfterInitFailsWithNullCameraFactory_completesCleanly() = runTest {
+        val configBuilder =
+            CameraXConfig.Builder()
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy(RetryPolicy.NEVER)
+
+        repeatingJob = simulateSystemTimeIncrease()
+
+        val cameraX = CameraX(context) { configBuilder.build() }
+        assertThrows<InitializationException> { cameraX.initializeFuture.await() }
+        assertThat(cameraX.isInitialized).isFalse()
+
+        // Must complete without NullPointerException on mCameraFactory.shutdown()
+        cameraX.shutdown().await()
+    }
+
+    @Test
+    fun shutdownWhileInitializingDuringRetry_completesCleanlyWithoutException() = runTest {
+        var attemptCount = 0
+        var factoryShutdownCount = 0
+        val baseFactory = createFakeCameraFactory(frontCamera = false, backCamera = false)
+        val trackingFactory =
+            object : CameraFactory by baseFactory {
+                override fun shutdown() {
+                    factoryShutdownCount++
+                    baseFactory.shutdown()
+                }
+            }
+        val configBuilder =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraFactoryProvider { _, _, _, _, _, _ ->
+                    attemptCount++
+                    trackingFactory
+                }
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy(RetryPolicy.DEFAULT)
+
+        val cameraX = CameraX(context) { configBuilder.build() }
+        // Advance once so attempt 1 fails and schedules a retry in INITIALIZING state
+        shadowOf(handler.looper).idle()
+
+        // Calling shutdown() while INITIALIZING must cancel the pending retry, fail
+        // initializeFuture with InitializationException, and complete shutdown immediately
+        // without needing to wait out the retry delay.
+        val shutdownFuture = cameraX.shutdown()
+        shadowOf(handler.looper).idle()
+
+        assertThrows<InitializationException> { cameraX.initializeFuture.await() }
+        shutdownFuture.await()
+        assertThat(cameraX.isInitialized).isFalse()
+        assertThat(attemptCount).isEqualTo(1)
+        assertThat(factoryShutdownCount).isEqualTo(1)
+        shadowOf(handler.looper)
+            .idleFor(RetryConfig.getDefaultRetryDelayInMillis(), TimeUnit.MILLISECONDS)
+        assertThat(attemptCount).isEqualTo(1)
+        assertThat(factoryShutdownCount).isEqualTo(1)
+    }
+
+    @Test
+    fun shutdownWhileQueuedOnExecutor_skipsFactoryAndFailsInit() = runTest {
+        var factoryCreateCount = 0
+        val pendingTasks = ArrayDeque<Runnable>()
+        val pausedExecutor = Executor { pendingTasks.addLast(it) }
+        val config =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig())
+                .setCameraFactoryProvider { _, _, _, _, _, _ ->
+                    factoryCreateCount++
+                    createFakeCameraFactory(frontCamera = true, backCamera = true)
+                }
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+
+        val cameraX = CameraX(context) { config }
+        val shutdownFuture = cameraX.shutdown()
+        assertThat(shutdownFuture.isDone).isFalse()
+
+        while (pendingTasks.isNotEmpty()) {
+            pendingTasks.removeFirst().run()
+        }
+        assertThat(factoryCreateCount).isEqualTo(0)
+        assertThrows<InitializationException> { cameraX.initializeFuture.await() }
+        shutdownFuture.await()
+        assertThat(cameraX.isInitialized).isFalse()
+    }
+
+    @Test
+    fun shutdownDuringInFlightAttempt_succeeding_serializesTeardownAndFailsInit() = runTest {
+        lateinit var cameraX: CameraX
+        var shutdownFuture: ListenableFuture<Void>? = null
+        var factoryShutdownCount = 0
+        var shutdownDoneInsideProvider = true
+        var factoryShutdownCountInsideProvider = -1
+        val pendingTasks = ArrayDeque<Runnable>()
+        val pausedExecutor = Executor { pendingTasks.addLast(it) }
+        val baseFactory = createFakeCameraFactory(frontCamera = true, backCamera = true)
+        val trackingFactory =
+            object : CameraFactory by baseFactory {
+                override fun shutdown() {
+                    factoryShutdownCount++
+                    baseFactory.shutdown()
+                }
+            }
+        val config =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraFactoryProvider { _, _, _, _, _, _ ->
+                    val future = cameraX.shutdown()
+                    shutdownFuture = future
+                    shutdownDoneInsideProvider = future.isDone
+                    factoryShutdownCountInsideProvider = factoryShutdownCount
+                    trackingFactory
+                }
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+
+        cameraX = CameraX(context) { config }
+        pendingTasks.removeFirst().run()
+        assertThat(shutdownDoneInsideProvider).isFalse()
+        assertThat(factoryShutdownCountInsideProvider).isEqualTo(0)
+        assertThat(factoryShutdownCount).isEqualTo(0)
+        assertThat(requireNotNull(shutdownFuture).isDone).isFalse()
+        assertThat(cameraX.isInitialized).isFalse()
+        assertThrows<InitializationException> { cameraX.initializeFuture.await() }
+
+        while (pendingTasks.isNotEmpty()) {
+            pendingTasks.removeFirst().run()
+        }
+        requireNotNull(shutdownFuture).await()
+        assertThat(factoryShutdownCount).isEqualTo(1)
+    }
+
+    @Test
+    fun shutdownDuringInFlightAttempt_failing_doesNotRetryAndFailsInit() = runTest {
+        lateinit var cameraX: CameraX
+        var shutdownFuture: ListenableFuture<Void>? = null
+        var attemptCount = 0
+        var factoryShutdownCount = 0
+        val pendingTasks = ArrayDeque<Runnable>()
+        val pausedExecutor = Executor { pendingTasks.addLast(it) }
+        val baseFactory = createFakeCameraFactory(frontCamera = false, backCamera = false)
+        val trackingFactory =
+            object : CameraFactory by baseFactory {
+                override fun shutdown() {
+                    factoryShutdownCount++
+                    baseFactory.shutdown()
+                }
+            }
+        val config =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraFactoryProvider { _, _, _, _, _, _ ->
+                    attemptCount++
+                    shutdownFuture = cameraX.shutdown()
+                    trackingFactory
+                }
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy(RetryPolicy.DEFAULT)
+                .build()
+
+        cameraX = CameraX(context) { config }
+        while (pendingTasks.isNotEmpty()) {
+            pendingTasks.removeFirst().run()
+        }
+        assertThrows<InitializationException> { cameraX.initializeFuture.await() }
+        requireNotNull(shutdownFuture).await()
+        shadowOf(handler.looper)
+            .idleFor(RetryConfig.getDefaultRetryDelayInMillis(), TimeUnit.MILLISECONDS)
+        assertThat(pendingTasks).isEmpty()
+        assertThat(attemptCount).isEqualTo(1)
+        assertThat(factoryShutdownCount).isEqualTo(1)
+    }
+
+    @Test
+    fun shutdown_withSharedSchedulerHandler_doesNotCancelOtherInstanceRetry() = runTest {
+        val sharedHandler = Handler(Looper.getMainLooper())
+        val factory1 = createFakeCameraFactory(frontCamera = false, backCamera = false)
+        val factory2 = FakeCameraFactory(null).apply { cameraCoordinator = FakeCameraCoordinator() }
+        val cameraX1 =
+            CameraX(context) {
+                CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = factory1))
+                    .setCameraExecutor(handlerExecutor)
+                    .setSchedulerHandler(sharedHandler)
+                    .setCameraProviderInitRetryPolicy(RetryPolicy.DEFAULT)
+                    .build()
+            }
+        val cameraX2 =
+            CameraX(context) {
+                CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = factory2))
+                    .setCameraExecutor(handlerExecutor)
+                    .setSchedulerHandler(sharedHandler)
+                    .setCameraProviderInitRetryPolicy(RetryPolicy.DEFAULT)
+                    .build()
+            }
+        shadowOf(sharedHandler.looper).idle()
+        assertThat(cameraX1.initializeFuture.isDone).isFalse()
+        assertThat(cameraX2.initializeFuture.isDone).isFalse()
+
+        val shutdownFuture1 = cameraX1.shutdown()
+        shadowOf(sharedHandler.looper).idle()
+        shutdownFuture1.await()
+        assertThrows<InitializationException> { cameraX1.initializeFuture.await() }
+
+        factory2.insertCamera(CameraSelector.LENS_FACING_BACK, CAMERA_ID_0) {
+            FakeCamera(
+                CAMERA_ID_0,
+                null,
+                FakeCameraInfoInternal(CAMERA_ID_0, 0, CameraSelector.LENS_FACING_BACK),
+            )
+        }
+        factory2.insertCamera(CameraSelector.LENS_FACING_FRONT, CAMERA_ID_1) {
+            FakeCamera(
+                CAMERA_ID_1,
+                null,
+                FakeCameraInfoInternal(CAMERA_ID_1, 0, CameraSelector.LENS_FACING_FRONT),
+            )
+        }
+        shadowOf(sharedHandler.looper)
+            .idleFor(RetryConfig.getDefaultRetryDelayInMillis(), TimeUnit.MILLISECONDS)
+        assertThat(cameraX2.initializeFuture.isDone).isTrue()
+        cameraX2.initializeFuture.await()
+        assertThat(cameraX2.isInitialized).isTrue()
+
+        val shutdownFuture2 = cameraX2.shutdown()
+        shadowOf(sharedHandler.looper).idle()
+        shutdownFuture2.await()
+    }
+
+    @Test
+    fun cancellingInitializeFuture_doesNotAbortInitializationOrTriggerShutdown() = runTest {
+        var factoryShutdownCount = 0
+        val pendingTasks = ArrayDeque<Runnable>()
+        val pausedExecutor = Executor { command -> pendingTasks.addLast(command) }
+        val baseFactory = createFakeCameraFactory(frontCamera = true, backCamera = true)
+        val trackingFactory =
+            object : CameraFactory by baseFactory {
+                override fun shutdown() {
+                    factoryShutdownCount++
+                    baseFactory.shutdown()
+                }
+            }
+        val configBuilder =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+
+        val cameraX = CameraX(context) { configBuilder.build() }
+        val initFuture1 = cameraX.initializeFuture
+        assertThat(initFuture1.isDone).isFalse()
+
+        initFuture1.cancel(true)
+        assertThat(initFuture1.isCancelled).isTrue()
+
+        val initFuture2 = cameraX.initializeFuture
+        assertThat(initFuture2.isCancelled).isFalse()
+
+        while (pendingTasks.isNotEmpty()) {
+            pendingTasks.removeFirst().run()
+        }
+        initFuture2.await()
+        assertThat(cameraX.isInitialized).isTrue()
+        assertThat(factoryShutdownCount).isEqualTo(0)
+
+        val shutdownFuture = cameraX.shutdown()
+        while (pendingTasks.isNotEmpty()) {
+            pendingTasks.removeFirst().run()
+        }
+        shutdownFuture.await()
+    }
+
+    @Test
+    fun cancellingInitializeFutureDuringRetry_doesNotAbortRetry() = runTest {
+        val fakeCameraFactory =
+            FakeCameraFactory(null).apply {
+                cameraCoordinator = FakeCameraCoordinator()
+            }
+        val configBuilder =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = fakeCameraFactory))
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy(RetryPolicy.DEFAULT)
+
+        val cameraX = CameraX(context) { configBuilder.build() }
+        // Advance once so attempt 1 fails with 0 cameras and schedules a retry.
+        shadowOf(handler.looper).idle()
+
+        val initFuture1 = cameraX.initializeFuture
+        initFuture1.cancel(true)
+        assertThat(initFuture1.isCancelled).isTrue()
+
+        val initFuture2 = cameraX.initializeFuture
+        assertThat(initFuture2.isCancelled).isFalse()
+
+        // Make cameras available before the scheduled retry executes.
+        fakeCameraFactory.insertCamera(CameraSelector.LENS_FACING_BACK, CAMERA_ID_0) {
+            FakeCamera(
+                CAMERA_ID_0,
+                null,
+                FakeCameraInfoInternal(CAMERA_ID_0, 0, CameraSelector.LENS_FACING_BACK),
+            )
+        }
+        fakeCameraFactory.insertCamera(CameraSelector.LENS_FACING_FRONT, CAMERA_ID_1) {
+            FakeCamera(
+                CAMERA_ID_1,
+                null,
+                FakeCameraInfoInternal(CAMERA_ID_1, 0, CameraSelector.LENS_FACING_FRONT),
+            )
+        }
+        repeatingJob = simulateSystemTimeIncrease()
+
+        initFuture2.await()
+        assertThat(cameraX.isInitialized).isTrue()
+
+        cameraX.shutdown().await()
+    }
+
+    @Test
+    fun cameraPresenceProviderShutdown_completesBeforeInitFailureCompleterResolves() = runTest {
+        val events = mutableListOf<String>()
+        var activeObserverCount = 0
+        val pendingTasks = ArrayDeque<Runnable>()
+        val pausedExecutor = Executor { command -> pendingTasks.addLast(command) }
+        val trackingFactory =
+            createPresenceTrackingFactory(events) { delta -> activeObserverCount += delta }
+        val configBuilder =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy(RetryPolicy.NEVER)
+
+        val cameraX = CameraX(context) { configBuilder.build() }
+        val initFuture = cameraX.initializeFuture
+        assertThat(initFuture.isDone).isFalse()
+
+        var observerCountAtCompletion = -1
+        initFuture.addListener(
+            {
+                observerCountAtCompletion = activeObserverCount
+                events.add("initFutureCompleted")
+            },
+            CameraXExecutors.directExecutor(),
+        )
+
+        while (pendingTasks.isNotEmpty()) {
+            pendingTasks.removeFirst().run()
+        }
+        assertThrows<InitializationException> { initFuture.await() }
+        assertThat(observerCountAtCompletion).isEqualTo(0)
+        assertThat(events)
+            .containsExactly("addObserver", "removeObserver", "initFutureCompleted")
+            .inOrder()
+
+        val shutdownFuture = cameraX.shutdown()
+        while (pendingTasks.isNotEmpty()) {
+            pendingTasks.removeFirst().run()
+        }
+        shutdownFuture.await()
+    }
+
+    @Test
+    fun cameraPresenceProvider_remainsActiveWhenCompletingWithoutFailure() = runTest {
+        var activeObserverCount = 0
+        val trackingFactory = createPresenceTrackingFactory { delta ->
+            activeObserverCount += delta
+        }
+        val configBuilder =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy { RetryConfig.COMPLETE_WITHOUT_FAILURE }
+
+        val cameraX = CameraX(context) { configBuilder.build() }
+        shadowOf(handler.looper).idle()
+
+        cameraX.initializeFuture.await()
+        assertThat(cameraX.isInitialized).isTrue()
+        assertThat(activeObserverCount).isEqualTo(1)
+
+        cameraX.shutdown().await()
+        assertThat(activeObserverCount).isEqualTo(0)
+    }
+
+    @Test
+    fun shutdownAfterRejectingCameraExecutor_completesViaIoExecutorFallback() = runTest {
+        val rejectingExecutor = Executors.newSingleThreadExecutor().apply { shutdown() }
+        val config =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig())
+                .setCameraExecutor(rejectingExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+
+        val cameraX = CameraX(context) { config }
+        assertThrows<RejectedExecutionException> { cameraX.initializeFuture.await() }
+        assertThat(cameraX.isInitialized).isFalse()
+
+        cameraX.shutdown().await()
+    }
+
+    @Test
+    fun shutdownAfterCustomExecutorShutdownPostInit_completesTeardownViaIoExecutorFallback() =
+        runTest {
+            var factoryShutdownCount = 0
+            val baseFactory = createFakeCameraFactory(frontCamera = true, backCamera = true)
+            val trackingFactory =
+                object : CameraFactory by baseFactory {
+                    override fun shutdown() {
+                        factoryShutdownCount++
+                        baseFactory.shutdown()
+                    }
+                }
+            val customExecutor = Executors.newSingleThreadExecutor()
+            try {
+                val config =
+                    CameraXConfig.Builder.fromConfig(
+                            createCameraXConfig(cameraFactory = trackingFactory)
+                        )
+                        .setCameraExecutor(customExecutor)
+                        .setSchedulerHandler(handler)
+                        .build()
+
+                val cameraX = CameraX(context) { config }
+                cameraX.initializeFuture.await()
+                assertThat(cameraX.isInitialized).isTrue()
+
+                customExecutor.shutdown()
+                cameraX.shutdown().await()
+                assertThat(factoryShutdownCount).isEqualTo(1)
+            } finally {
+                customExecutor.shutdownNow()
+            }
+        }
+
+    private fun createPresenceTrackingFactory(
+        events: MutableList<String>? = null,
+        onObserverDelta: (Int) -> Unit,
+    ): CameraFactory {
+        val baseFactory = createFakeCameraFactory(frontCamera = false, backCamera = false)
+        val baseObservable = baseFactory.cameraPresenceSource
+        val trackingObservable =
+            object : Observable<List<CameraIdentifier>> {
+                override fun fetchData() = baseObservable.fetchData()
+
+                override fun addObserver(
+                    executor: Executor,
+                    observer: Observable.Observer<in List<CameraIdentifier>>,
+                ) {
+                    onObserverDelta(1)
+                    events?.add("addObserver")
+                    baseObservable.addObserver(executor, observer)
+                }
+
+                override fun removeObserver(
+                    observer: Observable.Observer<in List<CameraIdentifier>>
+                ) {
+                    onObserverDelta(-1)
+                    events?.add("removeObserver")
+                    baseObservable.removeObserver(observer)
+                }
+            }
+        return object : CameraFactory by baseFactory {
+            override fun getCameraPresenceSource(): Observable<List<CameraIdentifier>> =
+                trackingObservable
+        }
     }
 
     private fun createCameraXConfig(

@@ -36,6 +36,7 @@ import androidx.camera.core.ConcurrentCamera
 import androidx.camera.core.ConcurrentCamera.SingleCameraConfig
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.InitializationException
 import androidx.camera.core.LegacySessionConfig
 import androidx.camera.core.Preview
 import androidx.camera.core.SessionConfig
@@ -60,6 +61,7 @@ import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.impl.utils.futures.FutureCallback
 import androidx.camera.core.impl.utils.futures.FutureChain
 import androidx.camera.core.impl.utils.futures.Futures
+import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.core.util.Preconditions
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -78,7 +80,13 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
     internal var cameraXConfigProvider: CameraXConfig.Provider? = null
     @GuardedBy("lock") private var cameraXInitializeFuture: ListenableFuture<Void>? = null
     @GuardedBy("lock") private var cameraXShutdownFuture = Futures.immediateFuture<Void>(null)
+    /**
+     * Non-cancellation-propagating view of [cameraXShutdownFuture] returned by [shutdownAsync], so
+     * that a caller cancelling it cannot cancel the shutdown that the next [initAsync] waits on.
+     */
+    @GuardedBy("lock") private var exposedShutdownFuture = cameraXShutdownFuture
     @Volatile private var cameraX: CameraX? = null
+    @GuardedBy("lock") private var pendingCameraX: CameraX? = null
     private val isInitialized
         get() = cameraX != null
 
@@ -99,22 +107,39 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
         synchronized(lock) {
             lifecycleCameraRepository =
                 LifecycleCameraRepositories.getInstance(ContextUtil.getDeviceId(context))
-            if (cameraXInitializeFuture != null) {
-                return cameraXInitializeFuture as ListenableFuture<Void>
+            cameraXInitializeFuture?.let {
+                return Futures.nonCancellationPropagating(it)
             }
             cameraXConfig?.let { configure(it) }
             val cameraX = CameraX(context, cameraXConfigProvider)
+            pendingCameraX = cameraX
 
             val initFuture: ListenableFuture<Void> =
-                FutureChain.from(cameraXShutdownFuture)
+                FutureChain.from(Futures.transformAsyncOnCompletion(cameraXShutdownFuture))
                     .transformAsync({ cameraX.initializeFuture }, CameraXExecutors.directExecutor())
-                    .transform(
+                    .transformAsync(
                         { void: Void? ->
-                            this@LifecycleCameraProviderImpl.initInternal(
-                                cameraX,
-                                ContextUtil.getPersistentApplicationContext(context),
-                            )
-                            void
+                            synchronized(lock) {
+                                if (pendingCameraX === cameraX) {
+                                    pendingCameraX = null
+                                    this@LifecycleCameraProviderImpl.initInternal(
+                                        cameraX,
+                                        ContextUtil.getPersistentApplicationContext(context),
+                                    )
+                                    Futures.immediateFuture(void)
+                                } else {
+                                    // shutdownAsync() already took ownership of this CameraX
+                                    // instance and shut it down. Fail instead of resolving with
+                                    // an uninitialized provider.
+                                    Futures.immediateFailedFuture(
+                                        InitializationException(
+                                            IllegalStateException(
+                                                "CameraX was shut down during initialization."
+                                            )
+                                        )
+                                    )
+                                }
+                            }
                         },
                         CameraXExecutors.directExecutor(),
                     )
@@ -125,17 +150,78 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
                 initFuture,
                 object : FutureCallback<Void?> {
                     override fun onSuccess(void: Void?) {
-                        // No-op. Success is now handled by the .transform() block.
+                        // No-op. Success is now handled by the .transformAsync() block.
                     }
 
                     override fun onFailure(t: Throwable) {
-                        shutdownAsync(clearConfigProvider = false)
+                        val shutdownCompleter =
+                            synchronized(lock) {
+                                if (pendingCameraX === cameraX) {
+                                    pendingCameraX = null
+                                    cameraXInitializeFuture = null
+                                    enqueuePendingShutdownLocked(
+                                        "LifecycleCameraProviderImpl onFailure shutdown"
+                                    )
+                                } else {
+                                    null
+                                }
+                            }
+                        if (shutdownCompleter != null) {
+                            propagateShutdown(shutdownCompleter) { cameraX.shutdown() }
+                        }
                     }
                 },
                 CameraXExecutors.directExecutor(),
             )
 
             return Futures.nonCancellationPropagating(initFuture)
+        }
+    }
+
+    /**
+     * Records [nextShutdownFuture] as the latest CameraX shutdown, chaining it after any still
+     * in-flight shutdown of a previous CameraX instance.
+     *
+     * This guarantees that [shutdownAsync] callers and the next [initAsync] wait until every
+     * previously created CameraX instance has finished releasing its camera resources, rather than
+     * only the most recently shut down one.
+     */
+    @GuardedBy("lock")
+    private fun recordShutdownFutureLocked(nextShutdownFuture: ListenableFuture<Void>) {
+        val previousShutdownFuture = cameraXShutdownFuture
+        cameraXShutdownFuture =
+            if (previousShutdownFuture.isDone) {
+                nextShutdownFuture
+            } else {
+                Futures.transform(
+                    Futures.successfulAsList(listOf(previousShutdownFuture, nextShutdownFuture)),
+                    { null },
+                    CameraXExecutors.directExecutor(),
+                )
+            }
+        exposedShutdownFuture = Futures.nonCancellationPropagating(cameraXShutdownFuture)
+    }
+
+    @GuardedBy("lock")
+    private fun enqueuePendingShutdownLocked(tag: String): CallbackToFutureAdapter.Completer<Void> {
+        lateinit var shutdownCompleter: CallbackToFutureAdapter.Completer<Void>
+        val placeholderFuture =
+            CallbackToFutureAdapter.getFuture<Void> { completer ->
+                shutdownCompleter = completer
+                tag
+            }
+        recordShutdownFutureLocked(placeholderFuture)
+        return shutdownCompleter
+    }
+
+    private fun propagateShutdown(
+        completer: CallbackToFutureAdapter.Completer<Void>,
+        shutdownAction: () -> ListenableFuture<Void>,
+    ) {
+        try {
+            Futures.propagate(shutdownAction(), completer)
+        } catch (t: Throwable) {
+            completer.setException(t)
         }
     }
 
@@ -177,7 +263,7 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
             }
         }
 
-    internal fun shutdownAsync(clearConfigProvider: Boolean = true): ListenableFuture<Void> {
+    internal fun shutdownAsync(): ListenableFuture<Void> {
         Threads.runOnMainSync {
             if (isInitialized) {
                 unbindAll()
@@ -185,23 +271,46 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
             }
         }
 
-        return synchronized(lock) {
-            if (clearConfigProvider) {
+        var cameraXToShutdown: CameraX? = null
+        var removePresenceListener = false
+        var shutdownCompleter: CallbackToFutureAdapter.Completer<Void>? = null
+        val futureToReturn =
+            synchronized(lock) {
                 cameraXConfigProvider = null
-            }
-            cameraXInitializeFuture = null
-            cameraInfoMap.clear()
-            lifecycleCameraKeys.clear()
+                cameraXInitializeFuture = null
+                cameraInfoMap.clear()
+                lifecycleCameraKeys.clear()
 
-            val currentCameraX = cameraX
-            if (currentCameraX != null) {
-                // Make sure to remove the listener before shutdown
-                currentCameraX.cameraAvailabilityProvider.removeCameraPresenceListener(this)
-                cameraXShutdownFuture = currentCameraX.shutdown()
+                val targetCameraX = cameraX ?: pendingCameraX
+                pendingCameraX = null
+                if (targetCameraX != null) {
+                    cameraXToShutdown = targetCameraX
+                    removePresenceListener = cameraX != null
+                    shutdownCompleter =
+                        enqueuePendingShutdownLocked("LifecycleCameraProviderImpl shutdown")
+                } else if (
+                    exposedShutdownFuture.isCancelled && !cameraXShutdownFuture.isCancelled
+                ) {
+                    // Refresh cancelled non-propagating wrapper so later callers are not poisoned.
+                    exposedShutdownFuture =
+                        Futures.nonCancellationPropagating(cameraXShutdownFuture)
+                }
+                shutdownInternal()
+                exposedShutdownFuture
             }
-            shutdownInternal()
-            cameraXShutdownFuture
+
+        val completer = shutdownCompleter
+        val targetCameraX = cameraXToShutdown
+        if (completer != null && targetCameraX != null) {
+            propagateShutdown(completer) {
+                if (removePresenceListener) {
+                    targetCameraX.cameraAvailabilityProvider.removeCameraPresenceListener(this)
+                }
+                targetCameraX.shutdown()
+            }
         }
+
+        return futureToReturn
     }
 
     override fun isBound(useCase: UseCase): Boolean {
