@@ -2,7 +2,7 @@
 package androidx.paging {
 
   public final class CachedPagingDataKt {
-    method @CheckResult public static <T> kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<T>> cachedIn(kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<T>>, kotlinx.coroutines.CoroutineScope scope);
+    method @CheckResult public static <T> kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<T>> cachedIn(receiver kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<T>>, kotlinx.coroutines.CoroutineScope scope);
   }
 
   public final class CombinedLoadStates {
@@ -25,7 +25,7 @@ package androidx.paging {
   }
 
   public final class CombinedLoadStatesKt {
-    method public static suspend Object? awaitNotLoading(kotlinx.coroutines.flow.Flow<androidx.paging.CombinedLoadStates>, kotlin.coroutines.Continuation<androidx.paging.CombinedLoadStates?>);
+    method public static suspend Object? awaitNotLoading(receiver kotlinx.coroutines.flow.Flow<androidx.paging.CombinedLoadStates>, kotlin.coroutines.Continuation<androidx.paging.CombinedLoadStates?>);
   }
 
   public abstract class DataSource<Key, Value> {
@@ -119,7 +119,7 @@ package androidx.paging {
   }
 
   public final class ItemSnapshotListFlow {
-    method public static <T> kotlinx.coroutines.flow.Flow<androidx.paging.ItemSnapshotList<T>> asItemSnapshotListFlow(kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<T>>, optional kotlin.jvm.functions.Function1<? super androidx.paging.CombinedLoadStates,kotlin.Unit> onLoadError);
+    method public static <T> kotlinx.coroutines.flow.Flow<androidx.paging.ItemSnapshotList<T>> asItemSnapshotListFlow(receiver kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<T>>, optional kotlin.jvm.functions.Function1<? super androidx.paging.CombinedLoadStates,kotlin.Unit> onLoadError);
     method @BytecodeOnly public static kotlinx.coroutines.flow.Flow! asItemSnapshotListFlow$default(kotlinx.coroutines.flow.Flow!, kotlin.jvm.functions.Function1!, int, Object!);
   }
 
@@ -457,23 +457,23 @@ package androidx.paging {
   }
 
   public final class PagingDataTransforms {
-    method @CheckResult public static <T> androidx.paging.PagingData<T> filter(androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function1<? super T,java.lang.Boolean> predicate);
-    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T> androidx.paging.PagingData<T> filter(androidx.paging.PagingData<T>, kotlin.jvm.functions.Function2<T,kotlin.coroutines.Continuation<? super java.lang.Boolean>,?> predicate);
-    method @CheckResult public static <T, R> androidx.paging.PagingData<R> flatMap(androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function1<? super T,? extends java.lang.Iterable<? extends R>> transform);
-    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T, R> androidx.paging.PagingData<R> flatMap(androidx.paging.PagingData<T>, kotlin.jvm.functions.Function2<T,kotlin.coroutines.Continuation<? super java.lang.Iterable<R>>,?> transform);
-    method @CheckResult public static <T> androidx.paging.PagingData<T> insertFooterItem(androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, T item);
-    method @CheckResult public static <T> androidx.paging.PagingData<T> insertFooterItem(androidx.paging.PagingData<T>, T item);
+    method @CheckResult public static <T> androidx.paging.PagingData<T> filter(receiver androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function1<? super T,java.lang.Boolean> predicate);
+    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T> androidx.paging.PagingData<T> filter(receiver androidx.paging.PagingData<T>, kotlin.jvm.functions.Function2<T,kotlin.coroutines.Continuation<? super java.lang.Boolean>,?> predicate);
+    method @CheckResult public static <T, R> androidx.paging.PagingData<R> flatMap(receiver androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function1<? super T,? extends java.lang.Iterable<? extends R>> transform);
+    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T, R> androidx.paging.PagingData<R> flatMap(receiver androidx.paging.PagingData<T>, kotlin.jvm.functions.Function2<T,kotlin.coroutines.Continuation<? super java.lang.Iterable<R>>,?> transform);
+    method @CheckResult public static <T> androidx.paging.PagingData<T> insertFooterItem(receiver androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, T item);
+    method @CheckResult public static <T> androidx.paging.PagingData<T> insertFooterItem(receiver androidx.paging.PagingData<T>, T item);
     method @BytecodeOnly @CheckResult public static androidx.paging.PagingData! insertFooterItem$default(androidx.paging.PagingData!, androidx.paging.TerminalSeparatorType!, Object!, int, Object!);
-    method @CheckResult public static <T> androidx.paging.PagingData<T> insertHeaderItem(androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, T item);
-    method @CheckResult public static <T> androidx.paging.PagingData<T> insertHeaderItem(androidx.paging.PagingData<T>, T item);
+    method @CheckResult public static <T> androidx.paging.PagingData<T> insertHeaderItem(receiver androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, T item);
+    method @CheckResult public static <T> androidx.paging.PagingData<T> insertHeaderItem(receiver androidx.paging.PagingData<T>, T item);
     method @BytecodeOnly @CheckResult public static androidx.paging.PagingData! insertHeaderItem$default(androidx.paging.PagingData!, androidx.paging.TerminalSeparatorType!, Object!, int, Object!);
-    method @CheckResult public static <R, T extends R> androidx.paging.PagingData<R> insertSeparators(androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function2<? super T?,? super T?,? extends R?> generator);
-    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T extends R, R> androidx.paging.PagingData<R> insertSeparators(androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, kotlin.jvm.functions.Function3<T?,T?,kotlin.coroutines.Continuation<? super R?>,?> generator);
-    method @CheckResult public static <R, T extends R> androidx.paging.PagingData<R> insertSeparators(androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function2<? super T?,? super T?,? extends R?> generator);
+    method @CheckResult public static <R, T extends R> androidx.paging.PagingData<R> insertSeparators(receiver androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function2<? super T?,? super T?,? extends R?> generator);
+    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T extends R, R> androidx.paging.PagingData<R> insertSeparators(receiver androidx.paging.PagingData<T>, optional androidx.paging.TerminalSeparatorType terminalSeparatorType, kotlin.jvm.functions.Function3<T?,T?,kotlin.coroutines.Continuation<? super R?>,?> generator);
+    method @CheckResult public static <R, T extends R> androidx.paging.PagingData<R> insertSeparators(receiver androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function2<? super T?,? super T?,? extends R?> generator);
     method @BytecodeOnly @CheckResult public static androidx.paging.PagingData! insertSeparators$default(androidx.paging.PagingData!, androidx.paging.TerminalSeparatorType!, java.util.concurrent.Executor!, kotlin.jvm.functions.Function2!, int, Object!);
     method @BytecodeOnly @CheckResult @kotlin.jvm.JvmSynthetic public static androidx.paging.PagingData! insertSeparators$default(androidx.paging.PagingData!, androidx.paging.TerminalSeparatorType!, kotlin.jvm.functions.Function3!, int, Object!);
-    method @CheckResult public static <T, R> androidx.paging.PagingData<R> map(androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function1<? super T,? extends R> transform);
-    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T, R> androidx.paging.PagingData<R> map(androidx.paging.PagingData<T>, kotlin.jvm.functions.Function2<T,kotlin.coroutines.Continuation<? super R>,?> transform);
+    method @CheckResult public static <T, R> androidx.paging.PagingData<R> map(receiver androidx.paging.PagingData<T>, java.util.concurrent.Executor executor, kotlin.jvm.functions.Function1<? super T,? extends R> transform);
+    method @InaccessibleFromJava @CheckResult @kotlin.jvm.JvmSynthetic public static <T, R> androidx.paging.PagingData<R> map(receiver androidx.paging.PagingData<T>, kotlin.jvm.functions.Function2<T,kotlin.coroutines.Continuation<? super R>,?> transform);
   }
 
   public abstract class PagingSource<Key, Value> {

@@ -9,7 +9,7 @@ package androidx.navigation3.dynamicfeatures {
   }
 
   public interface DynamicFeatureModuleEntryProvider<K> {
-    method public void buildEntries(androidx.navigation3.runtime.EntryProviderScope<K>);
+    method public void buildEntries(receiver androidx.navigation3.runtime.EntryProviderScope<K>);
   }
 
   public final class DynamicFeatureNavEntryDecorator<T> extends androidx.navigation3.runtime.NavEntryDecorator<T> {

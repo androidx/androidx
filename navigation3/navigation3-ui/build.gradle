@@ -100,4 +100,5 @@ androidx {
             "create a higher level solution."
     samples(project(":navigation3:navigation3-ui:navigation3-ui-samples"))
     addGoldenImageAssets()
+    metalavaIncludeReceiverKeyword = true
 }

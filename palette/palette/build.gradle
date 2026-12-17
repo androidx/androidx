@@ -28,6 +28,7 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2014"
     description = "Android Support Palette"
+    metalavaIncludeReceiverKeyword = true
 }
 
 android {

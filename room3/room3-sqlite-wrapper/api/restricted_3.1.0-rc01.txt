@@ -3,7 +3,7 @@
 package androidx.room3.support {
 
   public final class RoomSupportSQLite {
-    method public static androidx.sqlite.db.SupportSQLiteDatabase getSupportWrapper(androidx.room3.RoomDatabase);
+    method public static androidx.sqlite.db.SupportSQLiteDatabase getSupportWrapper(receiver androidx.room3.RoomDatabase);
   }
 
 }

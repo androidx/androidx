@@ -3,8 +3,8 @@
 package androidx.navigation.ui {
 
   public final class ActivityKt {
-    method public static void setupActionBarWithNavController(androidx.appcompat.app.AppCompatActivity, androidx.navigation.NavController navController, androidx.drawerlayout.widget.DrawerLayout? drawerLayout);
-    method public static void setupActionBarWithNavController(androidx.appcompat.app.AppCompatActivity, androidx.navigation.NavController navController, optional androidx.navigation.ui.AppBarConfiguration configuration);
+    method public static void setupActionBarWithNavController(receiver androidx.appcompat.app.AppCompatActivity, androidx.navigation.NavController navController, androidx.drawerlayout.widget.DrawerLayout? drawerLayout);
+    method public static void setupActionBarWithNavController(receiver androidx.appcompat.app.AppCompatActivity, androidx.navigation.NavController navController, optional androidx.navigation.ui.AppBarConfiguration configuration);
     method @BytecodeOnly public static void setupActionBarWithNavController$default(androidx.appcompat.app.AppCompatActivity!, androidx.navigation.NavController!, androidx.navigation.ui.AppBarConfiguration!, int, Object!);
   }
 
@@ -45,22 +45,22 @@ package androidx.navigation.ui {
   }
 
   public final class BottomNavigationViewKt {
-    method public static void setupWithNavController(com.google.android.material.navigation.NavigationBarView, androidx.navigation.NavController navController);
+    method public static void setupWithNavController(receiver com.google.android.material.navigation.NavigationBarView, androidx.navigation.NavController navController);
   }
 
   public final class CollapsingToolbarLayoutKt {
-    method public static void setupWithNavController(com.google.android.material.appbar.CollapsingToolbarLayout, androidx.appcompat.widget.Toolbar toolbar, androidx.navigation.NavController navController, androidx.drawerlayout.widget.DrawerLayout? drawerLayout);
-    method public static void setupWithNavController(com.google.android.material.appbar.CollapsingToolbarLayout, androidx.appcompat.widget.Toolbar toolbar, androidx.navigation.NavController navController, optional androidx.navigation.ui.AppBarConfiguration configuration);
+    method public static void setupWithNavController(receiver com.google.android.material.appbar.CollapsingToolbarLayout, androidx.appcompat.widget.Toolbar toolbar, androidx.navigation.NavController navController, androidx.drawerlayout.widget.DrawerLayout? drawerLayout);
+    method public static void setupWithNavController(receiver com.google.android.material.appbar.CollapsingToolbarLayout, androidx.appcompat.widget.Toolbar toolbar, androidx.navigation.NavController navController, optional androidx.navigation.ui.AppBarConfiguration configuration);
     method @BytecodeOnly public static void setupWithNavController$default(com.google.android.material.appbar.CollapsingToolbarLayout!, androidx.appcompat.widget.Toolbar!, androidx.navigation.NavController!, androidx.navigation.ui.AppBarConfiguration!, int, Object!);
   }
 
   public final class MenuItemKt {
-    method public static boolean onNavDestinationSelected(android.view.MenuItem, androidx.navigation.NavController navController);
+    method public static boolean onNavDestinationSelected(receiver android.view.MenuItem, androidx.navigation.NavController navController);
   }
 
   public final class NavControllerKt {
-    method public static boolean navigateUp(androidx.navigation.NavController, androidx.customview.widget.Openable? drawerLayout);
-    method public static boolean navigateUp(androidx.navigation.NavController, androidx.navigation.ui.AppBarConfiguration appBarConfiguration);
+    method public static boolean navigateUp(receiver androidx.navigation.NavController, androidx.customview.widget.Openable? drawerLayout);
+    method public static boolean navigateUp(receiver androidx.navigation.NavController, androidx.navigation.ui.AppBarConfiguration appBarConfiguration);
   }
 
   public final class NavigationUI {
@@ -91,12 +91,12 @@ package androidx.navigation.ui {
   }
 
   public final class NavigationViewKt {
-    method public static void setupWithNavController(com.google.android.material.navigation.NavigationView, androidx.navigation.NavController navController);
+    method public static void setupWithNavController(receiver com.google.android.material.navigation.NavigationView, androidx.navigation.NavController navController);
   }
 
   public final class ToolbarKt {
-    method public static void setupWithNavController(androidx.appcompat.widget.Toolbar, androidx.navigation.NavController navController, androidx.drawerlayout.widget.DrawerLayout? drawerLayout);
-    method public static void setupWithNavController(androidx.appcompat.widget.Toolbar, androidx.navigation.NavController navController, optional androidx.navigation.ui.AppBarConfiguration configuration);
+    method public static void setupWithNavController(receiver androidx.appcompat.widget.Toolbar, androidx.navigation.NavController navController, androidx.drawerlayout.widget.DrawerLayout? drawerLayout);
+    method public static void setupWithNavController(receiver androidx.appcompat.widget.Toolbar, androidx.navigation.NavController navController, optional androidx.navigation.ui.AppBarConfiguration configuration);
     method @BytecodeOnly public static void setupWithNavController$default(androidx.appcompat.widget.Toolbar!, androidx.navigation.NavController!, androidx.navigation.ui.AppBarConfiguration!, int, Object!);
   }
 
