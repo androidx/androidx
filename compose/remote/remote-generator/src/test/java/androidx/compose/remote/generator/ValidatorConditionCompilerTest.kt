@@ -99,6 +99,29 @@ class ValidatorConditionCompilerTest {
     }
 
     @Test
+    fun compileCondition_collapsesOrAndChainsOnRealFields() {
+        val fields = listOf(field("kind"))
+        assertThat(compile("kind == 1 || kind == 3", fields)).isEqualTo("whenOneOf(\"kind\", 1, 3)")
+        assertThat(compile("kind != 0 && kind != 4", fields))
+            .isEqualTo("!whenOneOf(\"kind\", 0, 4)")
+        assertThat(compile("kind == canonicalNan || kind == 1", fields))
+            .isEqualTo("whenOneOf(\"kind\", WireIds.CANONICAL_NAN, 1)")
+        assertThat(compile("kind == 1 || kind == 1 || kind == 3", fields))
+            .isEqualTo("whenOneOf(\"kind\", 1, 3)")
+        assertThat(compile("kind != 0 && kind != 0 && kind != 4", fields))
+            .isEqualTo("!whenOneOf(\"kind\", 0, 4)")
+    }
+
+    @Test
+    fun compileCondition_doesNotCollapseBitfieldChainsToWhenOneOf() {
+        val fields = listOf(flagsField())
+        assertThat(compile("mode == 1 || mode == 2", fields))
+            .isEqualTo("whenMasked(\"flags\", 15, 1) or whenMasked(\"flags\", 15, 2)")
+        assertThat(compile("mode != 0 && mode != 1", fields))
+            .isEqualTo("!(whenMasked(\"flags\", 15, 0) or whenMasked(\"flags\", 15, 1))")
+    }
+
+    @Test
     fun compileCondition_masksSignedNegativeBitfieldValues() {
         val fields = listOf(flagsField())
         assertThat(compile("signedOffset == -1", fields))
@@ -144,6 +167,25 @@ class ValidatorConditionCompilerTest {
     }
 
     @Test
+    fun compileCondition_compilesNegatedAndThresholdConjunctions() {
+        val fields = listOf(flagsField(), field("majorVersion"), field("kind"), field("dataType"))
+        assertThat(compile("!(kind == 1) && dataType == 2", fields))
+            .isEqualTo("!(whenEquals(\"kind\", 1) or whenMaskedNot(\"dataType\", -1, 2))")
+        assertThat(compile("majorVersion >= 65536 && kind == 1", fields))
+            .isEqualTo(
+                "!((whenMasked(\"majorVersion\", Int.MIN_VALUE, Int.MIN_VALUE) or " +
+                    "whenMasked(\"majorVersion\", 0x7FFF0000, 0)) or " +
+                    "whenMaskedNot(\"kind\", -1, 1))"
+            )
+        assertThat(compile("version >= 1 && kind == 1", fields))
+            .isEqualTo(
+                "!((whenMasked(\"flags\", 0xFFFF.inv(), 0) or " +
+                    "whenMasked(\"flags\", Int.MIN_VALUE, Int.MIN_VALUE)) or " +
+                    "whenMaskedNot(\"kind\", -1, 1))"
+            )
+    }
+
+    @Test
     fun compileCondition_rejectsCompoundShiftAndMaskAtom() {
         val fields = listOf(field("tag", type = "short"))
         assertThrows(IllegalStateException::class.java) {
@@ -167,6 +209,61 @@ class ValidatorConditionCompilerTest {
         assertThrows(IllegalStateException::class.java) { compile("mode == 16", fields) }
         assertThrows(IllegalStateException::class.java) { compile("mode == -1", fields) }
         assertThrows(IllegalStateException::class.java) { compile("(tag >> 10) == -1", fields) }
+    }
+
+    @Test
+    fun compileCondition_rejectsNegatedOperandInOr() {
+        val fields = listOf(field("a"), field("b"), field("majorVersion"))
+        for (expr in
+            listOf(
+                "!(a == 1) || b == 2",
+                "(a != 1 && a != 2) || b == 3",
+                "majorVersion >= 65536 || a == 1",
+            )) {
+            val ex = assertThrows(IllegalStateException::class.java) { compile(expr, fields) }
+            assertThat(ex.message).contains("Cannot combine negated condition")
+        }
+    }
+
+    @Test
+    fun compileCondition_rejectsNegatedDeMorganOperandInAnd() {
+        val fields = listOf(field("a"), field("b"), field("c"), field("majorVersion"))
+        for (expr in listOf("majorVersion < 65536 && a == 1", "!(a == 1 && b == 2) && c == 3")) {
+            val ex = assertThrows(IllegalStateException::class.java) { compile(expr, fields) }
+            assertThat(ex.message).contains("Cannot combine negated condition")
+        }
+    }
+
+    @Test
+    fun compileCondition_flattensAssociativeParenthesizedAndChains() {
+        val fields = listOf(field("a"), field("b"), field("c"))
+        assertThat(compile("(a == 1 && b == 2) && c == 3", fields))
+            .isEqualTo(
+                "!(whenMaskedNot(\"a\", -1, 1) or whenMaskedNot(\"b\", -1, 2) or " +
+                    "whenMaskedNot(\"c\", -1, 3))"
+            )
+        assertThat(compile("(a != 1 && a != 2) && (a != 3)", fields))
+            .isEqualTo("!whenOneOf(\"a\", 1, 2, 3)")
+    }
+
+    @Test
+    fun compileCondition_rejectsNegatedAndBranchInsideOr() {
+        val fields = listOf(field("a"), field("b"))
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                compile("a == 1 && b == 2 || a == 3", fields)
+            }
+        assertThat(ex.message).contains("Cannot combine negated condition")
+    }
+
+    @Test
+    fun compileCondition_rejectsOrNestedInsideAnd() {
+        val fields = listOf(field("a"), field("b"), field("c"))
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                compile("(a == 1 || b == 2) && c == 3", fields)
+            }
+        assertThat(ex.message).contains("Cannot negate compound condition")
     }
 
     @Test
@@ -227,6 +324,11 @@ class ValidatorConditionCompilerTest {
         assertThat(compile("adjustment == 0", fields)).isEqualTo("whenEquals(\"adjustment\", 0)")
         assertThat(compile("adjustment == 0xFFFF", fields))
             .isEqualTo("whenEquals(\"adjustment\", 0xFFFF)")
+        assertThat(compile("smallByte == 0 || smallByte == 255", fields))
+            .isEqualTo("whenOneOf(\"smallByte\", 0, 255)")
+        assertThat(compile("flag == 0 || flag == 1", fields)).isEqualTo("whenOneOf(\"flag\", 0, 1)")
+        assertThat(compile("adjustment == 0 || adjustment == 0xFFFF", fields))
+            .isEqualTo("whenOneOf(\"adjustment\", 0, 0xFFFF)")
     }
 
     @Test
@@ -266,6 +368,8 @@ class ValidatorConditionCompilerTest {
             listOf(
                 "capabilities == 2",
                 "capabilities != 2",
+                "capabilities == 1 || capabilities == 2",
+                "capabilities != 1 && capabilities != 2",
                 "(capabilities & 1) == 1",
                 "capBit == 1",
             )) {
@@ -295,9 +399,38 @@ class ValidatorConditionCompilerTest {
     }
 
     @Test
+    fun compileCondition_rejectsOutOfRangeValuesInCollapsedChains() {
+        val fields = wireWidthFields()
+        val orShortEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("adjustment == 0 || adjustment == -1", fields)
+            }
+        assertThat(orShortEx.message).contains("out of range [0..65535]")
+
+        val orByteEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("smallByte == 1 || smallByte == 256", fields)
+            }
+        assertThat(orByteEx.message).contains("out of range [0..255]")
+
+        val andByteEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("smallByte != 0 && smallByte != 256", fields)
+            }
+        assertThat(andByteEx.message).contains("out of range [0..255]")
+    }
+
+    @Test
     fun compileCondition_rejectsUndeclaredFields() {
         val fields = listOf(field("id"))
-        assertThrows(IllegalStateException::class.java) { compile("noSuchField == 1", fields) }
+        for (badExpr in
+            listOf(
+                "noSuchField == 1",
+                "noSuchField == 1 || noSuchField == 2",
+                "noSuchField != 1 && noSuchField != 2",
+            )) {
+            assertThrows(IllegalStateException::class.java) { compile(badExpr, fields) }
+        }
     }
 
     @Test
@@ -342,6 +475,45 @@ class ValidatorConditionCompilerTest {
         assertThat(doubleNeg.code).isEqualTo("!(!(whenEquals(\"kind\", 1)))")
         assertThat(doubleNeg.isNegated).isFalse()
         assertThat(doubleNeg.terms).containsExactly(CanonicalTerm("kind", -1, 1, isNegated = false))
+    }
+
+    @Test
+    fun compileCondition_tracksCanonicalTermsForDeMorganConjunctions() {
+        val fields =
+            listOf(
+                field("kind"),
+                field(
+                    name = "flags",
+                    bits = listOf(SchemaBitField(name = "mode", range = "4..7", signed = false)),
+                ),
+            )
+        val andNeq = compileResult("kind != 1 && kind != 3", fields)
+        assertThat(andNeq.isNegated).isTrue()
+        assertThat(andNeq.terms)
+            .containsExactly(
+                CanonicalTerm("kind", -1, 1, isNegated = false),
+                CanonicalTerm("kind", -1, 3, isNegated = false),
+            )
+
+        val deMorganAnd = compileResult("!(kind == 0) && mode == 2", fields)
+        assertThat(deMorganAnd.isNegated).isTrue()
+        assertThat(deMorganAnd.terms)
+            .containsExactly(
+                CanonicalTerm("kind", -1, 0, isNegated = false),
+                CanonicalTerm("flags", 0xF0, 0x20, isNegated = true),
+            )
+    }
+
+    @Test
+    fun compileCondition_tracksCanonicalTermsForShiftedDisjunctions() {
+        val fields = listOf(field("tag", type = "short"))
+        val shiftOr = compileResult("(tag >> 10) == 0 || (tag >> 10) == 1", fields)
+        assertThat(shiftOr.isNegated).isFalse()
+        assertThat(shiftOr.terms)
+            .containsExactly(
+                CanonicalTerm("tag", 0xFC00, 0, isNegated = false),
+                CanonicalTerm("tag", 0xFC00, 0x400, isNegated = false),
+            )
     }
 
     @Test
@@ -484,10 +656,17 @@ class ValidatorConditionCompilerTest {
                         listOf(SchemaBitField(name = "version", range = "16..31", signed = true)),
                 ),
                 field("version"),
+                field("kind"),
             )
         val geEx =
             assertThrows(IllegalStateException::class.java) { compile("version >= 1", fields) }
         assertThat(geEx.message).contains("Unsupported '>=' condition")
+
+        val andGeEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("version >= 1 && kind == 1", fields)
+            }
+        assertThat(andGeEx.message).contains("Cannot negate non-equality atom")
     }
 
     @Test
@@ -501,9 +680,11 @@ class ValidatorConditionCompilerTest {
 
         val maskedShort = compileResult("(tag & ~0x3FF) == 1024", fields)
         val shiftedShort = compileResult("(tag >> 10) == 1", fields)
+        val parentOr = compileResult("(tag >> 10) == 0 || (tag >> 10) == 1", fields)
         assertThat(maskedShort.code).isEqualTo("whenMasked(\"tag\", 0xFC00, 1024)")
         assertThat(maskedShort.code).isEqualTo(shiftedShort.code)
         assertThat(maskedShort.terms).isEqualTo(shiftedShort.terms)
+        assertThat(maskedShort.terms.all { it in parentOr.terms }).isTrue()
 
         val maskedByte = compileResult("(smallByte & ~0x0F) == 0x20", fields)
         val shiftedByte = compileResult("(smallByte >> 4) == 2", fields)
@@ -554,6 +735,74 @@ class ValidatorConditionCompilerTest {
             val ex = assertThrows(IllegalStateException::class.java) { compile(bad, fields) }
             assertThat(ex.message).contains("exceeds")
         }
+    }
+
+    @Test
+    fun compileCondition_boundedIntRangeInclusiveAndExclusive() {
+        val fields = listOf(field(name = "type", type = "short"))
+
+        val inclusive = compileResult("type >= 0 && type <= 7", fields)
+        assertThat(inclusive.code).isEqualTo("whenOneOf(\"type\", 0, 1, 2, 3, 4, 5, 6, 7)")
+        assertThat(inclusive.isNegated).isFalse()
+        assertThat(inclusive.terms)
+            .containsExactlyElementsIn(
+                (0..7).map { CanonicalTerm("type", -1, it, isNegated = false) }
+            )
+
+        assertThat(compile("type <= 7 && type >= 0", fields))
+            .isEqualTo("whenOneOf(\"type\", 0, 1, 2, 3, 4, 5, 6, 7)")
+        assertThat(compile("type > 0 && type < 4", fields))
+            .isEqualTo("whenOneOf(\"type\", 1, 2, 3)")
+        assertThat(compile("type >= 3 && type <= 3", fields)).isEqualTo("whenEquals(\"type\", 3)")
+        assertThat(compile("type >= 0 && type <= 2", fields, forIdUse = true))
+            .isEqualTo("idWhenOneOf(\"type\", 0, 1, 2)")
+    }
+
+    @Test
+    fun compileCondition_boundedIntRangeWithOrAndNegation() {
+        val fields = listOf(field(name = "type", type = "short"))
+
+        val withOr = compileResult("(type >= 0 && type <= 2) || type == 200", fields)
+        assertThat(withOr.code)
+            .isEqualTo("whenOneOf(\"type\", 0, 1, 2) or whenEquals(\"type\", 200)")
+        assertThat(withOr.isNegated).isFalse()
+
+        val negated = compileResult("!(type >= 0 && type <= 2)", fields)
+        assertThat(negated.code).isEqualTo("!(whenOneOf(\"type\", 0, 1, 2))")
+        assertThat(negated.isNegated).isTrue()
+    }
+
+    @Test
+    fun compileCondition_boundedIntRangeValidationErrors() {
+        val fields =
+            listOf(
+                field(name = "type", type = "short"),
+                field(name = "f", type = "float"),
+            )
+
+        val emptyEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("type >= 5 && type <= 3", fields)
+            }
+        assertThat(emptyEx.message).contains("Empty integer range")
+
+        val tooLargeEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("type >= 0 && type <= 100", fields)
+            }
+        assertThat(tooLargeEx.message).contains("exceeds maximum enumerated size")
+
+        val outOfRangeEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("type >= -1 && type <= 2", fields)
+            }
+        assertThat(outOfRangeEx.message).contains("out of range")
+
+        val floatEx =
+            assertThrows(IllegalStateException::class.java) {
+                compile("f >= 0 && f <= 2", fields)
+            }
+        assertThat(floatEx.message).contains("Cannot negate non-equality atom")
     }
 
     @Test
