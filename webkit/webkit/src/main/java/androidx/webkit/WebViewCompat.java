@@ -186,7 +186,6 @@ public class WebViewCompat {
     @Retention(RetentionPolicy.CLASS)
     @Target({ElementType.METHOD, ElementType.TYPE, ElementType.FIELD})
     @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public @interface ExperimentalVariations {}
 
     /**
@@ -2389,10 +2388,10 @@ public class WebViewCompat {
     /**
      * Adds an externally controlled Variations ID for the current app session.
      *
-     * <p>Associates WebView telemetry (such as usage metrics and crash reports, subject to existing
-     * user consent) with an experiment known to the active WebView provider. Data supplied to
-     * this API is sent to the active WebView provider and may be collected and retained according
-     * to the provider's telemetry policies.
+     * <p>Associates WebView telemetry (such as usage metrics and crash reports) with an experiment
+     * known to the active WebView provider. Data supplied to this API is sent to the active
+     * WebView provider and may be collected subject to the WebView provider's usual telemetry user
+     * consent mechanisms and retained according to the WebView provider's policies.
      *
      * <p>Must be called before WebView starts up; calls made after WebView startup are silently
      * ignored. WebView startup can be triggered subtly by various {@link WebView} or
@@ -2403,13 +2402,13 @@ public class WebViewCompat {
      * not alter WebView behavior or {@link #getVariationsHeader()}, requires no
      * {@link WebViewFeature} check, and never throws exceptions. Unrecognized IDs and calls on
      * unsupported WebView providers are silently ignored. Calls are thread-safe, process-global,
-     * and session-ephemeral (not persisted across sessions beyond pending telemetry reports).
+     * and session-ephemeral (not persisted across sessions beyond telemetry reports pending
+     * upload).
      *
      * @param id externally controlled Variations ID to add for the current session
      */
     @AnyThread
     @ExperimentalVariations
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static void addVariationsId(int id) {
         VariationsIdBuffer.add(id);
     }
