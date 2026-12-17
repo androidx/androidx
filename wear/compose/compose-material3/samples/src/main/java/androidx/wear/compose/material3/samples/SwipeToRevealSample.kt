@@ -57,7 +57,7 @@ import androidx.wear.compose.material3.rememberRevealState
 import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 import kotlinx.coroutines.launch
 
-@WearPreviewSmallRound
+@WearComponentPreview
 @Composable
 @Sampled
 fun SwipeToRevealSample() {
@@ -108,7 +108,7 @@ fun SwipeToRevealSample() {
     }
 }
 
-@WearPreviewSmallRound
+@WearComponentPreview
 @Composable
 @Sampled
 fun SwipeToRevealSingleActionCardSample() {

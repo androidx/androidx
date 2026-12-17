@@ -44,7 +44,6 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.placeholder
 import androidx.wear.compose.material3.placeholderShimmer
 import androidx.wear.compose.material3.rememberPlaceholderState
-import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 import kotlinx.coroutines.delay
 
 /**
@@ -52,7 +51,7 @@ import kotlinx.coroutines.delay
  * approach is suitable for situations where the developer has an approximate knowledge of how big
  * the content is going to be and it doesn't have cached data that can be shown.
  */
-@WearPreviewSmallRound
+@WearComponentPreview
 @Sampled
 @Composable
 fun ButtonWithIconAndLabelAndPlaceholders() {
@@ -104,7 +103,7 @@ fun ButtonWithIconAndLabelAndPlaceholders() {
  * This sample doesn't use placeholders for the label as there is some cached data that can be shown
  * while loading.
  */
-@WearPreviewSmallRound
+@WearComponentPreview
 @Sampled
 @Composable
 fun ButtonWithIconAndLabelCachedData() {
