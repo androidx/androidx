@@ -16,20 +16,34 @@
 
 package androidx.xr.runtime
 
+import android.companion.virtual.VirtualDeviceManager
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.hardware.display.DisplayManager.EVENT_TYPE_DISPLAY_ADDED
+import android.hardware.display.DisplayManager.EVENT_TYPE_DISPLAY_REMOVED
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory
 import androidx.xr.runtime.internal.XrInstanceManager
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -106,12 +120,11 @@ internal constructor(private val applicationContext: Context) {
      * them once their [XrDevice]s are created, and again whenever they change. It reads the devices
      * and creates their [XrDevice]s in [creationContext].
      */
-    fun availableDevices(creationContext: CoroutineContext): Flow<List<XrDevice>> = flow {
-        // Only the host device is available for now, so this emits once and waits to be cancelled.
-        // A follow-up change emits again whenever a projected device connects or disconnects.
-        emit(getAvailableDevices(creationContext))
-        awaitCancellation()
-    }
+    fun observeAvailableDevices(creationContext: CoroutineContext): Flow<List<XrDevice>> =
+        observeDeviceChanges()
+            .conflate()
+            .map { getAvailableDevices(creationContext) }
+            .distinctUntilChanged()
 
     /**
      * Returns the cached [XrDevice] of the device with [deviceId], or creates it in
@@ -126,6 +139,26 @@ internal constructor(private val applicationContext: Context) {
             val context = creationContext.minusKey(Job)
             withContext(context) { createDevice(deviceId, context) }
         }
+
+    /**
+     * Returns a flow that emits when the available devices might have changed: once it starts
+     * listening for changes, and then whenever a virtual device or display is added or removed,
+     * which is when a Projected device can connect or disconnect.
+     */
+    private fun observeDeviceChanges(): Flow<Unit> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            val virtualDeviceManager =
+                applicationContext.getSystemService(VirtualDeviceManager::class.java)
+            val displayManager = applicationContext.getSystemService(DisplayManager::class.java)
+            if (virtualDeviceManager != null && displayManager != null) {
+                return observeDeviceChanges36Impl(virtualDeviceManager, displayManager)
+            }
+        }
+        return flow {
+            emit(Unit)
+            awaitCancellation()
+        }
+    }
 
     /**
      * Creates the [XrDevice] of the device with [deviceId], with a device context of the
@@ -158,11 +191,90 @@ internal constructor(private val applicationContext: Context) {
         return XrDevice(deviceContext, provider, features.toFormFactor())
     }
 
-    /** Returns the IDs of the available devices, from the least to the most preferred. */
+    /**
+     * Returns a flow that registers virtual device and display listeners on the collector's
+     * dispatcher, emits an initial signal, and emits again whenever a virtual device or display is
+     * added or removed.
+     */
+    @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private fun observeDeviceChanges36Impl(
+        virtualDeviceManager: VirtualDeviceManager,
+        displayManager: DisplayManager,
+    ): Flow<Unit> = callbackFlow {
+        val executor = coroutineContext.toExecutor()
+        val virtualDeviceListener =
+            object : VirtualDeviceManager.VirtualDeviceListener {
+                override fun onVirtualDeviceCreated(deviceId: Int) {
+                    trySend(Unit)
+                }
+
+                override fun onVirtualDeviceClosed(deviceId: Int) {
+                    trySend(Unit)
+                }
+            }
+        val displayListener =
+            object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) {
+                    trySend(Unit)
+                }
+
+                override fun onDisplayChanged(displayId: Int) {}
+
+                override fun onDisplayRemoved(displayId: Int) {
+                    trySend(Unit)
+                }
+            }
+        var displayListenerRegistered = false
+        virtualDeviceManager.registerVirtualDeviceListener(executor, virtualDeviceListener)
+        try {
+            displayManager.registerDisplayListener(
+                executor,
+                EVENT_TYPE_DISPLAY_ADDED or EVENT_TYPE_DISPLAY_REMOVED,
+                displayListener,
+            )
+            displayListenerRegistered = true
+            // Emits after listening starts, so that no change is missed in between.
+            trySend(Unit)
+            awaitClose()
+        } finally {
+            virtualDeviceManager.unregisterVirtualDeviceListener(virtualDeviceListener)
+            if (displayListenerRegistered) {
+                displayManager.unregisterDisplayListener(displayListener)
+            }
+        }
+    }
+
+    /**
+     * Returns the IDs of the available devices, from the least to the most preferred: the host
+     * device, and then the connected Projected devices on SDK 36 and later.
+     */
     @VisibleForTesting
     fun getAvailableDeviceIds(): List<Int> =
-        // Only the host device for now. A follow-up change adds the connected projected devices.
-        listOf(Context.DEVICE_ID_DEFAULT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            listOf(Context.DEVICE_ID_DEFAULT) + getProjectedDeviceIds()
+        } else {
+            listOf(Context.DEVICE_ID_DEFAULT)
+        }
+
+    /**
+     * Returns the IDs of the connected Projected devices, which are the Projected virtual devices
+     * that have a Projected display. They're ordered by device ID, which [VirtualDeviceManager]
+     * assigns in increasing order, so the most recently connected one is the most preferred.
+     */
+    @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private fun getProjectedDeviceIds(): List<Int> {
+        val displayManager =
+            applicationContext.getSystemService(DisplayManager::class.java) ?: return emptyList()
+        return applicationContext
+            .getSystemService(VirtualDeviceManager::class.java)
+            ?.virtualDevices
+            .orEmpty()
+            .filter {
+                it.isProjectedDevice() && it.findProjectedDisplayId(displayManager) != null
+            }
+            .map { it.deviceId }
+            .sorted()
+    }
 
     companion object {
         private val instance = AtomicReference<DeviceTracker>()
@@ -180,3 +292,6 @@ internal constructor(private val applicationContext: Context) {
         }
     }
 }
+
+private fun CoroutineContext.toExecutor(): Executor =
+    (this[ContinuationInterceptor] as? CoroutineDispatcher)?.asExecutor() ?: Executor(Runnable::run)

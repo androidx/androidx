@@ -78,7 +78,7 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
     ) {
         register(preferredDeviceListeners, listener) {
             tracker
-                .availableDevices(coroutineScope.coroutineContext)
+                .observeAvailableDevices(coroutineScope.coroutineContext)
                 .map { it.getPreferredDevice(formFactor) }
                 .distinctUntilChanged()
                 .collect { device ->

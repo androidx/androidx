@@ -41,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 
 @RunWith(AndroidJUnit4::class)
 class XrDeviceManagerTest {
@@ -132,6 +133,76 @@ class XrDeviceManagerTest {
             assertThat(devices[0]).isNotNull()
             assertThat(devices[1]).isSameInstanceAs(devices[0])
             assertThat(devices[2]).isSameInstanceAs(devices[0])
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_connectedProjectedDevice_callsListenerWithIt() =
+        runTest(testDispatcher) {
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            val projectedDisplayId = projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+
+            // Robolectric devices report no XR features, so the Projected device is handheld, and
+            // it's preferred over the host device.
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val device = devices.single()
+            assertThat(device?.context?.deviceId).isEqualTo(projectedDevice.deviceId)
+            assertThat(device?.primaryDisplayId).isEqualTo(projectedDisplayId)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_connectedProjectedDevice_isPreferredForHeadMounted() =
+        runTest(testDispatcher) {
+            // With a real fingerprint, XrDevice checks the device features, so the Projected device
+            // is head-mounted and the host device is handheld.
+            ShadowBuild.setFingerprint("a_real_device")
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val headMountedDevices = mutableListOf<XrDevice?>()
+            val handheldDevices = mutableListOf<XrDevice?>()
+
+            manager.addPreferredDeviceChangedListener(FormFactor.HEAD_MOUNTED) {
+                headMountedDevices.add(it)
+            }
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) {
+                handheldDevices.add(it)
+            }
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(headMountedDevices.map { it?.context?.deviceId })
+                .containsExactly(projectedDevice.deviceId)
+            assertThat(handheldDevices.map { it?.context?.deviceId })
+                .containsExactly(Context.DEVICE_ID_DEFAULT)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_multipleProjectedDevices_prefersMostRecentlyConnected() =
+        runTest(testDispatcher) {
+            // With a real fingerprint, XrDevice checks the device features, so the Projected
+            // devices are head-mounted.
+            ShadowBuild.setFingerprint("a_real_device")
+            TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}1")
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val projectedDevice2 = TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}2")
+            projectedDevice2.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+
+            manager.addPreferredDeviceChangedListener(FormFactor.HEAD_MOUNTED) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices.map { it?.context?.deviceId })
+                .containsExactly(projectedDevice2.deviceId)
         }
 
     @Test
@@ -234,6 +305,99 @@ class XrDeviceManagerTest {
         }
 
     @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_preferredDeviceChanges_callsListener() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            // Robolectric devices report no XR features, so the Projected device is also handheld.
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+            projectedDevice.close()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices.map { it?.context?.deviceId })
+                .containsExactly(
+                    Context.DEVICE_ID_DEFAULT,
+                    projectedDevice.deviceId,
+                    Context.DEVICE_ID_DEFAULT,
+                )
+                .inOrder()
+            assertThat(devices[2]).isSameInstanceAs(devices[0])
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_preferredDeviceUnchanged_doesNotCallListenerAgain() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+            manager.addPreferredDeviceChangedListener(FormFactor.HEAD_MOUNTED) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(devices.size == 1)
+
+            // Robolectric devices report no XR features, so the Projected device is handheld.
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices).containsExactly(null)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_projectedDeviceConnects_callsListener() =
+        runTest(testDispatcher) {
+            // With a real fingerprint, XrDevice checks the device features, so the Projected device
+            // is head-mounted.
+            ShadowBuild.setFingerprint("a_real_device")
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+            manager.addPreferredDeviceChangedListener(FormFactor.HEAD_MOUNTED) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(devices == listOf(null))
+
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices.map { it?.context?.deviceId })
+                .containsExactly(null, projectedDevice.deviceId)
+                .inOrder()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_projectedDeviceDisconnects_callsListener() =
+        runTest(testDispatcher) {
+            // With a real fingerprint, XrDevice checks the device features, so the Projected device
+            // is head-mounted.
+            ShadowBuild.setFingerprint("a_real_device")
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+            manager.addPreferredDeviceChangedListener(FormFactor.HEAD_MOUNTED) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(devices.map { it?.context?.deviceId } == listOf(projectedDevice.deviceId))
+
+            projectedDevice.close()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices.map { it?.context?.deviceId })
+                .containsExactly(projectedDevice.deviceId, null)
+                .inOrder()
+        }
+
+    @Test
     fun addPreferredDeviceChangedListener_alreadyAdded_hasNoEffect() =
         runTest(testDispatcher) {
             val manager = XrDeviceManager.create(application, testDispatcher)
@@ -260,6 +424,26 @@ class XrDeviceManagerTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertThat(devices).isEmpty()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun removePreferredDeviceChangedListener_stopsUpdates() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+            val listener: (XrDevice?) -> Unit = { devices.add(it) }
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD, listener)
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(devices.size == 1)
+
+            manager.removePreferredDeviceChangedListener(listener)
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices).hasSize(1)
         }
 
     @Test
