@@ -218,7 +218,7 @@ internal class CanvasInProgressStrokesRenderHelperV29<
     }
 
     @WorkerThread
-    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox) {
+    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox?) {
         assertOnRenderThread()
         check(onDrawState.duringDraw) { "Can only prepare to render during Callback.onDraw." }
         val frontBufferCanvas = checkNotNull(onDrawState.frontBufferCanvas)
@@ -229,7 +229,10 @@ internal class CanvasInProgressStrokesRenderHelperV29<
         offScreenCanvas.save()
         onDrawState.offScreenCanvas = offScreenCanvas
 
-        // Set the clip to only apply changes to the modified region.
+        // Set the clip to only apply changes to the modified region, or remove the clip when
+        // modifiedRegionInMainView is null to redraw the entire view (e.g. when
+        // viewToWorldTransform
+        // changes).
         // Clip uses integers, so round floats in a way that makes sure the entire updated region
         // is captured. For the starting point (smallest values) round down, and for the ending
         // point
@@ -248,25 +251,37 @@ internal class CanvasInProgressStrokesRenderHelperV29<
         // entire screen-sized buffer, but also for correctness to ensure that the retained contents
         // of
         // the front buffer outside of the modified region aren't cleared.
-        scratchRect.set(
-            /* left = */ floor(modifiedRegionInMainView.xMin).toInt() - CLIP_REGION_OUTSET_PX,
-            /* top = */ floor(modifiedRegionInMainView.yMin).toInt() - CLIP_REGION_OUTSET_PX,
-            /* right = */ ceil(modifiedRegionInMainView.xMax).toInt() + CLIP_REGION_OUTSET_PX,
-            /* bottom = */ ceil(modifiedRegionInMainView.yMax).toInt() + CLIP_REGION_OUTSET_PX,
-        )
-        frontBufferCanvas.clipRect(scratchRect)
-        // Using RenderNode.setClipRect instead of Canvas.clipRect for the offscreen frame buffer
-        // works
-        // better. With the latter, the clipping region would sometimes appear a little behind where
-        // it
-        // should be. If the RenderNode of the front buffer were available with
-        // CanvasFrontBufferedRenderer, then it would be preferred to set the clipping region on
-        // that
-        // instead of on frontBufferCanvas above. Note that setting the clipping region on the
-        // RenderNode for both the front buffer and offscreen frame buffer is the strategy used by
-        // the
-        // v33 implementation of this class.
-        checkNotNull(offScreenFrameBuffer).setClipRect(scratchRect)
+        if (modifiedRegionInMainView != null) {
+            scratchRect.set(
+                /* left = */ floor(modifiedRegionInMainView.xMin)
+                    .toInt()
+                    .coerceAtLeast(Int.MIN_VALUE + CLIP_REGION_OUTSET_PX) - CLIP_REGION_OUTSET_PX,
+                /* top = */ floor(modifiedRegionInMainView.yMin)
+                    .toInt()
+                    .coerceAtLeast(Int.MIN_VALUE + CLIP_REGION_OUTSET_PX) - CLIP_REGION_OUTSET_PX,
+                /* right = */ ceil(modifiedRegionInMainView.xMax)
+                    .toInt()
+                    .coerceAtMost(Int.MAX_VALUE - CLIP_REGION_OUTSET_PX) + CLIP_REGION_OUTSET_PX,
+                /* bottom = */ ceil(modifiedRegionInMainView.yMax)
+                    .toInt()
+                    .coerceAtMost(Int.MAX_VALUE - CLIP_REGION_OUTSET_PX) + CLIP_REGION_OUTSET_PX,
+            )
+            frontBufferCanvas.clipRect(scratchRect)
+            // Using RenderNode.setClipRect instead of Canvas.clipRect for the offscreen frame
+            // buffer
+            // works better. With the latter, the clipping region would sometimes appear a little
+            // behind
+            // where it should be. If the RenderNode of the front buffer were available with
+            // CanvasFrontBufferedRenderer, then it would be preferred to set the clipping region on
+            // that
+            // instead of on frontBufferCanvas above. Note that setting the clipping region on the
+            // RenderNode for both the front buffer and offscreen frame buffer is the strategy used
+            // by the
+            // v33 implementation of this class.
+            checkNotNull(offScreenFrameBuffer).setClipRect(scratchRect)
+        } else {
+            checkNotNull(offScreenFrameBuffer).setClipRect(null)
+        }
 
         // Clear the updated region of the offscreen frame buffer rather than the front buffer
         // because

@@ -32,11 +32,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.graphics.Matrix as ComposeMatrix
+import androidx.compose.ui.graphics.setFrom
 import androidx.ink.authoring.CompletedShapeRenderer
 import androidx.ink.authoring.ExperimentalInkHandoffApi
+import androidx.ink.authoring.ExperimentalInkViewTransformApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapeRenderer
 import androidx.ink.authoring.InProgressShapesView
+import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.ShapeWorkflow
 import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.InputToolType
@@ -62,7 +66,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@OptIn(ExperimentalInkHandoffApi::class)
+@OptIn(ExperimentalInkHandoffApi::class, ExperimentalInkViewTransformApi::class)
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 class InProgressShapesTest {
@@ -143,6 +147,7 @@ class InProgressShapesTest {
         ShapeWorkflow<TestShapeSpec, TestInProgressShape, ImmutableStrokeInputBatch> {
 
         val completedDrawClockMillis = CopyOnWriteArrayList<Long>()
+        val completedDrawTransforms = CopyOnWriteArrayList<Matrix>()
 
         override fun getShapeType(shapeSpec: TestShapeSpec): Int = 0
 
@@ -166,6 +171,7 @@ class InProgressShapesTest {
                     animatorClockStateMillis: Long,
                 ) {
                     completedDrawClockMillis.add(animatorClockStateMillis)
+                    completedDrawTransforms.add(Matrix(strokeToScreenTransform))
                 }
             }
     }
@@ -436,5 +442,133 @@ class InProgressShapesTest {
 
         finishShapeAndWaitForCompletion(recomposedShapesView, completedCohortCount)
         assertThat(workflow.completedDrawClockMillis).containsExactly(450L)
+    }
+
+    @Test
+    fun inProgressShapes_recomposedWithNewPointerEventToWorldTransform_updatesViewWithoutRecreatingOrCancelingActiveShape() {
+        val workflow = RecordingShapeWorkflow()
+        val completedCohortCount = AtomicInteger(0)
+        val recordedTransforms = AtomicReference<List<Matrix>>(emptyList())
+        val initialViewToWorld = ComposeMatrix()
+        initialViewToWorld.translate(x = -10f, y = -20f)
+        val updatedViewToWorld = ComposeMatrix()
+        updatedViewToWorld.scale(x = 0.5f, y = 0.5f)
+        updatedViewToWorld.translate(x = -50f, y = -80f)
+        var activeTransform by mutableStateOf(initialViewToWorld)
+        val appliedTransform = AtomicReference<Matrix?>(null)
+        var hostedView:
+            InProgressShapesView<TestShapeSpec, TestInProgressShape, ImmutableStrokeInputBatch>? =
+            null
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.setContent {
+                val currentTransform = activeTransform
+                InProgressShapes(
+                    customShapeWorkflow = workflow,
+                    defaultShapeSpec = TestShapeSpec(),
+                    pointerEventToWorldTransform = currentTransform,
+                ) {
+                    workflow.completedDrawTransforms.clear()
+                    hostedView?.let { drawViewToBitmap(it) }
+                    recordedTransforms.set(workflow.completedDrawTransforms.toList())
+                    completedCohortCount.incrementAndGet()
+                }
+                SideEffect { appliedTransform.set(Matrix().apply { setFrom(currentTransform) }) }
+            }
+        }
+
+        val initialShapesView = requireHostedShapesView()
+        hostedView = initialShapesView
+        val expectedInitialViewToWorld = Matrix().apply { setFrom(initialViewToWorld) }
+        val initialWorldToView =
+            Matrix().also { assertThat(expectedInitialViewToWorld.invert(it)).isTrue() }
+        lateinit var actualInitialViewToWorld: Matrix
+        activityScenarioRule.scenario.onActivity {
+            actualInitialViewToWorld = initialShapesView.getViewToWorldTransform()
+        }
+        assertThat(actualInitialViewToWorld).isEqualTo(expectedInitialViewToWorld)
+
+        // Start a shape and keep it unfinished across recomposition.
+        lateinit var shapeId: InProgressStrokeId
+        var hasUnfinishedBeforeRecomposition = false
+        activityScenarioRule.scenario.onActivity {
+            shapeId =
+                initialShapesView.startShape(
+                    StrokeInput.create(
+                        x = 10f,
+                        y = 20f,
+                        elapsedTimeMillis = 0L,
+                        toolType = InputToolType.STYLUS,
+                    ),
+                    TestShapeSpec(),
+                    shapeToViewTransform = initialWorldToView,
+                )
+            hasUnfinishedBeforeRecomposition = initialShapesView.hasUnfinishedShapes()
+        }
+        assertThat(hasUnfinishedBeforeRecomposition).isTrue()
+
+        // Recompose with a new pointerEventToWorldTransform and verify the hosted view is reused
+        // and
+        // the active shape remains in progress.
+        val expectedUpdatedViewToWorld = Matrix().apply { setFrom(updatedViewToWorld) }
+        val expectedUpdatedWorldToView =
+            Matrix().also { assertThat(expectedUpdatedViewToWorld.invert(it)).isTrue() }
+        activityScenarioRule.scenario.onActivity {
+            activeTransform = updatedViewToWorld
+            Snapshot.sendApplyNotifications()
+        }
+        val deadlineMillis = SystemClock.uptimeMillis() + 5_000L
+        while (
+            appliedTransform.get() != expectedUpdatedViewToWorld &&
+                SystemClock.uptimeMillis() < deadlineMillis
+        ) {
+            idleIfOnMainThread()
+            if (appliedTransform.get() != expectedUpdatedViewToWorld) {
+                SystemClock.sleep(50)
+            }
+        }
+        assertThat(appliedTransform.get()).isEqualTo(expectedUpdatedViewToWorld)
+
+        val recomposedShapesView = requireHostedShapesView()
+        assertThat(recomposedShapesView).isSameInstanceAs(initialShapesView)
+        var hasUnfinishedAfterRecomposition = false
+        lateinit var actualUpdatedViewToWorld: Matrix
+        activityScenarioRule.scenario.onActivity {
+            hasUnfinishedAfterRecomposition = recomposedShapesView.hasUnfinishedShapes()
+            actualUpdatedViewToWorld = recomposedShapesView.getViewToWorldTransform()
+        }
+        assertThat(hasUnfinishedAfterRecomposition).isTrue()
+        assertThat(actualUpdatedViewToWorld).isEqualTo(expectedUpdatedViewToWorld)
+
+        // Finish the shape and verify FinishedShapesView draws it at the inverse (world -> view).
+        activityScenarioRule.scenario.onActivity {
+            recomposedShapesView.finishShape(
+                StrokeInput.create(
+                    x = 30f,
+                    y = 40f,
+                    elapsedTimeMillis = 16L,
+                    toolType = InputToolType.STYLUS,
+                ),
+                shapeId,
+            )
+        }
+        val finishDeadlineMillis = SystemClock.uptimeMillis() + 5_000L
+        while (
+            completedCohortCount.get() < 1 && SystemClock.uptimeMillis() < finishDeadlineMillis
+        ) {
+            activityScenarioRule.scenario.onActivity {
+                recomposedShapesView.sync(100, TimeUnit.MILLISECONDS)
+            }
+            idleIfOnMainThread()
+            if (completedCohortCount.get() < 1 && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                activityScenarioRule.scenario.onActivity { drawViewToBitmap(recomposedShapesView) }
+                idleIfOnMainThread()
+            }
+            if (completedCohortCount.get() < 1) {
+                SystemClock.sleep(50)
+            }
+        }
+        assertThat(completedCohortCount.get()).isAtLeast(1)
+        assertThat(recordedTransforms.get()).containsExactly(expectedUpdatedWorldToView)
     }
 }

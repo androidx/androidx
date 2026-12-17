@@ -161,6 +161,9 @@ public abstract class Vec internal constructor() {
     public companion object {
 
         /** The origin of the coordinate system, i.e. (0, 0). */
+        // Avoid copying this pattern: eagerly initializing a subclass from a superclass companion
+        // `val`
+        // backing field can deadlock during class initialization (b/595989541).
         @JvmField public val ORIGIN: ImmutableVec = ImmutableVec(0f, 0f)
 
         /**

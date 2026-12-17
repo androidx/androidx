@@ -32,8 +32,10 @@ import androidx.ink.authoring.latency.LatencyData
 import androidx.ink.authoring.latency.LatencyDataCallback
 import androidx.ink.authoring.latency.LatencyDataPool
 import androidx.ink.brush.ExperimentalInkBarrelTwistApi
+import androidx.ink.geometry.AffineTransform
 import androidx.ink.geometry.BoxAccumulator
 import androidx.ink.geometry.MutableBox
+import androidx.ink.geometry.Vec
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.StrokeInput
@@ -89,6 +91,14 @@ internal class InProgressStrokesManager<
         InProgressStrokePoolImpl(shapeWorkflow),
 ) : InProgressStrokesRenderHelper.Callback<CompletedShapeT> {
 
+    init {
+        // Pre-initialize superclasses whose @JvmField constants eagerly instantiate subclasses so
+        // UI-thread construction finishes their initialization before the render thread can race on
+        // first access (b/595989541).
+        @Suppress("UNUSED_VARIABLE") val unusedVecOrigin = Vec.ORIGIN
+        @Suppress("UNUSED_VARIABLE") val unusedAffineTransformIdentity = AffineTransform.IDENTITY
+    }
+
     /**
      * Hook for controlling the timing of callbacks in tests that need to happen at the same time as
      * [flush] is in progress on the UI thread. If set, this will have `countDown` called on it when
@@ -109,11 +119,55 @@ internal class InProgressStrokesManager<
      * overlays the view from which MotionEvents are being forwarded. This should only be set from
      * the UI thread.
      */
-    var motionEventToViewTransform = Matrix()
-        get() = Matrix(field)
+    var motionEventToViewTransform: Matrix
+        @UiThread get() = Matrix(uiThreadState.motionEventToViewTransform)
+        @UiThread
         set(value) {
-            field.set(value)
+            check(value.invert(uiThreadState.viewToMotionEventTransform)) {
+                "motionEventToViewTransform must be invertible, but was $value"
+            }
+            uiThreadState.motionEventToViewTransform.set(value)
             queueActionToRenderThread(MotionEventToViewTransformAction(Matrix(value)))
+        }
+
+    /**
+     * The invertible transform matrix converting coordinates in this view into the caller's "world"
+     * coordinate space. Defaults to the identity matrix. Callers (such as `InProgressShapesView`)
+     * must validate invertibility before setting this property. Must only be accessed from the UI
+     * thread.
+     */
+    var viewToWorldTransform: Matrix
+        @UiThread get() = Matrix(uiThreadState.viewToWorldTransform)
+        @UiThread
+        set(value) {
+            val firstSet = !uiThreadState.isViewToWorldTransformSet
+            val changed = uiThreadState.viewToWorldTransform != value
+            if (!firstSet && !changed) return
+            if (changed) {
+                check(value.invert(uiThreadState.worldToViewTransform)) {
+                    "viewToWorldTransform must be invertible, but was $value"
+                }
+                uiThreadState.viewToWorldTransform.set(value)
+            }
+            uiThreadState.isViewToWorldTransformSet = true
+            // currentCohort retains Started, InputCompleted, and Finished (debouncing or awaiting
+            // handoff) strokes, so any non-empty front buffer is redrawn immediately. Only defer
+            // syncing
+            // until the next stroke starts when the front buffer is empty (no non-canceled strokes
+            // and no
+            // queued actions), so transforming an empty canvas does not wake up front-buffered
+            // rendering.
+            val hasFrontBufferContent =
+                uiThreadState.currentCohort.values.any { it !is UiStrokeState.Canceled } ||
+                    threadSharedState.actions.isNotEmpty()
+            if (hasFrontBufferContent) {
+                uiThreadState.viewToWorldTransformSyncedToRenderThread = true
+                queueActionToRenderThread(
+                    WorldToViewTransformAction(Matrix(uiThreadState.worldToViewTransform))
+                )
+            } else {
+                uiThreadState.viewToWorldTransformSyncedToRenderThread = false
+            }
         }
 
     /**
@@ -186,6 +240,40 @@ internal class InProgressStrokesManager<
 
             /** To notify when strokes have been completed. Owned by the UI thread. */
             val listeners = mutableSetOf<Listener<CompletedShapeT>>()
+
+            /** UI-thread copy of [motionEventToViewTransform]. */
+            val motionEventToViewTransform = Matrix()
+
+            /**
+             * Cached inverse of [motionEventToViewTransform]. Always valid because callers enforce
+             * invertibility.
+             */
+            val viewToMotionEventTransform = Matrix()
+
+            /** UI-thread copy of [viewToWorldTransform]. */
+            val viewToWorldTransform = Matrix()
+
+            /** Cached inverse of [viewToWorldTransform] (world -> view). */
+            val worldToViewTransform = Matrix()
+
+            /**
+             * Whether [viewToWorldTransform] has ever been explicitly set by a caller. While false,
+             * rendering follows [motionEventToViewTransform] dynamically to preserve legacy
+             * behavior.
+             */
+            var isViewToWorldTransformSet = false
+
+            /**
+             * Whether [worldToViewTransform] has been queued to the render thread. False when
+             * updated while the front buffer is empty; flushed right before the next [StartAction].
+             */
+            var viewToWorldTransformSyncedToRenderThread = true
+
+            /**
+             * Pre-allocated scratch matrix for computing per-input MotionEvent -> stroke
+             * transforms.
+             */
+            val scratchMotionEventToStrokeTransform = Matrix()
         }
         @UiThread
         get() {
@@ -241,6 +329,24 @@ internal class InProgressStrokesManager<
              * for thread safety.
              */
             val motionEventToViewTransform = Matrix()
+
+            /**
+             * The render thread's copy of the inverse of [viewToWorldTransform] (world -> view).
+             */
+            val worldToViewTransform = Matrix()
+
+            /**
+             * The render thread's copy of whether [viewToWorldTransform] has ever been explicitly
+             * set.
+             */
+            var isViewToWorldTransformSet = false
+
+            /**
+             * Whether the entire front buffer needs to be redrawn on the next [onDraw] pass (for
+             * example, because [viewToWorldTransform] changed while strokes are present in
+             * [toDrawStrokes]).
+             */
+            var needsFullRedraw = false
 
             /**
              * Allocated once and reused on each draw to hold the result of a matrix multiplication.
@@ -471,7 +577,7 @@ internal class InProgressStrokesManager<
                     set(strokeToViewTransform)
                     invert(this)
                     // Compute (MotionEvent -> stroke) = (view -> stroke) x (MotionEvent -> view)
-                    preConcat(motionEventToViewTransform)
+                    preConcat(uiThreadState.motionEventToViewTransform)
                 },
         )
     }
@@ -490,10 +596,23 @@ internal class InProgressStrokesManager<
         // API.
         latencyData: LatencyData? = null,
     ): InProgressStrokeId {
+        if (!uiThreadState.viewToWorldTransformSyncedToRenderThread) {
+            uiThreadState.viewToWorldTransformSyncedToRenderThread = true
+            threadSharedState.actions.offer(
+                WorldToViewTransformAction(Matrix(uiThreadState.worldToViewTransform))
+            )
+        }
+        val startMotionEventToViewTransform = Matrix(uiThreadState.motionEventToViewTransform)
+        val startViewToMotionEventTransform = Matrix(uiThreadState.viewToMotionEventTransform)
+        val startViewToWorldTransform = Matrix(uiThreadState.viewToWorldTransform)
+        val startWorldToViewTransform = Matrix(uiThreadState.worldToViewTransform)
         inProgressStrokeCounter?.increment()
         uiThreadState.currentCohort[strokeId] =
             UiStrokeState.Started(
                 motionEventToStrokeTransform = inputToStrokeTransform,
+                startViewToMotionEventTransform = startViewToMotionEventTransform,
+                startViewToWorldTransform = startViewToWorldTransform,
+                startWorldToViewTransform = startWorldToViewTransform,
                 startEventTimeMillis = startEventTimeMillis,
                 inputsFromMotionEvents = inputsFromMotionEvents,
                 strokeUnitLengthCm = input.strokeUnitLengthCm,
@@ -504,12 +623,47 @@ internal class InProgressStrokesManager<
                 input,
                 strokeId,
                 inputToStrokeTransform,
+                startMotionEventToViewTransform,
+                startViewToWorldTransform,
+                startWorldToViewTransform,
                 shapeSpec,
                 latencyData,
                 startSystemElapsedTimeMillis,
             )
         queueActionToRenderThread(startAction)
         return startAction.strokeId
+    }
+
+    /**
+     * Returns the effective `MotionEvent -> stroke` transform for [strokeState], adjusting for any
+     * change in [viewToWorldTransform] (and, once [viewToWorldTransform] is in use, any change in
+     * [motionEventToViewTransform]) since the stroke started. May return a reused scratch [Matrix]
+     * on [uiThreadState], so callers must consume it immediately and not retain a reference.
+     */
+    @UiThread
+    private fun effectiveMotionEventToStrokeTransform(strokeState: UiStrokeState.Started): Matrix {
+        val currentTransform = uiThreadState.viewToWorldTransform
+        val viewToWorldUnchanged = currentTransform == strokeState.startViewToWorldTransform
+        val motionEventToViewUnchanged =
+            uiThreadState.viewToMotionEventTransform == strokeState.startViewToMotionEventTransform
+        if (
+            viewToWorldUnchanged &&
+                (!uiThreadState.isViewToWorldTransformSet || motionEventToViewUnchanged)
+        ) {
+            return strokeState.motionEventToStrokeTransform
+        }
+        // M_es_now = M_es_0 * V_0^-1 * W_start^-1 * W_now * V_now
+        val scratch = uiThreadState.scratchMotionEventToStrokeTransform
+        scratch.set(uiThreadState.motionEventToViewTransform)
+        if (!viewToWorldUnchanged) {
+            scratch.postConcat(currentTransform)
+            scratch.postConcat(strokeState.startWorldToViewTransform)
+        }
+        if (!strokeState.startViewToMotionEventTransform.isIdentity) {
+            scratch.postConcat(strokeState.startViewToMotionEventTransform)
+        }
+        scratch.postConcat(strokeState.motionEventToStrokeTransform)
+        return scratch
     }
 
     /** Gets the [UiStrokeState.Started] state for a stroke, or throws an error. */
@@ -548,12 +702,13 @@ internal class InProgressStrokesManager<
         }
         val pointerIndex = event.findPointerIndex(pointerId)
         require(pointerIndex >= 0) { "Pointer id $pointerId is not present in event." }
+        val motionEventToStrokeTransform = effectiveMotionEventToStrokeTransform(strokeState)
         val addAction =
             threadSharedState.addActionPool.obtain().apply {
                 threadSharedState.strokeInputPool.obtainAllHistoryForMotionEvent(
                     event = event,
                     pointerIndex = pointerIndex,
-                    motionEventToStrokeTransform = strokeState.motionEventToStrokeTransform,
+                    motionEventToStrokeTransform = motionEventToStrokeTransform,
                     strokeStartTimeMillis = strokeState.startEventTimeMillis,
                     strokeUnitLengthCm = strokeState.strokeUnitLengthCm,
                     // TODO(b/555755656): See comment in `StrokeInputPool.kt`; remove this
@@ -590,7 +745,7 @@ internal class InProgressStrokesManager<
                         threadSharedState.strokeInputPool.obtainAllHistoryForMotionEvent(
                             event = prediction,
                             pointerIndex = predictionPointerIndex,
-                            motionEventToStrokeTransform = strokeState.motionEventToStrokeTransform,
+                            motionEventToStrokeTransform = motionEventToStrokeTransform,
                             strokeStartTimeMillis = strokeState.startEventTimeMillis,
                             strokeUnitLengthCm = strokeState.strokeUnitLengthCm,
                             // We can't necessarily rely on the predicted MotionEvent to have the
@@ -651,8 +806,8 @@ internal class InProgressStrokesManager<
         }
         val addAction =
             threadSharedState.addActionPool.obtain().apply {
-                val _ = runCatching { realInputs.add(inputs) }
-                val _ = runCatching { predictedInputs.add(prediction) }
+                realInputs.addCatching(inputs)
+                predictedInputs.addCatching(prediction)
                 this.strokeId = strokeId
             }
         queueAddActionIfNonEmpty(addAction)
@@ -693,7 +848,7 @@ internal class InProgressStrokesManager<
             threadSharedState.strokeInputPool.obtainSingleValueForMotionEvent(
                 event,
                 pointerIndex,
-                strokeState.motionEventToStrokeTransform,
+                effectiveMotionEventToStrokeTransform(strokeState),
                 strokeState.startEventTimeMillis,
                 strokeState.strokeUnitLengthCm,
                 // TODO(b/555755656): See comment in `StrokeInputPool.kt`; remove this
@@ -1002,6 +1157,12 @@ internal class InProgressStrokesManager<
         syncAction.syncCompleted.await(timeout, timeoutUnit)
     }
 
+    @VisibleForTesting
+    @UiThread
+    internal fun executeOnRenderThread(runnable: Runnable) {
+        inProgressStrokesRenderHelper.executeOnRenderThread(runnable)
+    }
+
     @UiThread
     override fun pauseStrokeCohortHandoffs() {
         assertOnUiThread()
@@ -1052,6 +1213,7 @@ internal class InProgressStrokesManager<
             is FinishAction -> handleFinishStroke(action)
             is CancelAction -> handleCancelStroke(action)
             is MotionEventToViewTransformAction -> handleMotionEventToViewTransform(action)
+            is WorldToViewTransformAction -> handleWorldToViewTransform(action)
             is StartCohortAction -> handleStartCohort()
             // [FlushAction] is handled after shapes are updated and dried in `onDraw` so finished
             // strokes are published before unblocking `flush`.
@@ -1105,6 +1267,9 @@ internal class InProgressStrokesManager<
             RenderThreadStrokeState(
                 inProgressShape = inProgressShape,
                 strokeToMotionEventTransform = strokeToMotionEventTransform,
+                startMotionEventToViewTransform = action.startMotionEventToViewTransform,
+                startViewToWorldTransform = action.startViewToWorldTransform,
+                startWorldToViewTransform = action.startWorldToViewTransform,
                 startSystemElapsedTimeMillis = action.startSystemElapsedTimeMillis,
             )
         inProgressShape.start(shapeSpec, action.startSystemElapsedTimeMillis)
@@ -1148,13 +1313,33 @@ internal class InProgressStrokesManager<
         if (completedShape == null) {
             strokeState.status = RenderThreadStrokeState.Drying
         } else {
-            fillStrokeToViewTransform(strokeState)
+            // Compute the base stroke-to-view transform (before any viewToWorldTransform delta),
+            // using
+            // the same base motionEventToViewTransform as fillStrokeToViewTransform so strokes do
+            // not
+            // jump at handoff and still pair with startViewToWorldTransform when
+            // viewToWorldTransform is
+            // in use. FinishedStroke applies the latest world-to-view transform dynamically when
+            // drawing
+            // in FinishedShapesView so updates during handoff are reflected immediately.
+            val baseMotionEventToView = baseMotionEventToViewTransform(strokeState)
+            if (!renderThreadState.isViewToWorldTransformSet) {
+                // Freeze the dried stroke's base transform so if viewToWorldTransform is first set
+                // before
+                // handoff completes, front-buffer redraws stay aligned with the FinishedStroke
+                // below.
+                strokeState.startMotionEventToViewTransform.set(baseMotionEventToView)
+            }
+            renderThreadState.strokeToViewTransform.set(strokeState.strokeToMotionEventTransform)
+            renderThreadState.strokeToViewTransform.postConcat(baseMotionEventToView)
             strokeState.status = RenderThreadStrokeState.AwaitingHandoff
             threadSharedState.finishedStrokes.add(
                 FinishedStroke(
                     strokeId = strokeId,
                     stroke = completedShape,
                     strokeToViewTransform = Matrix(renderThreadState.strokeToViewTransform),
+                    startViewToWorldTransform = strokeState.startViewToWorldTransform,
+                    startWorldToViewTransform = strokeState.startWorldToViewTransform,
                 )
             )
             renderThreadState.maybeCompletedCohortThisDraw = true
@@ -1243,6 +1428,19 @@ internal class InProgressStrokesManager<
         renderThreadState.motionEventToViewTransform.set(action.motionEventToViewTransform)
     }
 
+    /** Handle an action that was initiated by setting [viewToWorldTransform]. */
+    @WorkerThread
+    private fun handleWorldToViewTransform(action: WorldToViewTransformAction) {
+        assertOnRenderThread()
+        val firstSet = !renderThreadState.isViewToWorldTransformSet
+        val changed = renderThreadState.worldToViewTransform != action.worldToViewTransform
+        renderThreadState.isViewToWorldTransformSet = true
+        renderThreadState.worldToViewTransform.set(action.worldToViewTransform)
+        if (renderThreadState.toDrawStrokes.isNotEmpty() && (firstSet || changed)) {
+            renderThreadState.needsFullRedraw = true
+        }
+    }
+
     @WorkerThread
     private fun handleStartCohort() {
         assertOnRenderThread()
@@ -1250,6 +1448,7 @@ internal class InProgressStrokesManager<
             renderThreadState.inProgressStrokePool.recycle(strokeState.inProgressShape)
         }
         renderThreadState.toDrawStrokes.clear()
+        renderThreadState.needsFullRedraw = false
         inProgressStrokesRenderHelper.startCohort()
     }
 
@@ -1325,7 +1524,10 @@ internal class InProgressStrokesManager<
                 }
             }
         }
-        if (inProgressStrokesRenderHelper.contentsPreservedBetweenDraws) {
+        if (
+            inProgressStrokesRenderHelper.contentsPreservedBetweenDraws &&
+                !renderThreadState.needsFullRedraw
+        ) {
             for (strokeStateToScissor in renderThreadState.toDrawStrokes.values) {
                 strokeStateToScissor.fillUpdatedStrokeRegion()
                 val updatedRegionBox = renderThreadState.updatedRegion.box
@@ -1349,24 +1551,26 @@ internal class InProgressStrokesManager<
                 }
             }
         } else {
-            // When the contents of the previous draw call are not preserved for the next one, there
-            // is no
-            // need to do the N^2 operation of drawing every stroke into the modified region of
-            // every
-            // stroke. Instead, just draw every stroke, without any clipping to modified regions.
-            renderThreadState.scratchRect.setXBounds(
-                Float.NEGATIVE_INFINITY,
-                Float.POSITIVE_INFINITY,
-            )
-            renderThreadState.scratchRect.setYBounds(
-                Float.NEGATIVE_INFINITY,
-                Float.POSITIVE_INFINITY,
-            )
-            drawAllStrokesInModifiedRegion(renderThreadState.scratchRect)
+            // When the contents of the previous draw call are not preserved for the next one, or
+            // when a
+            // full-view redraw is needed (e.g. after viewToWorldTransform changes), there is no
+            // need to
+            // do the N^2 operation of drawing every stroke into the modified region of every
+            // stroke.
+            // Instead, clear any pending per-stroke updated regions and draw every stroke once
+            // without
+            // clipping to modified regions.
+            if (renderThreadState.needsFullRedraw) {
+                for (strokeState in renderThreadState.toDrawStrokes.values) {
+                    strokeState.inProgressShape.resetUpdatedRegion()
+                }
+                renderThreadState.needsFullRedraw = false
+            }
+            drawAllStrokesInModifiedRegion(modifiedRegion = null)
         }
     }
 
-    private fun drawAllStrokesInModifiedRegion(modifiedRegion: MutableBox) {
+    private fun drawAllStrokesInModifiedRegion(modifiedRegion: MutableBox?) {
         inProgressStrokesRenderHelper.prepareToDrawInModifiedRegion(modifiedRegion)
         // Iteration over MutableMap is guaranteed to be in insertion order, which results in proper
         // z-order for drawing.
@@ -1424,7 +1628,7 @@ internal class InProgressStrokesManager<
     private fun enqueueSingleInput(inProgressShape: InProgressShapeT, strokeInput: StrokeInput) {
         val batch = renderThreadState.scratchSingleInputBatch
         batch.clear()
-        val _ = batch.runCatching { add(strokeInput) }
+        batch.addCatching(strokeInput)
         try {
             inProgressShape.enqueueInputs(batch, ImmutableStrokeInputBatch.EMPTY)
         } finally {
@@ -1487,13 +1691,31 @@ internal class InProgressStrokesManager<
 
     /** Calculate and update strokeToViewTransform by combining other transform matrices. */
     @WorkerThread
+    private fun baseMotionEventToViewTransform(
+        strokeState: RenderThreadStrokeState<ShapeSpecT, InProgressShapeT, CompletedShapeT>
+    ): Matrix =
+        if (renderThreadState.isViewToWorldTransformSet) {
+            strokeState.startMotionEventToViewTransform
+        } else {
+            renderThreadState.motionEventToViewTransform
+        }
+
+    @WorkerThread
     private fun fillStrokeToViewTransform(
         strokeState: RenderThreadStrokeState<ShapeSpecT, InProgressShapeT, CompletedShapeT>
     ) {
         renderThreadState.strokeToViewTransform.set(strokeState.strokeToMotionEventTransform)
         renderThreadState.strokeToViewTransform.postConcat(
-            renderThreadState.motionEventToViewTransform
+            baseMotionEventToViewTransform(strokeState)
         )
+        if (renderThreadState.worldToViewTransform != strokeState.startWorldToViewTransform) {
+            renderThreadState.strokeToViewTransform.postConcat(
+                strokeState.startViewToWorldTransform
+            )
+            renderThreadState.strokeToViewTransform.postConcat(
+                renderThreadState.worldToViewTransform
+            )
+        }
     }
 
     /** Throws an error if not currently executing on the render thread. */
@@ -1584,6 +1806,9 @@ internal class InProgressStrokesManager<
         val strokeInput: StrokeInput,
         val strokeId: InProgressStrokeId,
         val motionEventToStrokeTransform: Matrix,
+        val startMotionEventToViewTransform: Matrix,
+        val startViewToWorldTransform: Matrix,
+        val startWorldToViewTransform: Matrix,
         val shapeSpec: ShapeSpecT,
         val latencyData: LatencyData?,
         val startSystemElapsedTimeMillis: Long,
@@ -1644,6 +1869,9 @@ internal class InProgressStrokesManager<
 
     /** Represents an update to [motionEventToViewTransform]. */
     private class MotionEventToViewTransformAction(val motionEventToViewTransform: Matrix) : Action
+
+    /** Represents an update to [viewToWorldTransform], carrying its world-to-view inverse. */
+    private class WorldToViewTransformAction(val worldToViewTransform: Matrix) : Action
 
     /**
      * Represents a request to clear the data of a stroke cohort being handed off by
@@ -1718,6 +1946,9 @@ internal class InProgressStrokesManager<
     >(
         val inProgressShape: InProgressShapeT,
         val strokeToMotionEventTransform: Matrix,
+        val startMotionEventToViewTransform: Matrix,
+        val startViewToWorldTransform: Matrix,
+        val startWorldToViewTransform: Matrix,
         val startSystemElapsedTimeMillis: Long,
         var status: Status = RenderThreadStrokeState.Started,
         var forceCompletion: Boolean = false,
@@ -1755,6 +1986,9 @@ internal class InProgressStrokesManager<
         /** UI thread state for a stroke that has been started, but not yet finished or canceled. */
         class Started(
             val motionEventToStrokeTransform: Matrix,
+            val startViewToMotionEventTransform: Matrix,
+            val startViewToWorldTransform: Matrix,
+            val startWorldToViewTransform: Matrix,
             val startEventTimeMillis: Long,
             val inputsFromMotionEvents: Boolean,
             val strokeUnitLengthCm: Float,
@@ -1777,4 +2011,8 @@ internal class InProgressStrokesManager<
         class Finished<CompletedShapeT : Any>(val finishedStroke: FinishedStroke<CompletedShapeT>) :
             UiStrokeState
     }
+}
+
+private fun MutableStrokeInputBatch.addCatching(batch: StrokeInputBatch) = runCatching {
+    add(batch)
 }

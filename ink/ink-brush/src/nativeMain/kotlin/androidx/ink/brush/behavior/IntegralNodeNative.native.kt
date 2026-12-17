@@ -34,7 +34,7 @@ actual internal object IntegralNodeNative {
         integralOutOfRangeBehavior: Int,
     ): Long =
         IntegralNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             integrateOver,
             integralValueRangeStart,
             integralValueRangeEnd,

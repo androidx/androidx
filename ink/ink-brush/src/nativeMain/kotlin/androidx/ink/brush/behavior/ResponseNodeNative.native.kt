@@ -26,7 +26,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual internal object ResponseNodeNative {
     actual fun create(easingFunctionNativePointer: Long): Long =
         ResponseNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             easingFunctionNativePointer,
             throwForNonOkStatusCallback,
         )

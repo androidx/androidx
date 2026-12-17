@@ -24,12 +24,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -51,6 +48,7 @@ import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.ink.authoring.ExperimentalInkHandoffApi
+import androidx.ink.authoring.ExperimentalInkViewTransformApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapesCompletedListener
 import androidx.ink.authoring.InProgressShapesView
@@ -89,6 +87,27 @@ import java.util.concurrent.TimeUnit
  * render those shapes (using your app's custom renderer, or
  * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer] for delegated Ink strokes).
  *
+ * On Android 14 (API level 34) and higher, starting to use this composable on certain
+ * wide-color-gamut devices may cause screen colors to change, because initializing low-latency
+ * rendering sets the hosting [android.view.Window]'s `colorMode` to
+ * [android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT] (unless it is already
+ * [android.content.pm.ActivityInfo.COLOR_MODE_HDR]) so in-progress and finished content render in
+ * the same color space. To avoid a color shift when the user begins drawing, either include this
+ * composable when the screen loads (passing `null` for [defaultShapeSpec] until drawing begins), or
+ * configure the window color mode upfront without eagerly initializing authoring resources (for
+ * example, in `onCreate` or another place with access to the hosting [android.app.Activity]'s
+ * `window`):
+ * ```
+ * if (
+ *   Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+ *     display?.isWideColorGamut == true &&
+ *     window.colorMode != ActivityInfo.COLOR_MODE_HDR &&
+ *     resources.configuration.isScreenWideColorGamut
+ * ) {
+ *   window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+ * }
+ * ```
+ *
  * @param customShapeWorkflow A [ShapeWorkflow] defining how pointer inputs are turned into
  *   in-progress and completed shapes (for example, a custom workflow that conditionally delegates
  *   standard Ink strokes to [androidx.ink.authoring.InkShapeWorkflow]), used as an alternative to
@@ -107,8 +126,14 @@ import java.util.concurrent.TimeUnit
  *   the input event coordinates, but the caller should pass in their own value reflecting a
  *   coordinate system that is independent of the device's pixel density (e.g. scaled by 1 /
  *   [android.util.DisplayMetrics.density]) and any pan/zoom/rotate gestures that have been applied
- *   to the "camera" which portrays the "world" on the device screen. This matrix must be
- *   invertible.
+ *   to the "camera" which portrays the "world" on the device screen. Updating this matrix also
+ *   transforms rendered in-progress ("wet") shapes and completed shapes still awaiting handoff in
+ *   this composable so they stay aligned with the dry layer. Note that per-shape properties derived
+ *   when a shape starts, such as `strokeUnitLengthCm`, are not updated if this matrix changes while
+ *   a shape is still being built, which may affect certain rendering effects (for example, during
+ *   large zoom changes); because of this, updating this matrix may be best done after all active
+ *   pointers finish drawing, even if [onShapesCompleted] has not been called yet. This matrix must
+ *   be invertible.
  * @param shapeToWorldTransform Allows an object-specific (shape-specific) coordinate space to be
  *   defined in relation to the caller's "world" coordinate space. This defaults to the identity
  *   matrix, which is typical for many use cases at the time of shape construction. In typical use
@@ -164,6 +189,7 @@ public fun <
         nextPointerEventToWorldTransform = { pointerEventToWorldTransform },
         nextShapeToWorldTransform = { shapeToWorldTransform },
         maskPath = maskPath,
+        viewToWorldTransform = pointerEventToWorldTransform,
         onShapesCompleted = onShapesCompleted,
     )
 }
@@ -176,7 +202,7 @@ public fun <
  * This experimental overload of [InProgressShapes] accepts a [StrokePaintAnimationClock] to drive
  * animations for completed shapes while they are held by this composable before handoff. See the
  * other [InProgressShapes] overload for full details on pointer handling, performance
- * recommendations, and handoff behavior.
+ * recommendations, display color mode, and handoff behavior.
  *
  * @param customShapeWorkflow a [ShapeWorkflow] defining how pointer inputs are turned into
  *   in-progress and completed shapes (for example, a custom workflow that conditionally delegates
@@ -187,7 +213,8 @@ public fun <
  * @param nextShapeSpec callback invoked at the start of each pointer to override [defaultShapeSpec]
  * @param pointerEventToWorldTransform invertible matrix converting
  *   [androidx.compose.ui.input.pointer.PointerEvent] coordinates to world coordinates (defaults to
- *   the identity matrix)
+ *   the identity matrix); updating it also transforms rendered wet and pending completed shapes
+ *   (see the primary overload for mid-stroke caveats)
  * @param shapeToWorldTransform invertible matrix converting shape coordinates to world coordinates
  *   (defaults to the identity matrix)
  * @param maskPath area of this composable where in-progress shapes are not drawn, or `null` to draw
@@ -226,12 +253,17 @@ public fun <
         nextPointerEventToWorldTransform = { pointerEventToWorldTransform },
         nextShapeToWorldTransform = { shapeToWorldTransform },
         maskPath = maskPath,
+        viewToWorldTransform = pointerEventToWorldTransform,
         strokePaintAnimationClock = strokePaintAnimationClock,
         onShapesCompleted = onShapesCompleted,
     )
 }
 
-@OptIn(ExperimentalInkAnimationApi::class, ExperimentalInkHandoffApi::class)
+@OptIn(
+    ExperimentalInkAnimationApi::class,
+    ExperimentalInkHandoffApi::class,
+    ExperimentalInkViewTransformApi::class,
+)
 @VisibleForTesting
 @Composable
 internal fun <
@@ -244,36 +276,128 @@ internal fun <
     nextPointerEventToWorldTransform: () -> Matrix = { IDENTITY_MATRIX },
     nextShapeToWorldTransform: () -> Matrix = { IDENTITY_MATRIX },
     maskPath: Path? = null,
+    viewToWorldTransform: Matrix = IDENTITY_MATRIX,
     onSyncAvailable: ((Long, TimeUnit) -> Unit) -> Unit = {},
     strokePaintAnimationClock: StrokePaintAnimationClock = StrokePaintAnimationClock.STOPPED_CLOCK,
     onShapesCompleted: (List<CompletedShapeT>) -> Unit,
 ) {
-    // InProgressShapesView only accepts a clock before eagerInit() in AndroidView.factory. Wrap the
-    // clock in a thread-safe delegating holder so recompositions update it without recreating the
-    // underlying InProgressShapesView.
-    val delegatingClock = remember {
-        ShapesDelegatingStrokePaintAnimationClock(strokePaintAnimationClock)
-    }
-    SideEffect { delegatingClock.delegate = strokePaintAnimationClock }
-    var inProgressShapesView by remember {
-        mutableStateOf<InProgressShapesView<ShapeSpecT, InProgressShapeT, CompletedShapeT>?>(null)
-    }
-    var motionEventPredictor by remember { mutableStateOf<MotionEventPredictor?>(null) }
     val containingView = LocalView.current
+    // Hold all mutable callbacks, view references, and scratch objects in a single @Stable holder
+    // so
+    // InProgressShapesViewHost can be skipped on recompositions (for example, when
+    // viewToWorldTransform updates on every frame of a pan/zoom/rotate gesture) without
+    // re-evaluating Box modifiers, restarting pointerInput, or running AndroidView.update.
+    val hostState = remember {
+        InProgressShapesHostState(
+            customShapeWorkflow = customShapeWorkflow,
+            delegatingClock = ShapesDelegatingStrokePaintAnimationClock(strokePaintAnimationClock),
+            containingView = containingView,
+            nextShapeSpec = nextShapeSpec,
+            nextPointerEventToWorldTransform = nextPointerEventToWorldTransform,
+            nextShapeToWorldTransform = nextShapeToWorldTransform,
+            registerSync = { ipsv ->
+                // Wrap InProgressShapesView.sync in a lambda that the caller can execute if desired
+                // from tests.
+                onSyncAvailable { timeout, timeoutUnit -> ipsv.sync(timeout, timeoutUnit) }
+            },
+            onShapesCompleted = onShapesCompleted,
+            initialMaskPath = maskPath,
+            scratchViewToWorldTransform =
+                android.graphics.Matrix().apply { setFrom(viewToWorldTransform) },
+        )
+    }
 
+    SideEffect {
+        if (hostState.delegatingClock.delegate !== strokePaintAnimationClock) {
+            hostState.delegatingClock.delegate = strokePaintAnimationClock
+        }
+        hostState.containingView = containingView
+        hostState.nextShapeSpec = nextShapeSpec
+        hostState.nextPointerEventToWorldTransform = nextPointerEventToWorldTransform
+        hostState.nextShapeToWorldTransform = nextShapeToWorldTransform
+        hostState.onShapesCompleted = onShapesCompleted
+        hostState.applyViewUpdates(maskPath = maskPath, viewToWorldTransform = viewToWorldTransform)
+    }
+
+    InProgressShapesViewHost(hostState)
+}
+
+@OptIn(
+    ExperimentalInkAnimationApi::class,
+    ExperimentalInkHandoffApi::class,
+    ExperimentalInkViewTransformApi::class,
+)
+@Stable
+private class InProgressShapesHostState<
+    ShapeSpecT : Any,
+    InProgressShapeT : InProgressShape<ShapeSpecT, CompletedShapeT>,
+    CompletedShapeT : Any,
+>(
+    val customShapeWorkflow: ShapeWorkflow<ShapeSpecT, InProgressShapeT, CompletedShapeT>,
+    val delegatingClock: ShapesDelegatingStrokePaintAnimationClock,
+    var containingView: android.view.View,
+    var nextShapeSpec: () -> ShapeSpecT?,
+    var nextPointerEventToWorldTransform: () -> Matrix,
+    var nextShapeToWorldTransform: () -> Matrix,
+    val registerSync: (InProgressShapesView<ShapeSpecT, InProgressShapeT, CompletedShapeT>) -> Unit,
+    var onShapesCompleted: (List<CompletedShapeT>) -> Unit,
+    initialMaskPath: Path?,
+    private val scratchViewToWorldTransform: android.graphics.Matrix,
+) {
+    var inProgressShapesView: InProgressShapesView<ShapeSpecT, InProgressShapeT, CompletedShapeT>? =
+        null
+    var motionEventPredictor: MotionEventPredictor? = null
+
+    private var appliedMaskPath: Path? = initialMaskPath
+
+    fun initializeView(ipsv: InProgressShapesView<ShapeSpecT, InProgressShapeT, CompletedShapeT>) {
+        ipsv.customShapeWorkflow = customShapeWorkflow
+        ipsv.setStrokePaintAnimationClock(delegatingClock)
+        ipsv.maskPath = appliedMaskPath?.asAndroidPath()
+        ipsv.setViewToWorldTransform(scratchViewToWorldTransform)
+        ipsv.eagerInit()
+        ipsv.addCompletedShapesListener(
+            object : InProgressShapesCompletedListener<CompletedShapeT> {
+                override fun onShapesCompleted(shapes: Map<InProgressStrokeId, CompletedShapeT>) {
+                    onShapesCompleted(shapes.values.toList())
+                    // Must recompose from callback shapes, cannot wait until a later frame.
+                    ipsv.removeCompletedShapes(shapes.keys)
+                }
+            }
+        )
+        inProgressShapesView = ipsv
+        registerSync(ipsv)
+        motionEventPredictor = MotionEventPredictor.newInstance(ipsv)
+    }
+
+    fun applyViewUpdates(maskPath: Path?, viewToWorldTransform: Matrix) {
+        scratchViewToWorldTransform.setFrom(viewToWorldTransform)
+        val ipsv = inProgressShapesView
+        if (ipsv == null) {
+            appliedMaskPath = maskPath
+            return
+        }
+        if (appliedMaskPath !== maskPath) {
+            appliedMaskPath = maskPath
+            ipsv.maskPath = maskPath?.asAndroidPath()
+        }
+        ipsv.setViewToWorldTransform(scratchViewToWorldTransform)
+    }
+}
+
+@OptIn(ExperimentalInkAnimationApi::class, ExperimentalInkHandoffApi::class)
+@Composable
+private fun <
+    ShapeSpecT : Any,
+    InProgressShapeT : InProgressShape<ShapeSpecT, CompletedShapeT>,
+    CompletedShapeT : Any,
+> InProgressShapesViewHost(
+    hostState: InProgressShapesHostState<ShapeSpecT, InProgressShapeT, CompletedShapeT>
+) {
     @Suppress("PrimitiveInCollection") // Need Snapshot-compatible collection for correctness
     val changeIdsToMotionEventPointerIds = remember { mutableStateMapOf<PointerId, Int>() }
     @Suppress("PrimitiveInCollection") // Need Snapshot-compatible collection for correctness
     val inProgressPointers = remember { mutableStateMapOf<PointerId, InProgressPointer>() }
-
-    // Keep latest callbacks accessible without restarting pointerInput (which would cancel
-    // in-flight
-    // gestures) or re-registering AndroidView listeners on every recomposition.
-    val currentNextShapeSpec by rememberUpdatedState(nextShapeSpec)
-    val currentNextPointerEventToWorldTransform by
-        rememberUpdatedState(nextPointerEventToWorldTransform)
-    val currentNextShapeToWorldTransform by rememberUpdatedState(nextShapeToWorldTransform)
-    val currentOnShapesCompleted by rememberUpdatedState(onShapesCompleted)
 
     Box(
         modifier =
@@ -284,11 +408,11 @@ internal fun <
                         try {
                             do {
                                 val ipsv =
-                                    checkNotNull(inProgressShapesView) {
+                                    checkNotNull(hostState.inProgressShapesView) {
                                         "InProgressShapesView should have been initialized in AndroidView.factory"
                                     }
                                 val predictor =
-                                    checkNotNull(motionEventPredictor) {
+                                    checkNotNull(hostState.motionEventPredictor) {
                                         "MotionEventPredictor should have been initialized in AndroidView.factory"
                                     }
 
@@ -297,7 +421,7 @@ internal fun <
                                 event.motionEvent?.deviceId?.let {
                                     if (activeDeviceId != null && activeDeviceId != it) {
                                         cancelAllPointers(
-                                            inProgressShapesView,
+                                            hostState.inProgressShapesView,
                                             inProgressPointers,
                                             changeIdsToMotionEventPointerIds,
                                         )
@@ -420,7 +544,7 @@ internal fun <
                                                 ) {
                                                     return@fastForEach
                                                 }
-                                                val shapeSpec = currentNextShapeSpec()
+                                                val shapeSpec = hostState.nextShapeSpec()
                                                 if (shapeSpec != null) {
                                                     val shapeId =
                                                         ipsv.startShape(
@@ -430,13 +554,15 @@ internal fun <
                                                             motionEventToWorldTransform =
                                                                 android.graphics.Matrix().apply {
                                                                     setFrom(
-                                                                        currentNextPointerEventToWorldTransform()
+                                                                        hostState
+                                                                            .nextPointerEventToWorldTransform()
                                                                     )
                                                                 },
                                                             shapeToWorldTransform =
                                                                 android.graphics.Matrix().apply {
                                                                     setFrom(
-                                                                        currentNextShapeToWorldTransform()
+                                                                        hostState
+                                                                            .nextShapeToWorldTransform()
                                                                     )
                                                                 },
                                                         )
@@ -520,7 +646,7 @@ internal fun <
                             } while (event.changes.fastAny { it.pressed })
                         } finally {
                             cancelAllPointers(
-                                inProgressShapesView,
+                                hostState.inProgressShapesView,
                                 inProgressPointers,
                                 changeIdsToMotionEventPointerIds,
                             )
@@ -544,7 +670,7 @@ internal fun <
                     // take full
                     // advantage of low latency rendering.
                     // TODO: b/373662249 - Use Compose API once it exists for unbuffered dispatch.
-                    containingView.requestUnbufferedDispatch(it)
+                    hostState.containingView.requestUnbufferedDispatch(it)
                     // It's only necessary to request unbuffered dispatch once per gesture, so
                     // return false
                     // here to not receive more events than necessary.
@@ -556,30 +682,9 @@ internal fun <
             factory = { context ->
                 InProgressShapesView<ShapeSpecT, InProgressShapeT, CompletedShapeT>(context).also {
                     ipsv ->
-                    ipsv.customShapeWorkflow = customShapeWorkflow
-                    ipsv.setStrokePaintAnimationClock(delegatingClock)
-                    ipsv.eagerInit()
-                    ipsv.addCompletedShapesListener(
-                        object : InProgressShapesCompletedListener<CompletedShapeT> {
-                            override fun onShapesCompleted(
-                                shapes: Map<InProgressStrokeId, CompletedShapeT>
-                            ) {
-                                currentOnShapesCompleted(shapes.values.toList())
-                                // Must recompose from callback shapes, cannot wait until a later
-                                // frame.
-                                ipsv.removeCompletedShapes(shapes.keys)
-                            }
-                        }
-                    )
-                    inProgressShapesView = ipsv
-                    // Wrap InProgressShapesView.sync in a lambda that the caller can execute if
-                    // desired
-                    // from tests.
-                    onSyncAvailable { timeout, timeoutUnit -> ipsv.sync(timeout, timeoutUnit) }
-                    motionEventPredictor = MotionEventPredictor.newInstance(ipsv)
+                    hostState.initializeView(ipsv)
                 }
             },
-            update = { ipsv -> ipsv.maskPath = maskPath?.asAndroidPath() },
         )
     }
 }

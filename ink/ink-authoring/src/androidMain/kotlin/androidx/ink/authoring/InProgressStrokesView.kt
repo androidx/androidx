@@ -49,6 +49,26 @@ import java.util.concurrent.TimeUnit
  * The visual styles of strokes are highly customizable by passing the appropriate [Brush] to
  * [startStroke], but if that declarative style specification is not rich enough and instead some
  * more detailed programmatic logic is necessary, consider using [InProgressShapesView] instead.
+ *
+ * On Android 14 (API level 34) and higher, starting to use this view on certain wide-color-gamut
+ * devices may cause screen colors to change, because initializing low-latency rendering sets the
+ * hosting [android.view.Window]'s `colorMode` to
+ * [android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT] (unless it is already
+ * [android.content.pm.ActivityInfo.COLOR_MODE_HDR]) so in-progress and finished content render in
+ * the same color space. To avoid a color shift when the user begins drawing, either include this
+ * view when the screen loads and call [eagerInit], or configure the window color mode upfront
+ * without eagerly initializing authoring resources (for example, in `onCreate` or another place
+ * with access to the hosting [android.app.Activity]'s `window`):
+ * ```
+ * if (
+ *   Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+ *     display?.isWideColorGamut == true &&
+ *     window.colorMode != ActivityInfo.COLOR_MODE_HDR &&
+ *     resources.configuration.isScreenWideColorGamut
+ * ) {
+ *   window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+ * }
+ * ```
  */
 @OptIn(
     InkInternalOnlyApi::class,
@@ -134,14 +154,58 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     public var maskPath: Path? by inProgressShapesView::maskPath
 
     /**
-     * The transform matrix to convert [MotionEvent] coordinates, as passed to [startStroke],
-     * [addToStroke], and [finishStroke], into coordinates of this [InProgressStrokesView] for
-     * rendering. Defaults to the identity matrix, for the recommended case where
-     * [InProgressStrokesView] exactly overlays the [android.view.View] that has the touch listener
-     * from which [MotionEvent] instances are being forwarded.
+     * The invertible transform matrix to convert [MotionEvent] coordinates, as passed to
+     * [startStroke], [addToStroke], and [finishStroke], into coordinates of this
+     * [InProgressStrokesView] for rendering. Defaults to the identity matrix, for the recommended
+     * case where [InProgressStrokesView] exactly overlays the [android.view.View] that has the
+     * touch listener from which [MotionEvent] instances are being forwarded.
+     *
+     * The getter returns a defensive copy of the current matrix.
+     *
+     * @throws IllegalArgumentException if set to a non-invertible [Matrix].
      */
     public var motionEventToViewTransform: Matrix by
         inProgressShapesView::motionEventToViewTransform
+
+    /**
+     * Returns a defensive copy of the invertible transform matrix that converts coordinates in this
+     * [InProgressStrokesView] into the client app's "world" coordinate space.
+     *
+     * Defaults to the identity matrix.
+     *
+     * See [setViewToWorldTransform].
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
+    @ExperimentalInkViewTransformApi
+    public fun getViewToWorldTransform(): Matrix = inProgressShapesView.getViewToWorldTransform()
+
+    /**
+     * Sets an invertible transform matrix that converts coordinates in this [InProgressStrokesView]
+     * into the client app's "world" coordinate space, transforming the rendered contents of this
+     * view — both in-progress ("wet") strokes and finished strokes still awaiting removal via
+     * [removeFinishedStrokes] — as it changes.
+     *
+     * Keep this synchronized with the inverse of the app's current world-to-view camera transform
+     * so panning, zooming, or rotating the canvas moves wet and pending finished strokes in
+     * lockstep with the dry layer. When calling [startStroke], pass the matching
+     * `motionEventToWorldTransform` (typically `getViewToWorldTransform()` composed after
+     * [motionEventToViewTransform]).
+     *
+     * Note that per-stroke properties derived when a stroke starts, such as `strokeUnitLengthCm`,
+     * are not updated if this transform changes while a stroke is still being built, which may
+     * affect certain brush effects (for example, during large zoom changes). Because of this, this
+     * API may be best used after [finishStroke] has been called for every active stroke, even if
+     * [InProgressStrokesFinishedListener.onStrokesFinished] has not been called yet.
+     *
+     * Defaults to the identity matrix. See [getViewToWorldTransform].
+     *
+     * @throws IllegalArgumentException if [value] is not invertible.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
+    @ExperimentalInkViewTransformApi
+    public fun setViewToWorldTransform(value: Matrix) {
+        inProgressShapesView.setViewToWorldTransform(value)
+    }
 
     /**
      * Allows a test to easily wait until all in-progress strokes are completed and handed off.
@@ -288,7 +352,16 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *   in their own value reflecting a coordinate system that is independent of the device's pixel
      *   density (e.g. scaled by 1 / [android.util.DisplayMetrics.density]) and any pan/zoom/rotate
      *   gestures that have been applied to the "camera" which portrays the "world" on the device
-     *   screen. This matrix must be invertible.
+     *   screen. This matrix must be invertible. When [motionEventToViewTransform] or
+     *   `setViewToWorldTransform` has been set to a non-identity matrix, this should usually match
+     *   `viewToWorldTransform * motionEventToViewTransform` (converting from [MotionEvent]
+     *   coordinates to view coordinates first, then from view coordinates to world coordinates):
+     *   ```kotlin
+     *   val motionEventToWorldTransform = Matrix(inProgressStrokesView.motionEventToViewTransform).apply {
+     *     postConcat(inProgressStrokesView.getViewToWorldTransform())
+     *   }
+     *   ```
+     *
      * @param strokeToWorldTransform Allows an object-specific (stroke-specific) coordinate space to
      *   be defined in relation to the caller's "world" coordinate space. This defaults to the
      *   identity matrix, which is typical for many use cases at the time of stroke construction. In
@@ -546,6 +619,12 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     internal fun canSynchronouslyWaitForFlush(): Boolean =
         inProgressShapesView.canSynchronouslyWaitForFlush()
+
+    @VisibleForTesting
+    @UiThread
+    internal fun executeOnRenderThread(runnable: Runnable) {
+        inProgressShapesView.executeOnRenderThread(runnable)
+    }
 
     /**
      * Make a best effort to end all currently in progress strokes, which will include a callback to

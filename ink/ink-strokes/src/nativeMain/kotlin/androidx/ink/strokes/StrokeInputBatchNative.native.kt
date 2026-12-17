@@ -122,7 +122,7 @@ actual internal object MutableStrokeInputBatchNative {
         barrelTwist: Float,
     ): Boolean =
         MutableStrokeInputBatchNative_appendSingle(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             nativePointer,
             type,
             x,
@@ -138,7 +138,7 @@ actual internal object MutableStrokeInputBatchNative {
 
     actual fun appendBatch(nativePointer: Long, addedNativePointer: Long): Boolean =
         MutableStrokeInputBatchNative_appendBatch(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             nativePointer,
             addedNativePointer,
             throwForNonOkStatusCallback,

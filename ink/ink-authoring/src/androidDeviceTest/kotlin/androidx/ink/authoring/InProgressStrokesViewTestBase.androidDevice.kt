@@ -18,8 +18,12 @@ package androidx.ink.authoring
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
 import androidx.annotation.ColorInt
 import androidx.ink.authoring.testing.MultiTouchInputCreator
 import androidx.ink.brush.Brush
@@ -33,6 +37,7 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.screenshot.AndroidXScreenshotTestRule
 import androidx.test.screenshot.assertAgainstGolden
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import org.junit.Before
 import org.junit.Rule
@@ -48,7 +53,7 @@ open class InProgressStrokesViewTestBase {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    protected val finishedStrokeCohorts = mutableListOf<Map<InProgressStrokeId, Stroke>>()
+    protected val finishedStrokeCohorts = CopyOnWriteArrayList<Map<InProgressStrokeId, Stroke>>()
     private val onStrokesFinishedListener =
         object : InProgressStrokesFinishedListener {
             override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
@@ -70,7 +75,30 @@ open class InProgressStrokesViewTestBase {
             activity.inProgressStrokesView.eagerInit()
             activity.inProgressStrokesView.addFinishedStrokesListener(onStrokesFinishedListener)
         }
-        yieldingSleep()
+        // Wait for layout and SurfaceView creation without blocking the UI thread so
+        // surfaceChanged()
+        // can run before the initial render-thread sync.
+        awaitCondition({ "Expected InProgressStrokesView surface to be ready" }) {
+            var ready = false
+            activityScenarioRule.scenario.onActivity { activity ->
+                val view = activity.inProgressStrokesView
+                val surfaceReady =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val surfaceView = view.findDescendantSurfaceView()
+                        surfaceView != null &&
+                            surfaceView.holder.surface.isValid &&
+                            !surfaceView.holder.surfaceFrame.isEmpty
+                    } else {
+                        true
+                    }
+                ready = view.isAttachedToWindow && view.width > 0 && view.height > 0 && surfaceReady
+            }
+            ready
+        }
+        onIdle()
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.inProgressStrokesView.sync(DEFAULT_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        }
     }
 
     protected fun runMultiTouchGesture(
@@ -121,10 +149,57 @@ open class InProgressStrokesViewTestBase {
     }
 
     /**
+     * Polls [condition] on the instrumentation thread until it returns `true` or [timeoutMs]
+     * elapses, without blocking the UI thread so Choreographer frames and async handoffs can make
+     * progress.
+     */
+    protected fun awaitCondition(
+        message: () -> String,
+        timeoutMs: Long = DEFAULT_WAIT_TIMEOUT_MS,
+        condition: () -> Boolean,
+    ) {
+        val deadlineMillis = SystemClock.uptimeMillis() + timeoutMs
+        while (!condition() && SystemClock.uptimeMillis() < deadlineMillis) {
+            SystemClock.sleep(POLL_INTERVAL_MS)
+        }
+        if (!condition()) {
+            throw AssertionError(message())
+        }
+    }
+
+    protected fun awaitFinishedStrokeCohorts(
+        expectedCount: Int,
+        timeoutMs: Long = DEFAULT_WAIT_TIMEOUT_MS,
+    ) {
+        awaitCondition(
+            message = {
+                "Expected at least $expectedCount finished stroke cohort(s), " +
+                    "but got ${finishedStrokeCohorts.size}"
+            },
+            timeoutMs = timeoutMs,
+        ) {
+            finishedStrokeCohorts.size >= expectedCount
+        }
+    }
+
+    private fun View.findDescendantSurfaceView(): SurfaceView? {
+        if (this is SurfaceView) return this
+        if (this is ViewGroup) {
+            for (i in 0 until childCount) {
+                getChildAt(i).findDescendantSurfaceView()?.let {
+                    return it
+                }
+            }
+        }
+        return null
+    }
+
+    /**
      * Waits for actions to complete, both on the render thread and the UI thread, for a specified
      * period of time. The default time is 1 second.
      */
     protected fun yieldingSleep(timeMs: Long = 1000) {
+        onIdle()
         activityScenarioRule.scenario.onActivity { activity ->
             // Ensures that everything in the action queue before this point has been processed.
             activity.inProgressStrokesView.sync(timeMs, TimeUnit.MILLISECONDS)
@@ -142,12 +217,32 @@ open class InProgressStrokesViewTestBase {
      * irrelevant and may just cause flakes, such as the status bar and toolbar.
      */
     protected fun assertThatTakingScreenshotMatchesGolden(key: String) {
+        // Wait for queued UI and render-thread actions before the first capture. sync() returns
+        // inside
+        // onDraw() once commands are recorded, so on API 33+ a second sync() waits past the async
+        // front-buffer render and SurfaceControl commit. The retry loop below still covers
+        // compositor
+        // presentation, async cohort handoffs to HWUI, API 29-32 front-buffer buffering, and API 28
+        // (where sync() is a no-op). Keep the timeout bounded because sync() blocks the UI thread
+        // if a
+        // cohort handoff is already awaiting onStrokeCohortHandoffToHwuiComplete().
+        onIdle()
+        activityScenarioRule.scenario.onActivity { activity ->
+            val syncDeadlineMs = SystemClock.uptimeMillis() + INITIAL_SYNC_TIMEOUT_MS
+            activity.inProgressStrokesView.sync(INITIAL_SYNC_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            val remainingMs = syncDeadlineMs - SystemClock.uptimeMillis()
+            if (remainingMs > 0) {
+                activity.inProgressStrokesView.sync(remainingMs, TimeUnit.MILLISECONDS)
+            }
+        }
         // Save just one failure despite multiple attempts to improve the signal-to-noise ratio.
         var lastFailure: AssertionError? = null
         for (attempt in 0 until SCREENSHOT_RETRY_COUNT) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             if (bitmap != null) {
-                lastFailure = compareAgainstGolden(bitmap, key) ?: return
+                val failure = compareAgainstGolden(bitmap, key) ?: return
+                lastFailure = failure.error
+                if (!failure.retryable) break
             }
             yieldingSleep(500L * (1 shl attempt))
         }
@@ -155,11 +250,13 @@ open class InProgressStrokesViewTestBase {
         errorCollector.addError(checkNotNull(lastFailure))
     }
 
+    private data class ComparisonFailure(val error: AssertionError, val retryable: Boolean)
+
     /**
-     * Returns `null` if [bitmap] matches the golden image for [key], or a non-null [AssertionError]
-     * if they do not match.
+     * Returns `null` if [bitmap] matches the golden image for [key], or a [ComparisonFailure] with
+     * whether another retry could succeed.
      */
-    protected fun compareAgainstGolden(bitmap: Bitmap, key: String): AssertionError? {
+    private fun compareAgainstGolden(bitmap: Bitmap, key: String): ComparisonFailure? {
         // The only function available is an assertion, so catch the thrown error and treat it as a
         // single failure in a sequence of retries. Will be rethrown at the end of the test if
         // appropriate (via `errorCollector`).
@@ -167,7 +264,7 @@ open class InProgressStrokesViewTestBase {
             bitmap.assertAgainstGolden(screenshotRule, "${this::class.simpleName}_$key")
             return null
         } catch (e: AssertionError) {
-            return e
+            return ComparisonFailure(e, retryable = true)
         }
     }
 
@@ -181,6 +278,11 @@ open class InProgressStrokesViewTestBase {
 
     protected companion object {
         const val SLEEP_INTERVAL_MS = 200L
+        const val POLL_INTERVAL_MS = 50L
+        // Shared budget matching the initial retry backoff; bounds UI-thread stalls during
+        // handoffs.
+        private const val INITIAL_SYNC_TIMEOUT_MS = 500L
+        const val DEFAULT_WAIT_TIMEOUT_MS = 10_000L
         const val SCREENSHOT_RETRY_COUNT = 5
 
         val BRUSH_COLORS =

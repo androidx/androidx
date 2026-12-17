@@ -18,6 +18,11 @@ syntax = "proto2";
 
 package ink.proto;
 
+// Ink Jetpack does not use these protos from Kotlin code, but the sample app
+// Cahier does.
+option java_package = "com.google.ink.proto";
+option java_outer_classname = "CodedNumericRunProto";
+
 // Efficiently encodes a sequence of numbers, compressed lossily using delta
 // coding (but sequences of integers can be represented exactly).  The first
 // value in the represented sequence is equal to `offset + scale * deltas[0]`,

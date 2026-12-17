@@ -43,7 +43,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@OptIn(ExperimentalInkAnimationApi::class, ExperimentalInkHandoffApi::class)
+@OptIn(
+    ExperimentalInkAnimationApi::class,
+    ExperimentalInkHandoffApi::class,
+    ExperimentalInkViewTransformApi::class,
+)
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 class InProgressShapesViewTest {
@@ -55,6 +59,7 @@ class InProgressShapesViewTest {
         ShapeWorkflow<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch> {
 
         val completedDrawClockMillis = CopyOnWriteArrayList<Long>()
+        val completedDrawTransforms = CopyOnWriteArrayList<Matrix>()
 
         override fun getShapeType(shapeSpec: FakeShapeSpec): Int = 0
 
@@ -78,6 +83,7 @@ class InProgressShapesViewTest {
                     animatorClockStateMillis: Long,
                 ) {
                     completedDrawClockMillis.add(animatorClockStateMillis)
+                    completedDrawTransforms.add(Matrix(strokeToScreenTransform))
                 }
             }
     }
@@ -126,6 +132,7 @@ class InProgressShapesViewTest {
         shapesView:
             InProgressShapesView<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch>,
         completedCohorts: MutableList<Map<InProgressStrokeId, ImmutableStrokeInputBatch>>,
+        shapeToViewTransform: Matrix = Matrix(),
     ): Map<InProgressStrokeId, ImmutableStrokeInputBatch> {
         val expectedCohortCount = completedCohorts.size + 1
         activityScenarioRule.scenario.onActivity {
@@ -138,6 +145,7 @@ class InProgressShapesViewTest {
                         toolType = InputToolType.STYLUS,
                     ),
                     FakeShapeSpec(),
+                    shapeToViewTransform,
                 )
             shapesView.finishShape(
                 StrokeInput.create(
@@ -186,6 +194,26 @@ class InProgressShapesViewTest {
             recordedClockMillis = workflow.completedDrawClockMillis.toList()
         }
         return recordedClockMillis
+    }
+
+    private fun drawAndCollectCompletedTransforms(
+        shapesView:
+            InProgressShapesView<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch>,
+        workflow: RecordingShapeWorkflow,
+    ): List<Matrix> {
+        lateinit var recordedTransforms: List<Matrix>
+        activityScenarioRule.scenario.onActivity {
+            workflow.completedDrawTransforms.clear()
+            val bitmap =
+                Bitmap.createBitmap(
+                    shapesView.width.coerceAtLeast(1),
+                    shapesView.height.coerceAtLeast(1),
+                    Bitmap.Config.ARGB_8888,
+                )
+            shapesView.draw(Canvas(bitmap))
+            recordedTransforms = workflow.completedDrawTransforms.toList()
+        }
+        return recordedTransforms
     }
 
     private fun waitUntil(
@@ -352,5 +380,168 @@ class InProgressShapesViewTest {
         assertThat(drawAndCollectCompletedClockMillis(shapesView, workflow)).containsExactly(0L)
 
         activityScenarioRule.scenario.onActivity { shapesView.removeCompletedShapes(cohort.keys) }
+    }
+
+    @Test
+    fun motionEventToViewTransform_returnsDefensiveCopy_andRejectsNonInvertible() {
+        activityScenarioRule.scenario.onActivity { activity ->
+            val shapesView =
+                InProgressShapesView<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch>(
+                    activity
+                )
+            assertThat(shapesView.motionEventToViewTransform).isEqualTo(Matrix())
+
+            val copy = shapesView.motionEventToViewTransform
+            copy.setTranslate(10f, 20f)
+            assertThat(shapesView.motionEventToViewTransform).isEqualTo(Matrix())
+
+            val validTransform = Matrix().apply { setTranslate(30f, 40f) }
+            shapesView.motionEventToViewTransform = validTransform
+            assertThat(shapesView.motionEventToViewTransform).isEqualTo(validTransform)
+
+            val singularTransform = Matrix().apply { setScale(0f, 1f) }
+            assertFailsWith<IllegalArgumentException> {
+                shapesView.motionEventToViewTransform = singularTransform
+            }
+            assertThat(shapesView.motionEventToViewTransform).isEqualTo(validTransform)
+        }
+    }
+
+    @Test
+    fun viewToWorldTransform_defaultsToIdentity_returnsDefensiveCopy_andDoesNotForceInit() {
+        val workflow = RecordingShapeWorkflow()
+        activityScenarioRule.scenario.onActivity { activity ->
+            val shapesView =
+                InProgressShapesView<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch>(
+                    activity
+                )
+            assertThat(shapesView.getViewToWorldTransform()).isEqualTo(Matrix())
+
+            val copy = shapesView.getViewToWorldTransform()
+            copy.setTranslate(10f, 20f)
+            assertThat(shapesView.getViewToWorldTransform()).isEqualTo(Matrix())
+
+            val initialTransform = Matrix().apply { setTranslate(30f, 40f) }
+            shapesView.setViewToWorldTransform(initialTransform)
+            assertThat(shapesView.getViewToWorldTransform()).isEqualTo(initialTransform)
+
+            val singularTransform = Matrix().apply { setScale(0f, 1f) }
+            assertFailsWith<IllegalArgumentException> {
+                shapesView.setViewToWorldTransform(singularTransform)
+            }
+            assertThat(shapesView.getViewToWorldTransform()).isEqualTo(initialTransform)
+
+            // Setting viewToWorldTransform before initialization must not force initialization, so
+            // pre-init properties can still be configured.
+            shapesView.customShapeWorkflow = workflow
+            shapesView.setStrokePaintAnimationClock(StrokePaintAnimationClock { 10L })
+
+            // Verify InProgressStrokesView delegates viewToWorldTransform cleanly as well.
+            val strokesView = InProgressStrokesView(activity)
+            assertThat(strokesView.getViewToWorldTransform()).isEqualTo(Matrix())
+            strokesView.setViewToWorldTransform(initialTransform)
+            assertThat(strokesView.getViewToWorldTransform()).isEqualTo(initialTransform)
+            assertFailsWith<IllegalArgumentException> {
+                strokesView.setViewToWorldTransform(singularTransform)
+            }
+        }
+    }
+
+    @Test
+    fun viewToWorldTransform_updatedWhileCompletedShapesHeld_transformsFinishedShapesDraw() {
+        val workflow = RecordingShapeWorkflow()
+        val completedCohorts =
+            CopyOnWriteArrayList<Map<InProgressStrokeId, ImmutableStrokeInputBatch>>()
+        val shapesView =
+            createAttachedShapesView(workflow) { view ->
+                view.addCompletedShapesListener(recordingCompletedShapesListener(completedCohorts))
+            }
+
+        val cohort = startAndFinishShape(shapesView, completedCohorts)
+        assertThat(drawAndCollectCompletedTransforms(shapesView, workflow))
+            .containsExactly(Matrix())
+
+        val worldToView =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(15f, 25f)
+            }
+        val viewToWorld = invertMatrix(worldToView)
+        activityScenarioRule.scenario.onActivity { shapesView.setViewToWorldTransform(viewToWorld) }
+        val scaledTransforms = drawAndCollectCompletedTransforms(shapesView, workflow)
+        assertThat(scaledTransforms).hasSize(1)
+        assertMatrixCloseTo(scaledTransforms[0], worldToView)
+
+        val rotatedWorldToView =
+            Matrix().apply {
+                setRotate(45f)
+                postTranslate(-10f, 30f)
+            }
+        val rotatedViewToWorld = invertMatrix(rotatedWorldToView)
+        activityScenarioRule.scenario.onActivity {
+            shapesView.setViewToWorldTransform(rotatedViewToWorld)
+        }
+        val rotatedTransforms = drawAndCollectCompletedTransforms(shapesView, workflow)
+        assertThat(rotatedTransforms).hasSize(1)
+        assertMatrixCloseTo(rotatedTransforms[0], rotatedWorldToView)
+
+        activityScenarioRule.scenario.onActivity { shapesView.removeCompletedShapes(cohort.keys) }
+    }
+
+    @Test
+    fun viewToWorldTransform_multipleCohortsStartedAtDifferentTransforms_allRenderWithLatestTransform() {
+        val workflow = RecordingShapeWorkflow()
+        val completedCohorts =
+            CopyOnWriteArrayList<Map<InProgressStrokeId, ImmutableStrokeInputBatch>>()
+        val worldToView0 = Matrix().apply { setTranslate(10f, 20f) }
+        val shapesView =
+            createAttachedShapesView(workflow) { view ->
+                view.setViewToWorldTransform(invertMatrix(worldToView0))
+                view.addCompletedShapesListener(recordingCompletedShapesListener(completedCohorts))
+            }
+
+        val cohort1 =
+            startAndFinishShape(shapesView, completedCohorts, shapeToViewTransform = worldToView0)
+
+        val worldToView1 =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(40f, -15f)
+            }
+        activityScenarioRule.scenario.onActivity {
+            shapesView.setViewToWorldTransform(invertMatrix(worldToView1))
+        }
+        val cohort2 =
+            startAndFinishShape(shapesView, completedCohorts, shapeToViewTransform = worldToView1)
+
+        val worldToView2 =
+            Matrix().apply {
+                setScale(0.5f, 0.5f)
+                postTranslate(100f, 200f)
+            }
+        activityScenarioRule.scenario.onActivity {
+            shapesView.setViewToWorldTransform(invertMatrix(worldToView2))
+        }
+        val transforms = drawAndCollectCompletedTransforms(shapesView, workflow)
+        assertThat(transforms).hasSize(2)
+        assertMatrixCloseTo(transforms[0], worldToView2)
+        assertMatrixCloseTo(transforms[1], worldToView2)
+
+        activityScenarioRule.scenario.onActivity {
+            shapesView.removeCompletedShapes(cohort1.keys + cohort2.keys)
+        }
+    }
+
+    private fun invertMatrix(matrix: Matrix): Matrix =
+        Matrix().also { assertThat(matrix.invert(it)).isTrue() }
+
+    private fun assertMatrixCloseTo(actual: Matrix, expected: Matrix) {
+        val actualValues = FloatArray(9)
+        actual.getValues(actualValues)
+        val expectedValues = FloatArray(9)
+        expected.getValues(expectedValues)
+        for (i in actualValues.indices) {
+            assertThat(actualValues[i]).isWithin(1e-4f).of(expectedValues[i])
+        }
     }
 }

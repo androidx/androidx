@@ -128,7 +128,7 @@ actual internal object BrushFamilySerializationNative {
         brushFamilyByteArray.usePinned { pinnedBytes ->
             OnDecodeTextureCallbackContext(scope, onDecodeTexture).let {
                 BrushFamilySerializationNative_createFromProto(
-                    jni_env_pass_through = null,
+                    throw_from_status_pass_through = null,
                     on_decode_texture_pass_through = it.scopedStableRef.asCPointer(),
                     if (brushFamilyByteArray.isEmpty()) null else pinnedBytes.addressOf(0),
                     length,
@@ -157,7 +157,7 @@ actual internal object MultipleBrushFamiliesNative {
         brushFamilyByteArray.usePinned { pinnedBytes ->
             OnDecodeTextureCallbackContext(scope, onDecodeTexture).let {
                 MultipleBrushFamiliesNative_createFromProto(
-                    jni_env_pass_through = null,
+                    throw_from_status_pass_through = null,
                     on_decode_texture_pass_through = it.scopedStableRef.asCPointer(),
                     if (brushFamilyByteArray.isEmpty()) null else pinnedBytes.addressOf(0),
                     length,

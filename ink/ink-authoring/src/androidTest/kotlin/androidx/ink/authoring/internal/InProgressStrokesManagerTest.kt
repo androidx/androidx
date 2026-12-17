@@ -753,7 +753,7 @@ internal class InProgressStrokesManagerTest {
     }
 
     @Test
-    fun startStroke_whenContentNotRetained_shouldDrawWithInfiniteModifiedRegion() {
+    fun startStroke_whenContentNotRetained_shouldDrawWithNullModifiedRegion() {
         val latencyDataRecorder = LatencyDataRecorder()
         val clock = FakeClock(321_000_000) // Clock's start time has to match the DOWN event time.
         val (manager, renderHelper) =
@@ -775,16 +775,14 @@ internal class InProgressStrokesManagerTest {
                 0f,
             )
 
-        assertThat(renderHelper.lastModifiedRegion?.xMin).isNegativeInfinity()
-        assertThat(renderHelper.lastModifiedRegion?.xMax).isPositiveInfinity()
-        assertThat(renderHelper.lastModifiedRegion?.yMin).isNegativeInfinity()
-        assertThat(renderHelper.lastModifiedRegion?.yMax).isPositiveInfinity()
+        assertThat(renderHelper.prepareToDrawCount).isEqualTo(1)
+        assertThat(renderHelper.lastModifiedRegion).isNull()
         assertThat(renderHelper.drawCount).isEqualTo(1)
         assertThat(renderHelper.afterDrawCount).isEqualTo(1)
     }
 
     @Test
-    fun addToStroke_whenInSameLocationAndContentNotRetained_shouldRedrawWithInfiniteModifiedRegion() {
+    fun addToStroke_whenInSameLocationAndContentNotRetained_shouldRedrawWithNullModifiedRegion() {
         val latencyDataRecorder = LatencyDataRecorder()
         val clock = FakeClock(321_000_000) // Clock's start time has to match the DOWN event time.
         val (manager, renderHelper) =
@@ -813,10 +811,7 @@ internal class InProgressStrokesManagerTest {
 
         // Each being called a second time - the first time was from startStroke.
         assertThat(renderHelper.prepareToDrawCount).isEqualTo(2)
-        assertThat(renderHelper.lastModifiedRegion?.xMin).isNegativeInfinity()
-        assertThat(renderHelper.lastModifiedRegion?.xMax).isPositiveInfinity()
-        assertThat(renderHelper.lastModifiedRegion?.yMin).isNegativeInfinity()
-        assertThat(renderHelper.lastModifiedRegion?.yMax).isPositiveInfinity()
+        assertThat(renderHelper.lastModifiedRegion).isNull()
         assertThat(renderHelper.drawCount).isEqualTo(2)
         assertThat(renderHelper.afterDrawCount).isEqualTo(2)
     }
@@ -3274,6 +3269,573 @@ internal class InProgressStrokesManagerTest {
     }
 
     @Test
+    fun viewToWorldTransform_defaultsToIdentity_andUsesDefensiveCopies() {
+        val (manager, _) = makeSyncManagerAndHelper(LatencyDataRecorder(), FakeClock())
+
+        assertThat(manager.viewToWorldTransform).isEqualTo(Matrix())
+
+        // Mutating the matrix returned by the getter must not affect the manager's stored matrix.
+        val returned = manager.viewToWorldTransform
+        returned.setTranslate(10f, 20f)
+        assertThat(manager.viewToWorldTransform).isEqualTo(Matrix())
+
+        // Mutating the matrix passed to the setter after setting must not affect the manager.
+        val input = Matrix().apply { setTranslate(30f, 40f) }
+        manager.viewToWorldTransform = input
+        input.setTranslate(999f, 999f)
+        assertThat(manager.viewToWorldTransform)
+            .isEqualTo(Matrix().apply { setTranslate(30f, 40f) })
+    }
+
+    @Test
+    fun viewToWorldTransform_whenEmpty_doesNotRequestDrawAndSyncsBeforeNextStartStroke() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val initialWorldToView =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(50f, 75f)
+            }
+        val initialViewToWorld = invertMatrix(initialWorldToView)
+
+        // Changing viewToWorldTransform while the front buffer is empty must not wake the render
+        // thread.
+        manager.viewToWorldTransform = initialViewToWorld
+        assertThat(renderHelper.requestDrawCount).isEqualTo(0)
+
+        // Setting an equal transform is a no-op.
+        manager.viewToWorldTransform = Matrix(initialViewToWorld)
+        assertThat(renderHelper.requestDrawCount).isEqualTo(0)
+
+        // Starting a stroke at initialViewToWorld renders at initialWorldToView without
+        // double-transforming.
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 100f, 150f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                motionEventToWorldTransform = initialViewToWorld,
+                strokeToWorldTransform = Matrix(),
+                shapeSpec = FakeShapeSpec(),
+                strokeUnitLengthCm = 0f,
+            )
+        assertThat(strokeId).isNotNull()
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], initialWorldToView)
+        assertThat(renderHelper.lastModifiedRegion).isNotNull()
+
+        // Updating viewToWorldTransform while that stroke is active triggers an unclipped full-view
+        // redraw (null modified region) at the updated world-to-view transform.
+        val updatedWorldToView =
+            Matrix().apply {
+                setScale(3f, 3f)
+                postTranslate(-20f, 40f)
+            }
+        manager.viewToWorldTransform = invertMatrix(updatedWorldToView)
+        assertThat(renderHelper.lastModifiedRegion).isNull()
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], updatedWorldToView)
+    }
+
+    @Test
+    fun viewToWorldTransform_changedWhileStrokeInProgress_triggersFullRedrawAndRemapsInputs() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                motionEventToWorldTransform = Matrix(),
+                strokeToWorldTransform = Matrix(),
+                shapeSpec = FakeShapeSpec(),
+                strokeUnitLengthCm = 0f,
+            )
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).containsExactly(Matrix())
+        assertThat(renderHelper.lastModifiedRegion).isNotNull()
+
+        // Pan rendered content by (+100, +50) and scale by 2x while the stroke is in progress.
+        val worldToView =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(100f, 50f)
+            }
+        manager.viewToWorldTransform = invertMatrix(worldToView)
+        assertThat(renderHelper.lastModifiedRegion).isNull()
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], worldToView)
+
+        // A stationary pointer at (10, 20) in screen coordinates now maps to viewToWorld(10, 20) =
+        // ((10 - 100) / 2, (20 - 50) / 2) = (-45, -15) in stroke coordinates. Prediction is
+        // remapped
+        // through the same transform: (12, 22) -> (-44, -14).
+        clock.advanceByMillis(10L)
+        val moveEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_MOVE, 10f, 20f, 0)
+        val predictedEvent = MotionEvent.obtain(500L, 518L, MotionEvent.ACTION_MOVE, 12f, 22f, 0)
+        manager.addToStroke(moveEvent, moveEvent.getPointerId(0), strokeId, predictedEvent)
+        // Subsequent incremental draw without another transform change returns to clipped drawing.
+        assertThat(renderHelper.lastModifiedRegion).isNotNull()
+        assertThat(renderHelper.lastEnqueuedPredictedInputs.size).isEqualTo(1)
+        assertThat(renderHelper.lastEnqueuedPredictedInputs[0].x).isWithin(1e-4f).of(-44f)
+        assertThat(renderHelper.lastEnqueuedPredictedInputs[0].y).isWithin(1e-4f).of(-14f)
+
+        // Finish at the same stationary screen position.
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 520L, MotionEvent.ACTION_UP, 10f, 20f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        manager.onStrokeCohortHandoffToHwuiComplete()
+
+        assertThat(finishedStrokes).hasSize(1)
+        val completedInputs = finishedStrokes[0].stroke
+        assertThat(completedInputs.size).isEqualTo(3)
+        assertThat(completedInputs[0].x).isWithin(1e-4f).of(10f)
+        assertThat(completedInputs[0].y).isWithin(1e-4f).of(20f)
+        assertThat(completedInputs[1].x).isWithin(1e-4f).of(-45f)
+        assertThat(completedInputs[1].y).isWithin(1e-4f).of(-15f)
+        assertThat(completedInputs[2].x).isWithin(1e-4f).of(-45f)
+        assertThat(completedInputs[2].y).isWithin(1e-4f).of(-15f)
+
+        val effectiveFinishedTransform = Matrix()
+        finishedStrokes[0].fillStrokeToViewTransform(worldToView, effectiveFinishedTransform)
+        assertMatrixCloseTo(effectiveFinishedTransform, worldToView)
+    }
+
+    @Test
+    fun viewToWorldTransform_changedWhileStrokeInProgress_withNonIdentityMotionEventToViewTransform() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val motionEventToView = Matrix().apply { setTranslate(30f, 40f) }
+        manager.motionEventToViewTransform = motionEventToView
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                motionEventToWorldTransform = Matrix(),
+                strokeToWorldTransform = Matrix(),
+                shapeSpec = FakeShapeSpec(),
+                strokeUnitLengthCm = 0f,
+            )
+
+        val worldToView =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(100f, 200f)
+            }
+        manager.viewToWorldTransform = invertMatrix(worldToView)
+
+        val expectedRenderTransform = Matrix(motionEventToView).apply { postConcat(worldToView) }
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], expectedRenderTransform)
+
+        // Keep the pointer stationary at MotionEvent (10, 20) -> view (40, 60).
+        // The new stroke coordinate must map back to view (40, 60) under expectedRenderTransform.
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_UP, 10f, 20f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        manager.onStrokeCohortHandoffToHwuiComplete()
+
+        assertThat(finishedStrokes).hasSize(1)
+        val upInput = finishedStrokes[0].stroke[1]
+        val renderedPoint = floatArrayOf(upInput.x, upInput.y)
+        expectedRenderTransform.mapPoints(renderedPoint)
+        assertThat(renderedPoint[0]).isWithin(1e-3f).of(40f)
+        assertThat(renderedPoint[1]).isWithin(1e-3f).of(60f)
+    }
+
+    @Test
+    fun viewToWorldAndMotionEventToView_bothChangedMidStroke_doesNotDoubleApply() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val motionEventToView0 = Matrix().apply { setTranslate(30f, 40f) }
+        val worldToMotionEvent =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(5f, 10f)
+            }
+        val motionEventToWorld = invertMatrix(worldToMotionEvent)
+        val worldToView0 = Matrix(worldToMotionEvent).apply { postConcat(motionEventToView0) }
+        manager.motionEventToViewTransform = motionEventToView0
+        manager.viewToWorldTransform = invertMatrix(worldToView0)
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 15f, 30f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                motionEventToWorldTransform = motionEventToWorld,
+                strokeToWorldTransform = Matrix(),
+                shapeSpec = FakeShapeSpec(),
+                strokeUnitLengthCm = 0f,
+            )
+
+        // Simulate a layout shift moving the touch-receiving view relative to InProgressStrokesView
+        // while updating viewToWorldTransform to match (as in DocumentActivity's layout listener).
+        val motionEventToView1 = Matrix().apply { setTranslate(80f, 100f) }
+        val worldToView1 = Matrix(worldToMotionEvent).apply { postConcat(motionEventToView1) }
+        manager.motionEventToViewTransform = motionEventToView1
+        manager.viewToWorldTransform = invertMatrix(worldToView1)
+
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], worldToView1)
+
+        // MotionEvent (25, 50) maps to stroke/world (10, 20) under worldToMotionEvent^-1.
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_UP, 25f, 50f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        manager.onStrokeCohortHandoffToHwuiComplete()
+
+        assertThat(finishedStrokes).hasSize(1)
+        val upInput = finishedStrokes[0].stroke[1]
+        assertThat(upInput.x).isWithin(1e-3f).of(10f)
+        assertThat(upInput.y).isWithin(1e-3f).of(20f)
+
+        val effectiveFinishedTransform = Matrix()
+        finishedStrokes[0].fillStrokeToViewTransform(worldToView1, effectiveFinishedTransform)
+        assertMatrixCloseTo(effectiveFinishedTransform, worldToView1)
+
+        val worldToView2 = Matrix().apply { setTranslate(12f, -34f) }
+        finishedStrokes[0].fillStrokeToViewTransform(worldToView2, effectiveFinishedTransform)
+        assertMatrixCloseTo(effectiveFinishedTransform, worldToView2)
+    }
+
+    @Test
+    fun motionEventToViewChangedMidStroke_withoutViewToWorldTransform_appliesNewTransformWetAndDried() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val motionEventToView0 = Matrix().apply { setTranslate(10f, 20f) }
+        manager.motionEventToViewTransform = motionEventToView0
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 15f, 30f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                motionEventToWorldTransform = Matrix(),
+                strokeToWorldTransform = Matrix(),
+                shapeSpec = FakeShapeSpec(),
+                strokeUnitLengthCm = 0f,
+            )
+
+        val motionEventToView1 = Matrix().apply { setTranslate(80f, 100f) }
+        manager.motionEventToViewTransform = motionEventToView1
+
+        // Add a point so wet draw runs with the updated motionEventToViewTransform.
+        clock.advanceByMillis(10L)
+        val moveEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_MOVE, 25f, 50f, 0)
+        manager.addToStroke(moveEvent, moveEvent.getPointerId(0), strokeId, prediction = null)
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], motionEventToView1)
+
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 520L, MotionEvent.ACTION_UP, 35f, 60f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        manager.onStrokeCohortHandoffToHwuiComplete()
+
+        assertThat(finishedStrokes).hasSize(1)
+        val upInput = finishedStrokes[0].stroke[2]
+        assertThat(upInput.x).isWithin(1e-3f).of(35f)
+        assertThat(upInput.y).isWithin(1e-3f).of(60f)
+
+        val effectiveFinishedTransform = Matrix()
+        finishedStrokes[0].fillStrokeToViewTransform(Matrix(), effectiveFinishedTransform)
+        assertMatrixCloseTo(effectiveFinishedTransform, motionEventToView1)
+    }
+
+    @Test
+    fun viewToWorldAndMotionEventToView_returnedToStartViewToWorld_staysAnchoredToStartTransform() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val motionEventToView0 = Matrix().apply { setTranslate(10f, 20f) }
+        val worldToMotionEvent0 = Matrix().apply { setTranslate(5f, 10f) }
+        val worldToView0 = Matrix(worldToMotionEvent0).apply { postConcat(motionEventToView0) }
+        val viewToWorld0 = invertMatrix(worldToView0)
+        manager.motionEventToViewTransform = motionEventToView0
+        manager.viewToWorldTransform = viewToWorld0
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 15f, 30f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                motionEventToWorldTransform = invertMatrix(worldToMotionEvent0),
+                strokeToWorldTransform = Matrix(),
+                shapeSpec = FakeShapeSpec(),
+                strokeUnitLengthCm = 0f,
+            )
+
+        // Layout shifts motionEventToView0 -> motionEventToView1 (+70, +80) while updating
+        // viewToWorldTransform, then the camera pans back so viewToWorldTransform == viewToWorld0.
+        val motionEventToView1 = Matrix().apply { setTranslate(80f, 100f) }
+        val worldToView1 = Matrix(worldToMotionEvent0).apply { postConcat(motionEventToView1) }
+        manager.motionEventToViewTransform = motionEventToView1
+        manager.viewToWorldTransform = invertMatrix(worldToView1)
+        manager.viewToWorldTransform = viewToWorld0
+
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], worldToView0)
+
+        // Under motionEventToView1 (+80, +100) and worldToView0 (+15, +30), world (10, 20) sits at
+        // view (25, 50), which is MotionEvent (-55, -50).
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_UP, -55f, -50f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        manager.onStrokeCohortHandoffToHwuiComplete()
+
+        assertThat(finishedStrokes).hasSize(1)
+        val upInput = finishedStrokes[0].stroke[1]
+        assertThat(upInput.x).isWithin(1e-3f).of(10f)
+        assertThat(upInput.y).isWithin(1e-3f).of(20f)
+
+        val effectiveFinishedTransform = Matrix()
+        finishedStrokes[0].fillStrokeToViewTransform(worldToView0, effectiveFinishedTransform)
+        assertMatrixCloseTo(effectiveFinishedTransform, worldToView0)
+    }
+
+    @Test
+    fun viewToWorldTransform_multipleStrokesStartedAtDifferentTransforms_allRenderAtCurrentTransform() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val worldToView0 = Matrix().apply { setTranslate(10f, 20f) }
+        val viewToWorld0 = invertMatrix(worldToView0)
+        manager.viewToWorldTransform = viewToWorld0
+        val down1 = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 100f, 100f, 0)
+        val strokeId1 =
+            manager.startStroke(
+                down1,
+                down1.getPointerId(0),
+                viewToWorld0,
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+
+        // Move camera while stroke 1 is active, then start stroke 2 at the new camera transform.
+        val worldToView1 =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(50f, -10f)
+            }
+        val viewToWorld1 = invertMatrix(worldToView1)
+        manager.viewToWorldTransform = viewToWorld1
+        clock.advanceByMillis(10L)
+        val down2 = MotionEvent.obtain(510L, 510L, MotionEvent.ACTION_DOWN, 200f, 200f, 0)
+        val strokeId2 =
+            manager.startStroke(
+                down2,
+                down2.getPointerId(0),
+                viewToWorld1,
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+
+        // Move camera again while both strokes are in progress.
+        val worldToView2 =
+            Matrix().apply {
+                setScale(3f, 3f)
+                postTranslate(-20f, 40f)
+            }
+        manager.viewToWorldTransform = invertMatrix(worldToView2)
+
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(2)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], worldToView2)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[1], worldToView2)
+
+        clock.advanceByMillis(10L)
+        val up1 = MotionEvent.obtain(500L, 520L, MotionEvent.ACTION_UP, 100f, 100f, 0)
+        val up2 = MotionEvent.obtain(510L, 520L, MotionEvent.ACTION_UP, 200f, 200f, 0)
+        manager.finishStroke(up1, up1.getPointerId(0), strokeId1)
+        manager.finishStroke(up2, up2.getPointerId(0), strokeId2)
+        manager.onStrokeCohortHandoffToHwuiComplete()
+
+        assertThat(finishedStrokes).hasSize(2)
+        val worldToView3 = Matrix().apply { setTranslate(300f, -150f) }
+        val outTransform = Matrix()
+        for (finished in finishedStrokes) {
+            finished.fillStrokeToViewTransform(worldToView2, outTransform)
+            assertMatrixCloseTo(outTransform, worldToView2)
+            finished.fillStrokeToViewTransform(worldToView3, outTransform)
+            assertMatrixCloseTo(outTransform, worldToView3)
+        }
+    }
+
+    @Test
+    fun viewToWorldTransform_withStrokeInputApi_transformsWetAndFinishedStroke() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val baseTransform = Matrix().apply { setTranslate(5f, 10f) }
+        val downInput =
+            StrokeInput.create(
+                x = 1f,
+                y = 2f,
+                toolType = InputToolType.STYLUS,
+                elapsedTimeMillis = 0L,
+            )
+        val strokeId = manager.startStroke(downInput, FakeShapeSpec(), baseTransform)
+
+        val worldToView =
+            Matrix().apply {
+                setScale(2f, 2f)
+                postTranslate(20f, 30f)
+            }
+        manager.viewToWorldTransform = invertMatrix(worldToView)
+
+        val expectedTransform = Matrix(baseTransform).apply { postConcat(worldToView) }
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], expectedTransform)
+
+        val upInput =
+            StrokeInput.create(
+                x = 3f,
+                y = 4f,
+                toolType = InputToolType.STYLUS,
+                elapsedTimeMillis = 10L,
+            )
+        manager.finishStroke(upInput, strokeId)
+        manager.onStrokeCohortHandoffToHwuiComplete()
+
+        assertThat(finishedStrokes).hasSize(1)
+        val outTransform = Matrix()
+        finishedStrokes[0].fillStrokeToViewTransform(worldToView, outTransform)
+        assertMatrixCloseTo(outTransform, expectedTransform)
+    }
+
+    @Test
+    fun motionEventToViewChangedMidStroke_thenViewToWorldFirstSetDuringDebounce_matchesFinishedStroke() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        manager.setHandoffDebounceDurationMs(50L)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val motionEventToView0 = Matrix().apply { setTranslate(10f, 20f) }
+        manager.motionEventToViewTransform = motionEventToView0
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+        val motionEventToView1 = Matrix().apply { setTranslate(80f, 100f) }
+        manager.motionEventToViewTransform = motionEventToView1
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_UP, 30f, 40f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        renderHelper.runRenderThreadToIdle()
+        runUiThreadToEndOfFrame()
+        assertThat(finishedStrokes).isEmpty()
+
+        // First-ever setViewToWorldTransform during debounce should keep front-buffer rendering
+        // aligned with the FinishedStroke frozen when the stroke dried under motionEventToView1.
+        val worldToViewDuringDebounce = Matrix().apply { setTranslate(75f, -25f) }
+        val expected = Matrix(motionEventToView1).apply { postConcat(worldToViewDuringDebounce) }
+        manager.viewToWorldTransform = invertMatrix(worldToViewDuringDebounce)
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(renderHelper.lastDrawStrokeToViewTransforms[0], expected)
+
+        clock.advanceByMillis(50L)
+        runUiThreadToEndOfFrame()
+        assertThat(finishedStrokes).hasSize(1)
+        val outTransform = Matrix()
+        finishedStrokes[0].fillStrokeToViewTransform(worldToViewDuringDebounce, outTransform)
+        assertMatrixCloseTo(outTransform, expected)
+    }
+
+    @Test
+    fun viewToWorldTransform_changedWhileStrokeDebouncing_updatesWetLayerAndFinishedStroke() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        manager.setHandoffDebounceDurationMs(50L)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_UP, 30f, 40f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        renderHelper.runRenderThreadToIdle()
+        runUiThreadToEndOfFrame()
+        assertThat(finishedStrokes).isEmpty()
+
+        // While the finished stroke is waiting for handoff debounce, update viewToWorldTransform.
+        val worldToViewDuringDebounce = Matrix().apply { setTranslate(75f, -25f) }
+        manager.viewToWorldTransform = invertMatrix(worldToViewDuringDebounce)
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastModifiedRegion).isNull()
+        assertThat(renderHelper.lastDrawStrokeToViewTransforms).hasSize(1)
+        assertMatrixCloseTo(
+            renderHelper.lastDrawStrokeToViewTransforms[0],
+            worldToViewDuringDebounce,
+        )
+
+        // Complete debounce so handoff runs, then verify FinishedStroke resolves to both the
+        // transform at handoff and any subsequent transform.
+        clock.advanceByMillis(50L)
+        runUiThreadToEndOfFrame()
+        assertThat(finishedStrokes).hasSize(1)
+        val outTransform = Matrix()
+        finishedStrokes[0].fillStrokeToViewTransform(worldToViewDuringDebounce, outTransform)
+        assertMatrixCloseTo(outTransform, worldToViewDuringDebounce)
+
+        val worldToViewAfterHandoff = Matrix().apply { setScale(4f, 4f) }
+        finishedStrokes[0].fillStrokeToViewTransform(worldToViewAfterHandoff, outTransform)
+        assertMatrixCloseTo(outTransform, worldToViewAfterHandoff)
+    }
+
+    private fun invertMatrix(matrix: Matrix): Matrix =
+        Matrix().also { assertThat(matrix.invert(it)).isTrue() }
+
+    private fun assertMatrixCloseTo(actual: Matrix, expected: Matrix) {
+        val actualValues = FloatArray(9)
+        actual.getValues(actualValues)
+        val expectedValues = FloatArray(9)
+        expected.getValues(expectedValues)
+        for (i in actualValues.indices) {
+            assertThat(actualValues[i]).isWithin(1e-4f).of(expectedValues[i])
+        }
+    }
+
+    @Test
     fun fakeRenderHelper_executeOnRenderThread_executesCallbackOnFakeRenderThread() {
         val clock = FakeClock()
         val renderHelper = FakeRenderHelper(clock)
@@ -3429,7 +3991,11 @@ private class FakeRenderHelper(
     val synchronous: Boolean = false,
 ) : InProgressStrokesRenderHelper<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch>() {
 
-    private var drawRequestCount = 0
+    var requestDrawCount = 0
+        private set
+
+    val lastDrawStrokeToViewTransforms = mutableListOf<Matrix>()
+
     private val fakeThreadState by threadLocal {
         object {
             var onRenderThread = false
@@ -3526,13 +4092,15 @@ private class FakeRenderHelper(
     }
 
     override fun requestDraw() {
+        requestDrawCount++
         executeOnRenderThread(drawRunnable)
     }
 
-    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox) {
+    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox?) {
         assertOnRenderThread()
         prepareToDrawCount++
-        lastModifiedRegion = modifiedRegionInMainView.toImmutable()
+        lastDrawStrokeToViewTransforms.clear()
+        lastModifiedRegion = modifiedRegionInMainView?.toImmutable()
     }
 
     override fun drawInModifiedRegion(
@@ -3541,6 +4109,7 @@ private class FakeRenderHelper(
     ) {
         assertOnRenderThread()
         drawCount++
+        lastDrawStrokeToViewTransforms.add(Matrix(strokeToMainViewTransform))
         lastStartSystemElapsedTimeMillis = inProgressShape.startSystemElapsedTimeMillis
         lastUpdateSystemElapsedTimeMillis = inProgressShape.lastUpdateSystemElapsedTimeMillis
         lastUpdateShapeDurationMillis = inProgressShape.lastUpdateShapeDurationMillis

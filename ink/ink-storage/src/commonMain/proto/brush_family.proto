@@ -21,6 +21,12 @@ package ink.proto;
 import "color.proto";
 import "options.proto";
 
+// Ink Jetpack does not use these protos from Kotlin code, but the sample app
+// Cahier does.
+option java_package = "com.google.ink.proto";
+option java_outer_classname = "BrushFamilyProto";
+option java_multiple_files = true;
+
 // Specifies a list of `BrushCoat`s that determine the stroke shape and dynamic
 // input response and the shading of the stroke geometry. The `BrushFamily` can
 // optionally be identified by setting a non-empty `client_brush_family_id`.
@@ -1098,8 +1104,11 @@ message BrushBehavior {
     // Adds the target modifier to the initial brush paint animation progress
     // value of the current particle (which is relevant only for strokes with an
     // animated `BrushPaint`). The final progress offset is not clamped, but is
-    // effectively normalized (mod 1). If multiple behaviors have this target,
-    // they stack additively.
+    // normalized (mod 1) and quantized to the nearest multiple of 1/240
+    // (wrapping 1 to 0). Prefer multiples of 1/240 when authoring particle
+    // animation offset values to avoid rounding across animation frame
+    // boundaries. If multiple behaviors have this target, they stack additively
+    // before quantization.
     TARGET_PAINT_ANIMATION_PROGRESS_OFFSET = 17
         [(ink.proto.enum_value_min_version) = 2147483647];
   }

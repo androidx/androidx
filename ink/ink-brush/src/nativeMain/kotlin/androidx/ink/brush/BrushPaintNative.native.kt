@@ -84,7 +84,7 @@ actual internal object BrushPaintNative {
     ): Long = textureLayerNativePointers.usePinned { pinnedTextureLayers ->
         colorFunctionNativePointers.usePinned { pinnedColorFunctions ->
             BrushPaintNative_create(
-                jni_env_pass_through = null,
+                throw_from_status_pass_through = null,
                 if (textureLayerNativePointers.isEmpty()) null
                 else pinnedTextureLayers.addressOf(0),
                 textureLayerNativePointers.size,
@@ -177,7 +177,7 @@ actual internal object TilingTextureNative {
         blendMode: Int,
     ): Long =
         TilingTextureNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             clientTextureId,
             sizeX,
             sizeY,
@@ -233,7 +233,7 @@ actual internal object StampingTextureNative {
         blendMode: Int,
     ): Long =
         StampingTextureNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             clientTextureId,
             animationFrames,
             animationRows,
@@ -267,28 +267,28 @@ actual internal object StampingTextureNative {
 actual internal object ColorFunctionNative {
     actual fun createOpacityMultiplier(multiplier: Float): Long =
         ColorFunctionNative_createOpacityMultiplier(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             multiplier,
             throwForNonOkStatusCallback,
         )
 
     actual fun createHueOffset(offsetDegrees: Float): Long =
         ColorFunctionNative_createHueOffset(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             offsetDegrees,
             throwForNonOkStatusCallback,
         )
 
     actual fun createChromaMultiplier(multiplier: Float): Long =
         ColorFunctionNative_createChromaMultiplier(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             multiplier,
             throwForNonOkStatusCallback,
         )
 
     actual fun createLightnessOffset(offset: Float): Long =
         ColorFunctionNative_createLightnessOffset(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             offset,
             throwForNonOkStatusCallback,
         )
@@ -301,7 +301,7 @@ actual internal object ColorFunctionNative {
         colorSpace: Int,
     ): Long =
         ColorFunctionNative_createReplaceColor(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             colorRed,
             colorGreen,
             colorBlue,
@@ -326,7 +326,7 @@ actual internal object ColorFunctionNative {
 
     actual fun computeReplaceColorLong(nativePointer: Long): Long =
         ColorFunctionNative_computeReplaceColorLong(
-            jni_env_pass_through = null,
+            compose_color_long_pass_through = null,
             nativePointer,
             composeColorLongFromComponentsCallback,
         )
@@ -340,7 +340,7 @@ actual internal object ColorFunctionNative {
         colorSpace: Int,
     ): Long =
         ColorFunctionNative_computeTransformedColorLong(
-            jni_env_pass_through = null,
+            compose_color_long_pass_through = null,
             nativePointer,
             colorRed,
             colorGreen,

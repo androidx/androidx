@@ -28,7 +28,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual internal object NoiseNodeNative {
     actual fun create(seed: Int, varyOver: Int, basePeriod: Float): Long =
         NoiseNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             seed,
             varyOver,
             basePeriod,

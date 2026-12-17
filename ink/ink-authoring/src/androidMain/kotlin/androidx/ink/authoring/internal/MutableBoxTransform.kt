@@ -17,7 +17,6 @@
 package androidx.ink.authoring.internal
 
 import android.graphics.Matrix
-import androidx.ink.geometry.ImmutableVec
 import androidx.ink.geometry.MutableBox
 
 /** Used for temporary calculations. */
@@ -63,8 +62,6 @@ internal fun MutableBox.transform(transform: Matrix, destination: MutableBox = t
             it > newYMax -> newYMax = it
         }
     }
-    destination.populateFromTwoPoints(
-        ImmutableVec(newXMin, newYMin),
-        ImmutableVec(newXMax, newYMax),
-    )
+    destination.setXBounds(newXMin, newXMax)
+    destination.setYBounds(newYMin, newYMax)
 }

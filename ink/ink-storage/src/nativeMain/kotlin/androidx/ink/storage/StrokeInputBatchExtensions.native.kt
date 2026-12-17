@@ -31,7 +31,7 @@ actual internal object StrokeInputBatchSerializationNative {
     actual fun createFromProto(decompressedBytes: ByteArray, size: Int): Long =
         decompressedBytes.usePinned {
             StrokeInputBatchSerializationNative_createFromProto(
-                jni_env_pass_through = null,
+                throw_from_status_pass_through = null,
                 if (decompressedBytes.isEmpty()) null else it.addressOf(0),
                 size,
                 throwForNonOkStatusCallback,

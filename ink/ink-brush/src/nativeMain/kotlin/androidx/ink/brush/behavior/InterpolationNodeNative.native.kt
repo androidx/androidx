@@ -27,7 +27,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual internal object InterpolationNodeNative {
     actual fun create(interpolation: Int): Long =
         InterpolationNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             interpolation,
             throwForNonOkStatusCallback,
         )

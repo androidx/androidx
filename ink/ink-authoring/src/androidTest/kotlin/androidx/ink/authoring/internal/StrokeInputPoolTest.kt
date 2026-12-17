@@ -26,7 +26,6 @@ import androidx.ink.nativeloader.InkInternalOnlyApi
 import androidx.ink.strokes.StrokeInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import com.google.common.truth.Correspondence
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -431,32 +430,3 @@ private fun obtainStylusMotionEventWithAxisRz(
         /* source = */ InputDevice.SOURCE_STYLUS,
         /* flags = */ 0,
     )
-
-/** A [Correspondence] for fuzzy matching of a [StrokeInput]. */
-@OptIn(ExperimentalInkBarrelTwistApi::class)
-private fun strokeInputNearEqual(
-    tolerance: Double = 0.001
-): Correspondence<StrokeInput, StrokeInput> =
-    Correspondence.from(
-        { actual: StrokeInput?, expected: StrokeInput? ->
-            if (expected == null || actual == null) return@from actual == expected
-            val floatTolerance = Correspondence.tolerance(tolerance)
-            floatTolerance.compare(actual.x, expected.x) &&
-                floatTolerance.compare(actual.y, expected.y) &&
-                actual.elapsedTimeMillis == expected.elapsedTimeMillis &&
-                actual.toolType == expected.toolType &&
-                floatTolerance.compare(actual.pressure, expected.pressure) &&
-                floatTolerance.compare(actual.tiltRadians, expected.tiltRadians) &&
-                floatTolerance.compare(actual.orientationRadians, expected.orientationRadians) &&
-                floatTolerance.compare(
-                    actual.getBarrelTwistRadians(),
-                    expected.getBarrelTwistRadians(),
-                )
-        },
-        "is approximately equal to",
-    )
-
-/** Like [MutableMap.computeIfAbsent], but available on all API levels. */
-private fun <K, V> MutableMap<K, V>.calculateIfAbsent(key: K, mappingFunction: (K) -> V): V {
-    return get(key) ?: mappingFunction(key).also { put(key, it) }
-}

@@ -49,7 +49,7 @@ actual internal object BrushTipNative {
         behaviorNativePointersArray: LongArray,
     ): Long = behaviorNativePointersArray.usePinned { pinned ->
         BrushTipNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             scaleX,
             scaleY,
             cornerRounding,

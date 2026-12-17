@@ -101,7 +101,7 @@ internal actual object MultipleStrokesNative {
         tolerance: Float,
     ): Long =
         MultipleStrokesNative_createWithSplit(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             targetStrokePointer,
             transformA,
             transformB,

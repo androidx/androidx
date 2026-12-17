@@ -43,6 +43,7 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -88,40 +89,19 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         }
         // Complete initialization and assert that initialization logic is run on both UI and render
         // threads.
-        var ranAnyOnUiThread = false
-        var ranAnyOnRenderThread = false
+        val ranAnyOnUiThread = AtomicBoolean(false)
+        val ranAnyOnRenderThread = AtomicBoolean(false)
         val awaitResumeLatch = CountDownLatch(1)
         withActivity { activity ->
             activity.renderHelper.countDownAfterHandoffsResumedTestLatch = awaitResumeLatch
         }
-        val backgroundExecutor = Executors.newSingleThreadExecutor()
-        var awaitingInitialization = true
-        backgroundExecutor.execute {
-            while (awaitingInitialization) {
-                withActivity { activity ->
-                    if (activity.fakeThreads.runUiThreadOnce()) {
-                        ranAnyOnUiThread = true
-                    }
-                    if (activity.fakeThreads.runRenderThreadOnce()) {
-                        ranAnyOnRenderThread = true
-                    }
-                }
-            }
-        }
-        try {
-            assertThat(awaitResumeLatch.await(10, TimeUnit.SECONDS)).isTrue()
-        } finally {
-            awaitingInitialization = false
-            // shutdownNow() _could_ do more to stop the existing task (e.g. interrupt the thread),
-            // but
-            // it's not guaranteed to and doesn't seem to on at least some of the emulators this
-            // test is
-            // running on.
-            backgroundExecutor.shutdown()
-            assertThat(backgroundExecutor.awaitTermination(10, TimeUnit.SECONDS)).isTrue()
-        }
-        assertThat(ranAnyOnUiThread).isTrue()
-        assertThat(ranAnyOnRenderThread).isTrue()
+        awaitLatchWhilePumpingFakeThreads(
+            latch = awaitResumeLatch,
+            onUiTaskRan = { ranAnyOnUiThread.set(true) },
+            onRenderTaskRan = { ranAnyOnRenderThread.set(true) },
+        )
+        assertThat(ranAnyOnUiThread.get()).isTrue()
+        assertThat(ranAnyOnRenderThread.get()).isTrue()
     }
 
     @Test
@@ -241,29 +221,21 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         // The next draw happens outside of our fake threads, so we need to wait for the transaction
         // to
         // be committed, running any tasks enqueued on the fakes.
-        run {
-            for (i in 0 until 3) {
-                var delayedClearQueued = false
-                onIdle()
-                withActivity { activity ->
-                    // Not running the UI thread because handoff needs to be able to complete and
-                    // handoffs be unpaused while the UI thread is waiting during flush.
-                    activity.fakeThreads.runRenderThreadToIdle()
-                    delayedClearQueued = activity.fakeThreads.renderThreadDelayedTaskCount() > 0
-                }
-                if (delayedClearQueued) {
-                    break
-                }
-                SystemClock.sleep(250)
-            }
+        awaitActivityCondition { activity ->
+            // Not running the UI thread because handoff needs to be able to complete and
+            // handoffs be unpaused while the UI thread is waiting during flush.
+            activity.fakeThreads.runRenderThreadToIdle()
+            activity.fakeThreads.renderThreadDelayedTaskCount() > 0
         }
 
+        val resumeLatch = CountDownLatch(1)
         withActivity { activity ->
             // Delayed handoff to clear happens on the render thread.
             assertThat(activity.fakeThreads.uiThreadDelayedTaskCount()).isEqualTo(0)
             assertThat(activity.fakeThreads.uiThreadReadyTaskCount()).isEqualTo(0)
             assertThat(activity.fakeThreads.renderThreadDelayedTaskCount()).isEqualTo(1)
             assertThat(activity.fakeThreads.renderThreadReadyTaskCount()).isEqualTo(0)
+            activity.renderHelper.countDownAfterHandoffsResumedTestLatch = resumeLatch
             activity.fakeThreads.clock.currentTimeMillis += 1000
             assertThat(activity.fakeThreads.renderThreadDelayedTaskCount()).isEqualTo(0)
             assertThat(activity.fakeThreads.renderThreadReadyTaskCount()).isEqualTo(1)
@@ -273,16 +245,12 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         // Once again have to wait for the actual draw that does the clear, handoffs are unpaused in
         // a
         // callback after the draw finishes.
-        for (i in 0 until 3) {
-            onIdle()
-            withActivity { activity ->
-                // Again, want to make sure this isn't dependent on doing anything on the UI thread,
-                // so
-                // it can get all the way to `resumeStrokeCohortHandoffs` while the UI thread is
-                // blocked.
-                activity.fakeThreads.runRenderThreadToIdle()
-            }
-            SystemClock.sleep(250)
+        awaitActivityCondition { activity ->
+            // Again, want to make sure this isn't dependent on doing anything on the UI thread, so
+            // it can get all the way to `resumeStrokeCohortHandoffs` while the UI thread is
+            // blocked.
+            activity.fakeThreads.runRenderThreadToIdle()
+            resumeLatch.count == 0L
         }
 
         // At the end of the process
@@ -358,17 +326,9 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         // Wait for the hide transaction to commit and enqueue the delayed clear, without advancing
         // the
         // fake clock so onInactiveBufferHidden() has not run yet.
-        for (i in 0 until 5) {
-            var delayedClearQueued = false
-            onIdle()
-            withActivity { activity ->
-                activity.fakeThreads.runRenderThreadToIdle()
-                delayedClearQueued = activity.fakeThreads.renderThreadDelayedTaskCount() > 0
-            }
-            if (delayedClearQueued) {
-                break
-            }
-            SystemClock.sleep(250)
+        awaitActivityCondition { activity ->
+            activity.fakeThreads.runRenderThreadToIdle()
+            activity.fakeThreads.renderThreadDelayedTaskCount() > 0
         }
         verify(mockCallback, never()).resumeStrokeCohortHandoffs()
 
@@ -473,17 +433,9 @@ class CanvasInProgressStrokesRenderHelperV33Test {
             activity.rootView.removeView(activity.mainView)
         }
 
-        for (i in 0 until 3) {
-            var isShutdown = false
-            onIdle()
-            withActivity { activity ->
-                activity.fakeThreads.runRenderThreadToIdle()
-                isShutdown = activity.fakeThreads.renderThreadIsShutdown()
-            }
-            if (isShutdown) {
-                break
-            }
-            SystemClock.sleep(250)
+        awaitActivityCondition { activity ->
+            activity.fakeThreads.runRenderThreadToIdle()
+            activity.fakeThreads.renderThreadIsShutdown()
         }
 
         withActivity { activity ->
@@ -590,38 +542,99 @@ class CanvasInProgressStrokesRenderHelperV33Test {
     }
 
     private fun awaitNewViewportInitializationQueued() {
-        var newViewportInitQueued = false
-        for (i in 0 until 20) {
-            onIdle()
-            withActivity { activity ->
-                newViewportInitQueued = activity.fakeThreads.renderThreadReadyTaskCount() > 0
-            }
-            if (newViewportInitQueued) {
-                break
-            }
-            SystemClock.sleep(100)
-        }
-        assertThat(newViewportInitQueued).isTrue()
+        awaitActivityCondition { activity -> activity.fakeThreads.renderThreadReadyTaskCount() > 0 }
     }
 
-    private fun awaitLatchWhilePumpingFakeThreads(latch: CountDownLatch) {
+    private fun awaitActivityCondition(
+        timeoutMs: Long = DEFAULT_WAIT_TIMEOUT_MS,
+        condition: (CanvasInProgressStrokesRenderHelperV33TestActivity) -> Boolean,
+    ) {
+        val deadlineMillis = SystemClock.uptimeMillis() + timeoutMs
+        var satisfied = false
+        while (!satisfied && SystemClock.uptimeMillis() < deadlineMillis) {
+            onIdle()
+            withActivity { activity -> satisfied = condition(activity) }
+            if (!satisfied) {
+                SystemClock.sleep(POLL_INTERVAL_MS)
+            }
+        }
+        assertThat(satisfied).isTrue()
+    }
+
+    /**
+     * Blocks the instrumentation thread waiting up to [DEFAULT_WAIT_TIMEOUT_MS] for [latch] to
+     * reach zero while a background thread repeatedly pumps ready tasks on the activity's fake UI
+     * and render executors (at most one ready task per executor per [withActivity] turn, sleeping
+     * [IDLE_PUMP_SLEEP_MS] when both queues are empty).
+     *
+     * Stops and awaits termination of the pumping thread (also up to [DEFAULT_WAIT_TIMEOUT_MS])
+     * before returning, failing with an assertion error if either wait times out.
+     *
+     * @param latch Signals completion of the asynchronous operation being driven.
+     * @param onUiTaskRan Invoked on the activity main thread immediately after each fake UI task
+     *   runs.
+     * @param onRenderTaskRan Invoked on the activity main thread immediately after each fake render
+     *   task runs.
+     */
+    private fun awaitLatchWhilePumpingFakeThreads(
+        latch: CountDownLatch,
+        onUiTaskRan: () -> Unit = {},
+        onRenderTaskRan: () -> Unit = {},
+    ) {
         val backgroundExecutor = Executors.newSingleThreadExecutor()
-        var awaitingLatch = true
+        val awaitingLatch = AtomicBoolean(true)
         backgroundExecutor.execute {
-            while (awaitingLatch) {
+            while (awaitingLatch.get()) {
+                var ranAny = false
                 withActivity { activity ->
-                    activity.fakeThreads.runUiThreadOnce()
-                    activity.fakeThreads.runRenderThreadOnce()
+                    if (activity.fakeThreads.runUiThreadOnce()) {
+                        onUiTaskRan()
+                        ranAny = true
+                    }
+                    if (activity.fakeThreads.runRenderThreadOnce()) {
+                        onRenderTaskRan()
+                        ranAny = true
+                    }
+                }
+                // Yield briefly when both fake queues are empty instead of saturating the Android
+                // main
+                // thread Looper with tight synchronous onActivity() calls while waiting for
+                // surfaceChanged
+                // or SurfaceFlinger transaction commits.
+                if (!ranAny) {
+                    SystemClock.sleep(IDLE_PUMP_SLEEP_MS)
                 }
             }
         }
         try {
-            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue()
+            assertThat(latch.await(DEFAULT_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
         } finally {
-            awaitingLatch = false
+            awaitingLatch.set(false)
+            // shutdownNow() _could_ do more to stop the existing task (e.g. interrupt the thread),
+            // but
+            // it's not guaranteed to and doesn't seem to on at least some of the emulators this
+            // test is
+            // running on.
             backgroundExecutor.shutdown()
-            assertThat(backgroundExecutor.awaitTermination(10, TimeUnit.SECONDS)).isTrue()
+            assertThat(
+                    backgroundExecutor.awaitTermination(
+                        DEFAULT_WAIT_TIMEOUT_MS,
+                        TimeUnit.MILLISECONDS,
+                    )
+                )
+                .isTrue()
         }
+    }
+
+    private companion object {
+        /**
+         * Backoff delay in [awaitLatchWhilePumpingFakeThreads] when neither fake queue has work.
+         */
+        const val IDLE_PUMP_SLEEP_MS = 10L
+        /** Delay between consecutive condition checks in [awaitActivityCondition]. */
+        const val POLL_INTERVAL_MS = 50L
+        /** Default timeout for condition polling, latch waits, and pump-thread termination. */
+        const val DEFAULT_WAIT_TIMEOUT_MS = 10_000L
     }
 
     private fun withActivity(block: (CanvasInProgressStrokesRenderHelperV33TestActivity) -> Unit) {

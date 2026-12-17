@@ -61,6 +61,8 @@ class InProgressStrokesTestActivity : ComponentActivity() {
     internal val finishedStrokeCohortCount = AtomicInteger(0)
     internal val isContentLaidOut = AtomicBoolean(false)
     internal val appliedNextBrush = AtomicReference<(() -> Brush?)?>(null)
+    internal val appliedNextPointerEventToWorldTransform = AtomicReference<(() -> Matrix)?>(null)
+    internal val appliedOnStrokesFinished = AtomicReference<((List<Stroke>) -> Unit)?>(null)
     internal val appliedTextureBitmapStore = AtomicReference<TextureBitmapStore?>(null)
     @OptIn(ExperimentalInkAnimationApi::class)
     internal val appliedStrokePaintAnimationClock =
@@ -136,6 +138,8 @@ class InProgressStrokesTestActivity : ComponentActivity() {
         finishedStrokeCohortCount.set(0)
         isContentLaidOut.set(false)
         appliedNextBrush.set(null)
+        appliedNextPointerEventToWorldTransform.set(null)
+        appliedOnStrokesFinished.set(null)
         appliedTextureBitmapStore.set(null)
         appliedStrokePaintAnimationClock.set(null)
         nextBrushState = nextBrush
@@ -149,12 +153,14 @@ class InProgressStrokesTestActivity : ComponentActivity() {
         }
         setContent {
             val currentNextBrush = nextBrushState
+            val currentNextPointerEventToWorldTransform = nextPointerEventToWorldTransformState
+            val currentOnStrokesFinished = onStrokesFinishedState
             val currentTextureBitmapStore = textureBitmapStoreState
             val currentStrokePaintAnimationClock = strokePaintAnimationClockState
             Root(
                 consumeMoveTouchEventOfPointerNumber = consumeMoveTouchEventOfPointerNumber,
                 nextBrush = currentNextBrush,
-                nextPointerEventToWorldTransform = nextPointerEventToWorldTransformState,
+                nextPointerEventToWorldTransform = currentNextPointerEventToWorldTransform,
                 maskPath = maskPath,
                 textureBitmapStore = currentTextureBitmapStore,
                 strokePaintAnimationClock = currentStrokePaintAnimationClock,
@@ -162,11 +168,13 @@ class InProgressStrokesTestActivity : ComponentActivity() {
                 onSyncAvailable = { sync = it },
                 onContentLaidOut = { isContentLaidOut.set(true) },
                 nextStrokeToWorldTransform = nextStrokeToWorldTransformState,
-                onStrokesFinished = onStrokesFinishedState,
+                onStrokesFinished = currentOnStrokesFinished,
             )
             // Runs in composition order after InProgressStrokesImpl's SideEffect commits.
             SideEffect {
                 appliedNextBrush.set(currentNextBrush)
+                appliedNextPointerEventToWorldTransform.set(currentNextPointerEventToWorldTransform)
+                appliedOnStrokesFinished.set(currentOnStrokesFinished)
                 appliedTextureBitmapStore.set(currentTextureBitmapStore)
                 appliedStrokePaintAnimationClock.set(currentStrokePaintAnimationClock)
             }
