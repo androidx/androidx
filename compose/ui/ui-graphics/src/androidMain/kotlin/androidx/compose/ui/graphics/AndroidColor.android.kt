@@ -18,7 +18,14 @@ package androidx.compose.ui.graphics
 
 import android.os.Build
 import androidx.annotation.ColorLong
+import androidx.annotation.DoNotInline
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+
+// Compose IDs up to CieLab match Android's ColorSpace.Named directly.
+private const val MaxDirectColorSpaceId = ColorSpaces.CieLabId
+
+// Acescg is the last directly mapped ID that Paint and Shader can render.
+private const val MaxDirectRenderableColorSpaceId = ColorSpaces.AcescgId
 
 /**
  * Converts the [Color] to a 64-bit [ColorLong] value that can be used by Android's framework.
@@ -28,22 +35,26 @@ import androidx.compose.ui.graphics.colorspace.ColorSpaces
  */
 @ColorLong
 public fun Color.toColorLong(): Long {
-    if (this == Color.Unspecified) return 0L
+    val packed = value.toLong()
+    val id = packed.toInt() and 0x3F
+    return if (id <= MaxDirectColorSpaceId) packed else toColorLongOutline(id)
+}
 
-    val id = (this.value and 0x3FUL).toInt()
-
-    if (id <= 15) return this.value.toLong()
-
-    if (
-        id == ColorSpaces.Unspecified.id ||
-            ((id == ColorSpaces.Bt2020Hlg.id || id == ColorSpaces.Bt2020Pq.id) &&
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ||
-            (id == ColorSpaces.Oklab.id && Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA)
-    ) {
-        return this.convert(ColorSpaces.Srgb).value.toLong()
+// Outlined so toColorLong() stays small enough for ART to inline at call sites.
+@DoNotInline
+private fun Color.toColorLongOutline(id: Int): Long {
+    val supported =
+        when (id) {
+            ColorSpaces.Bt2020HlgId,
+            ColorSpaces.Bt2020PqId -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ColorSpaces.OklabId -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+            else -> false
+        }
+    if (supported) {
+        return value.toLong() - 1L
     }
-
-    return ((this.value and 0x3FUL.inv()) or ((this.value and 0x3FUL) - 1UL)).toLong()
+    // Color.Unspecified maps to transparent sRGB (0L). Other colors fall back to sRGB.
+    return if (isUnspecified) 0L else convertToSrgbColorLong()
 }
 
 /**
@@ -54,36 +65,36 @@ public fun Color.toColorLong(): Long {
  * conversion.
  */
 public fun Color.Companion.fromColorLong(@ColorLong colorLong: Long): Color {
-    val color =
-        if (colorLong and 0x3F < 16) {
-            colorLong
-        } else {
-            (colorLong and 0x3F.inv()) or ((colorLong and 0x3F) + 1)
-        }
+    // Platform IDs 0..15 match Compose IDs directly (bits 4..5 are 0). Platform IDs 16..18 shift
+    // up by 1 to skip Compose's Unspecified (16), which cannot carry into bit 6 (alpha).
+    val color = if ((colorLong.toInt() and 0x30) == 0) colorLong else colorLong + 1L
     return Color(color.toULong())
 }
 
 /**
- * Converts this [Color] to a platform-compatible [@ColorLong] suitable for use with
+ * Converts this [Color] to a platform-compatible [ColorLong] suitable for use with
  * [android.graphics.Paint] and [android.graphics.Shader] APIs. Color spaces that are not supported
- * for rendering (e.g., CIE XYZ, CIE Lab, OkLab) are converted to [ColorSpaces.Srgb] before
+ * for rendering (e.g., CIE XYZ, CIE Lab, Oklab) are converted to [ColorSpaces.Srgb] before
  * encoding.
  */
 @ColorLong
 internal fun Color.toSupportedColorLong(): Long {
-    return if (isColorSpaceSupported()) {
-        this.toColorLong()
-    } else {
-        this.convert(ColorSpaces.Srgb).value.toLong()
-    }
+    val packed = value.toLong()
+    val id = packed.toInt() and 0x3F
+    return if (id <= MaxDirectRenderableColorSpaceId) packed else toSupportedColorLongOutline(id)
 }
 
-// Color spaces not supported for platform @ColorLong rendering operations
-// (Paint, Shader, etc.)
-internal fun Color.isColorSpaceSupported(): Boolean {
-    val id = (this.value and 0x3FUL).toInt()
-    return !(id == ColorSpaces.Unspecified.id ||
-        id == ColorSpaces.Oklab.id ||
-        id == ColorSpaces.CieXyz.id ||
-        id == ColorSpaces.CieLab.id)
+// Outlined so toSupportedColorLong() stays small enough for ART to inline at call sites.
+@DoNotInline
+private fun Color.toSupportedColorLongOutline(id: Int): Long {
+    if (
+        (id == ColorSpaces.Bt2020HlgId || id == ColorSpaces.Bt2020PqId) &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+    ) {
+        return value.toLong() - 1L
+    }
+    // Color.Unspecified maps to transparent sRGB (0L). Other non-renderable colors convert to sRGB.
+    return if (isUnspecified) 0L else convertToSrgbColorLong()
 }
+
+private fun Color.convertToSrgbColorLong(): Long = convert(ColorSpaces.Srgb).value.toLong()

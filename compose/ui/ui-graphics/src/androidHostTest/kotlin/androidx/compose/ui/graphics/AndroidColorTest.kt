@@ -19,6 +19,7 @@ package androidx.compose.ui.graphics
 import android.os.Build
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.junit.runner.RunWith
@@ -104,10 +105,13 @@ class AndroidColorTest {
     @Test
     @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
     fun testBt2020FallbackOnOlderApi() {
-        val color = Color(0.1f, 0.2f, 0.3f, colorSpace = ColorSpaces.Bt2020Hlg)
-        val colorLong = color.toColorLong()
-        // On API 33, Bt2020Hlg falls back to sRGB (id 0)
-        assertEquals(0, (colorLong and 0x3fL).toInt())
+        for (space in listOf(ColorSpaces.Bt2020Hlg, ColorSpaces.Bt2020Pq)) {
+            val color = Color(0.1f, 0.2f, 0.3f, colorSpace = space)
+            val colorLong = color.toColorLong()
+            // On API 33, Bt2020Hlg and Bt2020Pq fall back to sRGB (id 0)
+            assertEquals(0, (colorLong and 0x3fL).toInt())
+            assertEquals(color.convert(ColorSpaces.Srgb).value.toLong(), colorLong)
+        }
     }
 
     @Test
@@ -117,5 +121,90 @@ class AndroidColorTest {
         val colorLong = color.toColorLong()
         // On API 35, Oklab falls back to sRGB (id 0)
         assertEquals(0, (colorLong and 0x3fL).toInt())
+        assertEquals(color.convert(ColorSpaces.Srgb).value.toLong(), colorLong)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    fun testAllColorSpacesHandled() {
+        assertEquals(ColorSpaces.OklabId + 1, ColorSpaces.ColorSpacesArray.size)
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun testDirectColorSpacesRoundTrip() {
+        for (id in 0..ColorSpaces.CieLabId) {
+            val space = ColorSpaces.ColorSpacesArray[id]
+            val color = Color(0.25f, 0.5f, 0.75f, 0.9f, space)
+            val colorLong = color.toColorLong()
+            assertEquals(color.value.toLong(), colorLong)
+            assertEquals(id, (colorLong and 0x3fL).toInt())
+            assertEquals(color, Color.fromColorLong(colorLong))
+            if (id <= ColorSpaces.AcescgId) {
+                assertEquals(colorLong, color.toSupportedColorLong())
+            } else {
+                val supportedLong = color.toSupportedColorLong()
+                assertEquals(0, (supportedLong and 0x3fL).toInt())
+                assertEquals(color.convert(ColorSpaces.Srgb).value.toLong(), supportedLong)
+            }
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Build.VERSION_CODES.BAKLAVA])
+    fun testBt2020ColorSpacesRoundTrip() {
+        for (space in listOf(ColorSpaces.Bt2020Hlg, ColorSpaces.Bt2020Pq)) {
+            val color = Color(0.25f, 0.5f, 0.75f, 0.9f, space)
+            val colorLong = color.toColorLong()
+            assertEquals(color.value.toLong() - 1L, colorLong)
+            assertEquals(space.id - 1, (colorLong and 0x3fL).toInt())
+            assertEquals(colorLong, color.toSupportedColorLong())
+            assertEquals(color, Color.fromColorLong(colorLong))
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun testOklabRoundTripAndToSupportedColorLongFallbackApi36() {
+        val color = Color(0.6f, 0.1f, -0.1f, 0.9f, ColorSpaces.Oklab)
+        val colorLong = color.toColorLong()
+        assertEquals(color.value.toLong() - 1L, colorLong)
+        assertEquals(ColorSpaces.Oklab.id - 1, (colorLong and 0x3fL).toInt())
+        assertEquals(
+            android.graphics.ColorSpace.Named.OK_LAB.ordinal,
+            android.graphics.Color.colorSpace(colorLong).id,
+        )
+        assertEquals(color, Color.fromColorLong(colorLong))
+
+        // Oklab is not renderable on Paint/Shader even on API 36+, so toSupportedColorLong()
+        // must convert to sRGB (id 0).
+        val supportedLong = color.toSupportedColorLong()
+        assertEquals(0, (supportedLong and 0x3fL).toInt())
+        assertEquals(color.convert(ColorSpaces.Srgb).value.toLong(), supportedLong)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+    fun testToSupportedColorLongFallbackApi33() {
+        for (space in
+            listOf(
+                ColorSpaces.CieXyz,
+                ColorSpaces.CieLab,
+                ColorSpaces.Bt2020Hlg,
+                ColorSpaces.Bt2020Pq,
+                ColorSpaces.Oklab,
+            )) {
+            val color = Color(0.25f, 0.5f, 0.75f, 0.8f, space)
+            val supportedLong = color.toSupportedColorLong()
+            assertEquals(0, (supportedLong and 0x3fL).toInt())
+            assertEquals(color.convert(ColorSpaces.Srgb).value.toLong(), supportedLong)
+        }
+        assertEquals(0L, Color.Unspecified.toSupportedColorLong())
+        val blended = Color.Red.compositeOver(Color.Unspecified)
+        assertEquals(
+            blended.convert(ColorSpaces.Srgb).value.toLong(),
+            blended.toSupportedColorLong(),
+        )
     }
 }

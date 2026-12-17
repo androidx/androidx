@@ -25,6 +25,28 @@ import kotlin.math.max
 import kotlin.math.pow
 
 public object ColorSpaces {
+    // Do not change existing IDs, as they are encoded in Color.value and index ColorSpacesArray.
+    internal const val SrgbId = 0
+    internal const val LinearSrgbId = 1
+    internal const val ExtendedSrgbId = 2
+    internal const val LinearExtendedSrgbId = 3
+    internal const val Bt709Id = 4
+    internal const val Bt2020Id = 5
+    internal const val DciP3Id = 6
+    internal const val DisplayP3Id = 7
+    internal const val Ntsc1953Id = 8
+    internal const val SmpteCId = 9
+    internal const val AdobeRgbId = 10
+    internal const val ProPhotoRgbId = 11
+    internal const val AcesId = 12
+    internal const val AcescgId = 13
+    internal const val CieXyzId = 14
+    internal const val CieLabId = 15
+    internal const val UnspecifiedId = 16
+    internal const val Bt2020HlgId = 17
+    internal const val Bt2020PqId = 18
+    internal const val OklabId = 19
+
     internal val SrgbPrimaries = floatArrayOf(0.640f, 0.330f, 0.300f, 0.600f, 0.150f, 0.060f)
     internal val Ntsc1953Primaries = floatArrayOf(0.67f, 0.33f, 0.21f, 0.71f, 0.14f, 0.08f)
     internal val Bt2020Primaries = floatArrayOf(0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f)
@@ -62,14 +84,22 @@ public object ColorSpaces {
      * [See details on sRGB color space](https://d.android.com/reference/android/graphics/ColorSpace.Named.html#SRGB)
      */
     public val Srgb: Rgb =
-        Rgb("sRGB IEC61966-2.1", SrgbPrimaries, Illuminant.D65, SrgbTransferParameters, id = 0)
+        Rgb("sRGB IEC61966-2.1", SrgbPrimaries, Illuminant.D65, SrgbTransferParameters, id = SrgbId)
 
     /**
      * [RGB][Rgb] color space sRGB standardized as IEC 61966-2.1:1999.
      * [See details on Linear sRGB color space](https://d.android.com/reference/android/graphics/ColorSpace.Named.html#LINEAR_SRGB)
      */
     public val LinearSrgb: Rgb =
-        Rgb("sRGB IEC61966-2.1 (Linear)", SrgbPrimaries, Illuminant.D65, 1.0, 0.0f, 1.0f, id = 1)
+        Rgb(
+            "sRGB IEC61966-2.1 (Linear)",
+            SrgbPrimaries,
+            Illuminant.D65,
+            1.0,
+            0.0f,
+            1.0f,
+            id = LinearSrgbId,
+        )
 
     /**
      * [RGB][Rgb] color space scRGB-nl standardized as IEC 61966-2-2:2003.
@@ -86,7 +116,7 @@ public object ColorSpaces {
             -0.799f,
             2.399f,
             SrgbTransferParameters,
-            id = 2,
+            id = ExtendedSrgbId,
         )
 
     /**
@@ -94,7 +124,15 @@ public object ColorSpaces {
      * [See details on Linear Extended sRGB color space](https://d.android.com/reference/android/graphics/ColorSpace.Named.html#LINEAR_EXTENDED_SRGB)
      */
     public val LinearExtendedSrgb: Rgb =
-        Rgb("scRGB IEC 61966-2-2:2003", SrgbPrimaries, Illuminant.D65, 1.0, -0.5f, 7.499f, id = 3)
+        Rgb(
+            "scRGB IEC 61966-2-2:2003",
+            SrgbPrimaries,
+            Illuminant.D65,
+            1.0,
+            -0.5f,
+            7.499f,
+            id = LinearExtendedSrgbId,
+        )
 
     /**
      * [RGB][Rgb] color space BT.709 standardized as Rec. ITU-R BT.709-5.
@@ -106,7 +144,7 @@ public object ColorSpaces {
             floatArrayOf(0.640f, 0.330f, 0.300f, 0.600f, 0.150f, 0.060f),
             Illuminant.D65,
             TransferParameters(1 / 0.45, 1 / 1.099, 0.099 / 1.099, 1 / 4.5, 0.081),
-            id = 4,
+            id = Bt709Id,
         )
 
     /**
@@ -119,7 +157,7 @@ public object ColorSpaces {
             floatArrayOf(0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f),
             Illuminant.D65,
             TransferParameters(1 / 0.45, 1 / 1.0993, 0.0993 / 1.0993, 1 / 4.5, 0.08145),
-            id = 5,
+            id = Bt2020Id,
         )
 
     /**
@@ -134,7 +172,7 @@ public object ColorSpaces {
             2.6,
             0.0f,
             1.0f,
-            id = 6,
+            id = DciP3Id,
         )
 
     /**
@@ -147,7 +185,7 @@ public object ColorSpaces {
             floatArrayOf(0.680f, 0.320f, 0.265f, 0.690f, 0.150f, 0.060f),
             Illuminant.D65,
             SrgbTransferParameters,
-            id = 7,
+            id = DisplayP3Id,
         )
 
     /**
@@ -160,7 +198,7 @@ public object ColorSpaces {
             Ntsc1953Primaries,
             Illuminant.C,
             TransferParameters(1 / 0.45, 1 / 1.099, 0.099 / 1.099, 1 / 4.5, 0.081),
-            id = 8,
+            id = Ntsc1953Id,
         )
 
     /**
@@ -173,7 +211,7 @@ public object ColorSpaces {
             floatArrayOf(0.630f, 0.340f, 0.310f, 0.595f, 0.155f, 0.070f),
             Illuminant.D65,
             TransferParameters(1 / 0.45, 1 / 1.099, 0.099 / 1.099, 1 / 4.5, 0.081),
-            id = 9,
+            id = SmpteCId,
         )
 
     /**
@@ -188,7 +226,7 @@ public object ColorSpaces {
             2.2,
             0.0f,
             1.0f,
-            id = 10,
+            id = AdobeRgbId,
         )
 
     /**
@@ -201,7 +239,7 @@ public object ColorSpaces {
             floatArrayOf(0.7347f, 0.2653f, 0.1596f, 0.8404f, 0.0366f, 0.0001f),
             Illuminant.D50,
             TransferParameters(1.8, 1.0, 0.0, 1 / 16.0, 0.031248),
-            id = 11,
+            id = ProPhotoRgbId,
         )
 
     /**
@@ -216,7 +254,7 @@ public object ColorSpaces {
             1.0,
             -65504.0f,
             65504.0f,
-            id = 12,
+            id = AcesId,
         )
 
     /**
@@ -231,7 +269,7 @@ public object ColorSpaces {
             1.0,
             -65504.0f,
             65504.0f,
-            id = 13,
+            id = AcescgId,
         )
 
     /**
@@ -246,7 +284,7 @@ public object ColorSpaces {
      * | Range                   | `[-2.0, 2.0]`         |
      * ```
      */
-    public val CieXyz: ColorSpace = Xyz("Generic XYZ", id = 14)
+    public val CieXyz: ColorSpace = Xyz("Generic XYZ", id = CieXyzId)
 
     /**
      * [Lab][ColorModel.Lab] color space CIE L*a*b*. This color space uses CIE XYZ D50 as a profile
@@ -260,11 +298,11 @@ public object ColorSpaces {
      * | Range                   | (L: `[0.0, 100.0]`, a: `[-128, 128]`, b: `[-128, 128]`) |
      * ```
      */
-    public val CieLab: ColorSpace = Lab("Generic L*a*b*", id = 15)
+    public val CieLab: ColorSpace = Lab("Generic L*a*b*", id = CieLabId)
 
     /** This identifies the 'None' color. */
     internal val Unspecified =
-        Rgb("None", SrgbPrimaries, Illuminant.D65, NoneTransferParameters, id = 16)
+        Rgb("None", SrgbPrimaries, Illuminant.D65, NoneTransferParameters, id = UnspecifiedId)
 
     /**
      * [RGB][Rgb] color space BT.2100 standardized as Hybrid Log Gamma encoding
@@ -288,7 +326,7 @@ public object ColorSpaces {
             0.0f,
             1.0f,
             Bt2020HlgTransferParameters,
-            id = 17,
+            id = Bt2020HlgId,
         )
 
     /**
@@ -313,7 +351,7 @@ public object ColorSpaces {
             0.0f,
             1.0f,
             Bt2020PqTransferParameters,
-            id = 18,
+            id = Bt2020PqId,
         )
 
     /**
@@ -328,7 +366,7 @@ public object ColorSpaces {
      * | Range                   | (L: `[0.0, 1.0]`, a: `[-2, 2]`, b: `[-2, 2]`)           |
      * ```
      */
-    public val Oklab: ColorSpace = Oklab("Oklab", id = 19)
+    public val Oklab: ColorSpace = Oklab("Oklab", id = OklabId)
 
     /**
      * Returns a [ColorSpaces] instance of [ColorSpace] that matches the specified RGB to CIE XYZ
