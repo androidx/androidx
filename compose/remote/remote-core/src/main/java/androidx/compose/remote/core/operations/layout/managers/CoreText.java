@@ -96,8 +96,8 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
     private boolean mIsDynamicColorEnabled;
 
     private float mLetterSpacing = 0f;
-    private float mLineHeightAdd = 0f;
-    private float mLineHeightMultiplier = 1f;
+    private float mLineHeightAdd = Float.NaN;
+    private float mLineHeightMultiplier = Float.NaN;
     private boolean mAutosize = false;
     private boolean mUnderline = false;
     private boolean mStrikethrough = false;
@@ -185,13 +185,10 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
                 && style.mLetterSpacing != null) {
             mLetterSpacing = style.mLetterSpacing;
         }
-        if (TextStyle.PARAMETERS.isDefault(TextStyle.P_LINE_HEIGHT_ADD, mLineHeightAdd)
-                && style.mLineHeightAdd != null) {
+        if (isLineHeightUnset(mLineHeightAdd) && style.mLineHeightAdd != null) {
             mLineHeightAdd = style.mLineHeightAdd;
         }
-        if (TextStyle.PARAMETERS.isDefault(
-                        TextStyle.P_LINE_HEIGHT_MULTIPLIER, mLineHeightMultiplier)
-                && style.mLineHeightMultiplier != null) {
+        if (isLineHeightUnset(mLineHeightMultiplier) && style.mLineHeightMultiplier != null) {
             mLineHeightMultiplier = style.mLineHeightMultiplier;
         }
         if (TextStyle.PARAMETERS.isDefault(TextStyle.P_BREAK_STRATEGY, mLineBreakStrategy)
@@ -221,6 +218,9 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         if (TextStyle.PARAMETERS.isDefault(TextStyle.P_AUTOSIZE, mAutosize)
                 && style.mAutosize != null) {
             mAutosize = style.mAutosize;
+        }
+        if (TextStyle.PARAMETERS.isDefault(TextStyle.P_FLAGS, mFlags) && style.mFlags != null) {
+            mFlags = style.mFlags;
         }
         mIsDynamicColorEnabled = mColorId != -1;
     }
@@ -805,7 +805,10 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         if (maxWidth < 0 || maxHeight < 0) {
             return;
         }
-        int flags = PaintContext.TEXT_MEASURE_FONT_HEIGHT | PaintContext.TEXT_MEASURE_SPACES;
+        int flags =
+                (mFlags & PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT)
+                        | PaintContext.TEXT_MEASURE_FONT_HEIGHT
+                        | PaintContext.TEXT_MEASURE_SPACES;
         if (forceComplex) {
             flags |= PaintContext.TEXT_COMPLEX;
         }
@@ -816,7 +819,7 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             forceComplex = true;
         }
         if (mLetterSpacing != 0f
-                || mLineHeightMultiplier != 1f
+                || (!isLineHeightUnset(mLineHeightMultiplier) && mLineHeightMultiplier != 1f)
                 || mLineHeightAdd > 0f
                 || mUnderline
                 || mStrikethrough
@@ -1100,10 +1103,8 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         count += TextStyle.PARAMETERS.countIfNotDefault(TextStyle.P_OVERFLOW, overflow);
         count += TextStyle.PARAMETERS.countIfNotDefault(TextStyle.P_MAX_LINES, maxLines);
         count += TextStyle.PARAMETERS.countIfNotDefault(TextStyle.P_LETTER_SPACING, letterSpacing);
-        count += TextStyle.PARAMETERS.countIfNotDefault(TextStyle.P_LINE_HEIGHT_ADD, lineHeightAdd);
-        count +=
-                TextStyle.PARAMETERS.countIfNotDefault(
-                        TextStyle.P_LINE_HEIGHT_MULTIPLIER, lineHeightMultiplier);
+        count += isLineHeightUnset(lineHeightAdd) ? 0 : 1;
+        count += isLineHeightUnset(lineHeightMultiplier) ? 0 : 1;
         count +=
                 TextStyle.PARAMETERS.countIfNotDefault(
                         TextStyle.P_BREAK_STRATEGY, lineBreakStrategy);
@@ -1142,9 +1143,14 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         TextStyle.PARAMETERS.write(buffer, TextStyle.P_OVERFLOW, overflow);
         TextStyle.PARAMETERS.write(buffer, TextStyle.P_MAX_LINES, maxLines);
         TextStyle.PARAMETERS.write(buffer, TextStyle.P_LETTER_SPACING, letterSpacing);
-        TextStyle.PARAMETERS.write(buffer, TextStyle.P_LINE_HEIGHT_ADD, lineHeightAdd);
-        TextStyle.PARAMETERS.write(
-                buffer, TextStyle.P_LINE_HEIGHT_MULTIPLIER, lineHeightMultiplier);
+        if (!isLineHeightUnset(lineHeightAdd)) {
+            buffer.writeByte(TextStyle.P_LINE_HEIGHT_ADD);
+            buffer.writeFloat(lineHeightAdd);
+        }
+        if (!isLineHeightUnset(lineHeightMultiplier)) {
+            buffer.writeByte(TextStyle.P_LINE_HEIGHT_MULTIPLIER);
+            buffer.writeFloat(lineHeightMultiplier);
+        }
         TextStyle.PARAMETERS.write(buffer, TextStyle.P_BREAK_STRATEGY, lineBreakStrategy);
         TextStyle.PARAMETERS.write(buffer, TextStyle.P_HYPHENATION_FREQUENCY, hyphenationFrequency);
         TextStyle.PARAMETERS.write(buffer, TextStyle.P_JUSTIFICATION_MODE, justificationMode);
@@ -1172,7 +1178,13 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             -1, -1, 0xFF000000, -1, 0, -1, 1, 1, Integer.MAX_VALUE, 0, 0, 0, 0, 0, 0, 0, -1
         };
         final float[] floatAttributes = {
-            TextStyle.DEFAULT_FONT_SIZE, -1f, -1f, TextStyle.DEFAULT_FONT_WEIGHT, 0f, 0f, 1f
+            TextStyle.DEFAULT_FONT_SIZE,
+            -1f,
+            -1f,
+            TextStyle.DEFAULT_FONT_WEIGHT,
+            0f,
+            Float.NaN,
+            Float.NaN
         };
         final ArrayList<Integer> fontAxisList = new ArrayList<>();
         final ArrayList<Float> fontAxisValuesList = new ArrayList<>();
@@ -1528,14 +1540,23 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         return mLetterSpacing;
     }
 
-    /** Returns {@code mLineHeightMultiplier}. */
+    /** Returns {@code mLineHeightMultiplier}, or {@link Float#NaN} if unset. */
     public float getLineHeightMultiplier() {
         return mLineHeightMultiplier;
     }
 
-    /** Returns {@code mLineHeightAdd}. */
+    /** Returns {@code mLineHeightAdd}, or {@link Float#NaN} if unset. */
     public float getLineHeightAdd() {
         return mLineHeightAdd;
+    }
+
+    /** Returns {@code mFlags}. */
+    public int getFlags() {
+        return mFlags;
+    }
+
+    private static boolean isLineHeightUnset(float value) {
+        return Float.isNaN(value) && !Utils.isNanId(value);
     }
 
     /** Returns {@code mUnderline}. */

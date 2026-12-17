@@ -2115,8 +2115,9 @@ public interface RemoteDocumentWriter {
      *   ellipsis, `5` = middle ellipsis)
      * @param maxLines maximum line count
      * @param letterSpacing additional tracking in em units
-     * @param lineHeightAdd extra spacing added to each line in pixels
-     * @param lineHeightMultiplier line height multiplier
+     * @param lineHeightAdd extra spacing added to each line in pixels, or [MaybeVariableFloat.NaN]
+     *   if unset
+     * @param lineHeightMultiplier line height multiplier, or [MaybeVariableFloat.NaN] if unset
      * @param lineBreakStrategy line-breaking strategy constant
      * @param hyphenationFrequency hyphenation frequency constant
      * @param justificationMode text justification mode constant

@@ -881,9 +881,9 @@ public class RemoteComposeJsonParser {
         float letterSpacing = component.has("letterSpacing")
                 ? parseFloat(component.get("letterSpacing")) : 0f;
         float lineHeightAdd = component.has("lineHeightAdd")
-                ? parseFloat(component.get("lineHeightAdd")) : 0f;
+                ? parseFloat(component.get("lineHeightAdd")) : Float.NaN;
         float lineHeightMultiplier = component.has("lineHeightMultiplier")
-                ? parseFloat(component.get("lineHeightMultiplier")) : 1f;
+                ? parseFloat(component.get("lineHeightMultiplier")) : Float.NaN;
 
         int lineBreakStrategy = component.optInt("lineBreakStrategy", 0);
         int hyphenationFrequency = component.optInt("hyphenationFrequency", 0);

@@ -2569,8 +2569,8 @@ public class RemoteComposeBuffer {
                 1,
                 Integer.MAX_VALUE,
                 0f,
-                0f,
-                1f,
+                Float.NaN,
+                Float.NaN,
                 0,
                 0,
                 0,
@@ -2634,6 +2634,7 @@ public class RemoteComposeBuffer {
                 fontAxis,
                 fontAxisValues,
                 autosize,
+                null,
                 parentId);
     }
 

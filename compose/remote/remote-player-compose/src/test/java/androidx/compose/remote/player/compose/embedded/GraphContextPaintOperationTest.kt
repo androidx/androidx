@@ -449,7 +449,7 @@ class GraphContextPaintOperationTest {
             val autosizeId = addText("AutosizeLineHeight")
             root {
                 startColumn(RecordingModifier().width(300f).height(300f), 0, 0)
-                // Default multiplier=1f, add=0f -> Unspecified
+                // No line height -> Unspecified
                 startTextComponent(
                     RecordingModifier().width(280f).height(80f),
                     defaultId,
@@ -466,8 +466,8 @@ class GraphContextPaintOperationTest {
                     CoreText.OVERFLOW_CLIP,
                     1,
                     0f,
-                    0f,
-                    1f,
+                    Float.NaN,
+                    Float.NaN,
                     0,
                     0,
                     0,

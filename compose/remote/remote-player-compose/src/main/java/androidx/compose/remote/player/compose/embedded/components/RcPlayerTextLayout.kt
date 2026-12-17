@@ -20,6 +20,7 @@ package androidx.compose.remote.player.compose.embedded.components
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.remote.core.PaintContext
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.TextInputLayout
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -135,9 +137,11 @@ internal fun RcPlayerText(layout: CoreText, modifier: Modifier) {
     val minFontSize = rememberRemoteFloatAsState(layout.minFontSize).value
     val maxFontSize = rememberRemoteFloatAsState(layout.maxFontSize).value
     val letterSpacing = rememberRemoteFloatAsState(layout.letterSpacing).value.finiteOr(0f)
-    val lineHeightMultiplier =
-        rememberRemoteFloatAsState(layout.lineHeightMultiplier).value.finiteOr(1f)
-    val lineHeightAdd = rememberRemoteFloatAsState(layout.lineHeightAdd).value.finiteOr(0f)
+    val rawLineHeightMultiplier = rememberRemoteFloatAsState(layout.lineHeightMultiplier).value
+    val rawLineHeightAdd = rememberRemoteFloatAsState(layout.lineHeightAdd).value
+    val hasLineHeight = rawLineHeightMultiplier.isFinite() || rawLineHeightAdd.isFinite()
+    val lineHeightMultiplier = rawLineHeightMultiplier.finiteOr(1f)
+    val lineHeightAdd = rawLineHeightAdd.finiteOr(0f)
 
     val autoSize =
         if (layout.autosize) {
@@ -174,6 +178,30 @@ internal fun RcPlayerText(layout: CoreText, modifier: Modifier) {
             else -> TextOverflow.Clip
         }
 
+    val relativeToFontHeight =
+        (layout.flags and PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT) != 0 &&
+            fontSize > 0f &&
+            hasLineHeight
+    val fontHeight =
+        if (!relativeToFontHeight) null
+        else {
+            rememberTextMeasurer()
+                .measure(
+                    text = "",
+                    style =
+                        TextStyle(
+                            fontSize = fontSizeSp,
+                            fontWeight = fontWeight,
+                            fontFamily = fontFamily,
+                            fontStyle = fontStyle,
+                            fontFeatureSettings = fontFeatureSettings,
+                        ),
+                )
+                .size
+                .height
+                .toFloat()
+        }
+
     val style =
         TextStyle(
             color = color,
@@ -189,7 +217,9 @@ internal fun RcPlayerText(layout: CoreText, modifier: Modifier) {
             letterSpacing = letterSpacing.em,
             lineHeight =
                 resolveCoreTextLineHeight(
+                    hasLineHeight = hasLineHeight,
                     fontSize = fontSize,
+                    fontHeight = fontHeight,
                     lineHeightMultiplier = lineHeightMultiplier,
                     lineHeightAdd = lineHeightAdd,
                     autosize = layout.autosize,
@@ -236,21 +266,27 @@ private fun RcEditableText(
 }
 
 internal fun resolveCoreTextLineHeight(
+    hasLineHeight: Boolean,
     fontSize: Float,
+    fontHeight: Float?,
     lineHeightMultiplier: Float,
     lineHeightAdd: Float,
     autosize: Boolean,
     density: Density,
 ): TextUnit =
     when {
-        lineHeightMultiplier == 1f && lineHeightAdd == 0f -> TextUnit.Unspecified
+        !hasLineHeight -> TextUnit.Unspecified
         // Autosized text keeps Compose's TextAutoSize, which picks the font size at layout time, so
         // the line height must scale with that size: a multiplier in em does. Compose can't express
         // "autosized size * multiplier + px", so the additive px is dropped here; core and the View
         // player add it to the selected size, so their line spacing is lineHeightAdd px larger.
         autosize ->
-            if (lineHeightMultiplier == 1f) TextUnit.Unspecified else lineHeightMultiplier.em
-        else -> with(density) { (fontSize * lineHeightMultiplier + lineHeightAdd).toSp() }
+            if (fontHeight == null) lineHeightMultiplier.em
+            else (lineHeightMultiplier * fontHeight / fontSize).em
+        else ->
+            with(density) {
+                ((fontHeight ?: fontSize) * lineHeightMultiplier + lineHeightAdd).toSp()
+            }
     }
 
 @Composable

@@ -23,10 +23,12 @@ import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.DIV
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.MUL
 import androidx.compose.remote.creation.RemoteComposeContextAndroid
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.isUnspecified
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -145,6 +147,17 @@ class RcPlayerFloatVariableFieldsTest {
     }
 
     @Test
+    fun coreTextLineHeight_variableResolvingToNaN_isUnspecified() {
+        val text = "AAAA\nBBBB"
+        rule.renderDocument(
+            textDocument(text) { it.lineHeightMultiplier = floatExpression(0f, 0f, DIV) }
+        )
+
+        assertThat(rule.textLayoutResultOf(text).layoutInput.style.lineHeight.isUnspecified)
+            .isTrue()
+    }
+
+    @Test
     fun coreTextLetterSpacing_variable_isResolved() {
         val text = "Spaced"
         rule.renderDocument(textDocument(text) { it.letterSpacing = variable(0.1f) })
@@ -188,8 +201,8 @@ class RcPlayerFloatVariableFieldsTest {
     private class TextFields {
         var fontWeight = 400f
         var letterSpacing = 0f
-        var lineHeightAdd = 0f
-        var lineHeightMultiplier = 1f
+        var lineHeightAdd = Float.NaN
+        var lineHeightMultiplier = Float.NaN
     }
 
     private fun textDocument(

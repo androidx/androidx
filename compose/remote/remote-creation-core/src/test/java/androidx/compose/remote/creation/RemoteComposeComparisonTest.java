@@ -721,8 +721,8 @@ public class RemoteComposeComparisonTest {
                     1, // overflow clip
                     Integer.MAX_VALUE, // maxLines
                     0f, // letterSpacing
-                    0f, // lineHeightAdd
-                    1f, // lineHeightMultiplier
+                    Float.NaN, // lineHeightAdd
+                    Float.NaN, // lineHeightMultiplier
                     0, // lineBreakStrategy
                     0, // hyphenationFrequency
                     0, // justificationMode
@@ -884,8 +884,8 @@ public class RemoteComposeComparisonTest {
                     1,
                     Integer.MAX_VALUE,
                     0f,
-                    0f,
-                    1f,
+                    Float.NaN,
+                    Float.NaN,
                     0,
                     0,
                     0,
