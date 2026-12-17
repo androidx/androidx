@@ -282,8 +282,8 @@ public final class ImageProcessingUtil {
         int srcPixelStrideY = planes.get(0).getPixelStride();
         int srcPixelStrideUV = planes.get(1).getPixelStride();
 
-        Bitmap bitmap = Bitmap.createBitmap(imageProxy.getWidth(),
-                imageProxy.getHeight(), Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = ImageUtil.createArgb8888BitmapWithColorSpace(
+                imageWidth, imageHeight, imageProxy.getImageInfo().getColorSpace());
         int bitmapStride = bitmap.getRowBytes();
 
         int result = nativeConvertAndroid420ToBitmap(

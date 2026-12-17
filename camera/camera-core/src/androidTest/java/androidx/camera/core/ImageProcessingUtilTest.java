@@ -37,11 +37,13 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ImageFormat;
+import android.graphics.Matrix;
 import android.graphics.PixelFormat;
 import android.media.ImageWriter;
 import android.os.Build;
 
 import androidx.annotation.IntRange;
+import androidx.camera.core.impl.TagBundle;
 import androidx.camera.core.impl.utils.Exif;
 import androidx.camera.core.internal.utils.ImageUtil;
 import androidx.camera.testing.impl.ImageProxyUtil;
@@ -51,6 +53,7 @@ import androidx.camera.testing.impl.fakes.FakeImageProxy;
 import androidx.core.math.MathUtils;
 import androidx.core.util.Preconditions;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
 import dalvik.system.BaseDexClassLoader;
@@ -163,6 +166,42 @@ public class ImageProcessingUtilTest {
         mRotatedRGBImageReaderProxy.safeClose();
         mRotatedYUVImageReaderProxy.safeClose();
         mJpegImageReaderProxy.safeClose();
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    public void convertYUVToBitmap_preservesImageInfoColorSpace() {
+        FakeImageProxy p3YuvProxy = TestImageUtil.createYuvFakeImageProxy(
+                ImmutableImageInfo.create(
+                        TagBundle.emptyBundle(),
+                        0L,
+                        0,
+                        new Matrix(),
+                        FlashState.UNKNOWN,
+                        ColorSpace.DISPLAY_P3),
+                WIDTH, HEIGHT, mYUVImageProxyPlaneDataType, true);
+        p3YuvProxy.setWidth(WIDTH);
+        p3YuvProxy.setHeight(HEIGHT);
+        p3YuvProxy.setFormat(ImageFormat.YUV_420_888);
+        FakeImageProxy unspecifiedYuvProxy = TestImageUtil.createYuvFakeImageProxy(
+                new FakeImageInfo(), WIDTH, HEIGHT, mYUVImageProxyPlaneDataType, true);
+        unspecifiedYuvProxy.setWidth(WIDTH);
+        unspecifiedYuvProxy.setHeight(HEIGHT);
+        unspecifiedYuvProxy.setFormat(ImageFormat.YUV_420_888);
+
+        Bitmap p3Bitmap = ImageProcessingUtil.convertYUVToBitmap(p3YuvProxy);
+        Bitmap defaultBitmap = ImageProcessingUtil.convertYUVToBitmap(unspecifiedYuvProxy);
+        try {
+            assertThat(p3Bitmap.getColorSpace()).isEqualTo(
+                    android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3));
+            assertThat(defaultBitmap.getColorSpace()).isEqualTo(
+                    android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB));
+        } finally {
+            p3Bitmap.recycle();
+            defaultBitmap.recycle();
+            p3YuvProxy.close();
+            unspecifiedYuvProxy.close();
+        }
     }
 
     @Test

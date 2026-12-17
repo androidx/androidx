@@ -23,10 +23,13 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.os.Build
 import android.os.Looper.getMainLooper
+import android.util.Size
 import androidx.camera.core.imagecapture.Image2Bitmap
 import androidx.camera.core.imagecapture.JpegImage2Result
+import androidx.camera.core.impl.ImageAnalysisConfig
 import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.MutableOptionsBundle
+import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.TagBundle
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.utils.Exif
@@ -34,13 +37,16 @@ import androidx.camera.core.impl.utils.executor.CameraXExecutors.directExecutor
 import androidx.camera.core.internal.CameraCaptureResultImageInfo
 import androidx.camera.core.internal.utils.ImageUtil
 import androidx.camera.core.processing.Packet
+import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraCaptureResult
 import androidx.camera.testing.impl.TestImageUtil
+import androidx.camera.testing.impl.fakes.FakeImageInfo
 import androidx.camera.testing.impl.fakes.FakeImageProxy
 import androidx.camera.testing.impl.fakes.FakeImageReaderProxy
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -396,6 +402,67 @@ class DisplayP3PipelineTest {
             } finally {
                 created.recycle()
             }
+        }
+    }
+
+    @Test
+    fun imageAnalysisAnalyzer_propagatesSessionColorSpaceToAnalyzedImageProxy() {
+        val analyzer = ImageAnalysisBlockingAnalyzer()
+        analyzer.setColorSpace(ColorSpace.DISPLAY_P3)
+        val analyzedColorSpace = AtomicReference<ColorSpace>()
+        analyzer.setAnalyzer(directExecutor()) { image ->
+            analyzedColorSpace.set(image.imageInfo.colorSpace)
+            image.close()
+        }
+
+        val rawFrame =
+            FakeImageProxy(FakeImageInfo()).apply {
+                width = 16
+                height = 16
+            }
+        analyzer.onValidImageAvailable(rawFrame)
+
+        assertThat(analyzedColorSpace.get()).isEqualTo(ColorSpace.DISPLAY_P3)
+    }
+
+    @Test
+    fun imageAnalysisCreatePipeline_propagatesColorSpaceToSessionConfigAndAnalyzer() {
+        val fakeCamera = FakeCamera()
+        val fakeReader = FakeImageReaderProxy(2)
+        val imageAnalysis =
+            ImageAnalysis.Builder()
+                .setBackgroundExecutor(directExecutor())
+                .setImageReaderProxyProvider { _, _, _, _, _ -> fakeReader }
+                .setSessionOptionUnpacker { _, _, _ -> }
+                .build()
+        val analyzedColorSpace = AtomicReference<ColorSpace>()
+        imageAnalysis.setAnalyzer(directExecutor()) { image ->
+            analyzedColorSpace.set(image.imageInfo.colorSpace)
+            image.close()
+        }
+        imageAnalysis.bindToCamera(fakeCamera, null, null, null)
+
+        val streamSpec =
+            StreamSpec.builder(Size(16, 16)).setColorSpace(ColorSpace.DISPLAY_P3).build()
+        try {
+            val sessionConfig =
+                imageAnalysis
+                    .createPipeline(
+                        "0",
+                        imageAnalysis.currentConfig as ImageAnalysisConfig,
+                        streamSpec,
+                    )
+                    .build()
+            assertThat(sessionConfig.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+
+            fakeReader.triggerImageAvailable(TagBundle.emptyBundle(), 100L)
+            shadowOf(getMainLooper()).idle()
+
+            assertThat(analyzedColorSpace.get()).isEqualTo(ColorSpace.DISPLAY_P3)
+        } finally {
+            imageAnalysis.clearPipeline()
+            imageAnalysis.unbindFromCamera(fakeCamera)
+            fakeReader.close()
         }
     }
 }
