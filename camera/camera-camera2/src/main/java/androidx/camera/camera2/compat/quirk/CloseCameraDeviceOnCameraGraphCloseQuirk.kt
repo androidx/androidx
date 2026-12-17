@@ -33,7 +33,7 @@ import java.util.Locale
  *
  * QuirkSummary
  * - Bug Id: 282871038, 369300443, 425588561, 426104225, 369291594, 385881561, 538140458, 582678736,
- *   587302543
+ *   587302543, 589649866
  * - Description: Instructs CameraPipe to close the camera device before creating a new capture
  *   session to avoid undesirable behaviors
  *
@@ -70,6 +70,12 @@ public class CloseCameraDeviceOnCameraGraphCloseQuirk : Quirk {
                 // On Oppo-family devices from Android 11 to Android 13, a process called
                 // OplusHansManager actively "freezes" app processes, which means we cannot delay
                 // closing the camera device for any amount of time.
+                return true
+            } else if (isOppoA5Api28Device) {
+                // On OPPO A5 2020 (CPH1931 / OP4B79L1) API 28, same-process preemption can
+                // silently disconnect a cached CameraDevice without delivering onDisconnected().
+                // Closing on CameraGraph close avoids reusing a dead ActiveCamera within
+                // CameraPipe's 1s cooldown when returning to the Activity (b/589649866).
                 return true
             } else if (Device.isVivoDevice()) {
                 // On Vivo devices, buggy custom modifications were added during CameraDevice.close
@@ -142,6 +148,14 @@ public class CloseCameraDeviceOnCameraGraphCloseQuirk : Quirk {
                             "sm-s928",
                         )
                         .any { Build.MODEL.startsWith(it, ignoreCase = true) }
+
+        // OPPO A5 2020 on API 28 (b/589649866).
+        private val isOppoA5Api28Device: Boolean
+            get() =
+                Device.isOppoDevice() &&
+                    Build.VERSION.SDK_INT == Build.VERSION_CODES.P &&
+                    ("CPH1931".equals(Build.MODEL, ignoreCase = true) ||
+                        "OP4B79L1".equals(Build.DEVICE, ignoreCase = true))
 
         // Xiaomi 14 Ultra and Xiaomi 14 to apply the quirk when Extensions is enabled.
         private val isXiaomiProblematicDevice: Boolean

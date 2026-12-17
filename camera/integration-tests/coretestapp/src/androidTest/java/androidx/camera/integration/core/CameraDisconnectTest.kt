@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import androidx.camera.camera2.Camera2Config
@@ -51,6 +52,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -210,6 +212,14 @@ class CameraDisconnectTest(
     @LabTestRule.LabTestOnly
     @Test
     fun canRecovered_afterReceivingCameraOnDisconnectedEvent() {
+        // TODO(b/589649866): Remove if OPPO A5 2020 (CPH1931 / OP4B79L1) on API 28 delivers
+        // onDisconnected()/onError() on same-PID preemption while repeating capture is active.
+        assumeFalse(
+            "Known issue, b/589649866.",
+            Build.VERSION.SDK_INT == Build.VERSION_CODES.P &&
+                ("CPH1931".equals(Build.MODEL, ignoreCase = true) ||
+                    "OP4B79L1".equals(Build.DEVICE, ignoreCase = true)),
+        )
         // Launch CameraX activity
         cameraXActivityScenario = launchCameraXActivity(cameraId)
         with(cameraXActivityScenario) {
