@@ -2577,6 +2577,10 @@ package androidx.compose.foundation.style {
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static final class Breadth.None extends androidx.compose.foundation.style.Breadth {
   }
 
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface CheckedStyleStateScope {
+    method public void checked(kotlin.jvm.functions.Function0<kotlin.Unit> block);
+  }
+
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public fun interface CommonStyle extends androidx.compose.foundation.style.CustomStyle<androidx.compose.foundation.style.CommonStyleScope> {
     field public static final androidx.compose.foundation.style.CommonStyle.Companion Companion;
   }
@@ -2591,7 +2595,7 @@ package androidx.compose.foundation.style {
     method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static infix androidx.compose.foundation.style.CommonStyle then(receiver androidx.compose.foundation.style.CommonStyle, androidx.compose.foundation.style.CommonStyle other);
   }
 
-  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface CommonStyleScope extends androidx.compose.foundation.style.CustomStyleScope androidx.compose.foundation.style.AnimateStyleScope androidx.compose.foundation.style.NestedStyleConsumerStyleScope androidx.compose.foundation.style.NestedStyleProviderStyleScope androidx.compose.foundation.style.StyleLayerScope androidx.compose.foundation.style.StyleStateScope {
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface CommonStyleScope extends androidx.compose.foundation.style.CustomStyleScope androidx.compose.foundation.style.AnimateStyleScope androidx.compose.foundation.style.CheckedStyleStateScope androidx.compose.foundation.style.DisabledStyleStateScope androidx.compose.foundation.style.DraggedStyleStateScope androidx.compose.foundation.style.FocusedStyleStateScope androidx.compose.foundation.style.HoveredStyleStateScope androidx.compose.foundation.style.NestedStyleConsumerStyleScope androidx.compose.foundation.style.NestedStyleProviderStyleScope androidx.compose.foundation.style.PressedStyleStateScope androidx.compose.foundation.style.SelectedStyleStateScope androidx.compose.foundation.style.StyleLayerScope androidx.compose.foundation.style.StyleStateScope androidx.compose.foundation.style.ToggleableStateStyleStateScope {
   }
 
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public fun interface CustomStyle<ScopeT extends androidx.compose.foundation.style.CustomStyleScope> {
@@ -2599,6 +2603,14 @@ package androidx.compose.foundation.style {
   }
 
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi @androidx.compose.foundation.style.StyleScopeMarker public interface CustomStyleScope extends androidx.compose.ui.unit.Density androidx.compose.runtime.CompositionLocalAccessorScope androidx.compose.foundation.style.StylePropertyProviderScope {
+  }
+
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface DisabledStyleStateScope {
+    method public void disabled(kotlin.jvm.functions.Function0<kotlin.Unit> block);
+  }
+
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface DraggedStyleStateScope {
+    method public void dragged(kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
   @SuppressCompatibility @kotlin.RequiresOptIn(message="This foundation style API is experimental and is likely to change or be removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalFoundationStyleApi {
@@ -2642,12 +2654,21 @@ package androidx.compose.foundation.style {
     method @BytecodeOnly public long asColor-0d7_KjU();
   }
 
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface FocusedStyleStateScope {
+    method public void focused(kotlin.jvm.functions.Function0<kotlin.Unit> block);
+  }
+
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface HoveredStyleStateScope {
+    method public void hovered(kotlin.jvm.functions.Function0<kotlin.Unit> block);
+  }
+
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public final class MutableStyleState extends androidx.compose.foundation.style.StyleState {
     ctor @androidx.compose.runtime.annotation.RememberInComposition public MutableStyleState(androidx.compose.foundation.interaction.InteractionSource? interactionSource);
     method public operator <T> T get(androidx.compose.foundation.style.StyleStateKey<T> key);
     method @InaccessibleFromKotlin public androidx.compose.ui.state.ToggleableState getTriStateToggle();
     method @InaccessibleFromKotlin public boolean isChecked();
-    method @InaccessibleFromKotlin public boolean isEnabled();
+    method @InaccessibleFromKotlin public boolean isDisabled();
+    method @InaccessibleFromKotlin public boolean isDragged();
     method @InaccessibleFromKotlin public boolean isFocused();
     method @InaccessibleFromKotlin public boolean isHovered();
     method @InaccessibleFromKotlin public boolean isPressed();
@@ -2655,14 +2676,16 @@ package androidx.compose.foundation.style {
     method public <T> void remove(androidx.compose.foundation.style.StyleStateKey<T> key);
     method public operator <T> void set(androidx.compose.foundation.style.StyleStateKey<T> key, T value);
     method @InaccessibleFromKotlin public void setChecked(boolean);
-    method @InaccessibleFromKotlin public void setEnabled(boolean);
+    method @InaccessibleFromKotlin public void setDisabled(boolean);
+    method @InaccessibleFromKotlin public void setDragged(boolean);
     method @InaccessibleFromKotlin public void setFocused(boolean);
     method @InaccessibleFromKotlin public void setHovered(boolean);
     method @InaccessibleFromKotlin public void setPressed(boolean);
     method @InaccessibleFromKotlin public void setSelected(boolean);
     method @InaccessibleFromKotlin public void setTriStateToggle(androidx.compose.ui.state.ToggleableState);
     property public boolean isChecked;
-    property public boolean isEnabled;
+    property public boolean isDisabled;
+    property public boolean isDragged;
     property public boolean isFocused;
     property public boolean isHovered;
     property public boolean isPressed;
@@ -2720,8 +2743,16 @@ package androidx.compose.foundation.style {
     property public androidx.compose.foundation.style.Breadth width;
   }
 
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface PressedStyleStateScope {
+    method public void pressed(kotlin.jvm.functions.Function0<kotlin.Unit> block);
+  }
+
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public class ProvidableStyleProperty<T> extends androidx.compose.foundation.style.StyleProperty<T> {
     ctor public ProvidableStyleProperty(String name, boolean local, kotlin.jvm.functions.Function0<? extends T> defaultValue);
+  }
+
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface SelectedStyleStateScope {
+    method public void selected(kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi @androidx.compose.runtime.Immutable public abstract sealed nonexhaustive class Shadows implements androidx.compose.ui.graphics.Interpolatable {
@@ -2840,13 +2871,15 @@ package androidx.compose.foundation.style {
     method public abstract operator <T> T get(androidx.compose.foundation.style.StyleStateKey<T> key);
     method @InaccessibleFromKotlin public abstract androidx.compose.ui.state.ToggleableState getTriStateToggle();
     method @InaccessibleFromKotlin public abstract boolean isChecked();
-    method @InaccessibleFromKotlin public abstract boolean isEnabled();
+    method @InaccessibleFromKotlin public abstract boolean isDisabled();
+    method @InaccessibleFromKotlin public abstract boolean isDragged();
     method @InaccessibleFromKotlin public abstract boolean isFocused();
     method @InaccessibleFromKotlin public abstract boolean isHovered();
     method @InaccessibleFromKotlin public abstract boolean isPressed();
     method @InaccessibleFromKotlin public abstract boolean isSelected();
     property public abstract boolean isChecked;
-    property public abstract boolean isEnabled;
+    property public abstract boolean isDisabled;
+    property public abstract boolean isDragged;
     property public abstract boolean isFocused;
     property public abstract boolean isHovered;
     property public abstract boolean isPressed;
@@ -2861,38 +2894,35 @@ package androidx.compose.foundation.style {
   }
 
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static final class StyleStateKey.Companion {
-    method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> getEnabled();
+    method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> getDisabled();
+    method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> getDragged();
     method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> getFocused();
     method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> getHovered();
     method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> getPressed();
     method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> getSelected();
-    method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<androidx.compose.ui.state.ToggleableState> getToggle();
-    property public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> Enabled;
+    method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleStateKey<androidx.compose.ui.state.ToggleableState> getToggled();
+    property public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> Disabled;
+    property public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> Dragged;
     property public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> Focused;
     property public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> Hovered;
     property public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> Pressed;
     property public androidx.compose.foundation.style.StyleStateKey<java.lang.Boolean> Selected;
-    property public androidx.compose.foundation.style.StyleStateKey<androidx.compose.ui.state.ToggleableState> Toggle;
+    property public androidx.compose.foundation.style.StyleStateKey<androidx.compose.ui.state.ToggleableState> Toggled;
   }
 
   @SuppressCompatibility public final class StyleStateKt {
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void checked(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void disabled(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void focused(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void hovered(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void pressed(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
     method @KotlinOnly @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi @androidx.compose.runtime.Composable public static inline androidx.compose.foundation.style.StyleState rememberUpdatedStyleState(androidx.compose.foundation.interaction.InteractionSource? interactionSource, optional kotlin.jvm.functions.Function1<androidx.compose.foundation.style.MutableStyleState,kotlin.Unit> block);
     method @BytecodeOnly @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi @androidx.compose.runtime.Composable public static androidx.compose.foundation.style.StyleState rememberUpdatedStyleState(androidx.compose.foundation.interaction.InteractionSource?, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.style.MutableStyleState!,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>?, androidx.compose.runtime.Composer?, int, int);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void selected(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void triStateToggleIndeterminate(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void triStateToggleOff(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public static void triStateToggleOn(receiver androidx.compose.foundation.style.StyleStateScope, kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
   @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface StyleStateScope {
     method @InaccessibleFromKotlin public androidx.compose.foundation.style.StyleState getState();
     method public <T> void state(androidx.compose.foundation.style.StyleStateKey<T> key, kotlin.jvm.functions.Function0<kotlin.Unit> block, kotlin.jvm.functions.Function2<? super androidx.compose.foundation.style.StyleStateKey<T>,? super androidx.compose.foundation.style.StyleState,java.lang.Boolean> active);
     property public abstract androidx.compose.foundation.style.StyleState state;
+  }
+
+  @SuppressCompatibility @androidx.compose.foundation.style.ExperimentalFoundationStyleApi public interface ToggleableStateStyleStateScope {
+    method public void toggleableState(androidx.compose.ui.state.ToggleableState state, kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
 }
