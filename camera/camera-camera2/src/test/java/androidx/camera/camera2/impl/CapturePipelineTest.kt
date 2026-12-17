@@ -57,6 +57,7 @@ import androidx.camera.camera2.pipe.AwbMode
 import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.FrameMetadata
 import androidx.camera.camera2.pipe.Lock3ABehavior
+import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestTemplate
 import androidx.camera.camera2.pipe.Result3A
@@ -76,6 +77,8 @@ import androidx.camera.common.CameraFrameNumber
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.impl.CameraCaptureCallback
+import androidx.camera.core.impl.CameraCaptureResult
 import androidx.camera.core.impl.CaptureConfig
 import androidx.camera.core.impl.Config.OptionPriority
 import androidx.camera.core.impl.DeferrableSurface
@@ -2475,6 +2478,289 @@ class CapturePipelineTest {
             val exception = assertFailsWith<ImageCaptureException> { deferredList.single().await() }
             assertThat(exception.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
             assertThat(invocations).isEqualTo(0)
+        }
+
+    @Test
+    fun capture_onBufferLostBeforeTotalCaptureResult_failsAfterResultAndDispatchesOnComplete() =
+        testScope.runTest {
+            val events = mutableListOf<String>()
+            val captureConfig =
+                CaptureConfig.Builder()
+                    .apply {
+                        addSurface(fakeDeferrableSurface)
+                        setId(42)
+                        addCameraCaptureCallback(
+                            object : CameraCaptureCallback() {
+                                override fun onCaptureCompleted(
+                                    captureConfigId: Int,
+                                    cameraCaptureResult: CameraCaptureResult,
+                                ) {
+                                    events.add("completed:$captureConfigId")
+                                }
+
+                                override fun onCaptureBufferLost(captureConfigId: Int) {
+                                    events.add("bufferLost:$captureConfigId")
+                                }
+                            }
+                        )
+                    }
+                    .build()
+            lateinit var submittedRequest: Request
+            fakeCameraGraphSession.requestHandler = { requests ->
+                submittedRequest = requests.single()
+            }
+
+            val deferred =
+                capturePipeline
+                    .submitStillCaptures(
+                        configs = listOf(captureConfig),
+                        requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                        sessionConfigOptions = MutableOptionsBundle.create(),
+                        captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                        flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                        flashMode = ImageCapture.FLASH_MODE_OFF,
+                    )
+                    .single()
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+
+            val requestMetadata =
+                FakeRequestMetadata.from(submittedRequest, mapOf(fakeStreamId to fakeSurface))
+            val frameNumber = CameraFrameNumber(7L)
+            val frameInfo = FakeFrameInfo(requestMetadata = requestMetadata)
+            submittedRequest.listeners.forEach {
+                it.onBufferLost(requestMetadata, frameNumber, fakeStreamId, OutputId(0))
+            }
+            advanceUntilIdle()
+            // Defer failure until terminal callback so post-capture cleanup does not race.
+            assertThat(deferred.isCompleted).isFalse()
+
+            submittedRequest.listeners.forEach {
+                it.onTotalCaptureResult(requestMetadata, frameNumber, frameInfo)
+            }
+            submittedRequest.listeners.forEach {
+                it.onComplete(requestMetadata, frameNumber, frameInfo)
+            }
+            advanceUntilIdle()
+
+            val exception = assertFailsWith<ImageCaptureException> { deferred.await() }
+            assertThat(exception.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAPTURE_FAILED)
+            assertThat(events).containsExactly("completed:42", "bufferLost:42").inOrder()
+        }
+
+    @Test
+    fun capture_onBufferLostAfterTotalCaptureResult_dispatchesOnCaptureBufferLostOnce() =
+        testScope.runTest {
+            val bufferLostIds = mutableListOf<Int>()
+            val captureConfig =
+                CaptureConfig.Builder()
+                    .apply {
+                        addSurface(fakeDeferrableSurface)
+                        setId(77)
+                        addCameraCaptureCallback(
+                            object : CameraCaptureCallback() {
+                                override fun onCaptureBufferLost(captureConfigId: Int) {
+                                    bufferLostIds.add(captureConfigId)
+                                }
+                            }
+                        )
+                    }
+                    .build()
+            lateinit var submittedRequest: Request
+            fakeCameraGraphSession.requestHandler = { requests ->
+                submittedRequest = requests.single()
+            }
+
+            val deferred =
+                capturePipeline
+                    .submitStillCaptures(
+                        configs = listOf(captureConfig),
+                        requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                        sessionConfigOptions = MutableOptionsBundle.create(),
+                        captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                        flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                        flashMode = ImageCapture.FLASH_MODE_OFF,
+                    )
+                    .single()
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+
+            val requestMetadata = FakeRequestMetadata()
+            val frameNumber = CameraFrameNumber(9L)
+            val frameInfo = FakeFrameInfo(requestMetadata = requestMetadata)
+            submittedRequest.listeners.forEach {
+                it.onTotalCaptureResult(requestMetadata, frameNumber, frameInfo)
+            }
+            submittedRequest.listeners.forEach {
+                it.onComplete(requestMetadata, frameNumber, frameInfo)
+            }
+            advanceUntilIdle()
+            assertThat(deferred.isCompleted).isTrue()
+            assertThat(deferred.await()).isNull()
+            assertThat(bufferLostIds).isEmpty()
+
+            repeat(2) {
+                submittedRequest.listeners.forEach {
+                    it.onBufferLost(requestMetadata, frameNumber, fakeStreamId, OutputId(0))
+                }
+            }
+            advanceUntilIdle()
+
+            assertThat(bufferLostIds).containsExactly(77)
+        }
+
+    // Defensive guard against out-of-spec HAL callbacks delivering sequence-abort after result.
+    @Test
+    fun capture_onSequenceAbortedAfterResult_doesNotSilencePostResultOnBufferLost() =
+        testScope.runTest {
+            val bufferLostIds = mutableListOf<Int>()
+            val captureConfig =
+                CaptureConfig.Builder()
+                    .apply {
+                        addSurface(fakeDeferrableSurface)
+                        setId(88)
+                        addCameraCaptureCallback(
+                            object : CameraCaptureCallback() {
+                                override fun onCaptureBufferLost(captureConfigId: Int) {
+                                    bufferLostIds.add(captureConfigId)
+                                }
+                            }
+                        )
+                    }
+                    .build()
+            lateinit var submittedRequest: Request
+            fakeCameraGraphSession.requestHandler = { requests ->
+                submittedRequest = requests.single()
+            }
+
+            capturePipeline.submitStillCaptures(
+                configs = listOf(captureConfig),
+                requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                sessionConfigOptions = MutableOptionsBundle.create(),
+                captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                flashMode = ImageCapture.FLASH_MODE_OFF,
+            )
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+
+            val requestMetadata = FakeRequestMetadata()
+            val frameNumber = CameraFrameNumber(10L)
+            submittedRequest.listeners.forEach {
+                it.onTotalCaptureResult(requestMetadata, frameNumber, FakeFrameInfo())
+            }
+            submittedRequest.listeners.forEach { it.onRequestSequenceAborted(requestMetadata) }
+            submittedRequest.listeners.forEach {
+                it.onBufferLost(requestMetadata, frameNumber, fakeStreamId, OutputId(0))
+            }
+            advanceUntilIdle()
+
+            assertThat(bufferLostIds).containsExactly(88)
+        }
+
+    @Test
+    fun capture_onBufferLostBeforeOnFailed_completesWithCaptureFailure() = testScope.runTest {
+        val bufferLostIds = mutableListOf<Int>()
+        val captureConfig =
+            CaptureConfig.Builder()
+                .apply {
+                    addSurface(fakeDeferrableSurface)
+                    setId(91)
+                    addCameraCaptureCallback(
+                        object : CameraCaptureCallback() {
+                            override fun onCaptureBufferLost(captureConfigId: Int) {
+                                bufferLostIds.add(captureConfigId)
+                            }
+                        }
+                    )
+                }
+                .build()
+        lateinit var submittedRequest: Request
+        fakeCameraGraphSession.requestHandler = { requests -> submittedRequest = requests.single() }
+
+        val deferred =
+            capturePipeline
+                .submitStillCaptures(
+                    configs = listOf(captureConfig),
+                    requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                    sessionConfigOptions = MutableOptionsBundle.create(),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_OFF,
+                )
+                .single()
+        assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+
+        val requestMetadata = FakeRequestMetadata()
+        val frameNumber = CameraFrameNumber(11L)
+        submittedRequest.listeners.forEach {
+            it.onBufferLost(requestMetadata, frameNumber, fakeStreamId, OutputId(0))
+        }
+        submittedRequest.listeners.forEach {
+            it.onFailed(
+                requestMetadata,
+                frameNumber,
+                FakeRequestFailure(requestMetadata, frameNumber),
+            )
+        }
+        advanceUntilIdle()
+
+        val exception = assertFailsWith<ImageCaptureException> { deferred.await() }
+        assertThat(exception.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAPTURE_FAILED)
+        assertThat(bufferLostIds).isEmpty()
+    }
+
+    @Test
+    fun capture_onBufferLostBeforeTotalCaptureResultWhenGraphClosed_completesWithCameraClosed() =
+        testScope.runTest {
+            val bufferLostIds = mutableListOf<Int>()
+            val captureConfig =
+                CaptureConfig.Builder()
+                    .apply {
+                        addSurface(fakeDeferrableSurface)
+                        setId(95)
+                        addCameraCaptureCallback(
+                            object : CameraCaptureCallback() {
+                                override fun onCaptureBufferLost(captureConfigId: Int) {
+                                    bufferLostIds.add(captureConfigId)
+                                }
+                            }
+                        )
+                    }
+                    .build()
+            lateinit var submittedRequest: Request
+            fakeCameraGraphSession.requestHandler = { requests ->
+                submittedRequest = requests.single()
+            }
+
+            val deferred =
+                capturePipeline
+                    .submitStillCaptures(
+                        configs = listOf(captureConfig),
+                        requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                        sessionConfigOptions = MutableOptionsBundle.create(),
+                        captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                        flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                        flashMode = ImageCapture.FLASH_MODE_OFF,
+                    )
+                    .single()
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+
+            val requestMetadata = FakeRequestMetadata()
+            val frameNumber = CameraFrameNumber(12L)
+            val frameInfo = FakeFrameInfo(requestMetadata = requestMetadata)
+            submittedRequest.listeners.forEach {
+                it.onBufferLost(requestMetadata, frameNumber, fakeStreamId, OutputId(0))
+            }
+            fakeUseCaseCameraContext.closeGraph()
+            submittedRequest.listeners.forEach {
+                it.onTotalCaptureResult(requestMetadata, frameNumber, frameInfo)
+            }
+            submittedRequest.listeners.forEach {
+                it.onComplete(requestMetadata, frameNumber, frameInfo)
+            }
+            advanceUntilIdle()
+
+            val exception = assertFailsWith<ImageCaptureException> { deferred.await() }
+            assertThat(exception.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
+            assertThat(bufferLostIds).isEmpty()
         }
 
     private fun createLowLightBoostProperties() =

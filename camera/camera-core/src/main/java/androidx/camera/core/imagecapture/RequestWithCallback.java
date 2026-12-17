@@ -54,6 +54,9 @@ public class RequestWithCallback implements TakePictureCallback {
     // Flag tracks if the request has been aborted by the UseCase. Once aborted, this class stops
     // propagating callbacks to the app.
     private boolean mIsAborted = false;
+    // Flag tracks if capture has already failed terminally so an in-flight simultaneous-capture
+    // format finishing in ProcessingNode does not emit post-error results or a duplicate onError.
+    private boolean mIsCaptureFailed = false;
     private boolean mIsStarted = false;
     private @Nullable ListenableFuture<Void> mCaptureRequestFuture;
 
@@ -89,8 +92,8 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onCaptureStarted() {
         checkMainThread();
-        if (mIsAborted || mIsStarted) {
-            // Ignore the event if the request has been aborted or started.
+        if (mIsAborted || mIsCaptureFailed || mIsStarted) {
+            // Ignore the event if the request has been aborted, failed, or started.
             return;
         }
         mIsStarted = true;
@@ -102,8 +105,8 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onImageCaptured() {
         checkMainThread();
-        if (mIsAborted) {
-            // Ignore. mCaptureFuture should have been completed by the #abort() call.
+        if (mIsAborted || mIsCaptureFailed) {
+            // Ignore. mCaptureFuture should have been completed by abort() or onCaptureFailure().
             return;
         }
         if (!mIsStarted) {
@@ -119,8 +122,8 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onFinalResult(ImageCapture.@NonNull OutputFileResults outputFileResults) {
         checkMainThread();
-        if (mIsAborted) {
-            // Do not deliver result if the request has been aborted.
+        if (mIsAborted || mIsCaptureFailed) {
+            // Do not deliver result if the request has been aborted or failed.
             // TODO: delete the saved file when the request is aborted.
             return;
         }
@@ -133,9 +136,9 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onFinalResult(@NonNull ImageProxy imageProxy) {
         checkMainThread();
-        if (mIsAborted) {
+        if (mIsAborted || mIsCaptureFailed) {
             imageProxy.close();
-            // Do not deliver result if the request has been aborted.
+            // Do not deliver result if the request has been aborted or failed.
             return;
         }
         checkOnImageCaptured();
@@ -146,7 +149,7 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onCaptureProcessProgressed(int progress) {
         checkMainThread();
-        if (mIsAborted) {
+        if (mIsAborted || mIsCaptureFailed) {
             return;
         }
 
@@ -156,8 +159,8 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onPostviewBitmapAvailable(@NonNull Bitmap bitmap) {
         checkMainThread();
-        if (mIsAborted) {
-            // Do not deliver result if the request has been aborted.
+        if (mIsAborted || mIsCaptureFailed) {
+            // Do not deliver result if the request has been aborted or failed.
             return;
         }
 
@@ -168,8 +171,8 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onProcessFailure(@NonNull ImageCaptureException imageCaptureException) {
         checkMainThread();
-        if (mIsAborted) {
-            // Fail silently if the request has been aborted.
+        if (mIsAborted || mIsCaptureFailed) {
+            // Fail silently if the request has been aborted or already failed.
             return;
         }
         checkOnImageCaptured();
@@ -186,16 +189,27 @@ public class RequestWithCallback implements TakePictureCallback {
     @Override
     public void onCaptureFailure(@NonNull ImageCaptureException imageCaptureException) {
         checkMainThread();
-        if (mIsAborted) {
-            // Fail silently if the request has been aborted.
+        if (mIsAborted || mIsCaptureFailed) {
+            // Fail silently if the request has been aborted or already failed.
             return;
         }
+        mIsCaptureFailed = true;
 
-        boolean isRetryAllowed = mTakePictureRequest.decrementRetryCounter();
+        // Do not retry once capture has already delivered an image (e.g., simultaneous capture's
+        // first format is already in ProcessingNode and may have mutated format status or
+        // delivered output to the app).
+        boolean isRetryAllowed =
+                !mCaptureFuture.isDone() && mTakePictureRequest.decrementRetryCounter();
         if (!isRetryAllowed) {
             onFailure(imageCaptureException);
         }
-        markComplete();
+        // Capture failure terminates the request even in simultaneous capture before all formats
+        // finish processing, so always complete mCompleteCompleter to remove it from
+        // TakePictureManagerImpl's incomplete set and prevent duplicate errors on teardown.
+        if (!mTakePictureRequest.isSimultaneousCapture()) {
+            checkState(!mCompleteFuture.isDone(), "The callback can only complete once.");
+        }
+        mCompleteCompleter.set(null);
         mCaptureCompleter.setException(imageCaptureException);
 
         if (isRetryAllowed) {

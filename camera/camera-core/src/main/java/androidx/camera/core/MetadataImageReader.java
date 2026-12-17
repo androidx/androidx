@@ -24,6 +24,7 @@ import androidx.annotation.GuardedBy;
 import androidx.annotation.RestrictTo;
 import androidx.camera.core.impl.CameraCaptureCallback;
 import androidx.camera.core.impl.CameraCaptureResult;
+import androidx.camera.core.impl.CaptureConfig;
 import androidx.camera.core.impl.ImageReaderProxy;
 import androidx.camera.core.internal.CameraCaptureResultImageInfo;
 import androidx.core.util.Preconditions;
@@ -31,6 +32,7 @@ import androidx.core.util.Preconditions;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -52,7 +54,15 @@ import java.util.concurrent.Executor;
 public class MetadataImageReader implements ImageReaderProxy,
         ForwardingImageProxy.OnImageCloseListener {
     private static final String TAG = "MetadataImageReader";
+    // Bounded FIFO of timestamps whose ImageInfo was evicted by onCaptureBufferLost before the
+    // corresponding ImageProxy arrived (e.g., the surviving stream in simultaneous RAW + JPEG
+    // capture). Matching late images are closed immediately in imageIncoming() so they do not
+    // hold a MAX_IMAGES buffer slot.
+    private static final int MAX_DROPPED_IMAGE_TIMESTAMPS = 16;
     private final Object mLock = new Object();
+
+    @GuardedBy("mLock")
+    private final ArrayDeque<Long> mDroppedImageTimestamps = new ArrayDeque<>();
 
     // Callback when camera capture is completed.
     private CameraCaptureCallback mCameraCaptureCallback = new CameraCaptureCallback() {
@@ -61,6 +71,27 @@ public class MetadataImageReader implements ImageReaderProxy,
                 @NonNull CameraCaptureResult cameraCaptureResult) {
             super.onCaptureCompleted(captureConfigId, cameraCaptureResult);
             resultIncoming(cameraCaptureResult);
+        }
+
+        @Override
+        public void onCaptureBufferLost(int captureConfigId) {
+            if (captureConfigId == CaptureConfig.DEFAULT_ID) {
+                return;
+            }
+            synchronized (mLock) {
+                if (mClosed) {
+                    return;
+                }
+                for (int i = mPendingImageInfos.size() - 1; i >= 0; i--) {
+                    Object id = mPendingImageInfos.valueAt(i)
+                            .getTagBundle()
+                            .getTag(CaptureConfig.CAPTURE_CONFIG_ID_TAG_KEY);
+                    if (id instanceof Integer && ((Integer) id) == captureConfigId) {
+                        recordDroppedImageTimestampLocked(mPendingImageInfos.keyAt(i));
+                        mPendingImageInfos.removeAt(i);
+                    }
+                }
+            }
         }
     };
 
@@ -227,6 +258,12 @@ public class MetadataImageReader implements ImageReaderProxy,
                 image.close();
             }
             mMatchedImageProxies.clear();
+            for (int i = 0; i < mPendingImages.size(); i++) {
+                mPendingImages.valueAt(i).close();
+            }
+            mPendingImages.clear();
+            mPendingImageInfos.clear();
+            mDroppedImageTimestamps.clear();
 
             mImageReaderProxy.close();
             mClosed = true;
@@ -375,10 +412,17 @@ public class MetadataImageReader implements ImageReaderProxy,
                         // Decreases the un-acquired images count after successfully acquiring an
                         // image.
                         mUnAcquiredAvailableImageCount--;
-                        numAcquired++;
-                        // Add the incoming Image to pending list and do the matching logic.
-                        mPendingImages.put(image.getImageInfo().getTimestamp(), image);
-                        matchImages();
+                        long timestamp = image.getImageInfo().getTimestamp();
+                        if (mDroppedImageTimestamps.remove(timestamp)) {
+                            // Close late surviving-stream images from an already-dropped capture
+                            // immediately so they do not hold a MAX_IMAGES buffer slot.
+                            image.close();
+                        } else {
+                            numAcquired++;
+                            // Add the incoming Image to pending list and do the matching logic.
+                            mPendingImages.put(timestamp, image);
+                            matchImages();
+                        }
                     }
                 }
                 // Only acquires more images if the un-acquired available images count is larger
@@ -386,6 +430,16 @@ public class MetadataImageReader implements ImageReaderProxy,
                 // max images count.
             } while (image != null && mUnAcquiredAvailableImageCount > 0
                     && numAcquired < imageReader.getMaxImages());
+        }
+    }
+
+    @GuardedBy("mLock")
+    private void recordDroppedImageTimestampLocked(long timestamp) {
+        if (!mDroppedImageTimestamps.contains(timestamp)) {
+            if (mDroppedImageTimestamps.size() >= MAX_DROPPED_IMAGE_TIMESTAMPS) {
+                mDroppedImageTimestamps.removeFirst();
+            }
+            mDroppedImageTimestamps.addLast(timestamp);
         }
     }
 
@@ -397,8 +451,13 @@ public class MetadataImageReader implements ImageReaderProxy,
                 return;
             }
 
+            long timestamp = cameraCaptureResult.getTimestamp();
+            if (!mDroppedImageTimestamps.isEmpty()) {
+                mDroppedImageTimestamps.remove(timestamp);
+            }
+
             // Add the incoming CameraCaptureResult to pending list and do the matching logic.
-            mPendingImageInfos.put(cameraCaptureResult.getTimestamp(),
+            mPendingImageInfos.put(timestamp,
                     new CameraCaptureResultImageInfo(cameraCaptureResult, mColorSpace));
 
             matchImages();

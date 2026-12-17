@@ -76,6 +76,10 @@ public class TakePictureManagerImpl implements TakePictureManager, OnImageCloseL
     // The current request being processed by the camera. Only one request can be processed by
     // the camera at the same time. Null if the camera is idle.
     private @Nullable RequestWithCallback mCapturingRequest;
+    // The CameraRequest currently owning ImageCapture's flash lock, or null when unlocked.
+    // Guards unlockFlashMode() so a stale captureRequestFuture callback cannot unlock flash held
+    // by a newer queued or retried request.
+    private @Nullable CameraRequest mLockedFlashRequest;
     // The current requests that have not received a result or an error.
     private final List<RequestWithCallback> mIncompleteRequests;
 
@@ -247,17 +251,22 @@ public class TakePictureManagerImpl implements TakePictureManager, OnImageCloseL
     private ListenableFuture<Void> submitCameraRequest(
             @NonNull CameraRequest cameraRequest) {
         checkMainThread();
+        mLockedFlashRequest = cameraRequest;
         mImageCaptureControl.lockFlashMode();
         ListenableFuture<Void> captureRequestFuture =
                 mImageCaptureControl.submitStillCaptureRequests(cameraRequest.getCaptureConfigs());
         Futures.addCallback(captureRequestFuture, new FutureCallback<Void>() {
             @Override
             public void onSuccess(@Nullable Void result) {
-                mImageCaptureControl.unlockFlashMode();
+                unlockFlashMode(cameraRequest);
             }
 
             @Override
             public void onFailure(@NonNull Throwable throwable) {
+                // Release flash ownership before checking isAborted() or notifying capture error
+                // so an aborted sole owner does not leak the lock and a synchronously issued
+                // queued or retried request can re-lock flash cleanly.
+                unlockFlashMode(cameraRequest);
                 if (cameraRequest.isAborted()) {
                     // When the pipeline is recreated, the in-flight request is aborted and
                     // retried. On legacy devices, the camera may return CancellationException
@@ -277,10 +286,18 @@ public class TakePictureManagerImpl implements TakePictureManager, OnImageCloseL
                                         throwable)));
                     }
                 }
-                mImageCaptureControl.unlockFlashMode();
             }
         }, mainThreadExecutor());
         return captureRequestFuture;
+    }
+
+    @MainThread
+    private void unlockFlashMode(@NonNull CameraRequest cameraRequest) {
+        checkMainThread();
+        if (mLockedFlashRequest == cameraRequest) {
+            mLockedFlashRequest = null;
+            mImageCaptureControl.unlockFlashMode();
+        }
     }
 
     @VisibleForTesting

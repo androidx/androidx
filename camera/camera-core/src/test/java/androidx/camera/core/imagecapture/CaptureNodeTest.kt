@@ -19,6 +19,7 @@ package androidx.camera.core.imagecapture
 import android.graphics.ImageFormat.JPEG
 import android.graphics.ImageFormat.RAW_SENSOR
 import android.graphics.ImageFormat.YUV_420_888
+import android.graphics.Matrix
 import android.os.Looper.getMainLooper
 import android.util.Pair
 import android.util.Size
@@ -27,8 +28,12 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.ImageReaderProxyProvider
 import androidx.camera.core.MetadataImageReader
+import androidx.camera.core.imagecapture.Utils.CROP_RECT
+import androidx.camera.core.imagecapture.Utils.createCameraCaptureResultImageInfo
 import androidx.camera.core.imagecapture.Utils.createCaptureBundle
+import androidx.camera.core.impl.ImageInputConfig
 import androidx.camera.core.impl.TagBundle
+import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.testing.impl.fakes.FakeImageProxy
 import androidx.camera.testing.impl.fakes.FakeImageReaderProxy
@@ -598,6 +603,144 @@ class CaptureNodeTest {
                 .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
         } finally {
             simultaneousNode.release()
+            shadowOf(getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun onCaptureBufferLost_clearsCurrentRequestAndNotifiesCallback() {
+        val captureBundle = createCaptureBundle(intArrayOf(1))
+        val takePictureRequest = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+        val requestWithCallback = RequestWithCallback(takePictureRequest, FakeRetryControl())
+        val request =
+            ProcessingRequest(
+                captureBundle,
+                takePictureRequest,
+                requestWithCallback,
+                requestWithCallback.captureFuture,
+            )
+        captureNodeIn.requestEdge.accept(request)
+
+        captureNodeIn.cameraCaptureCallback.onCaptureBufferLost(request.requestId)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(captureNode.mCurrentRequest).isNull()
+        assertThat(takePictureRequest.exceptionReceived?.imageCaptureError)
+            .isEqualTo(ImageCapture.ERROR_CAPTURE_FAILED)
+    }
+
+    @Test
+    fun simultaneousCapture_firstImageArrivedThenDoubleBufferLost_notifiesCallbackOnce() {
+        val node = CaptureNode()
+        val input =
+            CaptureNode.In.of(Size(10, 10), RAW_SENSOR, listOf(RAW_SENSOR, JPEG), false, null)
+        val output = node.transform(input)
+        val propagated = mutableListOf<ImageProxy>()
+        output.edge.setListener { propagated.add(it.imageProxy) }
+        try {
+            val captureBundle = createCaptureBundle(intArrayOf(1))
+            val errors = mutableListOf<ImageCaptureException>()
+            val takePictureRequest =
+                TakePictureRequest.of(
+                    mainThreadExecutor(),
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onError(exception: ImageCaptureException) {
+                            errors.add(exception)
+                        }
+                    },
+                    /* onDiskCallback= */ null,
+                    /* outputFileOptions= */ null,
+                    /* secondaryOutputFileOptions= */ null,
+                    CROP_RECT,
+                    Matrix(),
+                    /* rotationDegrees= */ 0,
+                    /* jpegQuality= */ 100,
+                    ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY,
+                    /* isSimultaneousCapture= */ true,
+                    /* sessionConfigCameraCaptureCallbacks= */ emptyList(),
+                )
+            val requestWithCallback = RequestWithCallback(takePictureRequest, FakeRetryControl())
+            val request =
+                ProcessingRequest(
+                    captureBundle,
+                    takePictureRequest,
+                    requestWithCallback,
+                    requestWithCallback.captureFuture,
+                )
+            input.requestEdge.accept(request)
+
+            // Deliver the first format so mCaptureFuture completes while mCurrentRequest remains
+            // active waiting for the second format.
+            val jpegImage =
+                FakeImageProxy(
+                        createCameraCaptureResultImageInfo(captureBundle.hashCode().toString(), 1)
+                    )
+                    .apply { format = JPEG }
+            node.onImageProxyAvailable(jpegImage)
+            assertThat(requestWithCallback.captureFuture.isDone).isTrue()
+            assertThat(node.mCurrentRequest).isEqualTo(request)
+
+            input.cameraCaptureCallback.onCaptureBufferLost(request.requestId)
+            requireNotNull(input.secondaryCameraCaptureCallback)
+                .onCaptureBufferLost(request.requestId)
+            shadowOf(getMainLooper()).idle()
+
+            assertThat(node.mCurrentRequest).isNull()
+            assertThat(requestWithCallback.completeFuture.isDone).isTrue()
+            // Subsequent teardown abort must not deliver a duplicate onError callback.
+            requestWithCallback.abortAndSendErrorToApp(
+                ImageCaptureException(ImageCapture.ERROR_CAMERA_CLOSED, "Camera is closed.", null)
+            )
+            shadowOf(getMainLooper()).idle()
+            assertThat(errors).hasSize(1)
+            assertThat(errors[0].imageCaptureError).isEqualTo(ImageCapture.ERROR_CAPTURE_FAILED)
+        } finally {
+            propagated.forEach { it.close() }
+            node.release()
+            shadowOf(getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun virtualCamera_onCaptureBufferLostWithQueuedRequest_issuesNextRequestCleanly() {
+        val imageReaderProxy = FakeImageReaderProxy(2)
+        val builder =
+            ImageCapture.Builder()
+                .setImageReaderProxyProvider { _, _, _, _, _ -> imageReaderProxy }
+                .setCaptureOptionUnpacker { _, _ -> }
+        builder.mutableConfig.insertOption(ImageInputConfig.OPTION_INPUT_FORMAT, JPEG)
+        val imagePipeline =
+            ImagePipeline(
+                builder.useCaseConfig,
+                Size(10, 10),
+                /* cameraCharacteristics= */ null,
+                /* cameraEffect= */ null,
+                /* isVirtualCamera= */ true,
+                /* postviewSettings= */ null,
+            )
+        val imageCaptureControl = FakeImageCaptureControl()
+        val takePictureManager =
+            TakePictureManagerImpl(imageCaptureControl).also { it.imagePipeline = imagePipeline }
+        try {
+            val request1 = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+            val request2 = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+            takePictureManager.offerRequest(request1)
+            takePictureManager.offerRequest(request2)
+            val request1Id = requireNotNull(imagePipeline.captureNode.mCurrentRequest).requestId
+
+            imagePipeline.captureNode.inputEdge.cameraCaptureCallback.onCaptureBufferLost(
+                request1Id
+            )
+            shadowOf(getMainLooper()).idle()
+
+            assertThat(request1.exceptionReceived?.imageCaptureError)
+                .isEqualTo(ImageCapture.ERROR_CAPTURE_FAILED)
+            assertThat(takePictureManager.hasCapturingRequest()).isTrue()
+            val nextRequest = requireNotNull(imagePipeline.captureNode.mCurrentRequest)
+            assertThat(nextRequest.requestId).isNotEqualTo(request1Id)
+        } finally {
+            takePictureManager.abortRequests()
+            imagePipeline.close()
             shadowOf(getMainLooper()).idle()
         }
     }

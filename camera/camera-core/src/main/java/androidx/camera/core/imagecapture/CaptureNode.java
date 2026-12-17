@@ -126,6 +126,17 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
                     }
                 });
             }
+
+            @Override
+            public void onCaptureBufferLost(int captureConfigId) {
+                mainThreadExecutor().execute(() -> sendCaptureError(
+                        TakePictureManager.CaptureError.of(
+                                captureConfigId,
+                                new ImageCaptureException(
+                                        ERROR_CAPTURE_FAILED,
+                                        "Capture request failed due to buffer lost",
+                                        null))));
+            }
         };
 
         CameraCaptureCallback cameraCaptureCallbacks;
@@ -404,7 +415,16 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
         checkMainThread();
         if (mCurrentRequest != null
                 && mCurrentRequest.getRequestId() == error.getRequestId()) {
-            mCurrentRequest.onCaptureFailure(error.getImageCaptureException());
+            ProcessingRequest request = mCurrentRequest;
+            // Clear before notifying because RequestWithCallback#onCaptureFailure completes
+            // mCaptureFuture synchronously, whose FIFO TakePictureManager listener may submit
+            // the next request before CaptureNode's failure callback runs, and in simultaneous
+            // capture mCaptureFuture may already be completed after the first format arrives.
+            if (mNoMetadataImageReader != null) {
+                mNoMetadataImageReader.clearProcessingRequest();
+            }
+            mCurrentRequest = null;
+            request.onCaptureFailure(error.getImageCaptureException());
         }
     }
 
