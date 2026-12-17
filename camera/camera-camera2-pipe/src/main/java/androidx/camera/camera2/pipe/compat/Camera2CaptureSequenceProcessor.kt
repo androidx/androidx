@@ -24,6 +24,7 @@ import android.os.Build
 import android.util.ArrayMap
 import android.view.Surface
 import androidx.annotation.GuardedBy
+import androidx.annotation.RequiresApi
 import androidx.camera.camera2.pipe.CameraControls3A.Companion.REQUEST_3A_KEYS
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CaptureSequence
@@ -40,11 +41,13 @@ import androidx.camera.camera2.pipe.StrictMode
 import androidx.camera.camera2.pipe.core.Debug
 import androidx.camera.camera2.pipe.core.Log
 import androidx.camera.camera2.pipe.core.Log.MonitoredLogMessages.REPEATING_REQUEST_STARTED_TIMEOUT
+import androidx.camera.camera2.pipe.core.PhysicalParameters
 import androidx.camera.camera2.pipe.core.Threads
 import androidx.camera.camera2.pipe.graph.StreamGraphImpl
 import androidx.camera.camera2.pipe.media.AndroidImageWriter
 import androidx.camera.camera2.pipe.media.ImageWriterWrapper
 import androidx.camera.camera2.pipe.writeParameters
+import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
 import androidx.camera.common.unwrapAs
 import javax.inject.Inject
@@ -163,6 +166,31 @@ internal class Camera2CaptureSequenceProcessor(
         requiredParameters: Map<*, Any?>,
         sequenceListener: CaptureSequence.CaptureSequenceListener,
         listeners: List<Request.Listener>,
+    ): Camera2CaptureSequence? =
+        build(
+            isRepeating = isRepeating,
+            requests = requests,
+            defaultParameters = defaultParameters,
+            defaultPhysicalParameters = emptyMap(),
+            graphParameters = graphParameters,
+            graphPhysicalParameters = emptyMap(),
+            requiredParameters = requiredParameters,
+            requiredPhysicalParameters = emptyMap(),
+            sequenceListener = sequenceListener,
+            listeners = listeners,
+        )
+
+    override fun build(
+        isRepeating: Boolean,
+        requests: List<Request>,
+        defaultParameters: Map<*, Any?>,
+        defaultPhysicalParameters: Map<CameraId, Map<*, Any?>>,
+        graphParameters: Map<*, Any?>,
+        graphPhysicalParameters: Map<CameraId, Map<Any, Any?>>,
+        requiredParameters: Map<*, Any?>,
+        requiredPhysicalParameters: Map<CameraId, Map<*, Any?>>,
+        sequenceListener: CaptureSequence.CaptureSequenceListener,
+        listeners: List<Request.Listener>,
     ): Camera2CaptureSequence? {
         val requestList = ArrayList<Camera2RequestMetadata>(requests.size)
         val captureRequests = ArrayList<CaptureRequest>(requests.size)
@@ -181,11 +209,117 @@ internal class Camera2CaptureSequenceProcessor(
             return null
         }
 
+        val hasPhysicalParameters =
+            defaultPhysicalParameters.isNotEmpty() ||
+                graphPhysicalParameters.isNotEmpty() ||
+                requiredPhysicalParameters.isNotEmpty() ||
+                requests.any { it.physicalParameters.isNotEmpty() }
+
+        val logicalCameraId = session.device.cameraId
+        // Note: This only collects physical cameras that have configured physical outputs on the
+        // StreamGraph. If setting physical keys without configured physical outputs is ever
+        // allowed, this check would reject that case and would instead need to look up physical
+        // cameras from the logical camera's CameraMetadata.
+        val configuredPhysicalCameras: Set<CameraId> =
+            if (hasPhysicalParameters) {
+                PhysicalParameters.getConfiguredPhysicalCameras(logicalCameraId, streamGraph)
+            } else {
+                emptySet()
+            }
+
+        if (hasPhysicalParameters) {
+            PhysicalParameters.validateGraphPhysicalParameters(
+                logicalCameraId = logicalCameraId,
+                configuredPhysicalCameras = configuredPhysicalCameras,
+                defaultPhysicalParameters = defaultPhysicalParameters,
+                graphPhysicalParameters = graphPhysicalParameters,
+                requiredPhysicalParameters = requiredPhysicalParameters,
+            )
+        }
+
         for (request in requests) {
-            Log.debug { "Building CaptureRequest for $request" }
+            val mergedPhysicalParameters =
+                if (hasPhysicalParameters) {
+                    PhysicalParameters.mergePhysicalParameters(
+                        logicalCameraId = logicalCameraId,
+                        request = request,
+                        configuredPhysicalCameras = configuredPhysicalCameras,
+                        streamGraph = streamGraph,
+                        streamToSurfaceMap = streamToSurfaceMap,
+                        defaultPhysicalParameters = defaultPhysicalParameters,
+                        graphPhysicalParameters = graphPhysicalParameters,
+                        requiredPhysicalParameters = requiredPhysicalParameters,
+                    )
+                } else {
+                    emptyMap()
+                }
+
+            val physicalCameraIdsForCaptureRequest =
+                if (mergedPhysicalParameters.isEmpty()) {
+                    emptySet()
+                } else {
+                    buildSet {
+                        for ((physicalCameraId, params) in mergedPhysicalParameters) {
+                            if (params.keys.any { it is CaptureRequest.Key<*> }) {
+                                add(physicalCameraId)
+                            }
+                        }
+                    }
+                }
+
+            val canApplyPhysicalCaptureKeys =
+                request.inputRequest == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
+            if (!canApplyPhysicalCaptureKeys && physicalCameraIdsForCaptureRequest.isNotEmpty()) {
+                if (request.inputRequest != null) {
+                    Log.warn {
+                        "Physical camera CaptureRequest parameters for " +
+                            "$physicalCameraIdsForCaptureRequest are not supported for " +
+                            "reprocessing requests and will be ignored."
+                    }
+                } else {
+                    Log.warn {
+                        "Physical camera CaptureRequest parameters for " +
+                            "$physicalCameraIdsForCaptureRequest require API 28+ and will be " +
+                            "ignored on API ${Build.VERSION.SDK_INT}."
+                    }
+                }
+            }
+
+            val appliedPhysicalParameters =
+                if (canApplyPhysicalCaptureKeys || physicalCameraIdsForCaptureRequest.isEmpty()) {
+                    mergedPhysicalParameters
+                } else {
+                    buildMap {
+                        for ((physicalCameraId, params) in mergedPhysicalParameters) {
+                            val metadataOnly = params.filterKeys { it is Metadata.Key<*> }
+                            if (metadataOnly.isNotEmpty()) {
+                                put(physicalCameraId, metadataOnly)
+                            }
+                        }
+                    }
+                }
+
+            if (appliedPhysicalParameters.isNotEmpty()) {
+                Log.debug {
+                    "Building CaptureRequest for $request with physical cameras " +
+                        "${appliedPhysicalParameters.keys}: " +
+                        Debug.formatPhysicalParameterMap(appliedPhysicalParameters)
+                }
+            } else {
+                Log.debug { "Building CaptureRequest for $request" }
+            }
 
             val requestTemplate = request.template ?: template
-            val requestBuilder = buildCaptureRequestBuilder(request, requestTemplate) ?: return null
+            val builderPhysicalCameraIds =
+                if (canApplyPhysicalCaptureKeys) {
+                    physicalCameraIdsForCaptureRequest
+                } else {
+                    emptySet()
+                }
+            val requestBuilder =
+                buildCaptureRequestBuilder(request, requestTemplate, builderPhysicalCameraIds)
+                    ?: return null
 
             val tag =
                 requiredParameters[CameraPipeKeys.camera2CaptureRequestTag]
@@ -278,6 +412,12 @@ internal class Camera2CaptureSequenceProcessor(
                     !isAlreadySetKey
                 }
                 requestBuilder.writeParameters(filteredRequiredParameters)
+
+                if (
+                    canApplyPhysicalCaptureKeys && physicalCameraIdsForCaptureRequest.isNotEmpty()
+                ) {
+                    writePhysicalParameters(requestBuilder, mergedPhysicalParameters)
+                }
             }
             val requestNumber = nextRequestNumber()
 
@@ -311,6 +451,7 @@ internal class Camera2CaptureSequenceProcessor(
                             defaultParameters,
                             graphParameters,
                             requiredParameters,
+                            appliedPhysicalParameters,
                             streamToSurfaceMap,
                             requestTemplate,
                             isRepeating,
@@ -330,6 +471,7 @@ internal class Camera2CaptureSequenceProcessor(
                                 defaultParameters,
                                 graphParameters,
                                 requiredParameters,
+                                appliedPhysicalParameters,
                                 streamToSurfaceMap,
                                 requestTemplate,
                                 isRepeating,
@@ -349,6 +491,7 @@ internal class Camera2CaptureSequenceProcessor(
                         defaultParameters,
                         graphParameters,
                         requiredParameters,
+                        appliedPhysicalParameters,
                         streamToSurfaceMap,
                         requestTemplate,
                         isRepeating,
@@ -586,6 +729,7 @@ internal class Camera2CaptureSequenceProcessor(
     private fun buildCaptureRequestBuilder(
         request: Request,
         requestTemplate: RequestTemplate,
+        physicalCameraIds: Set<CameraId> = emptySet(),
     ): CaptureRequest.Builder? {
         val requestBuilder =
             if (request.inputRequest != null) {
@@ -596,6 +740,8 @@ internal class Camera2CaptureSequenceProcessor(
                         "TotalCaptureResult"
                 }
                 session.device.createReprocessCaptureRequest(totalCaptureResult)
+            } else if (physicalCameraIds.isNotEmpty()) {
+                session.device.createCaptureRequest(requestTemplate, physicalCameraIds)
             } else {
                 session.device.createCaptureRequest(requestTemplate)
             }
@@ -614,6 +760,33 @@ internal class Camera2CaptureSequenceProcessor(
         return requestBuilder
     }
 
+    @RequiresApi(28)
+    private fun writePhysicalParameters(
+        requestBuilder: CaptureRequest.Builder,
+        physicalParameters: Map<CameraId, Map<Any, Any?>>,
+    ) {
+        for ((physicalCameraId, params) in physicalParameters) {
+            for ((key, value) in params) {
+                if (key is CaptureRequest.Key<*>) {
+                    try {
+                        @Suppress("UNCHECKED_CAST")
+                        Api28Compat.setPhysicalCameraKey(
+                            requestBuilder,
+                            key as CaptureRequest.Key<Any>,
+                            value,
+                            physicalCameraId.value,
+                        )
+                    } catch (e: IllegalArgumentException) {
+                        Log.warn(e) {
+                            "Failed to set physical parameter [${physicalCameraId.value}: " +
+                                "${key.name}: $value] on CaptureRequest.Builder"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         private val WAIT_FOR_REPEATING_TIMEOUT = 2.seconds
     }
@@ -626,6 +799,7 @@ internal class Camera2RequestMetadata(
     private val defaultParameters: Map<*, Any?>,
     private val graphParameters: Map<*, Any?>,
     private val requiredParameters: Map<*, Any?>,
+    override val physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
     override val streams: Map<StreamId, Surface>,
     override val template: RequestTemplate,
     override val repeating: Boolean,

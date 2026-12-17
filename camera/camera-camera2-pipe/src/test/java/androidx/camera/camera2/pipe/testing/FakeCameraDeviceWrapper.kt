@@ -64,7 +64,22 @@ internal class FakeCameraDeviceWrapper(
     var deviceClosedInvoked = false
         private set
 
+    /** Physical camera IDs passed to the most recent [createCaptureRequest] call. */
+    var lastPhysicalCameraIds: Set<CameraId> = emptySet()
+        private set
+
     override fun createCaptureRequest(template: RequestTemplate): CaptureRequest.Builder {
+        lastPhysicalCameraIds = emptySet()
+        return fakeCamera.cameraDevice.createCaptureRequest(template.value)
+    }
+
+    override fun createCaptureRequest(
+        template: RequestTemplate,
+        physicalCameraIds: Set<CameraId>,
+    ): CaptureRequest.Builder {
+        lastPhysicalCameraIds = physicalCameraIds.toSet()
+        // Robolectric's ShadowCameraDeviceImpl only shadows single-arg createCaptureRequest(int);
+        // calling the 2-arg overload invokes the real CameraDeviceImpl where mRemoteDevice is null.
         return fakeCamera.cameraDevice.createCaptureRequest(template.value)
     }
 

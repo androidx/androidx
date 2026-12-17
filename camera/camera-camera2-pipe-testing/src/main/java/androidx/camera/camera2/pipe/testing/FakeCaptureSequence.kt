@@ -27,6 +27,7 @@ import androidx.camera.camera2.pipe.RequestNumber
 import androidx.camera.camera2.pipe.RequestTemplate
 import androidx.camera.camera2.pipe.StreamGraph
 import androidx.camera.camera2.pipe.StreamId
+import androidx.camera.camera2.pipe.core.PhysicalParameters
 import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
@@ -96,34 +97,30 @@ public data class FakeCaptureSequence(
                 return null
             }
 
-            val configuredPhysicalCameras: Set<CameraId>? = streamGraph?.let { graph ->
-                buildSet {
-                    for (output in graph.outputs) {
-                        if (output.camera != cameraId) {
-                            add(output.camera)
-                        }
-                    }
-                }
-            }
+            val hasPhysicalParameters =
+                defaultPhysicalParameters.isNotEmpty() ||
+                    graphPhysicalParameters.isNotEmpty() ||
+                    requiredPhysicalParameters.isNotEmpty() ||
+                    requests.any { it.physicalParameters.isNotEmpty() }
 
-            validateGraphPhysicalParameters(
-                name = "defaultPhysicalParameters",
-                logicalCameraId = cameraId,
-                physicalParameters = defaultPhysicalParameters,
-                configuredPhysicalCameras = configuredPhysicalCameras,
-            )
-            validateGraphPhysicalParameters(
-                name = "graphPhysicalParameters",
-                logicalCameraId = cameraId,
-                physicalParameters = graphPhysicalParameters,
-                configuredPhysicalCameras = configuredPhysicalCameras,
-            )
-            validateGraphPhysicalParameters(
-                name = "requiredPhysicalParameters",
-                logicalCameraId = cameraId,
-                physicalParameters = requiredPhysicalParameters,
-                configuredPhysicalCameras = configuredPhysicalCameras,
-            )
+            val configuredPhysicalCameras: Set<CameraId>? =
+                if (hasPhysicalParameters) {
+                    streamGraph?.let {
+                        PhysicalParameters.getConfiguredPhysicalCameras(cameraId, it)
+                    }
+                } else {
+                    null
+                }
+
+            if (hasPhysicalParameters) {
+                PhysicalParameters.validateGraphPhysicalParameters(
+                    logicalCameraId = cameraId,
+                    configuredPhysicalCameras = configuredPhysicalCameras,
+                    defaultPhysicalParameters = defaultPhysicalParameters,
+                    graphPhysicalParameters = graphPhysicalParameters,
+                    requiredPhysicalParameters = requiredPhysicalParameters,
+                )
+            }
 
             val requestInfoMap = mutableMapOf<Request, RequestMetadata>()
             val requestInfoList = mutableListOf<RequestMetadata>()
@@ -197,15 +194,19 @@ public data class FakeCaptureSequence(
                 }
 
                 val effectivePhysicalParameters =
-                    mergePhysicalParameters(
-                        logicalCameraId = cameraId,
-                        request = request,
-                        configuredPhysicalCameras = configuredPhysicalCameras,
-                        streamGraph = streamGraph,
-                        defaultPhysicalParameters = defaultPhysicalParameters,
-                        graphPhysicalParameters = graphPhysicalParameters,
-                        requiredPhysicalParameters = requiredPhysicalParameters,
-                    )
+                    if (hasPhysicalParameters) {
+                        PhysicalParameters.mergePhysicalParameters(
+                            logicalCameraId = cameraId,
+                            request = request,
+                            configuredPhysicalCameras = configuredPhysicalCameras,
+                            streamGraph = streamGraph,
+                            defaultPhysicalParameters = defaultPhysicalParameters,
+                            graphPhysicalParameters = graphPhysicalParameters,
+                            requiredPhysicalParameters = requiredPhysicalParameters,
+                        )
+                    } else {
+                        emptyMap()
+                    }
 
                 val requestMetadata =
                     FakeRequestMetadata(
@@ -242,172 +243,6 @@ public data class FakeCaptureSequence(
                 requiredPhysicalParameters =
                     requiredPhysicalParameters.mapValues { (_, params) -> params.toMap() },
             )
-        }
-
-        private fun validateGraphPhysicalParameters(
-            name: String,
-            logicalCameraId: CameraId,
-            physicalParameters: Map<CameraId, Map<*, Any?>>,
-            configuredPhysicalCameras: Set<CameraId>?,
-        ) {
-            for ((physicalCameraId, params) in physicalParameters) {
-                require(physicalCameraId != logicalCameraId) {
-                    "$name cannot target logical camera $logicalCameraId. " +
-                        "Use logical parameters instead."
-                }
-                if (configuredPhysicalCameras != null) {
-                    require(physicalCameraId in configuredPhysicalCameras) {
-                        "$name contains unconfigured physical camera $physicalCameraId. " +
-                            "Configured physical cameras: $configuredPhysicalCameras"
-                    }
-                }
-                for (key in params.keys) {
-                    require(key is CaptureRequest.Key<*> || key is Metadata.Key<*>) {
-                        "$name for camera $physicalCameraId contains unsupported key: $key " +
-                            "(expected CaptureRequest.Key or Metadata.Key)"
-                    }
-                }
-            }
-        }
-
-        private fun mergePhysicalParameters(
-            logicalCameraId: CameraId,
-            request: Request,
-            configuredPhysicalCameras: Set<CameraId>?,
-            streamGraph: StreamGraph?,
-            defaultPhysicalParameters: Map<CameraId, Map<*, Any?>>,
-            graphPhysicalParameters: Map<CameraId, Map<Any, Any?>>,
-            requiredPhysicalParameters: Map<CameraId, Map<*, Any?>>,
-        ): Map<CameraId, Map<Any, Any?>> {
-            if (
-                defaultPhysicalParameters.isEmpty() &&
-                    graphPhysicalParameters.isEmpty() &&
-                    requiredPhysicalParameters.isEmpty() &&
-                    request.physicalParameters.isEmpty()
-            ) {
-                return emptyMap()
-            }
-
-            val targetedPhysicalCameras: Set<CameraId>? = streamGraph?.let { graph ->
-                buildSet {
-                    for (streamId in request.streams) {
-                        val stream = graph[streamId] ?: continue
-                        for (output in stream.outputs) {
-                            if (output.camera != logicalCameraId) {
-                                add(output.camera)
-                            }
-                        }
-                    }
-                }
-            }
-
-            for ((physicalCameraId, params) in request.physicalParameters) {
-                require(physicalCameraId != logicalCameraId) {
-                    "Request.physicalParameters cannot target logical camera $logicalCameraId. " +
-                        "Use Request.parameters instead."
-                }
-                if (configuredPhysicalCameras != null) {
-                    require(physicalCameraId in configuredPhysicalCameras) {
-                        "Request.physicalParameters contains unconfigured physical camera " +
-                            "$physicalCameraId. Configured physical cameras: " +
-                            "$configuredPhysicalCameras"
-                    }
-                }
-                if (targetedPhysicalCameras != null) {
-                    require(physicalCameraId in targetedPhysicalCameras) {
-                        "Request.physicalParameters targets physical camera $physicalCameraId " +
-                            "which is not targeted by request streams ${request.streams}. " +
-                            "Targeted physical cameras: $targetedPhysicalCameras"
-                    }
-                }
-                for (key in params.keys) {
-                    require(key is CaptureRequest.Key<*> || key is Metadata.Key<*>) {
-                        "Request.physicalParameters for camera $physicalCameraId contains " +
-                            "unsupported key: $key (expected CaptureRequest.Key or Metadata.Key)"
-                    }
-                }
-            }
-
-            val activePhysicalCameras = buildSet {
-                for (physicalCameraId in defaultPhysicalParameters.keys) {
-                    if (
-                        targetedPhysicalCameras == null ||
-                            physicalCameraId in targetedPhysicalCameras
-                    ) {
-                        add(physicalCameraId)
-                    }
-                }
-                for (physicalCameraId in graphPhysicalParameters.keys) {
-                    if (
-                        targetedPhysicalCameras == null ||
-                            physicalCameraId in targetedPhysicalCameras
-                    ) {
-                        add(physicalCameraId)
-                    }
-                }
-                for (physicalCameraId in requiredPhysicalParameters.keys) {
-                    if (
-                        targetedPhysicalCameras == null ||
-                            physicalCameraId in targetedPhysicalCameras
-                    ) {
-                        add(physicalCameraId)
-                    }
-                }
-                addAll(request.physicalParameters.keys)
-            }
-
-            if (activePhysicalCameras.isEmpty()) {
-                return emptyMap()
-            }
-
-            return buildMap {
-                for (physicalCameraId in activePhysicalCameras) {
-                    val defaultParams = defaultPhysicalParameters[physicalCameraId]
-                    val graphParams = graphPhysicalParameters[physicalCameraId]
-                    val requestParams = request.physicalParameters[physicalCameraId]
-                    val requiredParams = requiredPhysicalParameters[physicalCameraId]
-
-                    val merged = mutableMapOf<Any, Any?>()
-                    if (defaultParams != null) {
-                        for ((k, v) in defaultParams) {
-                            if (k != null) {
-                                merged[k] = v
-                            }
-                        }
-                    }
-                    if (graphParams != null) {
-                        for ((k, v) in graphParams) {
-                            merged[k] = v
-                        }
-                    }
-                    if (requestParams != null) {
-                        for ((k, v) in requestParams) {
-                            merged[k] = v
-                        }
-                    }
-                    if (requiredParams != null) {
-                        for ((k, v) in requiredParams) {
-                            if (k != null) {
-                                if (k is CaptureRequest.Key<*>) {
-                                    val isAlreadySet3AKey =
-                                        REQUEST_3A_KEYS.contains(k) &&
-                                            (defaultParams?.containsKey(k) == true ||
-                                                graphParams?.containsKey(k) == true ||
-                                                requestParams?.containsKey(k) == true)
-                                    if (!isAlreadySet3AKey) {
-                                        merged[k] = v
-                                    }
-                                } else if (k is Metadata.Key<*>) {
-                                    merged[k] = v
-                                }
-                            }
-                        }
-                    }
-                    if (merged.isNotEmpty()) {
-                        put(physicalCameraId, merged)
-                    }
-                }
-            }
         }
     }
 }

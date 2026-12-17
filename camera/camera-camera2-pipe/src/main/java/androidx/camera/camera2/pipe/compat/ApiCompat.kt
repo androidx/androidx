@@ -93,6 +93,26 @@ internal object Api26Compat {
 internal object Api28Compat {
     @JvmStatic
     @Throws(CameraAccessException::class)
+    fun createCaptureRequest(
+        cameraDevice: CameraDevice,
+        templateType: Int,
+        physicalCameraIdSet: Set<String>,
+    ): CaptureRequest.Builder {
+        return cameraDevice.createCaptureRequest(templateType, physicalCameraIdSet)
+    }
+
+    @JvmStatic
+    fun <T> setPhysicalCameraKey(
+        builder: CaptureRequest.Builder,
+        key: CaptureRequest.Key<T>,
+        value: T?,
+        physicalCameraId: String,
+    ) {
+        builder.setPhysicalCameraKey(key, value, physicalCameraId)
+    }
+
+    @JvmStatic
+    @Throws(CameraAccessException::class)
     fun createCaptureSession(cameraDevice: CameraDevice, sessionConfig: SessionConfiguration) {
         cameraDevice.createCaptureSession(sessionConfig)
     }
