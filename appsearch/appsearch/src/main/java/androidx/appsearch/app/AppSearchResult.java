@@ -150,6 +150,7 @@ public final class AppSearchResult<ValueType> {
      */
     @FlaggedApi(Flags.FLAG_ENABLE_RESULT_ABORTED)
     @ExperimentalAppSearchApi
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int RESULT_ABORTED = 13;
 
     /**

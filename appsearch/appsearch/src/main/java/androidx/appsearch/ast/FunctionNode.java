@@ -16,9 +16,12 @@
 
 package androidx.appsearch.ast;
 
+import android.os.Build;
+
 import androidx.annotation.RestrictTo;
 import androidx.annotation.StringDef;
 import androidx.appsearch.annotation.HideInPlatform;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
@@ -38,6 +41,7 @@ import java.lang.annotation.RetentionPolicy;
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public interface FunctionNode extends Node {
     /**
      * Enums representing functions available to use in the query language.

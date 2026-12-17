@@ -16,6 +16,9 @@
 
 package androidx.appsearch.ast;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
@@ -33,6 +36,7 @@ import java.util.List;
  */
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
 @ExperimentalAppSearchApi
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public interface Node {
     /**
      * Get a list of the node's child {@link Node}s.

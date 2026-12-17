@@ -16,6 +16,9 @@
 
 package androidx.appsearch.ast;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
@@ -45,6 +48,7 @@ import java.util.Objects;
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class NegationNode implements Node{
     private final List<Node> mChildren = new ArrayList<>(1);
 
