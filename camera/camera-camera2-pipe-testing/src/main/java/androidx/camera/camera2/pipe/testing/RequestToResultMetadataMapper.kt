@@ -16,9 +16,11 @@
 
 package androidx.camera.camera2.pipe.testing
 
+import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.os.Build
 import androidx.camera.camera2.pipe.RequestMetadata
+import androidx.camera.common.CameraId
 
 /**
  * Copies applied capture request values into the matching [CaptureResult] keys, the same way a
@@ -120,12 +122,56 @@ internal object RequestToResultMetadataMapper {
             }
             .associateBy { it.name }
 
-    fun mapRequestToResult(requestMetadata: RequestMetadata): Map<CaptureResult.Key<*>, Any?> =
-        buildMap {
-            for (requestKey in requestMetadata.keys) {
-                val resultKey = resultKeysByName[requestKey.name] ?: continue
-                val value = requestMetadata[requestKey] ?: continue
-                put(resultKey, value)
+    fun mapRequestToResult(requestMetadata: RequestMetadata): Map<CaptureResult.Key<*>, Any?> {
+        val keys = requestMetadata.keys
+        if (keys.isEmpty()) {
+            return emptyMap()
+        }
+        return buildMap {
+            for (key in keys) {
+                putMappedParameter(key, requestMetadata[key], preserveNulls = false)
             }
         }
+    }
+
+    fun mapPhysicalRequestToResult(
+        requestMetadata: RequestMetadata
+    ): Map<CameraId, Map<CaptureResult.Key<*>, Any?>> {
+        if (requestMetadata.physicalParameters.isEmpty()) {
+            return emptyMap()
+        }
+        return buildMap {
+            for ((cameraId, params) in requestMetadata.physicalParameters) {
+                val mapped = mapParametersToResult(params, preserveNulls = true)
+                if (mapped.isNotEmpty()) {
+                    put(cameraId, mapped)
+                }
+            }
+        }
+    }
+
+    private fun mapParametersToResult(
+        parameters: Map<*, Any?>,
+        preserveNulls: Boolean,
+    ): Map<CaptureResult.Key<*>, Any?> {
+        if (parameters.isEmpty()) {
+            return emptyMap()
+        }
+        return buildMap {
+            for ((key, value) in parameters) {
+                putMappedParameter(key, value, preserveNulls)
+            }
+        }
+    }
+
+    private fun MutableMap<CaptureResult.Key<*>, Any?>.putMappedParameter(
+        key: Any?,
+        value: Any?,
+        preserveNulls: Boolean,
+    ) {
+        if (key !is CaptureRequest.Key<*>) return
+        if (!preserveNulls && value == null) return
+        val resultKey = resultKeysByName[key.name] ?: return
+        put(resultKey, value)
+    }
 }
