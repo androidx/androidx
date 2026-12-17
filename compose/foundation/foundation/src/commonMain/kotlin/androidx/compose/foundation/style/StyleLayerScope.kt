@@ -28,8 +28,8 @@ public interface StyleLayerScope {
     /**
      * Raise the layer of properties that are set in [block]. Properties set in a layer will take
      * precedence over properties set in the layers below it. A layer is implied by
-     * [StyleStateScope.state], or helpers that use it, such as [PressedStyleStateScope.pressed] and
-     * [FocusedStyleStateScope.focused].
+     * [StyleStateScope.state], or helpers that use it, such as [StyleStateScope.pressed] and
+     * [StyleStateScope.focused].
      *
      * The last property set with the greatest style layer is the resolved value of a style
      * property.

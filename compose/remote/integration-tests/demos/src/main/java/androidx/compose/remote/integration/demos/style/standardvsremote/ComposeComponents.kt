@@ -77,8 +77,8 @@ internal fun StyledBox(
  *
  * A style that sets no size leaves the button as large as its label and content padding.
  *
- * The style can use `state(demoDisabledKey) { }` and `pressed { }` blocks to change the look with
- * the state of the button.
+ * The style can use `disabled { }` and `pressed { }` blocks to change the look with the state of
+ * the button.
  */
 @Composable
 internal fun StyledButton(
@@ -89,7 +89,7 @@ internal fun StyledButton(
     enabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val styleState = rememberUpdatedStyleState(interactionSource) { it[demoDisabledKey] = !enabled }
+    val styleState = rememberUpdatedStyleState(interactionSource) { it.isEnabled = enabled }
     val styleResolver = rememberStyleResolver(style.toCommonStyle(), styleState)
     Box(
         modifier =

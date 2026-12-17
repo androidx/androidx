@@ -20,7 +20,7 @@ package androidx.compose.remote.integration.demos.style.standardvsremote
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
-import androidx.compose.foundation.style.state
+import androidx.compose.foundation.style.disabled
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +42,7 @@ internal val demoButtonStyle = DemoStyle {
     background(Color(0xFF1976D2))
     contentPadding(horizontal = 14.dp, vertical = 8.dp)
     textStyle(buttonTextStyle)
-    state(demoDisabledKey) {
+    disabled {
         background(Color(0xFFE0E0E0))
         textStyle(buttonTextStyle.copy(color = Color(0xFF9E9E9E)))
         alpha(0.5f)

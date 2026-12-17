@@ -31,7 +31,10 @@ import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
 import androidx.compose.foundation.style.Fill
 import androidx.compose.foundation.style.StyleStateKey
 import androidx.compose.foundation.style.appearance
+import androidx.compose.foundation.style.disabled
+import androidx.compose.foundation.style.hovered
 import androidx.compose.foundation.style.placement
+import androidx.compose.foundation.style.pressed
 import androidx.compose.foundation.style.rememberStyleResolver
 import androidx.compose.foundation.style.rememberUpdatedStyleState
 import androidx.compose.foundation.style.state
@@ -61,7 +64,7 @@ fun StyleStateSample() {
         enabled: Boolean = true,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
-        val styleState = rememberUpdatedStyleState(interactionSource) { it.isDisabled = !enabled }
+        val styleState = rememberUpdatedStyleState(interactionSource) { it.isEnabled = enabled }
         val styleResolver = rememberStyleResolver(style, styleState)
         Box(
             modifier =
