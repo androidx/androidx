@@ -55,23 +55,35 @@ public fun GraphicsContext(layerContainer: ViewGroup): GraphicsContext =
  * @param canvas destination [android.graphics.Canvas] for the host view draw pass
  * @param block draws the host view content
  */
-public fun GraphicsContext.withDrawPass(
+public inline fun GraphicsContext.withDrawPass(
     canvas: android.graphics.Canvas,
     block: () -> Unit,
 ) {
-    val host = (this as? AndroidGraphicsContext)?.activeBackdropHost
-    if (host == null) {
-        block()
-        return
-    }
-    host.onDrawPassStarted(canvas)
-    var completed = false
+    val token = startDrawPass(canvas)
+    // Default to true so non-local returns from block still complete the pass.
+    var completed = true
     try {
         block()
-        completed = true
+    } catch (t: Throwable) {
+        completed = false
+        throw t
     } finally {
-        host.onDrawPassEnded(completed)
+        if (token != null) {
+            endDrawPass(token, completed)
+        }
     }
+}
+
+@PublishedApi
+internal fun GraphicsContext.startDrawPass(canvas: android.graphics.Canvas): Any? {
+    val host = (this as? AndroidGraphicsContext)?.activeBackdropHost ?: return null
+    host.onDrawPassStarted(canvas)
+    return host
+}
+
+@PublishedApi
+internal fun endDrawPass(token: Any, completed: Boolean) {
+    (token as? BackdropHost)?.onDrawPassEnded(completed)
 }
 
 private class AndroidGraphicsContext(private val ownerView: ViewGroup) :

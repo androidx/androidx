@@ -74,7 +74,9 @@ package androidx.compose.ui.graphics {
 
   public final class AndroidGraphicsContext_androidKt {
     method public static androidx.compose.ui.graphics.GraphicsContext GraphicsContext(android.view.ViewGroup layerContainer);
-    method public static void withDrawPass(androidx.compose.ui.graphics.GraphicsContext, android.graphics.Canvas canvas, kotlin.jvm.functions.Function0<kotlin.Unit> block);
+    method @BytecodeOnly @kotlin.PublishedApi internal static void endDrawPass(Object, boolean);
+    method @BytecodeOnly @kotlin.PublishedApi internal static Object? startDrawPass(androidx.compose.ui.graphics.GraphicsContext, android.graphics.Canvas);
+    method public static inline void withDrawPass(androidx.compose.ui.graphics.GraphicsContext, android.graphics.Canvas canvas, kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
   public final class AndroidImageBitmap_androidKt {
