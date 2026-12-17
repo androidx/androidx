@@ -21,6 +21,10 @@ import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 class TracerTest {
     @Test
@@ -110,5 +114,88 @@ class TracerTest {
 
         assertEquals(emptyList(), errors)
         context.close()
+    }
+
+    @Test
+    internal fun testInstantRespectsCategoryEnabled() {
+        withTracer { tracer, context ->
+            context.flush()
+            EmptyTraceSink.enqueues.set(0)
+
+            var invoked = false
+            tracer.instant(category = "disabled", name = "name") { invoked = true }
+            context.flush()
+            assertFalse(invoked)
+            assertEquals(0, EmptyTraceSink.enqueues.get())
+
+            tracer.instant(category = "enabled", name = "name") { invoked = true }
+            context.flush()
+            assertTrue(invoked)
+            assertTrue(EmptyTraceSink.enqueues.get() > 0)
+        }
+    }
+
+    @Test
+    internal fun testExceptionRecordingRespectsCategoryEnabled() = runTest {
+        withTracer { tracer, _ ->
+            val exception = StackTraceCountingException()
+            assertFailsWith<StackTraceCountingException> {
+                tracer.trace(category = "disabled", name = "name") { throw exception }
+            }
+            assertFailsWith<StackTraceCountingException> {
+                tracer.traceCoroutine(category = "disabled", name = "name") { throw exception }
+            }
+            assertFailsWith<StackTraceCountingException> {
+                tracer.recordExceptionAndThrow(
+                    category = "disabled",
+                    name = "name.exception",
+                    throwable = exception,
+                )
+            }
+            assertEquals(0, exception.stackTraceReads)
+
+            assertFailsWith<StackTraceCountingException> {
+                tracer.trace(category = "enabled", name = "name") { throw exception }
+            }
+            assertEquals(1, exception.stackTraceReads)
+
+            assertFailsWith<StackTraceCountingException> {
+                tracer.traceCoroutine(category = "enabled", name = "name") { throw exception }
+            }
+            assertEquals(2, exception.stackTraceReads)
+
+            assertFailsWith<StackTraceCountingException> {
+                tracer.recordExceptionAndThrow(
+                    category = "enabled",
+                    name = "name.exception",
+                    throwable = exception,
+                )
+            }
+            assertEquals(3, exception.stackTraceReads)
+        }
+    }
+
+    private inline fun withTracer(block: (Tracer, TraceContext) -> Unit) {
+        TraceContext(
+                sink = EmptyTraceSink,
+                isGloballyEnabled = true,
+                isCategoryEnabled = { it != META_TRACE_CATEGORY },
+                isDebug = true,
+            )
+            .use { context ->
+                block(
+                    PerfettoTracer(context = context, categoryEnabled = { it == "enabled" }),
+                    context,
+                )
+            }
+    }
+
+    private class StackTraceCountingException : RuntimeException("expected") {
+        var stackTraceReads = 0
+
+        override fun getStackTrace(): Array<StackTraceElement> {
+            stackTraceReads++
+            return super.getStackTrace()
+        }
     }
 }
