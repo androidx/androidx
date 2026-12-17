@@ -1,2 +1,21 @@
 // Signature format: 5.0
 // - surface=public
+package androidx.glance.adaptive.wear.selection {
+
+  public final class WearWidgetSurface extends androidx.glance.adaptive.core.selection.GlanceSurface {
+    method @InaccessibleFromKotlin public int getContainerType();
+    property public int containerType;
+    field public static final androidx.glance.adaptive.wear.selection.WearWidgetSurface.Companion Companion;
+    field public static final androidx.glance.adaptive.wear.selection.WearWidgetSurface LARGE;
+    field public static final androidx.glance.adaptive.wear.selection.WearWidgetSurface SMALL;
+    field public static final androidx.glance.adaptive.wear.selection.WearWidgetSurface TILE_COMPAT;
+  }
+
+  public static final class WearWidgetSurface.Companion {
+    property public androidx.glance.adaptive.wear.selection.WearWidgetSurface LARGE;
+    property public androidx.glance.adaptive.wear.selection.WearWidgetSurface SMALL;
+    property public androidx.glance.adaptive.wear.selection.WearWidgetSurface TILE_COMPAT;
+  }
+
+}
+

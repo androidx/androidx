@@ -31,7 +31,6 @@ import kotlin.math.roundToInt
  *   [ContainerInfo.CONTAINER_TYPE_SMALL], [ContainerInfo.CONTAINER_TYPE_LARGE], or
  *   [ContainerInfo.CONTAINER_TYPE_TILE_COMPAT]).
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class WearWidgetSurface
 private constructor(
     tag: String,
