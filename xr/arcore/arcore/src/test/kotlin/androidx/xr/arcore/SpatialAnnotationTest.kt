@@ -23,6 +23,7 @@ import androidx.kruth.assertThat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.xr.arcore.runtime.SpatialAnnotationId as RuntimeSpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure as RuntimeSpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingPartialFailure as RuntimeSpatialAnnotationTrackingPartialFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure as RuntimeSpatialAnnotationTrackingRuntimeFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess as RuntimeSpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.testing.ArCoreTestRule
@@ -863,7 +864,7 @@ class SpatialAnnotationTest {
     fun toSpatialAnnotationTrackingResult_success_returnsSuccess() {
         val runtimeResult = RuntimeSpatialAnnotationTrackingSuccess()
 
-        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+        val result = runtimeResult.toSpatialAnnotationTrackingResult()
 
         assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
     }
@@ -871,11 +872,11 @@ class SpatialAnnotationTest {
     @Test
     fun toSpatialAnnotationTrackingResult_partialFailure_mapsFailedIds() {
         val runtimeResult =
-            RuntimeSpatialAnnotationTrackingFailure(
+            RuntimeSpatialAnnotationTrackingPartialFailure(
                 listOf(RuntimeSpatialAnnotationId.fromString("quad-2"))
             )
 
-        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+        val result = runtimeResult.toSpatialAnnotationTrackingResult()
 
         assertThat(result)
             .isEqualTo(
@@ -886,16 +887,10 @@ class SpatialAnnotationTest {
     }
 
     @Test
-    fun toSpatialAnnotationTrackingResult_allFailed_returnsFailure() {
-        val runtimeResult =
-            RuntimeSpatialAnnotationTrackingFailure(
-                listOf(
-                    RuntimeSpatialAnnotationId.fromString("quad-1"),
-                    RuntimeSpatialAnnotationId.fromString("quad-2"),
-                )
-            )
+    fun toSpatialAnnotationTrackingResult_failure_returnsFailure() {
+        val runtimeResult = RuntimeSpatialAnnotationTrackingFailure()
 
-        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+        val result = runtimeResult.toSpatialAnnotationTrackingResult()
 
         assertThat(result).isInstanceOf<SpatialAnnotationTrackingFailure>()
     }
@@ -904,7 +899,7 @@ class SpatialAnnotationTest {
     fun toSpatialAnnotationTrackingResult_runtimeFailure_returnsRuntimeFailure() {
         val runtimeResult = RuntimeSpatialAnnotationTrackingRuntimeFailure()
 
-        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+        val result = runtimeResult.toSpatialAnnotationTrackingResult()
 
         assertThat(result).isInstanceOf<SpatialAnnotationTrackingRuntimeFailure>()
     }

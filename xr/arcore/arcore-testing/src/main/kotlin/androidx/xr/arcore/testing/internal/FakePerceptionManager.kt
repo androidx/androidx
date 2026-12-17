@@ -27,6 +27,7 @@ import androidx.xr.arcore.runtime.SpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationImageFormat
 import androidx.xr.arcore.runtime.SpatialAnnotationQuadAlignment
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingPartialFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingResult
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess
@@ -317,7 +318,13 @@ internal class FakePerceptionManager() : PerceptionManager, AnchorHolder {
         val configuredFailedIds =
             when (result) {
                 is SpatialAnnotationTrackingSuccess -> emptySet()
-                is SpatialAnnotationTrackingFailure -> result.failedIds.toSet()
+                is SpatialAnnotationTrackingPartialFailure -> result.failedIds.toSet()
+                is SpatialAnnotationTrackingFailure ->
+                    return if (quads.isEmpty()) {
+                        SpatialAnnotationTrackingSuccess()
+                    } else {
+                        SpatialAnnotationTrackingFailure()
+                    }
                 is SpatialAnnotationTrackingRuntimeFailure -> return result
             }
         val requestFailedIds = quads.keys.filter { it in configuredFailedIds }
@@ -350,10 +357,10 @@ internal class FakePerceptionManager() : PerceptionManager, AnchorHolder {
             FakePerceptionRuntime.allowOneMoreCallToUpdate()
         }
 
-        return if (requestFailedIds.isEmpty()) {
-            SpatialAnnotationTrackingSuccess()
-        } else {
-            SpatialAnnotationTrackingFailure(requestFailedIds)
+        return when {
+            requestFailedIds.isEmpty() -> SpatialAnnotationTrackingSuccess()
+            requestFailedIds.size == quads.size -> SpatialAnnotationTrackingFailure()
+            else -> SpatialAnnotationTrackingPartialFailure(requestFailedIds)
         }
     }
 

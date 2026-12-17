@@ -196,7 +196,7 @@ internal constructor(internal val runtimeSpatialAnnotation: RuntimeSpatialAnnota
                     },
                     options.timestampNanos,
                 )
-                .toSpatialAnnotationTrackingResult(requestedCount = options.quads.size)
+                .toSpatialAnnotationTrackingResult()
         }
 
         /**
