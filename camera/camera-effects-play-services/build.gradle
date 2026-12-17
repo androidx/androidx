@@ -33,7 +33,6 @@ dependencies {
     testImplementation(project(":camera:camera-testing"))
     testImplementation(libs.testCore)
     testImplementation(libs.testRunner)
-    testImplementation(libs.testRules)
     testImplementation(libs.robolectric)
     testImplementation(libs.truth)
     testImplementation(libs.junit)
@@ -44,7 +43,6 @@ dependencies {
     }
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.testRules)
-    androidTestImplementation(libs.truth)
     androidTestImplementation(libs.junit)
 }
 

@@ -52,7 +52,6 @@ dependencies {
     // Test dependencies
     testImplementation(libs.junit)
     testImplementation(libs.truth)
-    testImplementation(libs.testMonitor)
     testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(libs.testRunner)
     testImplementation(project(":appfunctions:appfunctions-stubs"))

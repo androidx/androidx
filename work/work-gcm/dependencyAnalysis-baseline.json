@@ -4,66 +4,37 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.annotation:annotation",
-        "resolvedVersion": "1.7.0-beta01"
-      },
-      "toConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.arch.core:core-runtime",
-        "resolvedVersion": "2.2.0"
-      },
-      "toConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.room:room-compiler",
-        "resolvedVersion": "2.5.0"
-      },
-      "fromConfiguration": "annotationProcessor"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.room:room-testing",
-        "resolvedVersion": "2.6.1"
+        "identifier": "androidx.room:room-testing"
       },
       "fromConfiguration": "androidTestImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core",
-        "resolvedVersion": "3.7.0-alpha01"
+        "identifier": "androidx.test.espresso:espresso-core"
       },
       "fromConfiguration": "androidTestImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito",
-        "resolvedVersion": "2.28.4"
+        "identifier": "androidx.test.ext:junit"
       },
       "fromConfiguration": "androidTestImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "org.hamcrest:hamcrest-core",
-        "resolvedVersion": "1.3"
+        "identifier": "com.google.android.gms:play-services-basement"
       },
-      "toConfiguration": "androidTestImplementation"
+      "fromConfiguration": "implementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "org.hamcrest:hamcrest-library",
-        "resolvedVersion": "1.3"
+        "identifier": "org.mockito:mockito-core"
       },
-      "toConfiguration": "androidTestImplementation"
+      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "projectPath": ":camera:camera-common-testing",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test.ext:junit"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
+}

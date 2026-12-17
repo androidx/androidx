@@ -29,7 +29,6 @@ plugins {
 
 dependencies {
 
-    implementation("androidx.core:core:1.12.0")
     implementation("androidx.collection:collection:1.5.0")
 
     testImplementation(libs.junit)

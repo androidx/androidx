@@ -1,0 +1,12 @@
+{
+  "projectPath": ":camera:camera-effects-play-services",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test:rules"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "projectPath": ":datastore:datastore-preferences-core",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "org.jetbrains.kotlinx:atomicfu"
+      },
+      "fromConfiguration": "commonMainApi"
+    }
+  ]
+}

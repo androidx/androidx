@@ -1,0 +1,12 @@
+{
+  "projectPath": ":xr:scenecore:scenecore-spatial-rendering",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test.ext:truth"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
+}

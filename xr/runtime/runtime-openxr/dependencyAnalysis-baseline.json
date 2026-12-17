@@ -1,0 +1,19 @@
+{
+  "projectPath": ":xr:runtime:runtime-openxr",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.appcompat:appcompat"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":xr:runtime:runtime"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
+}

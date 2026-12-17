@@ -4,10 +4,16 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.core:core",
-        "resolvedVersion": "1.1.0"
+        "identifier": "com.google.guava:guava"
       },
       "fromConfiguration": "implementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-guava"
+      },
+      "fromConfiguration": "api"
     }
   ]
 }

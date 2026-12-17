@@ -32,14 +32,12 @@ dependencies {
     api(project(":pdf:pdf-viewer"))
     api("androidx.core:core:1.13.1")
 
-    testImplementation(project(":pdf:pdf-viewer"))
     testImplementation(libs.junit)
     testImplementation(libs.testCore)
     testImplementation(libs.testRunner)
     testImplementation(libs.mockitoCore4)
     testImplementation(libs.mockitoKotlin4)
     testImplementation(libs.truth)
-    testImplementation(libs.testExtTruth)
     testImplementation(libs.testExtJunitKtx)
     testImplementation(libs.kotlinCoroutinesTest)
 

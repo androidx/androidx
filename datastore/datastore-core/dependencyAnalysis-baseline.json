@@ -1,0 +1,12 @@
+{
+  "projectPath": ":datastore:datastore-core",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":internal-testutils-truth"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    }
+  ]
+}

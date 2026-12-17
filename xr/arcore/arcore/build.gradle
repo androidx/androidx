@@ -46,7 +46,7 @@ dependencies {
     testImplementation(project(":kruth:kruth"))
     testImplementation(project(":xr:runtime:runtime-testing"))
     testImplementation(project(":xr:arcore:arcore-testing"))
-    testImplementation("androidx.appcompat:appcompat:1.2.0")
+    testImplementation("androidx.activity:activity:1.8.0")
     testImplementation(libs.testRules)
 }
 

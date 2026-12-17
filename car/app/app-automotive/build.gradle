@@ -37,7 +37,6 @@ dependencies {
     implementation(libs.guavaAndroid)
     implementation(libs.findbugs)
     implementation("androidx.concurrent:concurrent-futures:1.1.0")
-    implementation("androidx.lifecycle:lifecycle-common-java8:2.2.0")
     implementation("androidx.annotation:annotation:1.8.1")
     implementation("androidx.core:core:1.7.0")
     implementation(libs.autoValueAnnotations)

@@ -1,0 +1,12 @@
+{
+  "projectPath": ":lifecycle:lifecycle-runtime",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.arch.core:core-common"
+      },
+      "fromConfiguration": "jvmAndAndroidMainApi"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "projectPath": ":ink:ink-strokes",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "com.google.truth:truth"
+      },
+      "fromConfiguration": "jvmAndAndroidTestImplementation"
+    }
+  ]
+}

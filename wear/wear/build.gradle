@@ -35,7 +35,6 @@ dependencies {
     testImplementation(libs.testCore)
     testImplementation(libs.testRunner)
     testImplementation(libs.testExtJunit)
-    testImplementation(libs.testRules)
     testImplementation(libs.mockitoCore4)
 
     implementation("androidx.core:core-ktx:1.6.0")

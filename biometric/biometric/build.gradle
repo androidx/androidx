@@ -45,7 +45,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.2.0")
     implementation("androidx.lifecycle:lifecycle-livedata-core:2.2.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.2.0")
-    implementation("androidx.lifecycle:lifecycle-common-java8:2.2.0")
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")
 
     testImplementation(libs.guavaAndroid)
@@ -71,7 +70,6 @@ dependencies {
     androidTestImplementation(libs.truth)
     androidTestImplementation(libs.dexmakerMockito)
     androidTestImplementation(libs.espressoCore)
-    androidTestImplementation(libs.testRules)
     androidTestImplementation(project(":internal-testutils-lifecycle"))
     androidTestImplementation("androidx.fragment:fragment-testing:1.4.1")
 }

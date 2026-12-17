@@ -1,0 +1,12 @@
+{
+  "projectPath": ":room3:room3-sqlite-wrapper",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test.ext:junit"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
+}

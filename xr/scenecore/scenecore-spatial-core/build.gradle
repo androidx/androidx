@@ -35,10 +35,8 @@ dependencies {
     api(project(":xr:runtime:runtime"))
     api(project(":xr:scenecore:scenecore-runtime"))
 
-    implementation(project(":xr:arcore:arcore-openxr"))
 
     implementation("androidx.annotation:annotation:1.8.1")
-    implementation("androidx.concurrent:concurrent-futures:1.0.0")
     implementation("androidx.media3:media3-exoplayer:1.10.0")
     implementation(libs.androidx.core)
 
@@ -61,7 +59,6 @@ dependencies {
     androidTestImplementation(libs.truth)
     androidTestImplementation(libs.mockitoAndroid5)
     androidTestImplementation(libs.kotlinCoroutinesTest)
-    androidTestImplementation("androidx.appcompat:appcompat:1.2.0")
     androidTestImplementation(project(":xr:scenecore:scenecore-testing"))
 
     // For com.android.xr.extensions.

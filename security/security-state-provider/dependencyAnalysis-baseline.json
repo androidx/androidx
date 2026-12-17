@@ -1,29 +1,4 @@
 {
   "projectPath": ":security:security-state-provider",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-serialization-core",
-        "resolvedVersion": "1.6.3"
-      },
-      "toConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-serialization-core",
-        "resolvedVersion": "1.6.3"
-      },
-      "toConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-core",
-        "resolvedVersion": "4.0.0"
-      },
-      "toConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

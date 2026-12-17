@@ -37,7 +37,6 @@ androidXMultiplatform {
             implementation(libs.kotlinCoroutinesAndroid)
             implementation("androidx.collection:collection:1.4.3")
             implementation("androidx.graphics:graphics-core:1.0.4")
-            implementation("androidx.fragment:fragment-ktx:1.5.7")
             implementation("androidx.test.espresso:espresso-idling-resource:3.5.0")
             implementation("androidx.input:input-motionprediction:1.0.1")
             implementation("androidx.core:core:1.16.0")

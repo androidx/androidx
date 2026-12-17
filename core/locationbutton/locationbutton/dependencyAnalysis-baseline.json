@@ -1,0 +1,12 @@
+{
+  "projectPath": ":core:locationbutton:locationbutton",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.lifecycle:lifecycle-runtime"
+      },
+      "fromConfiguration": "implementation"
+    }
+  ]
+}

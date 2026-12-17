@@ -1,0 +1,12 @@
+{
+  "projectPath": ":people:people-client",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.annotation:annotation"
+      },
+      "fromConfiguration": "api"
+    }
+  ]
+}

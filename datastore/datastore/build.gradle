@@ -61,8 +61,6 @@ androidXMultiplatform {
         }
         jvmAndAndroidTest.dependencies {
             implementation(libs.kotlinTest)
-            implementation(project(":kruth:kruth"))
-            implementation(project(":internal-testutils-datastore"))
         }
         androidMain.dependencies {
             implementation(libs.okio)
@@ -71,8 +69,6 @@ androidXMultiplatform {
             implementation(libs.junit)
             implementation(libs.truth)
             implementation(project(":internal-testutils-truth"))
-            implementation(project(":kruth:kruth"))
-            implementation(project(":internal-testutils-datastore"))
             implementation(libs.kotlinCoroutinesTest)
             implementation(libs.testRunner)
             implementation(libs.testCore)

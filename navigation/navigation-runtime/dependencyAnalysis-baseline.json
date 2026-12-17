@@ -1,0 +1,33 @@
+{
+  "projectPath": ":navigation:navigation-runtime",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.lifecycle:lifecycle-runtime-ktx"
+      },
+      "fromConfiguration": "androidMainApi"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.lifecycle:lifecycle-viewmodel-ktx"
+      },
+      "fromConfiguration": "androidMainApi"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":internal-testutils-navigation"
+      },
+      "fromConfiguration": "commonTestImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":kruth:kruth"
+      },
+      "fromConfiguration": "commonTestImplementation"
+    }
+  ]
+}

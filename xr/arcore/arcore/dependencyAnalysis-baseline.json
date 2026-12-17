@@ -4,49 +4,35 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.appcompat:appcompat",
-        "resolvedVersion": "1.2.0"
+        "identifier": "androidx.test:rules"
       },
       "fromConfiguration": "testImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.test:core",
-        "resolvedVersion": "1.7.0-alpha01"
+        "identifier": "org.mockito.kotlin:mockito-kotlin"
       },
-      "toConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:runner",
-        "resolvedVersion": "1.7.0-alpha01"
-      },
-      "fromConfiguration": "testImplementation",
-      "toConfiguration": "testRuntimeOnly"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlin:kotlin-test",
-        "resolvedVersion": "1.9.24"
-      },
-      "toConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.robolectric:robolectric",
-        "resolvedVersion": "4.14"
-      },
-      "fromConfiguration": "testImplementation",
-      "toConfiguration": "testRuntimeOnly"
+      "fromConfiguration": "testImplementation"
     },
     {
       "coordinates": {
         "type": "project",
-        "identifier": ":kruth:kruth"
+        "identifier": ":xr:arcore:arcore-openxr"
+      },
+      "fromConfiguration": "implementation"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":xr:arcore:arcore-play-services"
+      },
+      "fromConfiguration": "implementation"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":xr:runtime:runtime-testing"
       },
       "fromConfiguration": "testImplementation"
     }

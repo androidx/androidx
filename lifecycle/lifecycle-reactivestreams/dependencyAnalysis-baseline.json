@@ -4,42 +4,16 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.annotation:annotation",
-        "resolvedVersion": "1.8.1"
+        "identifier": "androidx.annotation:annotation"
       },
       "fromConfiguration": "api"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.arch.core:core-common",
-        "resolvedVersion": "2.2.0"
+        "identifier": "androidx.arch.core:core-common"
       },
       "fromConfiguration": "api"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.arch.core:core-runtime",
-        "resolvedVersion": "2.2.0"
-      },
-      "toConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.hamcrest:hamcrest-core",
-        "resolvedVersion": "1.3"
-      },
-      "toConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-        "resolvedVersion": "1.7.3"
-      },
-      "toConfiguration": "testImplementation"
     },
     {
       "coordinates": {
@@ -47,20 +21,6 @@
         "identifier": ":lifecycle:lifecycle-livedata"
       },
       "fromConfiguration": "api"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":lifecycle:lifecycle-livedata-core"
-      },
-      "toConfiguration": "api"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":lifecycle:lifecycle-livedata-core"
-      },
-      "toConfiguration": "testImplementation"
     },
     {
       "coordinates": {

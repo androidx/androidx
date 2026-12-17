@@ -35,7 +35,6 @@ dependencies {
     api(project(":room3:room3-runtime"))
     api(libs.rxjava3)
 
-    implementation("androidx.arch.core:core-runtime:2.2.0")
     implementation(libs.kotlinCoroutinesRx3)
 }
 

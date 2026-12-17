@@ -1,0 +1,12 @@
+{
+  "projectPath": ":navigation:navigation-common",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.savedstate:savedstate-ktx"
+      },
+      "fromConfiguration": "androidMainApi"
+    }
+  ]
+}

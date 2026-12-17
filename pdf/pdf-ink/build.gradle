@@ -60,7 +60,6 @@ dependencies {
     testImplementation(libs.testExtJunitKtx)
     testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(libs.mockitoCore)
-    testImplementation(libs.mockitoKotlin4)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.testRunner)

@@ -4,16 +4,14 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.annotation:annotation",
-        "resolvedVersion": "1.8.1"
+        "identifier": "androidx.annotation:annotation"
       },
       "fromConfiguration": "api"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.compose.runtime:runtime",
-        "resolvedVersion": "1.1.1"
+        "identifier": "androidx.compose.runtime:runtime"
       },
       "fromConfiguration": "api"
     }

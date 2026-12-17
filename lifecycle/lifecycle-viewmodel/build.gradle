@@ -90,7 +90,6 @@ androidXMultiplatform {
         androidDeviceTest.dependencies {
             implementation("androidx.core:core-ktx:1.2.0")
             implementation(libs.testExtJunit)
-            implementation(libs.testCore)
             implementation(libs.testRunner)
         }
 

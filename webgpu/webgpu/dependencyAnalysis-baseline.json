@@ -1,0 +1,26 @@
+{
+  "projectPath": ":webgpu:webgpu",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.annotation:annotation-experimental"
+      },
+      "fromConfiguration": "api"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test.uiautomator:uiautomator"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test:rules"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
+}
