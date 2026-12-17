@@ -48,4 +48,5 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2026"
     description = "The A2UI core data layer for app and component developers"
+    metalavaIncludeReceiverKeyword = true
 }

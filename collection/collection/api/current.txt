@@ -1378,17 +1378,17 @@ package androidx.collection {
   }
 
   public final class LongSparseArrayKt {
-    method public static inline operator <T> boolean contains(androidx.collection.LongSparseArray<T>, long key);
-    method public static inline <T> void forEach(androidx.collection.LongSparseArray<T>, kotlin.jvm.functions.Function2<? super java.lang.Long,? super T,kotlin.Unit> action);
-    method public static inline <T> T getOrDefault(androidx.collection.LongSparseArray<T>, long key, T defaultValue);
-    method public static inline <T> T getOrElse(androidx.collection.LongSparseArray<T>, long key, kotlin.jvm.functions.Function0<? extends T> defaultValue);
-    method @InaccessibleFromKotlin public static inline <T> int getSize(androidx.collection.LongSparseArray<T>);
-    method public static inline <T> boolean isNotEmpty(androidx.collection.LongSparseArray<T>);
-    method public static <T> kotlin.collections.LongIterator keyIterator(androidx.collection.LongSparseArray<T>);
-    method public static operator <T> androidx.collection.LongSparseArray<T> plus(androidx.collection.LongSparseArray<T>, androidx.collection.LongSparseArray<T> other);
+    method public static inline operator <T> boolean contains(receiver androidx.collection.LongSparseArray<T>, long key);
+    method public static inline <T> void forEach(receiver androidx.collection.LongSparseArray<T>, kotlin.jvm.functions.Function2<? super java.lang.Long,? super T,kotlin.Unit> action);
+    method public static inline <T> T getOrDefault(receiver androidx.collection.LongSparseArray<T>, long key, T defaultValue);
+    method public static inline <T> T getOrElse(receiver androidx.collection.LongSparseArray<T>, long key, kotlin.jvm.functions.Function0<? extends T> defaultValue);
+    method @InaccessibleFromKotlin public static inline <T> int getSize(receiver androidx.collection.LongSparseArray<T>);
+    method public static inline <T> boolean isNotEmpty(receiver androidx.collection.LongSparseArray<T>);
+    method public static <T> kotlin.collections.LongIterator keyIterator(receiver androidx.collection.LongSparseArray<T>);
+    method public static operator <T> androidx.collection.LongSparseArray<T> plus(receiver androidx.collection.LongSparseArray<T>, androidx.collection.LongSparseArray<T> other);
     method @BytecodeOnly @Deprecated public static boolean remove(androidx.collection.LongSparseArray!, long, Object!);
-    method public static inline operator <T> void set(androidx.collection.LongSparseArray<T>, long key, T value);
-    method public static <T> java.util.Iterator<T> valueIterator(androidx.collection.LongSparseArray<T>);
+    method public static inline operator <T> void set(receiver androidx.collection.LongSparseArray<T>, long key, T value);
+    method public static <T> java.util.Iterator<T> valueIterator(receiver androidx.collection.LongSparseArray<T>);
     property public static inline <T> int androidx.collection.LongSparseArray<T>.size;
   }
 
@@ -2333,9 +2333,9 @@ package androidx.collection {
   }
 
   public final class ObjectListKt {
-    method public static <E extends java.lang.Comparable<? super E>> int binarySearch(androidx.collection.ObjectList<E>, E element);
-    method public static <E extends java.lang.Comparable<? super E>> int binarySearch(androidx.collection.ObjectList<E>, E element, optional @IntRange(from=0L) int fromIndex);
-    method public static <E extends java.lang.Comparable<? super E>> int binarySearch(androidx.collection.ObjectList<E>, E element, optional @IntRange(from=0L) int fromIndex, optional @IntRange(from=0L) int toIndex);
+    method public static <E extends java.lang.Comparable<? super E>> int binarySearch(receiver androidx.collection.ObjectList<E>, E element);
+    method public static <E extends java.lang.Comparable<? super E>> int binarySearch(receiver androidx.collection.ObjectList<E>, E element, optional @IntRange(from=0L) int fromIndex);
+    method public static <E extends java.lang.Comparable<? super E>> int binarySearch(receiver androidx.collection.ObjectList<E>, E element, optional @IntRange(from=0L) int fromIndex, optional @IntRange(from=0L) int toIndex);
     method @BytecodeOnly public static int binarySearch$default(androidx.collection.ObjectList!, Comparable!, int, int, int, Object!);
     method public static <E> androidx.collection.ObjectList<E> emptyObjectList();
     method public static inline <E> androidx.collection.MutableObjectList<E> mutableObjectListOf();
@@ -2348,8 +2348,8 @@ package androidx.collection {
     method public static <E> androidx.collection.ObjectList<E> objectListOf(E element1, E element2);
     method public static <E> androidx.collection.ObjectList<E> objectListOf(E element1, E element2, E element3);
     method public static <E> androidx.collection.ObjectList<E> objectListOf(E... elements);
-    method public static inline <E extends java.lang.Comparable<? super E>> void sort(androidx.collection.MutableObjectList<E>);
-    method public static inline <E extends java.lang.Comparable<? super E>> void sortDescending(androidx.collection.MutableObjectList<E>);
+    method public static inline <E extends java.lang.Comparable<? super E>> void sort(receiver androidx.collection.MutableObjectList<E>);
+    method public static inline <E extends java.lang.Comparable<? super E>> void sortDescending(receiver androidx.collection.MutableObjectList<E>);
   }
 
   public abstract sealed exhaustive class ObjectLongMap<K> {
@@ -2466,10 +2466,10 @@ package androidx.collection {
     method public static <E> androidx.collection.OrderedScatterSet<E> orderedScatterSetOf(E element1, E element2);
     method public static <E> androidx.collection.OrderedScatterSet<E> orderedScatterSetOf(E element1, E element2, E element3);
     method public static <E> androidx.collection.OrderedScatterSet<E> orderedScatterSetOf(E... elements);
-    method public static <E> androidx.collection.MutableOrderedScatterSet<E> toMutableOrderedScatterSet(androidx.collection.OrderedScatterSet<E>);
-    method public static <E> androidx.collection.MutableOrderedScatterSet<E> toMutableOrderedScatterSet(java.util.Collection<? extends E>);
-    method public static <E> androidx.collection.OrderedScatterSet<E> toOrderedScatterSet(androidx.collection.OrderedScatterSet<E>);
-    method public static <E> androidx.collection.OrderedScatterSet<E> toOrderedScatterSet(java.util.Collection<? extends E>);
+    method public static <E> androidx.collection.MutableOrderedScatterSet<E> toMutableOrderedScatterSet(receiver androidx.collection.OrderedScatterSet<E>);
+    method public static <E> androidx.collection.MutableOrderedScatterSet<E> toMutableOrderedScatterSet(receiver java.util.Collection<? extends E>);
+    method public static <E> androidx.collection.OrderedScatterSet<E> toOrderedScatterSet(receiver androidx.collection.OrderedScatterSet<E>);
+    method public static <E> androidx.collection.OrderedScatterSet<E> toOrderedScatterSet(receiver java.util.Collection<? extends E>);
   }
 
   public abstract sealed exhaustive class ScatterMap<K, V> {
@@ -2518,10 +2518,10 @@ package androidx.collection {
     method public static <K, V> androidx.collection.MutableScatterMap<K,V> mutableScatterMapOf();
     method public static <K, V> androidx.collection.MutableScatterMap<K,V> mutableScatterMapOf(kotlin.Pair<? extends K,? extends V>... pairs);
     method @BytecodeOnly @kotlin.PublishedApi internal static long readRawMetadata(long[], int);
-    method public static <K, V> androidx.collection.MutableScatterMap<K,V> toMutableScatterMap(androidx.collection.ScatterMap<K,V>);
-    method public static <K, V> androidx.collection.MutableScatterMap<K,V> toMutableScatterMap(java.util.Map<K,? extends V>);
-    method public static <K, V> androidx.collection.ScatterMap<K,V> toScatterMap(androidx.collection.ScatterMap<K,V>);
-    method public static <K, V> androidx.collection.ScatterMap<K,V> toScatterMap(java.util.Map<K,? extends V>);
+    method public static <K, V> androidx.collection.MutableScatterMap<K,V> toMutableScatterMap(receiver androidx.collection.ScatterMap<K,V>);
+    method public static <K, V> androidx.collection.MutableScatterMap<K,V> toMutableScatterMap(receiver java.util.Map<K,? extends V>);
+    method public static <K, V> androidx.collection.ScatterMap<K,V> toScatterMap(receiver androidx.collection.ScatterMap<K,V>);
+    method public static <K, V> androidx.collection.ScatterMap<K,V> toScatterMap(receiver java.util.Map<K,? extends V>);
     field @BytecodeOnly @kotlin.PublishedApi internal static final long BitmaskLsb = 72340172838076673L; // 0x101010101010101L
     field @BytecodeOnly @kotlin.PublishedApi internal static final long BitmaskMsb = -9187201950435737472L; // 0x8080808080808080L
     field @BytecodeOnly @kotlin.PublishedApi internal static final long Sentinel = 255L; // 0xffL
@@ -2571,10 +2571,10 @@ package androidx.collection {
     method public static <E> androidx.collection.ScatterSet<E> scatterSetOf(E element1, E element2);
     method public static <E> androidx.collection.ScatterSet<E> scatterSetOf(E element1, E element2, E element3);
     method public static <E> androidx.collection.ScatterSet<E> scatterSetOf(E... elements);
-    method public static <E> androidx.collection.MutableScatterSet<E> toMutableScatterSet(androidx.collection.ScatterSet<E>);
-    method public static <E> androidx.collection.MutableScatterSet<E> toMutableScatterSet(java.util.Collection<? extends E>);
-    method public static <E> androidx.collection.ScatterSet<E> toScatterSet(androidx.collection.ScatterSet<E>);
-    method public static <E> androidx.collection.ScatterSet<E> toScatterSet(java.util.Collection<? extends E>);
+    method public static <E> androidx.collection.MutableScatterSet<E> toMutableScatterSet(receiver androidx.collection.ScatterSet<E>);
+    method public static <E> androidx.collection.MutableScatterSet<E> toMutableScatterSet(receiver java.util.Collection<? extends E>);
+    method public static <E> androidx.collection.ScatterSet<E> toScatterSet(receiver androidx.collection.ScatterSet<E>);
+    method public static <E> androidx.collection.ScatterSet<E> toScatterSet(receiver java.util.Collection<? extends E>);
   }
 
   public final class SieveCache<K, V> {
@@ -2637,8 +2637,8 @@ package androidx.collection {
   }
 
   public final class SieveCacheKt {
-    method @BytecodeOnly @kotlin.PublishedApi internal static inline int getNextNode(long);
-    method @BytecodeOnly @kotlin.PublishedApi internal static inline int getPreviousNode(long);
+    method @BytecodeOnly @kotlin.PublishedApi internal static inline int getNextNode(receiver long);
+    method @BytecodeOnly @kotlin.PublishedApi internal static inline int getPreviousNode(receiver long);
     field @BytecodeOnly @kotlin.PublishedApi internal static final int NodeInvalidLink = 2147483647; // 0x7fffffff
     field @BytecodeOnly @kotlin.PublishedApi internal static final long NodeLinkMask = 2147483647L; // 0x7fffffffL
   }
@@ -2703,17 +2703,17 @@ package androidx.collection {
   }
 
   public final class SparseArrayKt {
-    method public static inline operator <T> boolean contains(androidx.collection.SparseArrayCompat<T>, int key);
-    method public static inline <T> void forEach(androidx.collection.SparseArrayCompat<T>, kotlin.jvm.functions.Function2<? super java.lang.Integer,? super T,kotlin.Unit> action);
-    method public static inline <T> T getOrDefault(androidx.collection.SparseArrayCompat<T>, int key, T defaultValue);
-    method public static inline <T> T getOrElse(androidx.collection.SparseArrayCompat<T>, int key, kotlin.jvm.functions.Function0<? extends T> defaultValue);
-    method @InaccessibleFromKotlin public static inline <T> int getSize(androidx.collection.SparseArrayCompat<T>);
-    method public static inline <T> boolean isNotEmpty(androidx.collection.SparseArrayCompat<T>);
-    method public static <T> kotlin.collections.IntIterator keyIterator(androidx.collection.SparseArrayCompat<T>);
-    method public static operator <T> androidx.collection.SparseArrayCompat<T> plus(androidx.collection.SparseArrayCompat<T>, androidx.collection.SparseArrayCompat<T> other);
+    method public static inline operator <T> boolean contains(receiver androidx.collection.SparseArrayCompat<T>, int key);
+    method public static inline <T> void forEach(receiver androidx.collection.SparseArrayCompat<T>, kotlin.jvm.functions.Function2<? super java.lang.Integer,? super T,kotlin.Unit> action);
+    method public static inline <T> T getOrDefault(receiver androidx.collection.SparseArrayCompat<T>, int key, T defaultValue);
+    method public static inline <T> T getOrElse(receiver androidx.collection.SparseArrayCompat<T>, int key, kotlin.jvm.functions.Function0<? extends T> defaultValue);
+    method @InaccessibleFromKotlin public static inline <T> int getSize(receiver androidx.collection.SparseArrayCompat<T>);
+    method public static inline <T> boolean isNotEmpty(receiver androidx.collection.SparseArrayCompat<T>);
+    method public static <T> kotlin.collections.IntIterator keyIterator(receiver androidx.collection.SparseArrayCompat<T>);
+    method public static operator <T> androidx.collection.SparseArrayCompat<T> plus(receiver androidx.collection.SparseArrayCompat<T>, androidx.collection.SparseArrayCompat<T> other);
     method @BytecodeOnly @Deprecated public static boolean remove(androidx.collection.SparseArrayCompat!, int, Object!);
-    method public static inline operator <T> void set(androidx.collection.SparseArrayCompat<T>, int key, T value);
-    method public static <T> java.util.Iterator<T> valueIterator(androidx.collection.SparseArrayCompat<T>);
+    method public static inline operator <T> void set(receiver androidx.collection.SparseArrayCompat<T>, int key, T value);
+    method public static <T> java.util.Iterator<T> valueIterator(receiver androidx.collection.SparseArrayCompat<T>);
     property public static inline <T> int androidx.collection.SparseArrayCompat<T>.size;
   }
 

@@ -44,8 +44,8 @@ package androidx.car.app.testing {
   }
 
   public final class TestDelegateInvoker {
-    method public <T> java.util.List<T> requestAllItemsForTest(androidx.car.app.serialization.ListDelegate<? extends T>);
-    method public <T> java.util.List<T> requestItemRangeForTest(androidx.car.app.serialization.ListDelegate<? extends T>, int startIndex, int endIndex);
+    method public <T> java.util.List<T> requestAllItemsForTest(receiver androidx.car.app.serialization.ListDelegate<? extends T>);
+    method public <T> java.util.List<T> requestItemRangeForTest(receiver androidx.car.app.serialization.ListDelegate<? extends T>, int startIndex, int endIndex);
     field public static final androidx.car.app.testing.TestDelegateInvoker INSTANCE;
   }
 

@@ -83,4 +83,5 @@ androidx {
     description = "Standalone Composable Viewfinder for Camera"
     addGoldenImageAssets()
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

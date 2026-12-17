@@ -88,4 +88,5 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS
     inceptionYear = "2026"
     description = "Provides components for managing Compose state dataflow."
+    metalavaIncludeReceiverKeyword = true
 }

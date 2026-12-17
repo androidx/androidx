@@ -39,7 +39,7 @@ package androidx.a2ui.model.catalog {
   }
 
   public final class A2uiComponentDefinitionKt {
-    method public static androidx.a2ui.model.schema.A2uiSchema toSchema(androidx.a2ui.model.catalog.A2uiComponentDefinition);
+    method public static androidx.a2ui.model.schema.A2uiSchema toSchema(receiver androidx.a2ui.model.catalog.A2uiComponentDefinition);
   }
 
   public interface A2uiFunction {
@@ -72,7 +72,7 @@ package androidx.a2ui.model.catalog {
   }
 
   public final class A2uiFunctionDefinitionKt {
-    method public static androidx.a2ui.model.schema.A2uiSchema toSchema(androidx.a2ui.model.catalog.A2uiFunctionDefinition);
+    method public static androidx.a2ui.model.schema.A2uiSchema toSchema(receiver androidx.a2ui.model.catalog.A2uiFunctionDefinition);
   }
 
   public enum A2uiFunctionReturnType {
@@ -427,7 +427,7 @@ package androidx.a2ui.model.processor {
   }
 
   public final class A2uiMessageProcessorKt {
-    method public static <T> void processInput(androidx.a2ui.model.processor.A2uiMessageProcessor, androidx.a2ui.model.processor.A2uiMessageParser<T> parser, T input);
+    method public static <T> void processInput(receiver androidx.a2ui.model.processor.A2uiMessageProcessor, androidx.a2ui.model.processor.A2uiMessageParser<T> parser, T input);
   }
 
   public interface A2uiSurfaceModel {

@@ -20,7 +20,7 @@ package androidx.appstate.dataflow {
   }
 
   public interface Reducer<K extends androidx.appstate.dataflow.DataKey<?>, S> {
-    method @KotlinOnly @androidx.compose.runtime.Composable public S reduce(androidx.appstate.dataflow.ReducerScope, K key);
+    method @KotlinOnly @androidx.compose.runtime.Composable public S reduce(receiver androidx.appstate.dataflow.ReducerScope, K key);
     method @BytecodeOnly @androidx.compose.runtime.Composable public S reduce(androidx.appstate.dataflow.ReducerScope, K, androidx.compose.runtime.Composer?, int);
   }
 

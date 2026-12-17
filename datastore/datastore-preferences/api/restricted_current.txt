@@ -8,7 +8,7 @@ package androidx.datastore.preferences {
   }
 
   public final class PreferenceDataStoreFile {
-    method public static java.io.File preferencesDataStoreFile(android.content.Context, String name);
+    method public static java.io.File preferencesDataStoreFile(receiver android.content.Context, String name);
   }
 
   public final class SharedPreferencesMigrationKt {

@@ -10,8 +10,8 @@ package androidx.appstate.datastore {
   }
 
   public final class StateStoreKt {
-    method public static suspend Object? syncToDataStore(androidx.appstate.statestore.StateStore, androidx.datastore.core.DataStore<androidx.appstate.datastore.StateStorePreferences> dataStore, kotlin.coroutines.Continuation<? super kotlin.Unit>);
-    method public static suspend Object? syncToDataStore(androidx.appstate.statestore.StateStore, String path, kotlinx.coroutines.CoroutineScope coroutineScope, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+    method public static suspend Object? syncToDataStore(receiver androidx.appstate.statestore.StateStore, androidx.datastore.core.DataStore<androidx.appstate.datastore.StateStorePreferences> dataStore, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+    method public static suspend Object? syncToDataStore(receiver androidx.appstate.statestore.StateStore, String path, kotlinx.coroutines.CoroutineScope coroutineScope, kotlin.coroutines.Continuation<? super kotlin.Unit>);
   }
 
   public abstract class StateStorePreferences {

@@ -53,8 +53,8 @@ package androidx.core.pip {
 package androidx.core.pip.contentpip {
 
   public final class ContentPip {
-    method public static void disablePipOnAppSwitch(androidx.activity.ComponentActivity, androidx.core.pip.contentpip.ContentPipToken contentPipToken);
-    method public static androidx.core.pip.contentpip.ContentPipToken enablePipOnAppSwitch(androidx.activity.ComponentActivity, androidx.core.pip.contentpip.ContentPipCallback callback);
+    method public static void disablePipOnAppSwitch(receiver androidx.activity.ComponentActivity, androidx.core.pip.contentpip.ContentPipToken contentPipToken);
+    method public static androidx.core.pip.contentpip.ContentPipToken enablePipOnAppSwitch(receiver androidx.activity.ComponentActivity, androidx.core.pip.contentpip.ContentPipCallback callback);
   }
 
   public interface ContentPipCallback {

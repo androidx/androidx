@@ -68,5 +68,6 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS
     inceptionYear = "2026"
     description = "The Compose renderer for A2UI"
+    metalavaIncludeReceiverKeyword = true
 }
 

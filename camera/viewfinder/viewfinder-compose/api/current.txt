@@ -4,7 +4,7 @@ package androidx.camera.viewfinder.compose {
 
   public interface CoordinateTransformer {
     method @BytecodeOnly public float[] getTransformMatrix-sQKQjiQ();
-    method @KotlinOnly public default androidx.compose.ui.geometry.Offset transform(androidx.compose.ui.geometry.Offset);
+    method @KotlinOnly public default androidx.compose.ui.geometry.Offset transform(receiver androidx.compose.ui.geometry.Offset);
     method @BytecodeOnly public default long transform-MK-Hz9U(long);
     property public abstract androidx.compose.ui.graphics.Matrix transformMatrix;
   }

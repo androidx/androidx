@@ -46,4 +46,5 @@ androidx {
     mavenVersion = LibraryVersions.CORE_VIEWTREE
     inceptionYear = "2024"
     description = "Provides ViewTree extensions packaged for use by other core androidx libraries"
+    metalavaIncludeReceiverKeyword = true
 }

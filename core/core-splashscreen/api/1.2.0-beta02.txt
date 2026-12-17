@@ -2,14 +2,14 @@
 package androidx.core.splashscreen {
 
   public final class SplashScreen {
-    method public static androidx.core.splashscreen.SplashScreen installSplashScreen(android.app.Activity);
+    method public static androidx.core.splashscreen.SplashScreen installSplashScreen(receiver android.app.Activity);
     method public void setKeepOnScreenCondition(androidx.core.splashscreen.SplashScreen.KeepOnScreenCondition condition);
     method public void setOnExitAnimationListener(androidx.core.splashscreen.SplashScreen.OnExitAnimationListener listener);
     field public static final androidx.core.splashscreen.SplashScreen.Companion Companion;
   }
 
   public static final class SplashScreen.Companion {
-    method public androidx.core.splashscreen.SplashScreen installSplashScreen(android.app.Activity);
+    method public androidx.core.splashscreen.SplashScreen installSplashScreen(receiver android.app.Activity);
   }
 
   public static fun interface SplashScreen.KeepOnScreenCondition {

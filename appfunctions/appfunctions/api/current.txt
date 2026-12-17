@@ -447,7 +447,7 @@ package androidx.appfunctions {
     method @InaccessibleFromKotlin public android.os.PersistableBundle? getRequestState();
     method @InaccessibleFromKotlin public byte[]? getSealedRequestState();
     method @InaccessibleFromKotlin public String getTargetPackageName();
-    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public static androidx.appfunctions.ExecuteAppFunctionRequest toCompatExecuteAppFunctionRequest(android.app.appfunctions.ExecuteAppFunctionRequest, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
+    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public static androidx.appfunctions.ExecuteAppFunctionRequest toCompatExecuteAppFunctionRequest(receiver android.app.appfunctions.ExecuteAppFunctionRequest, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
     method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public android.app.appfunctions.ExecuteAppFunctionRequest toPlatformExecuteAppFunctionRequest();
     property @RequiresApi(android.os.Build.VERSION_CODES.CINNAMON_BUN) public android.app.appfunctions.AppFunctionActivityId? activityId;
     property @RequiresApi(android.os.Build.VERSION_CODES.CINNAMON_BUN) public android.app.AppInteractionAttribution? attribution;
@@ -470,7 +470,7 @@ package androidx.appfunctions {
   }
 
   public static final class ExecuteAppFunctionRequest.Companion {
-    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public androidx.appfunctions.ExecuteAppFunctionRequest toCompatExecuteAppFunctionRequest(android.app.appfunctions.ExecuteAppFunctionRequest, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
+    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public androidx.appfunctions.ExecuteAppFunctionRequest toCompatExecuteAppFunctionRequest(receiver android.app.appfunctions.ExecuteAppFunctionRequest, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
   }
 
   public sealed exhaustive interface ExecuteAppFunctionResponse {
@@ -485,7 +485,7 @@ package androidx.appfunctions {
   public static final class ExecuteAppFunctionResponse.Success implements androidx.appfunctions.ExecuteAppFunctionResponse {
     ctor public ExecuteAppFunctionResponse.Success(androidx.appfunctions.AppFunctionData returnValue);
     method @InaccessibleFromKotlin public androidx.appfunctions.AppFunctionData getReturnValue();
-    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public static androidx.appfunctions.ExecuteAppFunctionResponse.Success toCompatExecuteAppFunctionResponse(android.app.appfunctions.ExecuteAppFunctionResponse, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
+    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public static androidx.appfunctions.ExecuteAppFunctionResponse.Success toCompatExecuteAppFunctionResponse(receiver android.app.appfunctions.ExecuteAppFunctionResponse, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
     method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public android.app.appfunctions.ExecuteAppFunctionResponse toPlatformExecuteAppFunctionResponse();
     property public androidx.appfunctions.AppFunctionData returnValue;
     field public static final androidx.appfunctions.ExecuteAppFunctionResponse.Success.Companion Companion;
@@ -493,7 +493,7 @@ package androidx.appfunctions {
   }
 
   public static final class ExecuteAppFunctionResponse.Success.Companion {
-    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public androidx.appfunctions.ExecuteAppFunctionResponse.Success toCompatExecuteAppFunctionResponse(android.app.appfunctions.ExecuteAppFunctionResponse, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
+    method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public androidx.appfunctions.ExecuteAppFunctionResponse.Success toCompatExecuteAppFunctionResponse(receiver android.app.appfunctions.ExecuteAppFunctionResponse, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
     property public static String PROPERTY_RETURN_VALUE;
   }
 

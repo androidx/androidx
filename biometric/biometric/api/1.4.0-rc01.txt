@@ -183,10 +183,10 @@ package androidx.biometric {
   }
 
   public final class AuthenticationUtils {
-    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(androidx.activity.ComponentActivity, androidx.biometric.AuthenticationResultCallback resultCallback);
-    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(androidx.activity.ComponentActivity, java.util.concurrent.Executor callbackExecutor, androidx.biometric.AuthenticationResultCallback resultCallback);
-    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(androidx.fragment.app.Fragment, androidx.biometric.AuthenticationResultCallback resultCallback);
-    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(androidx.fragment.app.Fragment, java.util.concurrent.Executor callbackExecutor, androidx.biometric.AuthenticationResultCallback resultCallback);
+    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(receiver androidx.activity.ComponentActivity, androidx.biometric.AuthenticationResultCallback resultCallback);
+    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(receiver androidx.activity.ComponentActivity, java.util.concurrent.Executor callbackExecutor, androidx.biometric.AuthenticationResultCallback resultCallback);
+    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(receiver androidx.fragment.app.Fragment, androidx.biometric.AuthenticationResultCallback resultCallback);
+    method public static androidx.biometric.AuthenticationResultLauncher registerForAuthenticationResult(receiver androidx.fragment.app.Fragment, java.util.concurrent.Executor callbackExecutor, androidx.biometric.AuthenticationResultCallback resultCallback);
   }
 
   public class BiometricManager {

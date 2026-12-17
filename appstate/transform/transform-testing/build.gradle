@@ -65,4 +65,5 @@ androidx {
     type = SoftwareType.PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY
     inceptionYear = "2026"
     description = "Testing utilities for the 'transform' artifact."
+    metalavaIncludeReceiverKeyword = true
 }

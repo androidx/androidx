@@ -10,7 +10,7 @@ package androidx.datastore {
   }
 
   public final class DataStoreFile {
-    method public static java.io.File dataStoreFile(android.content.Context, String fileName);
+    method public static java.io.File dataStoreFile(receiver android.content.Context, String fileName);
   }
 
 }
