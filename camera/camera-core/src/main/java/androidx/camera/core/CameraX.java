@@ -42,15 +42,12 @@ import androidx.arch.core.util.Function;
 import androidx.camera.core.concurrent.CameraCoordinator;
 import androidx.camera.core.impl.CameraDeviceSurfaceManager;
 import androidx.camera.core.impl.CameraFactory;
-import androidx.camera.core.impl.CameraInfoInternal;
 import androidx.camera.core.impl.CameraInternal;
 import androidx.camera.core.impl.CameraPresenceProvider;
 import androidx.camera.core.impl.CameraProviderExecutionState;
 import androidx.camera.core.impl.CameraRepository;
 import androidx.camera.core.impl.CameraThreadConfig;
 import androidx.camera.core.impl.CameraValidator;
-import androidx.camera.core.impl.CameraXComponentInitializer;
-import androidx.camera.core.impl.CameraXComponentInitializers;
 import androidx.camera.core.impl.MetadataHolderService;
 import androidx.camera.core.impl.QuirkSettings;
 import androidx.camera.core.impl.QuirkSettingsHolder;
@@ -58,7 +55,6 @@ import androidx.camera.core.impl.QuirkSettingsLoader;
 import androidx.camera.core.impl.UseCaseConfigFactory;
 import androidx.camera.core.impl.utils.ContextUtil;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
-import androidx.camera.core.impl.utils.futures.FutureCallback;
 import androidx.camera.core.impl.utils.futures.Futures;
 import androidx.camera.core.internal.StreamSpecsCalculator;
 import androidx.camera.core.internal.StreamSpecsCalculatorImpl;
@@ -76,9 +72,6 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -134,17 +127,6 @@ public final class CameraX {
     @VisibleForTesting
     CameraX(@NonNull Context context, CameraXConfig.@Nullable Provider configProvider,
             @NonNull Function<Context, QuirkSettings> quirkSettingsLoader) {
-        this(context, configProvider, quirkSettingsLoader, CameraXExecutors.ioExecutor());
-    }
-
-    /**
-     * @param componentInitializerExecutor the executor that notifies the registered
-     *     {@link androidx.camera.core.impl.CameraXComponentInitializer}s.
-     */
-    @VisibleForTesting
-    CameraX(@NonNull Context context, CameraXConfig.@Nullable Provider configProvider,
-            @NonNull Function<Context, QuirkSettings> quirkSettingsLoader,
-            @NonNull Executor componentInitializerExecutor) {
         Context appContext = ContextUtil.getPersistentApplicationContext(context);
         if (configProvider != null) {
             mCameraXConfig = configProvider.getCameraXConfig();
@@ -194,48 +176,6 @@ public final class CameraX {
         mRotationProvider = LazyKt.lazy(() -> new RotationProvider(appContext));
 
         mInitInternalFuture = initInternal(appContext);
-        // Initializers only do process-wide work, so they get the plain application context
-        // without the caller's attribution tag or device ID.
-        notifyComponentInitializersOnInitialized(context.getApplicationContext(),
-                componentInitializerExecutor);
-    }
-
-    /**
-     * Notifies the {@link androidx.camera.core.impl.CameraXComponentInitializer}s registered by
-     * other CameraX artifacts once this instance has initialized successfully.
-     *
-     * <p>This runs on {@code executor}, the IO executor by default, because reading the merged
-     * manifest is a binder call.
-     */
-    private void notifyComponentInitializersOnInitialized(@NonNull Context appContext,
-            @NonNull Executor executor) {
-        Futures.addCallback(mInitInternalFuture, new FutureCallback<Void>() {
-            @Override
-            public void onSuccess(@Nullable Void result) {
-                List<CameraInfoInternal> cameraInfos = new ArrayList<>();
-                // Check the state and read the cameras together, so that a concurrent shutdown
-                // can't happen in between. This keeps the mInitializeLock -> CameraRepository
-                // lock order used by shutdownInternal().
-                synchronized (mInitializeLock) {
-                    // CameraX may have been shut down before this callback runs.
-                    if (mInitState != InternalInitState.INITIALIZED) {
-                        return;
-                    }
-                    for (CameraInternal camera : mCameraRepository.getCameras()) {
-                        cameraInfos.add(camera.getCameraInfoInternal());
-                    }
-                }
-                // Initializers run outside the lock since they are external code.
-                CameraXComponentInitializers.notifyCameraXInitialized(
-                        new CameraXComponentInitializer.InitializationInfo(appContext,
-                                Collections.unmodifiableList(cameraInfos)));
-            }
-
-            @Override
-            public void onFailure(@NonNull Throwable t) {
-                // Initializers only run after a successful initialization.
-            }
-        }, executor);
     }
 
     /**

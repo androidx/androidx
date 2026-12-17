@@ -65,9 +65,8 @@ class DefaultAudioEncoderFactoryTest {
                 )
                 .build()
         )
-        // CodecUtil creates the codec by name, so the fake codec is keyed by the codec name.
         ShadowMediaCodec.addEncoder(
-            CODEC_NAME,
+            MIMETYPE_AUDIO_AAC,
             ShadowMediaCodec.CodecConfig(BUFFER_SIZE, BUFFER_SIZE) { input, output ->
                 output.put(input)
             },

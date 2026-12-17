@@ -17,21 +17,14 @@
 package androidx.camera.core
 
 import android.content.Context
-import android.content.pm.ServiceInfo
-import android.os.Bundle
 import android.os.Looper.getMainLooper
-import androidx.arch.core.util.Function
 import androidx.camera.core.CameraSelector.LENS_FACING_BACK
 import androidx.camera.core.CameraSelector.LENS_FACING_FRONT
 import androidx.camera.core.concurrent.CameraCoordinator
 import androidx.camera.core.impl.CameraDeviceSurfaceManager
 import androidx.camera.core.impl.CameraFactory
-import androidx.camera.core.impl.CameraXComponentInitializer
-import androidx.camera.core.impl.MetadataHolderService
 import androidx.camera.core.impl.QuirkSettings
 import androidx.camera.core.impl.QuirkSettingsHolder
-import androidx.camera.core.impl.QuirkSettingsLoader
-import androidx.camera.core.impl.RecordingCameraXComponentInitializer
 import androidx.camera.core.impl.UseCaseConfigFactory
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.testing.fakes.FakeCamera
@@ -42,7 +35,6 @@ import androidx.camera.testing.impl.fakes.FakeCameraFactory
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -65,14 +57,13 @@ class CameraXTest {
     fun tearDown() {
         quirkSettingsHolder.reset() // Reset after each test
         shadowOf(getMainLooper()).idle() // Ensure any pending updates are processed after reset.
-        RecordingCameraXComponentInitializer.reset()
     }
 
     @Test
     fun defaultQuirksSettings() {
         val configProvider = createConfigProvider()
 
-        createCameraX(configProvider)
+        CameraX(context, configProvider)
 
         assertThat(quirkSettingsHolder.get()).isSameInstanceAs(QuirkSettingsHolder.DEFAULT)
     }
@@ -84,7 +75,7 @@ class CameraXTest {
         val configProvider = createConfigProvider(quirkSettings = quirkSettings)
 
         // Act.
-        createCameraX(configProvider)
+        CameraX(context, configProvider)
 
         // Assert.
         assertThat(quirkSettingsHolder.get()).isSameInstanceAs(quirkSettings)
@@ -97,7 +88,7 @@ class CameraXTest {
         val configProvider = createConfigProvider(quirkSettings = quirkSettings)
 
         // Act.
-        createCameraX(configProvider)
+        CameraX(context, configProvider)
 
         // Assert.
         assertThat(quirkSettingsHolder.get()).isSameInstanceAs(quirkSettings)
@@ -107,7 +98,7 @@ class CameraXTest {
         val configProvider2 = createConfigProvider(quirkSettings = quirkSettings2)
 
         // Act.
-        createCameraX(configProvider2)
+        CameraX(context, configProvider2)
 
         // Assert.
         assertThat(quirkSettingsHolder.get()).isSameInstanceAs(quirkSettings2)
@@ -117,11 +108,10 @@ class CameraXTest {
     fun updateQuirkSettings_byQuirkSettingsLoader() {
         val configProvider = CameraXConfig.Provider { CameraXConfig.Builder().build() }
         // Arrange: disable all quirks by quirkSettingsLoader
-        val quirkSettingsLoader =
-            Function<Context, QuirkSettings> { QuirkSettings.withAllQuirksDisabled() }
+        val quirkSettingsLoader = { _: Context -> QuirkSettings.withAllQuirksDisabled() }
 
         // Act.
-        createCameraX(configProvider, quirkSettingsLoader)
+        CameraX(context, configProvider, quirkSettingsLoader)
 
         // Assert.
         val settings = quirkSettingsHolder.get()
@@ -136,11 +126,10 @@ class CameraXTest {
         val quirkSettings = QuirkSettings.withDefaultBehavior()
         val configProvider = createConfigProvider(quirkSettings = quirkSettings)
         // Arrange: disable quirks by quirkSettingsLoader
-        val quirkSettingsLoader =
-            Function<Context, QuirkSettings> { QuirkSettings.withAllQuirksDisabled() }
+        val quirkSettingsLoader = { _: Context -> QuirkSettings.withAllQuirksDisabled() }
 
         // Act.
-        createCameraX(configProvider, quirkSettingsLoader)
+        CameraX(context, configProvider, quirkSettingsLoader)
 
         // Assert: CameraXConfig has higher priority.
         val settings = quirkSettingsHolder.get()
@@ -157,7 +146,7 @@ class CameraXTest {
         val configProvider = createConfigProvider(cameraFactoryProvider = cameraFactoryProvider)
 
         // Act.
-        val cameraX = createCameraX(configProvider)
+        val cameraX = CameraX(context, configProvider)
         cameraX.initializeFuture.get(300L, TimeUnit.MILLISECONDS)
 
         // Assert.
@@ -168,80 +157,12 @@ class CameraXTest {
 
     @Test
     fun rotationProviderIsShutdown() {
-        val cameraX = createCameraX(createConfigProvider())
+        val cameraX = CameraX(context) { createConfigProvider().getCameraXConfig() }
         cameraX.initializeFuture.get()
         val rotationProvider = cameraX.rotationProvider
         assertThat(rotationProvider.isShutdown).isFalse()
         cameraX.shutdown().get()
         assertThat(rotationProvider.isShutdown).isTrue()
-    }
-
-    @Test
-    fun init_success_notifiesRegisteredComponentInitializers() {
-        // Arrange.
-        registerComponentInitializer(RecordingCameraXComponentInitializer::class.java.name)
-        val cameraInfo1 = FakeCameraInfoInternal("0", 0, LENS_FACING_BACK)
-        val cameraInfo2 = FakeCameraInfoInternal("1", 0, LENS_FACING_FRONT)
-        val cameras = listOf(FakeCamera(cameraInfo1), FakeCamera(cameraInfo2))
-        val configProvider =
-            createConfigProvider(cameraFactoryProvider = createCameraFactoryProvider(cameras))
-
-        // Act: direct executors make initialization and notification synchronous.
-        val cameraX = createCameraX(configProvider)
-        cameraX.initializeFuture.get(300L, TimeUnit.MILLISECONDS)
-
-        // Assert.
-        val receivedInfos = RecordingCameraXComponentInitializer.receivedInfos
-        assertThat(receivedInfos).hasSize(1)
-        assertThat(receivedInfos[0].appContext).isSameInstanceAs(context.applicationContext)
-        assertThat(receivedInfos[0].cameraInfos).containsExactly(cameraInfo1, cameraInfo2)
-        cameraX.shutdown().get()
-    }
-
-    @Test
-    fun init_failure_doesNotNotifyComponentInitializers() {
-        // Arrange: a config without a CameraFactory fails to initialize without retrying.
-        registerComponentInitializer(RecordingCameraXComponentInitializer::class.java.name)
-        val configProvider = CameraXConfig.Provider {
-            CameraXConfig.Builder()
-                .setCameraExecutor(CameraXExecutors.directExecutor())
-                .setCameraProviderInitRetryPolicy(RetryPolicy.NEVER)
-                .build()
-        }
-
-        // Act: direct executors make initialization and notification synchronous.
-        val cameraX = createCameraX(configProvider)
-        val result = runCatching { cameraX.initializeFuture.get(300L, TimeUnit.MILLISECONDS) }
-
-        // Assert.
-        assertThat(result.exceptionOrNull()).isInstanceOf(ExecutionException::class.java)
-        assertThat(RecordingCameraXComponentInitializer.receivedInfos).isEmpty()
-    }
-
-    /**
-     * Creates a [CameraX] that notifies the component initializers on the thread that completes
-     * initialization. Together with a direct camera executor, nothing runs after the test returns,
-     * so a late notification can't leak into another test that registers an initializer.
-     */
-    private fun createCameraX(
-        configProvider: CameraXConfig.Provider,
-        quirkSettingsLoader: Function<Context, QuirkSettings> = QuirkSettingsLoader(),
-    ) = CameraX(context, configProvider, quirkSettingsLoader, CameraXExecutors.directExecutor())
-
-    private fun registerComponentInitializer(className: String) {
-        shadowOf(context.packageManager)
-            .addOrUpdateService(
-                ServiceInfo().apply {
-                    name = MetadataHolderService::class.java.name
-                    packageName = context.packageName
-                    enabled = false
-                    exported = false
-                    metaData =
-                        Bundle().apply {
-                            putString(className, CameraXComponentInitializer.METADATA_VALUE)
-                        }
-                }
-            )
     }
 
     private fun createCameraFactoryProvider(
