@@ -15,7 +15,7 @@ package androidx.compose.animation.graphics.res {
   }
 
   public final class AnimatedVectorResources_androidKt {
-    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.compose.animation.graphics.vector.AnimatedImageVector animatedVectorResource(androidx.compose.animation.graphics.vector.AnimatedImageVector.Companion, @DrawableRes int id);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.compose.animation.graphics.vector.AnimatedImageVector animatedVectorResource(receiver androidx.compose.animation.graphics.vector.AnimatedImageVector.Companion, @DrawableRes int id);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.compose.animation.graphics.vector.AnimatedImageVector animatedVectorResource(androidx.compose.animation.graphics.vector.AnimatedImageVector.Companion, @DrawableRes int, androidx.compose.runtime.Composer?, int);
   }
 

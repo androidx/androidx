@@ -40,12 +40,12 @@ package androidx.compose.material3.adaptive {
   }
 
   public final class PostureKt {
-    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getAllHorizontalHingeBounds(androidx.compose.material3.adaptive.Posture);
-    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getAllVerticalHingeBounds(androidx.compose.material3.adaptive.Posture);
-    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getOccludingHorizontalHingeBounds(androidx.compose.material3.adaptive.Posture);
-    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getOccludingVerticalHingeBounds(androidx.compose.material3.adaptive.Posture);
-    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getSeparatingHorizontalHingeBounds(androidx.compose.material3.adaptive.Posture);
-    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getSeparatingVerticalHingeBounds(androidx.compose.material3.adaptive.Posture);
+    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getAllHorizontalHingeBounds(receiver androidx.compose.material3.adaptive.Posture);
+    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getAllVerticalHingeBounds(receiver androidx.compose.material3.adaptive.Posture);
+    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getOccludingHorizontalHingeBounds(receiver androidx.compose.material3.adaptive.Posture);
+    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getOccludingVerticalHingeBounds(receiver androidx.compose.material3.adaptive.Posture);
+    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getSeparatingHorizontalHingeBounds(receiver androidx.compose.material3.adaptive.Posture);
+    method @InaccessibleFromKotlin public static java.util.List<androidx.compose.ui.geometry.Rect> getSeparatingVerticalHingeBounds(receiver androidx.compose.material3.adaptive.Posture);
     property public static java.util.List<androidx.compose.ui.geometry.Rect> androidx.compose.material3.adaptive.Posture.allHorizontalHingeBounds;
     property public static java.util.List<androidx.compose.ui.geometry.Rect> androidx.compose.material3.adaptive.Posture.allVerticalHingeBounds;
     property public static java.util.List<androidx.compose.ui.geometry.Rect> androidx.compose.material3.adaptive.Posture.occludingHorizontalHingeBounds;

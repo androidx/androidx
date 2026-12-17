@@ -130,7 +130,7 @@ package androidx.compose.ui.geometry {
     method @BytecodeOnly public static androidx.compose.ui.geometry.MutableRect MutableRect-0a9Yr6o(long, long);
     method @BytecodeOnly public static androidx.compose.ui.geometry.MutableRect MutableRect-3MmeM6k(long, float);
     method @BytecodeOnly public static androidx.compose.ui.geometry.MutableRect MutableRect-tz77jQw(long, long);
-    method public static androidx.compose.ui.geometry.Rect toRect(androidx.compose.ui.geometry.MutableRect);
+    method public static androidx.compose.ui.geometry.Rect toRect(receiver androidx.compose.ui.geometry.MutableRect);
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class Offset {
@@ -189,7 +189,7 @@ package androidx.compose.ui.geometry {
     method @BytecodeOnly public static boolean isUnspecified-k-4lQ0M(long);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Offset lerp(androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset stop, float fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long lerp-Wko1d7g(long, long, float);
-    method @KotlinOnly public static inline androidx.compose.ui.geometry.Offset takeOrElse(androidx.compose.ui.geometry.Offset, kotlin.jvm.functions.Function0<androidx.compose.ui.geometry.Offset> block);
+    method @KotlinOnly public static inline androidx.compose.ui.geometry.Offset takeOrElse(receiver androidx.compose.ui.geometry.Offset, kotlin.jvm.functions.Function0<androidx.compose.ui.geometry.Offset> block);
     method @BytecodeOnly public static long takeOrElse-3MmeM6k(long, kotlin.jvm.functions.Function0<androidx.compose.ui.geometry.Offset!>);
     property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.ui.geometry.Offset.isFinite;
     property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.ui.geometry.Offset.isSpecified;
@@ -334,19 +334,19 @@ package androidx.compose.ui.geometry {
     method @BytecodeOnly public static androidx.compose.ui.geometry.RoundRect! RoundRect-ZAM2FJo$default(androidx.compose.ui.geometry.Rect!, long, long, long, long, int, Object!);
     method @BytecodeOnly public static androidx.compose.ui.geometry.RoundRect RoundRect-gG7oq9Y(float, float, float, float, long);
     method @BytecodeOnly public static androidx.compose.ui.geometry.RoundRect RoundRect-sniSvfs(androidx.compose.ui.geometry.Rect, long);
-    method @InaccessibleFromKotlin public static androidx.compose.ui.geometry.Rect getBoundingRect(androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static androidx.compose.ui.geometry.Rect getBoundingRect(receiver androidx.compose.ui.geometry.RoundRect);
     method @BytecodeOnly public static long getCenter(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static float getMaxDimension(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static float getMinDimension(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static androidx.compose.ui.geometry.Rect getSafeInnerRect(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static boolean isCircle(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static boolean isEllipse(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static boolean isEmpty(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static boolean isFinite(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static boolean isRect(androidx.compose.ui.geometry.RoundRect);
-    method @InaccessibleFromKotlin public static boolean isSimple(androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static float getMaxDimension(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static float getMinDimension(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static androidx.compose.ui.geometry.Rect getSafeInnerRect(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static boolean isCircle(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static boolean isEllipse(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static boolean isEmpty(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static boolean isFinite(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static boolean isRect(receiver androidx.compose.ui.geometry.RoundRect);
+    method @InaccessibleFromKotlin public static boolean isSimple(receiver androidx.compose.ui.geometry.RoundRect);
     method public static androidx.compose.ui.geometry.RoundRect lerp(androidx.compose.ui.geometry.RoundRect start, androidx.compose.ui.geometry.RoundRect stop, float fraction);
-    method @KotlinOnly public static androidx.compose.ui.geometry.RoundRect translate(androidx.compose.ui.geometry.RoundRect, androidx.compose.ui.geometry.Offset offset);
+    method @KotlinOnly public static androidx.compose.ui.geometry.RoundRect translate(receiver androidx.compose.ui.geometry.RoundRect, androidx.compose.ui.geometry.Offset offset);
     method @BytecodeOnly public static androidx.compose.ui.geometry.RoundRect translate-Uv8p0NA(androidx.compose.ui.geometry.RoundRect, long);
     property public static androidx.compose.ui.geometry.Rect androidx.compose.ui.geometry.RoundRect.boundingRect;
     property public static androidx.compose.ui.geometry.Offset androidx.compose.ui.geometry.RoundRect.center;
@@ -407,15 +407,15 @@ package androidx.compose.ui.geometry {
     method @BytecodeOnly public static boolean isUnspecified-uvyYCjk(long);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Size lerp(androidx.compose.ui.geometry.Size start, androidx.compose.ui.geometry.Size stop, float fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long lerp-VgWVRYQ(long, long, float);
-    method @KotlinOnly public static inline androidx.compose.ui.geometry.Size takeOrElse(androidx.compose.ui.geometry.Size, kotlin.jvm.functions.Function0<androidx.compose.ui.geometry.Size> block);
+    method @KotlinOnly public static inline androidx.compose.ui.geometry.Size takeOrElse(receiver androidx.compose.ui.geometry.Size, kotlin.jvm.functions.Function0<androidx.compose.ui.geometry.Size> block);
     method @BytecodeOnly public static long takeOrElse-TmRCtEA(long, kotlin.jvm.functions.Function0<androidx.compose.ui.geometry.Size!>);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.geometry.Size times(double, androidx.compose.ui.geometry.Size size);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.geometry.Size times(float, androidx.compose.ui.geometry.Size size);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.geometry.Size times(int, androidx.compose.ui.geometry.Size size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.geometry.Size times(receiver double, androidx.compose.ui.geometry.Size size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.geometry.Size times(receiver float, androidx.compose.ui.geometry.Size size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.geometry.Size times(receiver int, androidx.compose.ui.geometry.Size size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long times-d16Qtg0(double, long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long times-d16Qtg0(float, long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long times-d16Qtg0(int, long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Rect toRect(androidx.compose.ui.geometry.Size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Rect toRect(receiver androidx.compose.ui.geometry.Size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Rect toRect-uvyYCjk(long);
     property @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Offset androidx.compose.ui.geometry.Size.center;
     property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.ui.geometry.Size.isSpecified;

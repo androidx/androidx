@@ -3,7 +3,7 @@
 package androidx.compose.remote.testing {
 
   public final class ImageHelpersKt {
-    method public static androidx.compose.ui.graphics.ImageBitmap captureRootToImage(androidx.compose.remote.testing.RemoteDocumentComposeUiTest);
+    method public static androidx.compose.ui.graphics.ImageBitmap captureRootToImage(receiver androidx.compose.remote.testing.RemoteDocumentComposeUiTest);
   }
 
   public final class RemoteDocumentComposeUiTest {

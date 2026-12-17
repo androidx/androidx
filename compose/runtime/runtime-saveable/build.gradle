@@ -114,4 +114,5 @@ androidx {
     description = "Compose components that allow saving and restoring the local ui state"
     samples(project(":compose:runtime:runtime-saveable:runtime-saveable-samples"))
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

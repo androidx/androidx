@@ -3,33 +3,33 @@
 package androidx.compose.ui.test {
 
   public final class ActionsKt {
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performClick(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteraction performCustomAccessibilityActionWithLabel(androidx.compose.ui.test.SemanticsNodeInteraction, String label);
-    method @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteraction performCustomAccessibilityActionWithLabelMatching(androidx.compose.ui.test.SemanticsNodeInteraction, optional String? predicateDescription, kotlin.jvm.functions.Function1<? super java.lang.String,java.lang.Boolean> labelPredicate);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performClick(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteraction performCustomAccessibilityActionWithLabel(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String label);
+    method @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteraction performCustomAccessibilityActionWithLabelMatching(receiver androidx.compose.ui.test.SemanticsNodeInteraction, optional String? predicateDescription, kotlin.jvm.functions.Function1<? super java.lang.String,java.lang.Boolean> labelPredicate);
     method @BytecodeOnly @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteraction! performCustomAccessibilityActionWithLabelMatching$default(androidx.compose.ui.test.SemanticsNodeInteraction!, String!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performFirstLinkClick(androidx.compose.ui.test.SemanticsNodeInteraction, optional kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Range<androidx.compose.ui.text.LinkAnnotation>,java.lang.Boolean> predicate);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performFirstLinkClick(receiver androidx.compose.ui.test.SemanticsNodeInteraction, optional kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Range<androidx.compose.ui.text.LinkAnnotation>,java.lang.Boolean> predicate);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! performFirstLinkClick$default(androidx.compose.ui.test.SemanticsNodeInteraction!, kotlin.jvm.functions.Function1!, int, Object!);
-    method @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction performGesture(androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.GestureScope,kotlin.Unit> block);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performKeyInput(androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performMouseInput(androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.MouseInjectionScope,kotlin.Unit> block);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performMultiModalInput(androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.MultiModalInjectionScope,kotlin.Unit> block);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performRotaryScrollInput(androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.RotaryInjectionScope,kotlin.Unit> block);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollTo(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollToIndex(androidx.compose.ui.test.SemanticsNodeInteraction, int index);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollToKey(androidx.compose.ui.test.SemanticsNodeInteraction, Object key);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollToNode(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.test.SemanticsMatcher matcher);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performSemanticsAction(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.semantics.SemanticsPropertyKey<androidx.compose.ui.semantics.AccessibilityAction<kotlin.jvm.functions.Function0<java.lang.Boolean>>> key);
-    method public static <T extends kotlin.Function<? extends java.lang.Boolean>> androidx.compose.ui.test.SemanticsNodeInteraction performSemanticsAction(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.semantics.SemanticsPropertyKey<androidx.compose.ui.semantics.AccessibilityAction<T>> key, kotlin.jvm.functions.Function1<? super T,kotlin.Unit> invocation);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performTouchInput(androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.TouchInjectionScope,kotlin.Unit> block);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction performTrackpadInput(androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.TrackpadInjectionScope,kotlin.Unit> block);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction requestFocus(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @KotlinOnly public static void sendIndirectPointerInput(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis indirectPointerEventPrimaryDirectionalMotionAxis, androidx.compose.ui.unit.IntSize inputDeviceSize, kotlin.jvm.functions.Function1<androidx.compose.ui.test.IndirectPointerInjectionScope,kotlin.Unit> block);
+    method @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction performGesture(receiver androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.GestureScope,kotlin.Unit> block);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performKeyInput(receiver androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performMouseInput(receiver androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.MouseInjectionScope,kotlin.Unit> block);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performMultiModalInput(receiver androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.MultiModalInjectionScope,kotlin.Unit> block);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performRotaryScrollInput(receiver androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.RotaryInjectionScope,kotlin.Unit> block);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollToIndex(receiver androidx.compose.ui.test.SemanticsNodeInteraction, int index);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollToKey(receiver androidx.compose.ui.test.SemanticsNodeInteraction, Object key);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performScrollToNode(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.test.SemanticsMatcher matcher);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performSemanticsAction(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.semantics.SemanticsPropertyKey<androidx.compose.ui.semantics.AccessibilityAction<kotlin.jvm.functions.Function0<java.lang.Boolean>>> key);
+    method public static <T extends kotlin.Function<? extends java.lang.Boolean>> androidx.compose.ui.test.SemanticsNodeInteraction performSemanticsAction(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.semantics.SemanticsPropertyKey<androidx.compose.ui.semantics.AccessibilityAction<T>> key, kotlin.jvm.functions.Function1<? super T,kotlin.Unit> invocation);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performTouchInput(receiver androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.TouchInjectionScope,kotlin.Unit> block);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction performTrackpadInput(receiver androidx.compose.ui.test.SemanticsNodeInteraction, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.TrackpadInjectionScope,kotlin.Unit> block);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction requestFocus(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @KotlinOnly public static void sendIndirectPointerInput(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis indirectPointerEventPrimaryDirectionalMotionAxis, androidx.compose.ui.unit.IntSize inputDeviceSize, kotlin.jvm.functions.Function1<androidx.compose.ui.test.IndirectPointerInjectionScope,kotlin.Unit> block);
     method @BytecodeOnly public static void sendIndirectPointerInput-O3Q2Zgs(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, int, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.IndirectPointerInjectionScope!,kotlin.Unit!>);
-    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection tryPerformAccessibilityChecks(androidx.compose.ui.test.SemanticsNodeInteractionCollection);
+    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection tryPerformAccessibilityChecks(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection);
   }
 
   public final class AndroidActions {
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction tryPerformAccessibilityChecks(androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction tryPerformAccessibilityChecks(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
   }
 
   public sealed nonexhaustive interface AndroidComposeUiTest<A extends androidx.activity.ComponentActivity> extends androidx.compose.ui.test.ComposeUiTest androidx.compose.ui.test.IdlingResourceOwner {
@@ -62,91 +62,91 @@ package androidx.compose.ui.test {
 
   public final class AndroidImageHelpers_androidKt {
     method @BytecodeOnly @Deprecated @RequiresApi(26) public static androidx.compose.ui.graphics.ImageBitmap! captureToImage(androidx.compose.ui.test.SemanticsNodeInteraction!);
-    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static androidx.compose.ui.graphics.ImageBitmap captureToImage(androidx.compose.ui.test.SemanticsNodeInteraction, optional long timeoutMillis);
+    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static androidx.compose.ui.graphics.ImageBitmap captureToImage(receiver androidx.compose.ui.test.SemanticsNodeInteraction, optional long timeoutMillis);
     method @BytecodeOnly @RequiresApi(android.os.Build.VERSION_CODES.O) public static androidx.compose.ui.graphics.ImageBitmap! captureToImage$default(androidx.compose.ui.test.SemanticsNodeInteraction!, long, int, Object!);
   }
 
   public final class AssertionsKt {
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assert(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.test.SemanticsMatcher matcher, optional kotlin.jvm.functions.Function0<java.lang.String>? messagePrefixOnError);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assert(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.test.SemanticsMatcher matcher, optional kotlin.jvm.functions.Function0<java.lang.String>? messagePrefixOnError);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assert$default(androidx.compose.ui.test.SemanticsNodeInteraction!, androidx.compose.ui.test.SemanticsMatcher!, kotlin.jvm.functions.Function0!, int, Object!);
-    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection assertAll(androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
-    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection assertAny(androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertContentDescriptionContains(androidx.compose.ui.test.SemanticsNodeInteraction, String value, optional boolean substring, optional boolean ignoreCase);
+    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection assertAll(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
+    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection assertAny(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertContentDescriptionContains(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String value, optional boolean substring, optional boolean ignoreCase);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertContentDescriptionContains$default(androidx.compose.ui.test.SemanticsNodeInteraction!, String!, boolean, boolean, int, Object!);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertContentDescriptionEquals(androidx.compose.ui.test.SemanticsNodeInteraction, java.lang.String... values);
-    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection assertCountEquals(androidx.compose.ui.test.SemanticsNodeInteractionCollection, int expectedSize);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertHasClickAction(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertHasNoClickAction(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsDisplayed(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsEnabled(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsFocused(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotDisplayed(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotEnabled(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotFocused(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotSelected(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsOff(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsOn(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsSelectable(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsSelected(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsToggleable(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertRangeInfoEquals(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.semantics.ProgressBarRangeInfo value);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertTextContains(androidx.compose.ui.test.SemanticsNodeInteraction, String value, optional boolean substring, optional boolean ignoreCase);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertContentDescriptionEquals(receiver androidx.compose.ui.test.SemanticsNodeInteraction, java.lang.String... values);
+    method public static androidx.compose.ui.test.SemanticsNodeInteractionCollection assertCountEquals(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection, int expectedSize);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertHasClickAction(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertHasNoClickAction(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsDisplayed(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsEnabled(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsFocused(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotDisplayed(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotEnabled(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotFocused(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsNotSelected(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsOff(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsOn(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsSelectable(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsSelected(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertIsToggleable(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertRangeInfoEquals(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.semantics.ProgressBarRangeInfo value);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertTextContains(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String value, optional boolean substring, optional boolean ignoreCase);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTextContains$default(androidx.compose.ui.test.SemanticsNodeInteraction!, String!, boolean, boolean, int, Object!);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTextEquals(androidx.compose.ui.test.SemanticsNodeInteraction!, String![]!, boolean);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertTextEquals(androidx.compose.ui.test.SemanticsNodeInteraction, String[] values, optional boolean includeEditableText, optional boolean includeInputText);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertTextEquals(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String[] values, optional boolean includeEditableText, optional boolean includeInputText);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTextEquals$default(androidx.compose.ui.test.SemanticsNodeInteraction!, String![]!, boolean, boolean, int, Object!);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTextEquals$default(androidx.compose.ui.test.SemanticsNodeInteraction!, String![]!, boolean, int, Object!);
-    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertValueEquals(androidx.compose.ui.test.SemanticsNodeInteraction, String value);
-    method @CheckResult(suggest="assertIsDisplayed()") public static boolean isDisplayed(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @CheckResult(suggest="assertIsNotDisplayed()") public static boolean isNotDisplayed(androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteraction assertValueEquals(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String value);
+    method @CheckResult(suggest="assertIsDisplayed()") public static boolean isDisplayed(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult(suggest="assertIsNotDisplayed()") public static boolean isNotDisplayed(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
   }
 
   public final class BoundsAssertionsKt {
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertHeightIsAtLeast(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedMinHeight);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertHeightIsAtLeast(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedMinHeight);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertHeightIsAtLeast-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction, float);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertHeightIsEqualTo(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedHeight, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertHeightIsEqualTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedHeight, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertHeightIsEqualTo-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction!, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertHeightIsEqualTo-VpY3zN4(androidx.compose.ui.test.SemanticsNodeInteraction, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertHeightIsEqualTo-VpY3zN4$default(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float, int, Object!);
-    method @KotlinOnly public static void assertIsEqualTo(androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp expected, String subject, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static void assertIsEqualTo(receiver androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp expected, String subject, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly public static void assertIsEqualTo-cWfXhoU(float, float, String, float);
     method @BytecodeOnly public static void assertIsEqualTo-cWfXhoU$default(float, float, String!, float, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertLeftPositionInRootIsEqualTo(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedLeft, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertLeftPositionInRootIsEqualTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedLeft, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertLeftPositionInRootIsEqualTo-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction!, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertLeftPositionInRootIsEqualTo-VpY3zN4(androidx.compose.ui.test.SemanticsNodeInteraction, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertLeftPositionInRootIsEqualTo-VpY3zN4$default(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertPositionInRootIsEqualTo(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedLeft, androidx.compose.ui.unit.Dp expectedTop, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertPositionInRootIsEqualTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedLeft, androidx.compose.ui.unit.Dp expectedTop, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertPositionInRootIsEqualTo-VpY3zN4(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertPositionInRootIsEqualTo-qQh39rQ(androidx.compose.ui.test.SemanticsNodeInteraction, float, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertPositionInRootIsEqualTo-qQh39rQ$default(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTopPositionInRootIsEqualTo(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedTop, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTopPositionInRootIsEqualTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedTop, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTopPositionInRootIsEqualTo-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction!, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTopPositionInRootIsEqualTo-VpY3zN4(androidx.compose.ui.test.SemanticsNodeInteraction, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTopPositionInRootIsEqualTo-VpY3zN4$default(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTouchHeightIsEqualTo(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedHeight, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTouchHeightIsEqualTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedHeight, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTouchHeightIsEqualTo-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction!, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTouchHeightIsEqualTo-VpY3zN4(androidx.compose.ui.test.SemanticsNodeInteraction, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTouchHeightIsEqualTo-VpY3zN4$default(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTouchWidthIsEqualTo(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedWidth, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTouchWidthIsEqualTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedWidth, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTouchWidthIsEqualTo-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction!, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertTouchWidthIsEqualTo-VpY3zN4(androidx.compose.ui.test.SemanticsNodeInteraction, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertTouchWidthIsEqualTo-VpY3zN4$default(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertWidthIsAtLeast(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedMinWidth);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertWidthIsAtLeast(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedMinWidth);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertWidthIsAtLeast-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction, float);
-    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertWidthIsEqualTo(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedWidth, optional androidx.compose.ui.unit.Dp tolerance);
+    method @KotlinOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertWidthIsEqualTo(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.unit.Dp expectedWidth, optional androidx.compose.ui.unit.Dp tolerance);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.test.SemanticsNodeInteraction! assertWidthIsEqualTo-3ABfNKs(androidx.compose.ui.test.SemanticsNodeInteraction!, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction assertWidthIsEqualTo-VpY3zN4(androidx.compose.ui.test.SemanticsNodeInteraction, float, float);
     method @BytecodeOnly public static androidx.compose.ui.test.SemanticsNodeInteraction! assertWidthIsEqualTo-VpY3zN4$default(androidx.compose.ui.test.SemanticsNodeInteraction!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.unit.Dp getAlignmentLinePosition(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.layout.AlignmentLine alignmentLine);
+    method @KotlinOnly public static androidx.compose.ui.unit.Dp getAlignmentLinePosition(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.layout.AlignmentLine alignmentLine);
     method @BytecodeOnly public static float getAlignmentLinePosition(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.layout.AlignmentLine);
-    method public static androidx.compose.ui.unit.DpRect getBoundsInRoot(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static androidx.compose.ui.geometry.Rect? getFirstLinkBounds(androidx.compose.ui.test.SemanticsNodeInteraction, optional kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Range<androidx.compose.ui.text.LinkAnnotation>,java.lang.Boolean> predicate);
+    method public static androidx.compose.ui.unit.DpRect getBoundsInRoot(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.geometry.Rect? getFirstLinkBounds(receiver androidx.compose.ui.test.SemanticsNodeInteraction, optional kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Range<androidx.compose.ui.text.LinkAnnotation>,java.lang.Boolean> predicate);
     method @BytecodeOnly public static androidx.compose.ui.geometry.Rect! getFirstLinkBounds$default(androidx.compose.ui.test.SemanticsNodeInteraction!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static androidx.compose.ui.unit.DpRect getUnclippedBoundsInRoot(androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static androidx.compose.ui.unit.DpRect getUnclippedBoundsInRoot(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
   }
 
   public final class ComposeTestInteropExt_androidKt {
-    method public static androidx.compose.ui.test.SemanticsNodeInteractionsProvider onRootWithViewInteraction(androidx.compose.ui.test.ComposeUiTest, androidx.test.espresso.ViewInteraction interaction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteractionsProvider onRootWithViewInteraction(receiver androidx.compose.ui.test.ComposeUiTest, androidx.test.espresso.ViewInteraction interaction);
   }
 
   public final class ComposeTimeoutException extends java.lang.Throwable {
@@ -191,23 +191,23 @@ package androidx.compose.ui.test {
   }
 
   public final class ComposeUiTestKt {
-    method public static boolean isIdlingResourceSupported(androidx.compose.ui.test.ComposeUiTest);
-    method public static boolean registerIdlingResource(androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.IdlingResource idlingResource);
-    method public static boolean unregisterIdlingResource(androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.IdlingResource idlingResource);
+    method public static boolean isIdlingResourceSupported(receiver androidx.compose.ui.test.ComposeUiTest);
+    method public static boolean registerIdlingResource(receiver androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.IdlingResource idlingResource);
+    method public static boolean unregisterIdlingResource(receiver androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.IdlingResource idlingResource);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilAtLeastOneExists(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long);
-    method public static void waitUntilAtLeastOneExists(androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, optional long timeoutMillis, optional boolean useUnmergedTree);
+    method public static void waitUntilAtLeastOneExists(receiver androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, optional long timeoutMillis, optional boolean useUnmergedTree);
     method @BytecodeOnly public static void waitUntilAtLeastOneExists$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long, boolean, int, Object!);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilAtLeastOneExists$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long, int, Object!);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilDoesNotExist(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long);
-    method public static void waitUntilDoesNotExist(androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, optional long timeoutMillis, optional boolean useUnmergedTree);
+    method public static void waitUntilDoesNotExist(receiver androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, optional long timeoutMillis, optional boolean useUnmergedTree);
     method @BytecodeOnly public static void waitUntilDoesNotExist$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long, boolean, int, Object!);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilDoesNotExist$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long, int, Object!);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilExactlyOneExists(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long);
-    method public static void waitUntilExactlyOneExists(androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, optional long timeoutMillis, optional boolean useUnmergedTree);
+    method public static void waitUntilExactlyOneExists(receiver androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, optional long timeoutMillis, optional boolean useUnmergedTree);
     method @BytecodeOnly public static void waitUntilExactlyOneExists$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long, boolean, int, Object!);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilExactlyOneExists$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, long, int, Object!);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilNodeCount(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, int, long);
-    method public static void waitUntilNodeCount(androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, int count, optional long timeoutMillis, optional boolean useUnmergedTree);
+    method public static void waitUntilNodeCount(receiver androidx.compose.ui.test.ComposeUiTest, androidx.compose.ui.test.SemanticsMatcher matcher, int count, optional long timeoutMillis, optional boolean useUnmergedTree);
     method @BytecodeOnly public static void waitUntilNodeCount$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, int, long, boolean, int, Object!);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void waitUntilNodeCount$default(androidx.compose.ui.test.ComposeUiTest!, androidx.compose.ui.test.SemanticsMatcher!, int, long, int, Object!);
   }
@@ -244,26 +244,26 @@ package androidx.compose.ui.test {
   public final class DeviceConfigurationOverrideKt {
     method @KotlinOnly @androidx.compose.runtime.Composable public static void DeviceConfigurationOverride(androidx.compose.ui.test.DeviceConfigurationOverride override, kotlin.jvm.functions.Function0<kotlin.Unit> content);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static void DeviceConfigurationOverride(androidx.compose.ui.test.DeviceConfigurationOverride, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int);
-    method public static infix androidx.compose.ui.test.DeviceConfigurationOverride then(androidx.compose.ui.test.DeviceConfigurationOverride, androidx.compose.ui.test.DeviceConfigurationOverride other);
+    method public static infix androidx.compose.ui.test.DeviceConfigurationOverride then(receiver androidx.compose.ui.test.DeviceConfigurationOverride, androidx.compose.ui.test.DeviceConfigurationOverride other);
   }
 
   public final class DeviceConfigurationOverride_androidKt {
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride DarkMode(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, boolean isDarkMode);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride FontScale(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, float fontScale);
-    method @RequiresApi(31) public static androidx.compose.ui.test.DeviceConfigurationOverride FontWeightAdjustment(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int fontWeightAdjustment);
-    method @KotlinOnly public static androidx.compose.ui.test.DeviceConfigurationOverride ForcedSize(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.unit.DpSize size);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride DarkMode(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, boolean isDarkMode);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride FontScale(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, float fontScale);
+    method @RequiresApi(31) public static androidx.compose.ui.test.DeviceConfigurationOverride FontWeightAdjustment(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int fontWeightAdjustment);
+    method @KotlinOnly public static androidx.compose.ui.test.DeviceConfigurationOverride ForcedSize(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.unit.DpSize size);
     method @BytecodeOnly public static androidx.compose.ui.test.DeviceConfigurationOverride ForcedSize-6HolHcs(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, long);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride Keyboard(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int keyboardType, optional boolean isHardKeyboardHidden, optional boolean isHidden);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride Keyboard(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int keyboardType, optional boolean isHardKeyboardHidden, optional boolean isHidden);
     method @BytecodeOnly public static androidx.compose.ui.test.DeviceConfigurationOverride! Keyboard$default(androidx.compose.ui.test.DeviceConfigurationOverride.Companion!, int, boolean, boolean, int, Object!);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride LayoutDirection(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.unit.LayoutDirection layoutDirection);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride Locales(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.text.intl.LocaleList locales);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride Navigation(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int navigationType, optional boolean isHidden);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride LayoutDirection(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.unit.LayoutDirection layoutDirection);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride Locales(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.text.intl.LocaleList locales);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride Navigation(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int navigationType, optional boolean isHidden);
     method @BytecodeOnly public static androidx.compose.ui.test.DeviceConfigurationOverride! Navigation$default(androidx.compose.ui.test.DeviceConfigurationOverride.Companion!, int, boolean, int, Object!);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride RoundScreen(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, boolean isScreenRound);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride Touchscreen(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, boolean isTouchScreen);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride UiMode(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int uiModeType);
-    method public static androidx.compose.ui.test.DeviceConfigurationOverride WindowInsets(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.core.view.WindowInsetsCompat windowInsets);
-    method @KotlinOnly public static androidx.compose.ui.test.DeviceConfigurationOverride WindowSize(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.unit.DpSize size);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride RoundScreen(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, boolean isScreenRound);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride Touchscreen(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, boolean isTouchScreen);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride UiMode(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, int uiModeType);
+    method public static androidx.compose.ui.test.DeviceConfigurationOverride WindowInsets(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.core.view.WindowInsetsCompat windowInsets);
+    method @KotlinOnly public static androidx.compose.ui.test.DeviceConfigurationOverride WindowSize(receiver androidx.compose.ui.test.DeviceConfigurationOverride.Companion, androidx.compose.ui.unit.DpSize size);
     method @BytecodeOnly public static androidx.compose.ui.test.DeviceConfigurationOverride WindowSize-6HolHcs(androidx.compose.ui.test.DeviceConfigurationOverride.Companion, long);
   }
 
@@ -352,19 +352,19 @@ package androidx.compose.ui.test {
   }
 
   public final class FindersKt {
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAllNodesWithContentDescription(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String label, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAllNodesWithContentDescription(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String label, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
     method @BytecodeOnly @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection! onAllNodesWithContentDescription$default(androidx.compose.ui.test.SemanticsNodeInteractionsProvider!, String!, boolean, boolean, boolean, int, Object!);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAllNodesWithTag(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String testTag, optional boolean useUnmergedTree);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAllNodesWithTag(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String testTag, optional boolean useUnmergedTree);
     method @BytecodeOnly @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection! onAllNodesWithTag$default(androidx.compose.ui.test.SemanticsNodeInteractionsProvider!, String!, boolean, int, Object!);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAllNodesWithText(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String text, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAllNodesWithText(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String text, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
     method @BytecodeOnly @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection! onAllNodesWithText$default(androidx.compose.ui.test.SemanticsNodeInteractionsProvider!, String!, boolean, boolean, boolean, int, Object!);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onNodeWithContentDescription(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String label, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onNodeWithContentDescription(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String label, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
     method @BytecodeOnly @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction! onNodeWithContentDescription$default(androidx.compose.ui.test.SemanticsNodeInteractionsProvider!, String!, boolean, boolean, boolean, int, Object!);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onNodeWithTag(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String testTag, optional boolean useUnmergedTree);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onNodeWithTag(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String testTag, optional boolean useUnmergedTree);
     method @BytecodeOnly @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction! onNodeWithTag$default(androidx.compose.ui.test.SemanticsNodeInteractionsProvider!, String!, boolean, int, Object!);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onNodeWithText(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String text, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onNodeWithText(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, String text, optional boolean substring, optional boolean ignoreCase, optional boolean useUnmergedTree);
     method @BytecodeOnly @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction! onNodeWithText$default(androidx.compose.ui.test.SemanticsNodeInteractionsProvider!, String!, boolean, boolean, boolean, int, Object!);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onRoot(androidx.compose.ui.test.SemanticsNodeInteractionsProvider, optional boolean useUnmergedTree);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onRoot(receiver androidx.compose.ui.test.SemanticsNodeInteractionsProvider, optional boolean useUnmergedTree);
     method @BytecodeOnly @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction! onRoot$default(androidx.compose.ui.test.SemanticsNodeInteractionsProvider!, boolean, int, Object!);
   }
 
@@ -376,76 +376,76 @@ package androidx.compose.ui.test {
   }
 
   public final class GestureScopeKt {
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void advanceEventTime(androidx.compose.ui.test.GestureScope, long durationMillis);
-    method @Deprecated public static void cancel(androidx.compose.ui.test.GestureScope);
-    method @KotlinOnly @Deprecated public static void click(androidx.compose.ui.test.GestureScope, optional androidx.compose.ui.geometry.Offset position);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void advanceEventTime(receiver androidx.compose.ui.test.GestureScope, long durationMillis);
+    method @Deprecated public static void cancel(receiver androidx.compose.ui.test.GestureScope);
+    method @KotlinOnly @Deprecated public static void click(receiver androidx.compose.ui.test.GestureScope, optional androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly @Deprecated public static void click-Uv8p0NA(androidx.compose.ui.test.GestureScope, long);
     method @BytecodeOnly @Deprecated public static void click-Uv8p0NA$default(androidx.compose.ui.test.GestureScope!, long, int, Object!);
-    method @KotlinOnly @Deprecated public static void doubleClick(androidx.compose.ui.test.GestureScope, optional androidx.compose.ui.geometry.Offset position, optional long delayMillis);
+    method @KotlinOnly @Deprecated public static void doubleClick(receiver androidx.compose.ui.test.GestureScope, optional androidx.compose.ui.geometry.Offset position, optional long delayMillis);
     method @BytecodeOnly @Deprecated public static void doubleClick-d-4ec7I(androidx.compose.ui.test.GestureScope, long, long);
     method @BytecodeOnly @Deprecated public static void doubleClick-d-4ec7I$default(androidx.compose.ui.test.GestureScope!, long, long, int, Object!);
-    method @KotlinOnly @Deprecated public static void down(androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset position);
-    method @KotlinOnly @Deprecated public static void down(androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly @Deprecated public static void down(receiver androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly @Deprecated public static void down(receiver androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly @Deprecated public static void down-0AR0LA0(androidx.compose.ui.test.GestureScope, int, long);
     method @BytecodeOnly @Deprecated public static void down-Uv8p0NA(androidx.compose.ui.test.GestureScope, long);
-    method @InaccessibleFromKotlin @Deprecated public static inline float getBottom(androidx.compose.ui.test.GestureScope);
+    method @InaccessibleFromKotlin @Deprecated public static inline float getBottom(receiver androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getBottomCenter(androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getBottomLeft(androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getBottomRight(androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getCenter(androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getCenterLeft(androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getCenterRight(androidx.compose.ui.test.GestureScope);
-    method @InaccessibleFromKotlin @Deprecated public static inline float getCenterX(androidx.compose.ui.test.GestureScope);
-    method @InaccessibleFromKotlin @Deprecated public static inline float getCenterY(androidx.compose.ui.test.GestureScope);
-    method @InaccessibleFromKotlin @Deprecated public static inline int getHeight(androidx.compose.ui.test.GestureScope);
-    method @InaccessibleFromKotlin @Deprecated public static inline float getLeft(androidx.compose.ui.test.GestureScope);
-    method @InaccessibleFromKotlin @Deprecated public static inline float getRight(androidx.compose.ui.test.GestureScope);
-    method @InaccessibleFromKotlin @Deprecated public static inline float getTop(androidx.compose.ui.test.GestureScope);
+    method @InaccessibleFromKotlin @Deprecated public static inline float getCenterX(receiver androidx.compose.ui.test.GestureScope);
+    method @InaccessibleFromKotlin @Deprecated public static inline float getCenterY(receiver androidx.compose.ui.test.GestureScope);
+    method @InaccessibleFromKotlin @Deprecated public static inline int getHeight(receiver androidx.compose.ui.test.GestureScope);
+    method @InaccessibleFromKotlin @Deprecated public static inline float getLeft(receiver androidx.compose.ui.test.GestureScope);
+    method @InaccessibleFromKotlin @Deprecated public static inline float getRight(receiver androidx.compose.ui.test.GestureScope);
+    method @InaccessibleFromKotlin @Deprecated public static inline float getTop(receiver androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getTopCenter(androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getTopLeft(androidx.compose.ui.test.GestureScope);
     method @BytecodeOnly @Deprecated public static long getTopRight(androidx.compose.ui.test.GestureScope);
-    method @InaccessibleFromKotlin @Deprecated public static inline int getWidth(androidx.compose.ui.test.GestureScope);
-    method @KotlinOnly @Deprecated public static void longClick(androidx.compose.ui.test.GestureScope, optional androidx.compose.ui.geometry.Offset position, optional long durationMillis);
+    method @InaccessibleFromKotlin @Deprecated public static inline int getWidth(receiver androidx.compose.ui.test.GestureScope);
+    method @KotlinOnly @Deprecated public static void longClick(receiver androidx.compose.ui.test.GestureScope, optional androidx.compose.ui.geometry.Offset position, optional long durationMillis);
     method @BytecodeOnly @Deprecated public static void longClick-d-4ec7I(androidx.compose.ui.test.GestureScope, long, long);
     method @BytecodeOnly @Deprecated public static void longClick-d-4ec7I$default(androidx.compose.ui.test.GestureScope!, long, long, int, Object!);
-    method @Deprecated public static void move(androidx.compose.ui.test.GestureScope);
-    method @KotlinOnly @Deprecated public static void moveBy(androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset delta);
-    method @KotlinOnly @Deprecated public static void moveBy(androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset delta);
+    method @Deprecated public static void move(receiver androidx.compose.ui.test.GestureScope);
+    method @KotlinOnly @Deprecated public static void moveBy(receiver androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset delta);
+    method @KotlinOnly @Deprecated public static void moveBy(receiver androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset delta);
     method @BytecodeOnly @Deprecated public static void moveBy-0AR0LA0(androidx.compose.ui.test.GestureScope, int, long);
     method @BytecodeOnly @Deprecated public static void moveBy-Uv8p0NA(androidx.compose.ui.test.GestureScope, long);
-    method @KotlinOnly @Deprecated public static void movePointerBy(androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset delta);
+    method @KotlinOnly @Deprecated public static void movePointerBy(receiver androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset delta);
     method @BytecodeOnly @Deprecated public static void movePointerBy-0AR0LA0(androidx.compose.ui.test.GestureScope, int, long);
-    method @KotlinOnly @Deprecated public static void movePointerTo(androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly @Deprecated public static void movePointerTo(receiver androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly @Deprecated public static void movePointerTo-0AR0LA0(androidx.compose.ui.test.GestureScope, int, long);
-    method @KotlinOnly @Deprecated public static void moveTo(androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset position);
-    method @KotlinOnly @Deprecated public static void moveTo(androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly @Deprecated public static void moveTo(receiver androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly @Deprecated public static void moveTo(receiver androidx.compose.ui.test.GestureScope, int pointerId, androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly @Deprecated public static void moveTo-0AR0LA0(androidx.compose.ui.test.GestureScope, int, long);
     method @BytecodeOnly @Deprecated public static void moveTo-Uv8p0NA(androidx.compose.ui.test.GestureScope, long);
-    method @KotlinOnly @Deprecated public static androidx.compose.ui.geometry.Offset percentOffset(androidx.compose.ui.test.GestureScope, optional float x, optional float y);
+    method @KotlinOnly @Deprecated public static androidx.compose.ui.geometry.Offset percentOffset(receiver androidx.compose.ui.test.GestureScope, optional float x, optional float y);
     method @BytecodeOnly @Deprecated public static long percentOffset(androidx.compose.ui.test.GestureScope, float, float);
     method @BytecodeOnly @Deprecated public static long percentOffset$default(androidx.compose.ui.test.GestureScope!, float, float, int, Object!);
-    method @KotlinOnly @Deprecated public static void pinch(androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset start0, androidx.compose.ui.geometry.Offset end0, androidx.compose.ui.geometry.Offset start1, androidx.compose.ui.geometry.Offset end1, optional long durationMillis);
+    method @KotlinOnly @Deprecated public static void pinch(receiver androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset start0, androidx.compose.ui.geometry.Offset end0, androidx.compose.ui.geometry.Offset start1, androidx.compose.ui.geometry.Offset end1, optional long durationMillis);
     method @BytecodeOnly @Deprecated public static void pinch-_QUENCA(androidx.compose.ui.test.GestureScope, long, long, long, long, long);
     method @BytecodeOnly @Deprecated public static void pinch-_QUENCA$default(androidx.compose.ui.test.GestureScope!, long, long, long, long, long, int, Object!);
-    method @KotlinOnly @Deprecated public static void swipe(androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional long durationMillis);
+    method @KotlinOnly @Deprecated public static void swipe(receiver androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional long durationMillis);
     method @BytecodeOnly @Deprecated public static void swipe-DUneCvk(androidx.compose.ui.test.GestureScope, long, long, long);
     method @BytecodeOnly @Deprecated public static void swipe-DUneCvk$default(androidx.compose.ui.test.GestureScope!, long, long, long, int, Object!);
-    method @Deprecated public static void swipeDown(androidx.compose.ui.test.GestureScope);
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeDown(androidx.compose.ui.test.GestureScope, optional float startY, optional float endY, optional long durationMillis);
+    method @Deprecated public static void swipeDown(receiver androidx.compose.ui.test.GestureScope);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeDown(receiver androidx.compose.ui.test.GestureScope, optional float startY, optional float endY, optional long durationMillis);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeDown$default(androidx.compose.ui.test.GestureScope!, float, float, long, int, Object!);
-    method @Deprecated public static void swipeLeft(androidx.compose.ui.test.GestureScope);
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeLeft(androidx.compose.ui.test.GestureScope, optional float startX, optional float endX, optional long durationMillis);
+    method @Deprecated public static void swipeLeft(receiver androidx.compose.ui.test.GestureScope);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeLeft(receiver androidx.compose.ui.test.GestureScope, optional float startX, optional float endX, optional long durationMillis);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeLeft$default(androidx.compose.ui.test.GestureScope!, float, float, long, int, Object!);
-    method @Deprecated public static void swipeRight(androidx.compose.ui.test.GestureScope);
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeRight(androidx.compose.ui.test.GestureScope, optional float startX, optional float endX, optional long durationMillis);
+    method @Deprecated public static void swipeRight(receiver androidx.compose.ui.test.GestureScope);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeRight(receiver androidx.compose.ui.test.GestureScope, optional float startX, optional float endX, optional long durationMillis);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeRight$default(androidx.compose.ui.test.GestureScope!, float, float, long, int, Object!);
-    method @Deprecated public static void swipeUp(androidx.compose.ui.test.GestureScope);
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeUp(androidx.compose.ui.test.GestureScope, optional float startY, optional float endY, optional long durationMillis);
+    method @Deprecated public static void swipeUp(receiver androidx.compose.ui.test.GestureScope);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeUp(receiver androidx.compose.ui.test.GestureScope, optional float startY, optional float endY, optional long durationMillis);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void swipeUp$default(androidx.compose.ui.test.GestureScope!, float, float, long, int, Object!);
-    method @KotlinOnly @Deprecated public static void swipeWithVelocity(androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, float endVelocity, optional long durationMillis);
+    method @KotlinOnly @Deprecated public static void swipeWithVelocity(receiver androidx.compose.ui.test.GestureScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, float endVelocity, optional long durationMillis);
     method @BytecodeOnly @Deprecated public static void swipeWithVelocity-5iVPX68(androidx.compose.ui.test.GestureScope, long, long, float, long);
     method @BytecodeOnly @Deprecated public static void swipeWithVelocity-5iVPX68$default(androidx.compose.ui.test.GestureScope!, long, long, float, long, int, Object!);
-    method @Deprecated public static void up(androidx.compose.ui.test.GestureScope, optional int pointerId);
+    method @Deprecated public static void up(receiver androidx.compose.ui.test.GestureScope, optional int pointerId);
     method @BytecodeOnly @Deprecated public static void up$default(androidx.compose.ui.test.GestureScope!, int, int, Object!);
     property @Deprecated public static inline float androidx.compose.ui.test.GestureScope.bottom;
     property @Deprecated public static androidx.compose.ui.geometry.Offset androidx.compose.ui.test.GestureScope.bottomCenter;
@@ -468,8 +468,8 @@ package androidx.compose.ui.test {
 
   @SuppressCompatibility public final class GlobalAssertions {
     method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void addGlobalAssertion(String name, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.SemanticsNodeInteraction,kotlin.Unit> assertion);
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteraction invokeGlobalAssertions(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteractionCollection invokeGlobalAssertions(androidx.compose.ui.test.SemanticsNodeInteractionCollection);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteraction invokeGlobalAssertions(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static androidx.compose.ui.test.SemanticsNodeInteractionCollection invokeGlobalAssertions(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection);
     method @Deprecated @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static void removeGlobalAssertion(String name);
   }
 
@@ -535,51 +535,51 @@ package androidx.compose.ui.test {
   }
 
   public final class IndirectPointerInjectionScopeKt {
-    method @KotlinOnly public static void click(androidx.compose.ui.test.IndirectPointerInjectionScope, optional androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly public static void click(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, optional androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly public static void click-Uv8p0NA(androidx.compose.ui.test.IndirectPointerInjectionScope, long);
     method @BytecodeOnly public static void click-Uv8p0NA$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, long, int, Object!);
-    method @KotlinOnly public static void doubleClick(androidx.compose.ui.test.IndirectPointerInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long delayMillis);
+    method @KotlinOnly public static void doubleClick(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long delayMillis);
     method @BytecodeOnly public static void doubleClick-d-4ec7I(androidx.compose.ui.test.IndirectPointerInjectionScope, long, long);
     method @BytecodeOnly public static void doubleClick-d-4ec7I$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, long, long, int, Object!);
-    method @InaccessibleFromKotlin public static float getInputDeviceBottom(androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @InaccessibleFromKotlin public static float getInputDeviceBottom(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceBottomCenter(androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceBottomLeft(androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceBottomRight(androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceCenter(androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceCenterLeft(androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceCenterRight(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @InaccessibleFromKotlin public static float getInputDeviceCenterX(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @InaccessibleFromKotlin public static float getInputDeviceCenterY(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @InaccessibleFromKotlin public static int getInputDeviceHeight(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @InaccessibleFromKotlin public static float getInputDeviceLeft(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @InaccessibleFromKotlin public static float getInputDeviceRight(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @InaccessibleFromKotlin public static float getInputDeviceTop(androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @InaccessibleFromKotlin public static float getInputDeviceCenterX(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @InaccessibleFromKotlin public static float getInputDeviceCenterY(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @InaccessibleFromKotlin public static int getInputDeviceHeight(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @InaccessibleFromKotlin public static float getInputDeviceLeft(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @InaccessibleFromKotlin public static float getInputDeviceRight(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @InaccessibleFromKotlin public static float getInputDeviceTop(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceTopCenter(androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceTopLeft(androidx.compose.ui.test.IndirectPointerInjectionScope);
     method @BytecodeOnly public static long getInputDeviceTopRight(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @InaccessibleFromKotlin public static int getInputDeviceWidth(androidx.compose.ui.test.IndirectPointerInjectionScope);
-    method @KotlinOnly public static void longClick(androidx.compose.ui.test.IndirectPointerInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long durationMillis);
+    method @InaccessibleFromKotlin public static int getInputDeviceWidth(receiver androidx.compose.ui.test.IndirectPointerInjectionScope);
+    method @KotlinOnly public static void longClick(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long durationMillis);
     method @BytecodeOnly public static void longClick-d-4ec7I(androidx.compose.ui.test.IndirectPointerInjectionScope, long, long);
     method @BytecodeOnly public static void longClick-d-4ec7I$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, long, long, int, Object!);
-    method public static void multiTouchSwipe(androidx.compose.ui.test.IndirectPointerInjectionScope, java.util.List<? extends kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset>> curves, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
+    method public static void multiTouchSwipe(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, java.util.List<? extends kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset>> curves, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
     method @BytecodeOnly public static void multiTouchSwipe$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, java.util.List!, long, java.util.List!, int, Object!);
-    method @KotlinOnly public static void pinch(androidx.compose.ui.test.IndirectPointerInjectionScope, androidx.compose.ui.geometry.Offset start0, androidx.compose.ui.geometry.Offset end0, androidx.compose.ui.geometry.Offset start1, androidx.compose.ui.geometry.Offset end1, optional long durationMillis);
+    method @KotlinOnly public static void pinch(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, androidx.compose.ui.geometry.Offset start0, androidx.compose.ui.geometry.Offset end0, androidx.compose.ui.geometry.Offset start1, androidx.compose.ui.geometry.Offset end1, optional long durationMillis);
     method @BytecodeOnly public static void pinch-_QUENCA(androidx.compose.ui.test.IndirectPointerInjectionScope, long, long, long, long, long);
     method @BytecodeOnly public static void pinch-_QUENCA$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, long, long, long, long, long, int, Object!);
-    method @KotlinOnly public static void swipe(androidx.compose.ui.test.IndirectPointerInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional long durationMillis);
-    method public static void swipe(androidx.compose.ui.test.IndirectPointerInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
+    method @KotlinOnly public static void swipe(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional long durationMillis);
+    method public static void swipe(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
     method @BytecodeOnly public static void swipe$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, kotlin.jvm.functions.Function1!, long, java.util.List!, int, Object!);
     method @BytecodeOnly public static void swipe-DUneCvk(androidx.compose.ui.test.IndirectPointerInjectionScope, long, long, long);
     method @BytecodeOnly public static void swipe-DUneCvk$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, long, long, long, int, Object!);
-    method public static void swipeDown(androidx.compose.ui.test.IndirectPointerInjectionScope, float startY, float endY, optional long durationMillis);
+    method public static void swipeDown(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, float startY, float endY, optional long durationMillis);
     method @BytecodeOnly public static void swipeDown$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, float, float, long, int, Object!);
-    method public static void swipeLeft(androidx.compose.ui.test.IndirectPointerInjectionScope, float startX, float endX, optional long durationMillis);
+    method public static void swipeLeft(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, float startX, float endX, optional long durationMillis);
     method @BytecodeOnly public static void swipeLeft$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, float, float, long, int, Object!);
-    method public static void swipeRight(androidx.compose.ui.test.IndirectPointerInjectionScope, float startX, float endX, optional long durationMillis);
+    method public static void swipeRight(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, float startX, float endX, optional long durationMillis);
     method @BytecodeOnly public static void swipeRight$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, float, float, long, int, Object!);
-    method public static void swipeUp(androidx.compose.ui.test.IndirectPointerInjectionScope, float startY, float endY, optional long durationMillis);
+    method public static void swipeUp(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, float startY, float endY, optional long durationMillis);
     method @BytecodeOnly public static void swipeUp$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, float, float, long, int, Object!);
-    method @KotlinOnly public static void swipeWithVelocity(androidx.compose.ui.test.IndirectPointerInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, @FloatRange(from=0.0) float endVelocity, optional long durationMillis);
+    method @KotlinOnly public static void swipeWithVelocity(receiver androidx.compose.ui.test.IndirectPointerInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, @FloatRange(from=0.0) float endVelocity, optional long durationMillis);
     method @BytecodeOnly public static void swipeWithVelocity-5iVPX68(androidx.compose.ui.test.IndirectPointerInjectionScope, long, long, @FloatRange(from=0.0) float, long);
     method @BytecodeOnly public static void swipeWithVelocity-5iVPX68$default(androidx.compose.ui.test.IndirectPointerInjectionScope!, long, long, float, long, int, Object!);
     property public static float androidx.compose.ui.test.IndirectPointerInjectionScope.inputDeviceBottom;
@@ -668,20 +668,20 @@ package androidx.compose.ui.test {
   }
 
   public final class KeyInjectionScopeKt {
-    method @InaccessibleFromKotlin public static boolean isAltDown(androidx.compose.ui.test.KeyInjectionScope);
-    method @InaccessibleFromKotlin public static boolean isCtrlDown(androidx.compose.ui.test.KeyInjectionScope);
-    method @InaccessibleFromKotlin public static boolean isFnDown(androidx.compose.ui.test.KeyInjectionScope);
-    method @InaccessibleFromKotlin public static boolean isMetaDown(androidx.compose.ui.test.KeyInjectionScope);
-    method @InaccessibleFromKotlin public static boolean isShiftDown(androidx.compose.ui.test.KeyInjectionScope);
-    method @KotlinOnly public static void pressKey(androidx.compose.ui.test.KeyInjectionScope, androidx.compose.ui.input.key.Key key, optional long pressDurationMillis);
+    method @InaccessibleFromKotlin public static boolean isAltDown(receiver androidx.compose.ui.test.KeyInjectionScope);
+    method @InaccessibleFromKotlin public static boolean isCtrlDown(receiver androidx.compose.ui.test.KeyInjectionScope);
+    method @InaccessibleFromKotlin public static boolean isFnDown(receiver androidx.compose.ui.test.KeyInjectionScope);
+    method @InaccessibleFromKotlin public static boolean isMetaDown(receiver androidx.compose.ui.test.KeyInjectionScope);
+    method @InaccessibleFromKotlin public static boolean isShiftDown(receiver androidx.compose.ui.test.KeyInjectionScope);
+    method @KotlinOnly public static void pressKey(receiver androidx.compose.ui.test.KeyInjectionScope, androidx.compose.ui.input.key.Key key, optional long pressDurationMillis);
     method @BytecodeOnly public static void pressKey-KChvXf4(androidx.compose.ui.test.KeyInjectionScope, long, long);
     method @BytecodeOnly public static void pressKey-KChvXf4$default(androidx.compose.ui.test.KeyInjectionScope!, long, long, int, Object!);
-    method @KotlinOnly public static void withKeyDown(androidx.compose.ui.test.KeyInjectionScope, androidx.compose.ui.input.key.Key key, kotlin.jvm.functions.Function1<androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
+    method @KotlinOnly public static void withKeyDown(receiver androidx.compose.ui.test.KeyInjectionScope, androidx.compose.ui.input.key.Key key, kotlin.jvm.functions.Function1<androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
     method @BytecodeOnly public static void withKeyDown-KChvXf4(androidx.compose.ui.test.KeyInjectionScope, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope!,kotlin.Unit!>);
-    method @KotlinOnly public static void withKeyToggled(androidx.compose.ui.test.KeyInjectionScope, androidx.compose.ui.input.key.Key key, kotlin.jvm.functions.Function1<androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
+    method @KotlinOnly public static void withKeyToggled(receiver androidx.compose.ui.test.KeyInjectionScope, androidx.compose.ui.input.key.Key key, kotlin.jvm.functions.Function1<androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
     method @BytecodeOnly public static void withKeyToggled-KChvXf4(androidx.compose.ui.test.KeyInjectionScope, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope!,kotlin.Unit!>);
-    method public static void withKeysDown(androidx.compose.ui.test.KeyInjectionScope, java.util.List<androidx.compose.ui.input.key.Key> keys, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
-    method public static void withKeysToggled(androidx.compose.ui.test.KeyInjectionScope, java.util.List<androidx.compose.ui.input.key.Key> keys, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
+    method public static void withKeysDown(receiver androidx.compose.ui.test.KeyInjectionScope, java.util.List<androidx.compose.ui.input.key.Key> keys, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
+    method public static void withKeysToggled(receiver androidx.compose.ui.test.KeyInjectionScope, java.util.List<androidx.compose.ui.input.key.Key> keys, kotlin.jvm.functions.Function1<? super androidx.compose.ui.test.KeyInjectionScope,kotlin.Unit> block);
     property public static boolean androidx.compose.ui.test.KeyInjectionScope.isAltDown;
     property public static boolean androidx.compose.ui.test.KeyInjectionScope.isCtrlDown;
     property public static boolean androidx.compose.ui.test.KeyInjectionScope.isFnDown;
@@ -690,7 +690,7 @@ package androidx.compose.ui.test {
   }
 
   public final class KeyInputHelpersKt {
-    method @KotlinOnly public static boolean performKeyPress(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.input.key.KeyEvent keyEvent);
+    method @KotlinOnly public static boolean performKeyPress(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.input.key.KeyEvent keyEvent);
     method @BytecodeOnly public static boolean performKeyPress-34rOyRA(androidx.compose.ui.test.SemanticsNodeInteraction, android.view.KeyEvent);
   }
 
@@ -763,33 +763,33 @@ package androidx.compose.ui.test {
   }
 
   public final class MouseInjectionScopeKt {
-    method public static void animateMoveAlong(androidx.compose.ui.test.MouseInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis);
+    method public static void animateMoveAlong(receiver androidx.compose.ui.test.MouseInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis);
     method @BytecodeOnly public static void animateMoveAlong$default(androidx.compose.ui.test.MouseInjectionScope!, kotlin.jvm.functions.Function1!, long, int, Object!);
-    method @KotlinOnly public static void animateMoveBy(androidx.compose.ui.test.MouseInjectionScope, androidx.compose.ui.geometry.Offset delta, optional long durationMillis);
+    method @KotlinOnly public static void animateMoveBy(receiver androidx.compose.ui.test.MouseInjectionScope, androidx.compose.ui.geometry.Offset delta, optional long durationMillis);
     method @BytecodeOnly public static void animateMoveBy-d-4ec7I(androidx.compose.ui.test.MouseInjectionScope, long, long);
     method @BytecodeOnly public static void animateMoveBy-d-4ec7I$default(androidx.compose.ui.test.MouseInjectionScope!, long, long, int, Object!);
-    method @KotlinOnly public static void animateMoveTo(androidx.compose.ui.test.MouseInjectionScope, androidx.compose.ui.geometry.Offset position, optional long durationMillis);
+    method @KotlinOnly public static void animateMoveTo(receiver androidx.compose.ui.test.MouseInjectionScope, androidx.compose.ui.geometry.Offset position, optional long durationMillis);
     method @BytecodeOnly public static void animateMoveTo-d-4ec7I(androidx.compose.ui.test.MouseInjectionScope, long, long);
     method @BytecodeOnly public static void animateMoveTo-d-4ec7I$default(androidx.compose.ui.test.MouseInjectionScope!, long, long, int, Object!);
-    method @KotlinOnly public static void click(androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
+    method @KotlinOnly public static void click(receiver androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
     method @BytecodeOnly public static void click-xhG_qxo(androidx.compose.ui.test.MouseInjectionScope, long, int);
     method @BytecodeOnly public static void click-xhG_qxo$default(androidx.compose.ui.test.MouseInjectionScope!, long, int, int, Object!);
-    method @KotlinOnly public static void doubleClick(androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
+    method @KotlinOnly public static void doubleClick(receiver androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
     method @BytecodeOnly public static void doubleClick-xhG_qxo(androidx.compose.ui.test.MouseInjectionScope, long, int);
     method @BytecodeOnly public static void doubleClick-xhG_qxo$default(androidx.compose.ui.test.MouseInjectionScope!, long, int, int, Object!);
-    method @KotlinOnly public static void dragAndDrop(androidx.compose.ui.test.MouseInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional androidx.compose.ui.test.MouseButton button, optional long durationMillis);
+    method @KotlinOnly public static void dragAndDrop(receiver androidx.compose.ui.test.MouseInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional androidx.compose.ui.test.MouseButton button, optional long durationMillis);
     method @BytecodeOnly public static void dragAndDrop-cI4L0Fs(androidx.compose.ui.test.MouseInjectionScope, long, long, int, long);
     method @BytecodeOnly public static void dragAndDrop-cI4L0Fs$default(androidx.compose.ui.test.MouseInjectionScope!, long, long, int, long, int, Object!);
-    method @KotlinOnly public static void longClick(androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
+    method @KotlinOnly public static void longClick(receiver androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
     method @BytecodeOnly public static void longClick-xhG_qxo(androidx.compose.ui.test.MouseInjectionScope, long, int);
     method @BytecodeOnly public static void longClick-xhG_qxo$default(androidx.compose.ui.test.MouseInjectionScope!, long, int, int, Object!);
-    method @KotlinOnly public static void rightClick(androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly public static void rightClick(receiver androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly public static void rightClick-Uv8p0NA(androidx.compose.ui.test.MouseInjectionScope, long);
     method @BytecodeOnly public static void rightClick-Uv8p0NA$default(androidx.compose.ui.test.MouseInjectionScope!, long, int, Object!);
-    method @KotlinOnly public static void smoothScroll(androidx.compose.ui.test.MouseInjectionScope, float scrollAmount, optional long durationMillis, optional androidx.compose.ui.test.ScrollWheel scrollWheel);
+    method @KotlinOnly public static void smoothScroll(receiver androidx.compose.ui.test.MouseInjectionScope, float scrollAmount, optional long durationMillis, optional androidx.compose.ui.test.ScrollWheel scrollWheel);
     method @BytecodeOnly public static void smoothScroll-rNbqR-4(androidx.compose.ui.test.MouseInjectionScope, float, long, int);
     method @BytecodeOnly public static void smoothScroll-rNbqR-4$default(androidx.compose.ui.test.MouseInjectionScope!, float, long, int, int, Object!);
-    method @KotlinOnly public static void tripleClick(androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
+    method @KotlinOnly public static void tripleClick(receiver androidx.compose.ui.test.MouseInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.MouseButton button);
     method @BytecodeOnly public static void tripleClick-xhG_qxo(androidx.compose.ui.test.MouseInjectionScope, long, int);
     method @BytecodeOnly public static void tripleClick-xhG_qxo$default(androidx.compose.ui.test.MouseInjectionScope!, long, int, int, Object!);
   }
@@ -805,12 +805,12 @@ package androidx.compose.ui.test {
   }
 
   public final class OutputKt {
-    method public static void printToLog(androidx.compose.ui.test.SemanticsNodeInteraction, String tag, optional int maxDepth);
-    method public static void printToLog(androidx.compose.ui.test.SemanticsNodeInteractionCollection, String tag, optional int maxDepth);
+    method public static void printToLog(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String tag, optional int maxDepth);
+    method public static void printToLog(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection, String tag, optional int maxDepth);
     method @BytecodeOnly public static void printToLog$default(androidx.compose.ui.test.SemanticsNodeInteraction!, String!, int, int, Object!);
     method @BytecodeOnly public static void printToLog$default(androidx.compose.ui.test.SemanticsNodeInteractionCollection!, String!, int, int, Object!);
-    method public static String printToString(androidx.compose.ui.test.SemanticsNodeInteraction, optional int maxDepth);
-    method public static String printToString(androidx.compose.ui.test.SemanticsNodeInteractionCollection, optional int maxDepth);
+    method public static String printToString(receiver androidx.compose.ui.test.SemanticsNodeInteraction, optional int maxDepth);
+    method public static String printToString(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection, optional int maxDepth);
     method @BytecodeOnly public static String! printToString$default(androidx.compose.ui.test.SemanticsNodeInteraction!, int, int, Object!);
     method @BytecodeOnly public static String! printToString$default(androidx.compose.ui.test.SemanticsNodeInteractionCollection!, int, int, Object!);
   }
@@ -850,18 +850,18 @@ package androidx.compose.ui.test {
   }
 
   public final class SelectorsKt {
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection filter(androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction filterToOne(androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAncestors(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onChild(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onChildAt(androidx.compose.ui.test.SemanticsNodeInteraction, int index);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onChildren(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onDescendants(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onFirst(androidx.compose.ui.test.SemanticsNodeInteractionCollection);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onLast(androidx.compose.ui.test.SemanticsNodeInteractionCollection);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onParent(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onSibling(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onSiblings(androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection filter(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction filterToOne(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection, androidx.compose.ui.test.SemanticsMatcher matcher);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onAncestors(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onChild(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onChildAt(receiver androidx.compose.ui.test.SemanticsNodeInteraction, int index);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onChildren(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onDescendants(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onFirst(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onLast(receiver androidx.compose.ui.test.SemanticsNodeInteractionCollection);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onParent(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteraction onSibling(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method @CheckResult public static androidx.compose.ui.test.SemanticsNodeInteractionCollection onSiblings(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
   }
 
   public final class SemanticsMatcher {
@@ -988,19 +988,19 @@ package androidx.compose.ui.test {
   }
 
   @SuppressCompatibility public final class TestMonotonicFrameClock_jvmKt {
-    method @InaccessibleFromKotlin @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static long getFrameDelayMillis(androidx.compose.ui.test.TestMonotonicFrameClock);
+    method @InaccessibleFromKotlin @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static long getFrameDelayMillis(receiver androidx.compose.ui.test.TestMonotonicFrameClock);
     property @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public static long androidx.compose.ui.test.TestMonotonicFrameClock.frameDelayMillis;
   }
 
   public final class TextActionsKt {
-    method public static void performImeAction(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static void performTextClearance(androidx.compose.ui.test.SemanticsNodeInteraction);
-    method public static void performTextInput(androidx.compose.ui.test.SemanticsNodeInteraction, String text);
-    method @KotlinOnly public static void performTextInputSelection(androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.text.TextRange selection, optional boolean relativeToOriginalText);
+    method public static void performImeAction(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static void performTextClearance(receiver androidx.compose.ui.test.SemanticsNodeInteraction);
+    method public static void performTextInput(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String text);
+    method @KotlinOnly public static void performTextInputSelection(receiver androidx.compose.ui.test.SemanticsNodeInteraction, androidx.compose.ui.text.TextRange selection, optional boolean relativeToOriginalText);
     method @BytecodeOnly @Deprecated public static void performTextInputSelection-FDrldGo(androidx.compose.ui.test.SemanticsNodeInteraction!, long);
     method @BytecodeOnly public static void performTextInputSelection-Sb-Bc2M(androidx.compose.ui.test.SemanticsNodeInteraction, long, boolean);
     method @BytecodeOnly public static void performTextInputSelection-Sb-Bc2M$default(androidx.compose.ui.test.SemanticsNodeInteraction!, long, boolean, int, Object!);
-    method public static void performTextReplacement(androidx.compose.ui.test.SemanticsNodeInteraction, String text);
+    method public static void performTextReplacement(receiver androidx.compose.ui.test.SemanticsNodeInteraction, String text);
   }
 
   @kotlin.jvm.JvmDefaultWithCompatibility public interface TouchInjectionScope extends androidx.compose.ui.test.InjectionScope {
@@ -1042,36 +1042,36 @@ package androidx.compose.ui.test {
   }
 
   public final class TouchInjectionScopeKt {
-    method @KotlinOnly public static void click(androidx.compose.ui.test.TouchInjectionScope, optional androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly public static void click(receiver androidx.compose.ui.test.TouchInjectionScope, optional androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly public static void click-Uv8p0NA(androidx.compose.ui.test.TouchInjectionScope, long);
     method @BytecodeOnly public static void click-Uv8p0NA$default(androidx.compose.ui.test.TouchInjectionScope!, long, int, Object!);
-    method @KotlinOnly public static void doubleClick(androidx.compose.ui.test.TouchInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long delayMillis);
+    method @KotlinOnly public static void doubleClick(receiver androidx.compose.ui.test.TouchInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long delayMillis);
     method @BytecodeOnly public static void doubleClick-d-4ec7I(androidx.compose.ui.test.TouchInjectionScope, long, long);
     method @BytecodeOnly public static void doubleClick-d-4ec7I$default(androidx.compose.ui.test.TouchInjectionScope!, long, long, int, Object!);
-    method @KotlinOnly public static void longClick(androidx.compose.ui.test.TouchInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long durationMillis);
+    method @KotlinOnly public static void longClick(receiver androidx.compose.ui.test.TouchInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional long durationMillis);
     method @BytecodeOnly public static void longClick-d-4ec7I(androidx.compose.ui.test.TouchInjectionScope, long, long);
     method @BytecodeOnly public static void longClick-d-4ec7I$default(androidx.compose.ui.test.TouchInjectionScope!, long, long, int, Object!);
-    method public static void multiTouchSwipe(androidx.compose.ui.test.TouchInjectionScope, java.util.List<? extends kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset>> curves, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
+    method public static void multiTouchSwipe(receiver androidx.compose.ui.test.TouchInjectionScope, java.util.List<? extends kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset>> curves, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
     method @BytecodeOnly public static void multiTouchSwipe$default(androidx.compose.ui.test.TouchInjectionScope!, java.util.List!, long, java.util.List!, int, Object!);
-    method public static void multiTouchSwipeWithVelocity(androidx.compose.ui.test.TouchInjectionScope, java.util.List<androidx.compose.ui.test.SwipeInfo> swipes, optional long durationMillis, optional androidx.collection.LongList keyTimes);
+    method public static void multiTouchSwipeWithVelocity(receiver androidx.compose.ui.test.TouchInjectionScope, java.util.List<androidx.compose.ui.test.SwipeInfo> swipes, optional long durationMillis, optional androidx.collection.LongList keyTimes);
     method @BytecodeOnly public static void multiTouchSwipeWithVelocity$default(androidx.compose.ui.test.TouchInjectionScope!, java.util.List!, long, androidx.collection.LongList!, int, Object!);
-    method @KotlinOnly public static void pinch(androidx.compose.ui.test.TouchInjectionScope, androidx.compose.ui.geometry.Offset start0, androidx.compose.ui.geometry.Offset end0, androidx.compose.ui.geometry.Offset start1, androidx.compose.ui.geometry.Offset end1, optional long durationMillis);
+    method @KotlinOnly public static void pinch(receiver androidx.compose.ui.test.TouchInjectionScope, androidx.compose.ui.geometry.Offset start0, androidx.compose.ui.geometry.Offset end0, androidx.compose.ui.geometry.Offset start1, androidx.compose.ui.geometry.Offset end1, optional long durationMillis);
     method @BytecodeOnly public static void pinch-_QUENCA(androidx.compose.ui.test.TouchInjectionScope, long, long, long, long, long);
     method @BytecodeOnly public static void pinch-_QUENCA$default(androidx.compose.ui.test.TouchInjectionScope!, long, long, long, long, long, int, Object!);
-    method @KotlinOnly public static void swipe(androidx.compose.ui.test.TouchInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional long durationMillis);
-    method public static void swipe(androidx.compose.ui.test.TouchInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
+    method @KotlinOnly public static void swipe(receiver androidx.compose.ui.test.TouchInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional long durationMillis);
+    method public static void swipe(receiver androidx.compose.ui.test.TouchInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
     method @BytecodeOnly public static void swipe$default(androidx.compose.ui.test.TouchInjectionScope!, kotlin.jvm.functions.Function1!, long, java.util.List!, int, Object!);
     method @BytecodeOnly public static void swipe-DUneCvk(androidx.compose.ui.test.TouchInjectionScope, long, long, long);
     method @BytecodeOnly public static void swipe-DUneCvk$default(androidx.compose.ui.test.TouchInjectionScope!, long, long, long, int, Object!);
-    method public static void swipeDown(androidx.compose.ui.test.TouchInjectionScope, optional float startY, optional float endY, optional long durationMillis);
+    method public static void swipeDown(receiver androidx.compose.ui.test.TouchInjectionScope, optional float startY, optional float endY, optional long durationMillis);
     method @BytecodeOnly public static void swipeDown$default(androidx.compose.ui.test.TouchInjectionScope!, float, float, long, int, Object!);
-    method public static void swipeLeft(androidx.compose.ui.test.TouchInjectionScope, optional float startX, optional float endX, optional long durationMillis);
+    method public static void swipeLeft(receiver androidx.compose.ui.test.TouchInjectionScope, optional float startX, optional float endX, optional long durationMillis);
     method @BytecodeOnly public static void swipeLeft$default(androidx.compose.ui.test.TouchInjectionScope!, float, float, long, int, Object!);
-    method public static void swipeRight(androidx.compose.ui.test.TouchInjectionScope, optional float startX, optional float endX, optional long durationMillis);
+    method public static void swipeRight(receiver androidx.compose.ui.test.TouchInjectionScope, optional float startX, optional float endX, optional long durationMillis);
     method @BytecodeOnly public static void swipeRight$default(androidx.compose.ui.test.TouchInjectionScope!, float, float, long, int, Object!);
-    method public static void swipeUp(androidx.compose.ui.test.TouchInjectionScope, optional float startY, optional float endY, optional long durationMillis);
+    method public static void swipeUp(receiver androidx.compose.ui.test.TouchInjectionScope, optional float startY, optional float endY, optional long durationMillis);
     method @BytecodeOnly public static void swipeUp$default(androidx.compose.ui.test.TouchInjectionScope!, float, float, long, int, Object!);
-    method @KotlinOnly public static void swipeWithVelocity(androidx.compose.ui.test.TouchInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, @FloatRange(from=0.0) float endVelocity, optional long durationMillis);
+    method @KotlinOnly public static void swipeWithVelocity(receiver androidx.compose.ui.test.TouchInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, @FloatRange(from=0.0) float endVelocity, optional long durationMillis);
     method @BytecodeOnly public static void swipeWithVelocity-5iVPX68(androidx.compose.ui.test.TouchInjectionScope, long, long, @FloatRange(from=0.0) float, long);
     method @BytecodeOnly public static void swipeWithVelocity-5iVPX68$default(androidx.compose.ui.test.TouchInjectionScope!, long, long, float, long, int, Object!);
   }
@@ -1136,38 +1136,38 @@ package androidx.compose.ui.test {
   }
 
   public final class TrackpadInjectionScopeKt {
-    method public static void animateMoveAlong(androidx.compose.ui.test.TrackpadInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis);
+    method public static void animateMoveAlong(receiver androidx.compose.ui.test.TrackpadInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis);
     method @BytecodeOnly public static void animateMoveAlong$default(androidx.compose.ui.test.TrackpadInjectionScope!, kotlin.jvm.functions.Function1!, long, int, Object!);
-    method @KotlinOnly public static void animateMoveBy(androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset delta, optional long durationMillis);
+    method @KotlinOnly public static void animateMoveBy(receiver androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset delta, optional long durationMillis);
     method @BytecodeOnly public static void animateMoveBy-d-4ec7I(androidx.compose.ui.test.TrackpadInjectionScope, long, long);
     method @BytecodeOnly public static void animateMoveBy-d-4ec7I$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, long, int, Object!);
-    method @KotlinOnly public static void animateMoveTo(androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset position, optional long durationMillis);
+    method @KotlinOnly public static void animateMoveTo(receiver androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset position, optional long durationMillis);
     method @BytecodeOnly public static void animateMoveTo-d-4ec7I(androidx.compose.ui.test.TrackpadInjectionScope, long, long);
     method @BytecodeOnly public static void animateMoveTo-d-4ec7I$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, long, int, Object!);
-    method @KotlinOnly public static void click(androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
+    method @KotlinOnly public static void click(receiver androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
     method @BytecodeOnly public static void click-8c717Hs(androidx.compose.ui.test.TrackpadInjectionScope, long, int);
     method @BytecodeOnly public static void click-8c717Hs$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, int, int, Object!);
-    method @KotlinOnly public static void doubleClick(androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
+    method @KotlinOnly public static void doubleClick(receiver androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
     method @BytecodeOnly public static void doubleClick-8c717Hs(androidx.compose.ui.test.TrackpadInjectionScope, long, int);
     method @BytecodeOnly public static void doubleClick-8c717Hs$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, int, int, Object!);
-    method @KotlinOnly public static void dragAndDrop(androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional androidx.compose.ui.test.TrackpadButton button, optional long durationMillis);
+    method @KotlinOnly public static void dragAndDrop(receiver androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset start, androidx.compose.ui.geometry.Offset end, optional androidx.compose.ui.test.TrackpadButton button, optional long durationMillis);
     method @BytecodeOnly public static void dragAndDrop-LQbrBU4(androidx.compose.ui.test.TrackpadInjectionScope, long, long, int, long);
     method @BytecodeOnly public static void dragAndDrop-LQbrBU4$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, long, int, long, int, Object!);
-    method @KotlinOnly public static void longClick(androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
+    method @KotlinOnly public static void longClick(receiver androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
     method @BytecodeOnly public static void longClick-8c717Hs(androidx.compose.ui.test.TrackpadInjectionScope, long, int);
     method @BytecodeOnly public static void longClick-8c717Hs$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, int, int, Object!);
-    method @KotlinOnly public static void pan(androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset offset);
-    method public static void pan(androidx.compose.ui.test.TrackpadInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
+    method @KotlinOnly public static void pan(receiver androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset offset);
+    method public static void pan(receiver androidx.compose.ui.test.TrackpadInjectionScope, kotlin.jvm.functions.Function1<? super java.lang.Long,androidx.compose.ui.geometry.Offset> curve, optional long durationMillis, optional java.util.List<java.lang.Long> keyTimes);
     method @BytecodeOnly public static void pan$default(androidx.compose.ui.test.TrackpadInjectionScope!, kotlin.jvm.functions.Function1!, long, java.util.List!, int, Object!);
     method @BytecodeOnly public static void pan-Uv8p0NA(androidx.compose.ui.test.TrackpadInjectionScope, long);
-    method @KotlinOnly public static void panWithVelocity(androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset offset, @FloatRange(from=0.0) float endVelocity, optional long durationMillis);
+    method @KotlinOnly public static void panWithVelocity(receiver androidx.compose.ui.test.TrackpadInjectionScope, androidx.compose.ui.geometry.Offset offset, @FloatRange(from=0.0) float endVelocity, optional long durationMillis);
     method @BytecodeOnly public static void panWithVelocity-ubNVwUQ(androidx.compose.ui.test.TrackpadInjectionScope, long, @FloatRange(from=0.0) float, long);
     method @BytecodeOnly public static void panWithVelocity-ubNVwUQ$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, float, long, int, Object!);
-    method @KotlinOnly public static void rightClick(androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position);
+    method @KotlinOnly public static void rightClick(receiver androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position);
     method @BytecodeOnly public static void rightClick-Uv8p0NA(androidx.compose.ui.test.TrackpadInjectionScope, long);
     method @BytecodeOnly public static void rightClick-Uv8p0NA$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, int, Object!);
-    method public static void scale(androidx.compose.ui.test.TrackpadInjectionScope, @FloatRange(from=0.0, fromInclusive=false) float scaleFactor);
-    method @KotlinOnly public static void tripleClick(androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
+    method public static void scale(receiver androidx.compose.ui.test.TrackpadInjectionScope, @FloatRange(from=0.0, fromInclusive=false) float scaleFactor);
+    method @KotlinOnly public static void tripleClick(receiver androidx.compose.ui.test.TrackpadInjectionScope, optional androidx.compose.ui.geometry.Offset position, optional androidx.compose.ui.test.TrackpadButton button);
     method @BytecodeOnly public static void tripleClick-8c717Hs(androidx.compose.ui.test.TrackpadInjectionScope, long, int);
     method @BytecodeOnly public static void tripleClick-8c717Hs$default(androidx.compose.ui.test.TrackpadInjectionScope!, long, int, int, Object!);
   }

@@ -106,4 +106,5 @@ androidx {
     description = "Compose Material Design Components library"
     samples(project(":compose:material:material:material-samples"))
     addGoldenImageAssets()
+    metalavaIncludeReceiverKeyword = true
 }

@@ -94,7 +94,7 @@ package androidx.compose.ui.text {
     method @KotlinOnly public <R> R withBulletList(optional androidx.compose.ui.unit.TextUnit indentation, optional androidx.compose.ui.text.Bullet bullet, kotlin.jvm.functions.Function1<androidx.compose.ui.text.AnnotatedString.Builder.BulletScope,R> block);
     method @BytecodeOnly public <R> R withBulletList-o2QH7mI(long, androidx.compose.ui.text.Bullet, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder.BulletScope!,? extends R>);
     method @BytecodeOnly public static Object! withBulletList-o2QH7mI$default(androidx.compose.ui.text.AnnotatedString.Builder!, long, androidx.compose.ui.text.Bullet!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public <R> R withBulletListItem(androidx.compose.ui.text.AnnotatedString.Builder.BulletScope, optional androidx.compose.ui.text.Bullet? bullet, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method public <R> R withBulletListItem(receiver androidx.compose.ui.text.AnnotatedString.Builder.BulletScope, optional androidx.compose.ui.text.Bullet? bullet, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
     method @BytecodeOnly public static Object! withBulletListItem$default(androidx.compose.ui.text.AnnotatedString.Builder!, androidx.compose.ui.text.AnnotatedString.Builder.BulletScope!, androidx.compose.ui.text.Bullet!, kotlin.jvm.functions.Function1!, int, Object!);
     property public int length;
   }
@@ -131,25 +131,25 @@ package androidx.compose.ui.text {
     method public static androidx.compose.ui.text.AnnotatedString AnnotatedString(String text, androidx.compose.ui.text.SpanStyle spanStyle, optional androidx.compose.ui.text.ParagraphStyle? paragraphStyle);
     method @BytecodeOnly public static androidx.compose.ui.text.AnnotatedString! AnnotatedString$default(String!, androidx.compose.ui.text.SpanStyle!, androidx.compose.ui.text.ParagraphStyle!, int, Object!);
     method public static inline androidx.compose.ui.text.AnnotatedString buildAnnotatedString(kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,kotlin.Unit> builder);
-    method public static androidx.compose.ui.text.AnnotatedString capitalize(androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static androidx.compose.ui.text.AnnotatedString capitalize(androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static androidx.compose.ui.text.AnnotatedString capitalize(receiver androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static androidx.compose.ui.text.AnnotatedString capitalize(receiver androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.text.AnnotatedString! capitalize$default(androidx.compose.ui.text.AnnotatedString!, androidx.compose.ui.text.intl.LocaleList!, int, Object!);
-    method public static androidx.compose.ui.text.AnnotatedString decapitalize(androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static androidx.compose.ui.text.AnnotatedString decapitalize(androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static androidx.compose.ui.text.AnnotatedString decapitalize(receiver androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static androidx.compose.ui.text.AnnotatedString decapitalize(receiver androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.text.AnnotatedString! decapitalize$default(androidx.compose.ui.text.AnnotatedString!, androidx.compose.ui.text.intl.LocaleList!, int, Object!);
-    method public static androidx.compose.ui.text.AnnotatedString toLowerCase(androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static androidx.compose.ui.text.AnnotatedString toLowerCase(androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static androidx.compose.ui.text.AnnotatedString toLowerCase(receiver androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static androidx.compose.ui.text.AnnotatedString toLowerCase(receiver androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.text.AnnotatedString! toLowerCase$default(androidx.compose.ui.text.AnnotatedString!, androidx.compose.ui.text.intl.LocaleList!, int, Object!);
-    method public static androidx.compose.ui.text.AnnotatedString toUpperCase(androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static androidx.compose.ui.text.AnnotatedString toUpperCase(androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static androidx.compose.ui.text.AnnotatedString toUpperCase(receiver androidx.compose.ui.text.AnnotatedString, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static androidx.compose.ui.text.AnnotatedString toUpperCase(receiver androidx.compose.ui.text.AnnotatedString, optional androidx.compose.ui.text.intl.LocaleList localeList);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.text.AnnotatedString! toUpperCase$default(androidx.compose.ui.text.AnnotatedString!, androidx.compose.ui.text.intl.LocaleList!, int, Object!);
-    method public static inline <R> R withAnnotation(androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.TtsAnnotation ttsAnnotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
-    method @Deprecated @SuppressCompatibility @androidx.compose.ui.text.ExperimentalTextApi public static inline <R> R withAnnotation(androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.UrlAnnotation urlAnnotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
-    method public static inline <R> R withAnnotation(androidx.compose.ui.text.AnnotatedString.Builder, String tag, String annotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
-    method public static inline <R> R withDrawAnnotation(androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.DrawAnnotation drawAnnotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
-    method public static inline <R> R withLink(androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.LinkAnnotation link, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
-    method public static inline <R> R withStyle(androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.ParagraphStyle style, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
-    method public static inline <R> R withStyle(androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.SpanStyle style, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method public static inline <R> R withAnnotation(receiver androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.TtsAnnotation ttsAnnotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method @Deprecated @SuppressCompatibility @androidx.compose.ui.text.ExperimentalTextApi public static inline <R> R withAnnotation(receiver androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.UrlAnnotation urlAnnotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method public static inline <R> R withAnnotation(receiver androidx.compose.ui.text.AnnotatedString.Builder, String tag, String annotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method public static inline <R> R withDrawAnnotation(receiver androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.DrawAnnotation drawAnnotation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method public static inline <R> R withLink(receiver androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.LinkAnnotation link, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method public static inline <R> R withStyle(receiver androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.ParagraphStyle style, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
+    method public static inline <R> R withStyle(receiver androidx.compose.ui.text.AnnotatedString.Builder, androidx.compose.ui.text.SpanStyle style, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.AnnotatedString.Builder,? extends R> block);
   }
 
   @androidx.compose.runtime.Immutable public final class BackgroundAnnotation extends androidx.compose.ui.text.DrawAnnotation {
@@ -262,8 +262,8 @@ package androidx.compose.ui.text {
 
   @androidx.compose.runtime.Stable public abstract class DrawAnnotation implements androidx.compose.ui.text.AnnotatedString.Annotation {
     ctor public DrawAnnotation();
-    method public void drawBehind(androidx.compose.ui.text.DrawAnnotationScope);
-    method public void drawOver(androidx.compose.ui.text.DrawAnnotationScope);
+    method public void drawBehind(receiver androidx.compose.ui.text.DrawAnnotationScope);
+    method public void drawOver(receiver androidx.compose.ui.text.DrawAnnotationScope);
     method public abstract boolean equals(Object? other);
     method public abstract int hashCode();
   }
@@ -301,7 +301,7 @@ package androidx.compose.ui.text {
   }
 
   public final class Html_androidKt {
-    method public static androidx.compose.ui.text.AnnotatedString fromHtml(androidx.compose.ui.text.AnnotatedString.Companion, String htmlString, optional androidx.compose.ui.text.TextLinkStyles? linkStyles, optional androidx.compose.ui.text.LinkInteractionListener? linkInteractionListener);
+    method public static androidx.compose.ui.text.AnnotatedString fromHtml(receiver androidx.compose.ui.text.AnnotatedString.Companion, String htmlString, optional androidx.compose.ui.text.TextLinkStyles? linkStyles, optional androidx.compose.ui.text.LinkInteractionListener? linkInteractionListener);
     method @BytecodeOnly public static androidx.compose.ui.text.AnnotatedString! fromHtml$default(androidx.compose.ui.text.AnnotatedString.Companion!, String!, androidx.compose.ui.text.TextLinkStyles!, androidx.compose.ui.text.LinkInteractionListener!, int, Object!);
   }
 
@@ -859,14 +859,14 @@ package androidx.compose.ui.text {
   }
 
   public final class StringKt {
-    method public static String capitalize(String, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static String capitalize(String, androidx.compose.ui.text.intl.LocaleList localeList);
-    method public static String decapitalize(String, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static String decapitalize(String, androidx.compose.ui.text.intl.LocaleList localeList);
-    method public static String toLowerCase(String, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static String toLowerCase(String, androidx.compose.ui.text.intl.LocaleList localeList);
-    method public static String toUpperCase(String, androidx.compose.ui.text.intl.Locale locale);
-    method @Deprecated public static String toUpperCase(String, androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static String capitalize(receiver String, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static String capitalize(receiver String, androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static String decapitalize(receiver String, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static String decapitalize(receiver String, androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static String toLowerCase(receiver String, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static String toLowerCase(receiver String, androidx.compose.ui.text.intl.LocaleList localeList);
+    method public static String toUpperCase(receiver String, androidx.compose.ui.text.intl.Locale locale);
+    method @Deprecated public static String toUpperCase(receiver String, androidx.compose.ui.text.intl.LocaleList localeList);
   }
 
   @kotlin.jvm.JvmInline public final value class TextGranularity {
@@ -1022,10 +1022,10 @@ package androidx.compose.ui.text {
   }
 
   public final class TextPainterKt {
-    method @KotlinOnly public static void drawText(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextLayoutResult textLayoutResult, androidx.compose.ui.graphics.Brush brush, optional androidx.compose.ui.geometry.Offset topLeft, optional float alpha, optional androidx.compose.ui.graphics.Shadow? shadow, optional androidx.compose.ui.text.style.TextDecoration? textDecoration, optional androidx.compose.ui.graphics.drawscope.DrawStyle? drawStyle, optional androidx.compose.ui.graphics.BlendMode blendMode);
-    method @KotlinOnly public static void drawText(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextLayoutResult textLayoutResult, optional androidx.compose.ui.graphics.Color color, optional androidx.compose.ui.geometry.Offset topLeft, optional float alpha, optional androidx.compose.ui.graphics.Shadow? shadow, optional androidx.compose.ui.text.style.TextDecoration? textDecoration, optional androidx.compose.ui.graphics.drawscope.DrawStyle? drawStyle, optional androidx.compose.ui.graphics.BlendMode blendMode);
-    method @KotlinOnly public static void drawText(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextMeasurer textMeasurer, androidx.compose.ui.text.AnnotatedString text, optional androidx.compose.ui.geometry.Offset topLeft, optional androidx.compose.ui.text.TextStyle style, optional androidx.compose.ui.text.style.TextOverflow overflow, optional boolean softWrap, optional int maxLines, optional java.util.List<androidx.compose.ui.text.AnnotatedString.Range<androidx.compose.ui.text.Placeholder>> placeholders, optional androidx.compose.ui.geometry.Size size, optional androidx.compose.ui.graphics.BlendMode blendMode);
-    method @KotlinOnly public static void drawText(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextMeasurer textMeasurer, String text, optional androidx.compose.ui.geometry.Offset topLeft, optional androidx.compose.ui.text.TextStyle style, optional androidx.compose.ui.text.style.TextOverflow overflow, optional boolean softWrap, optional int maxLines, optional androidx.compose.ui.geometry.Size size, optional androidx.compose.ui.graphics.BlendMode blendMode);
+    method @KotlinOnly public static void drawText(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextLayoutResult textLayoutResult, androidx.compose.ui.graphics.Brush brush, optional androidx.compose.ui.geometry.Offset topLeft, optional float alpha, optional androidx.compose.ui.graphics.Shadow? shadow, optional androidx.compose.ui.text.style.TextDecoration? textDecoration, optional androidx.compose.ui.graphics.drawscope.DrawStyle? drawStyle, optional androidx.compose.ui.graphics.BlendMode blendMode);
+    method @KotlinOnly public static void drawText(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextLayoutResult textLayoutResult, optional androidx.compose.ui.graphics.Color color, optional androidx.compose.ui.geometry.Offset topLeft, optional float alpha, optional androidx.compose.ui.graphics.Shadow? shadow, optional androidx.compose.ui.text.style.TextDecoration? textDecoration, optional androidx.compose.ui.graphics.drawscope.DrawStyle? drawStyle, optional androidx.compose.ui.graphics.BlendMode blendMode);
+    method @KotlinOnly public static void drawText(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextMeasurer textMeasurer, androidx.compose.ui.text.AnnotatedString text, optional androidx.compose.ui.geometry.Offset topLeft, optional androidx.compose.ui.text.TextStyle style, optional androidx.compose.ui.text.style.TextOverflow overflow, optional boolean softWrap, optional int maxLines, optional java.util.List<androidx.compose.ui.text.AnnotatedString.Range<androidx.compose.ui.text.Placeholder>> placeholders, optional androidx.compose.ui.geometry.Size size, optional androidx.compose.ui.graphics.BlendMode blendMode);
+    method @KotlinOnly public static void drawText(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextMeasurer textMeasurer, String text, optional androidx.compose.ui.geometry.Offset topLeft, optional androidx.compose.ui.text.TextStyle style, optional androidx.compose.ui.text.style.TextOverflow overflow, optional boolean softWrap, optional int maxLines, optional androidx.compose.ui.geometry.Size size, optional androidx.compose.ui.graphics.BlendMode blendMode);
     method @BytecodeOnly public static void drawText-JFhB2K4(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextMeasurer, androidx.compose.ui.text.AnnotatedString, long, androidx.compose.ui.text.TextStyle, int, boolean, int, java.util.List<androidx.compose.ui.text.AnnotatedString.Range<androidx.compose.ui.text.Placeholder!>!>, long, int);
     method @BytecodeOnly public static void drawText-JFhB2K4$default(androidx.compose.ui.graphics.drawscope.DrawScope!, androidx.compose.ui.text.TextMeasurer!, androidx.compose.ui.text.AnnotatedString!, long, androidx.compose.ui.text.TextStyle!, int, boolean, int, java.util.List!, long, int, int, Object!);
     method @BytecodeOnly public static void drawText-LVfH_YU(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.text.TextLayoutResult, androidx.compose.ui.graphics.Brush, long, float, androidx.compose.ui.graphics.Shadow?, androidx.compose.ui.text.style.TextDecoration?, androidx.compose.ui.graphics.drawscope.DrawStyle?, int);
@@ -1072,9 +1072,9 @@ package androidx.compose.ui.text {
     method @BytecodeOnly public static long TextRange(int);
     method @KotlinOnly public static androidx.compose.ui.text.TextRange TextRange(int start, int end);
     method @BytecodeOnly public static long TextRange(int, int);
-    method @KotlinOnly public static androidx.compose.ui.text.TextRange coerceIn(androidx.compose.ui.text.TextRange, int minimumValue, int maximumValue);
+    method @KotlinOnly public static androidx.compose.ui.text.TextRange coerceIn(receiver androidx.compose.ui.text.TextRange, int minimumValue, int maximumValue);
     method @BytecodeOnly public static long coerceIn-8ffj60Q(long, int, int);
-    method @KotlinOnly public static String substring(CharSequence, androidx.compose.ui.text.TextRange range);
+    method @KotlinOnly public static String substring(receiver CharSequence, androidx.compose.ui.text.TextRange range);
     method @BytecodeOnly public static String substring-FDrldGo(CharSequence, long);
   }
 
@@ -1243,7 +1243,7 @@ package androidx.compose.ui.text {
   }
 
   public final class TextureAtlasTextKt {
-    method @KotlinOnly public static void addText(androidx.compose.ui.graphics.TextureAtlasScope, androidx.compose.ui.text.TextMeasurer textMeasurer, String text, optional androidx.compose.ui.text.TextStyle style, optional androidx.compose.ui.unit.DpSize size);
+    method @KotlinOnly public static void addText(receiver androidx.compose.ui.graphics.TextureAtlasScope, androidx.compose.ui.text.TextMeasurer textMeasurer, String text, optional androidx.compose.ui.text.TextStyle style, optional androidx.compose.ui.unit.DpSize size);
     method @BytecodeOnly public static void addText-aDItc8o(androidx.compose.ui.graphics.TextureAtlasScope, androidx.compose.ui.text.TextMeasurer, String, androidx.compose.ui.text.TextStyle, long);
     method @BytecodeOnly public static void addText-aDItc8o$default(androidx.compose.ui.graphics.TextureAtlasScope!, androidx.compose.ui.text.TextMeasurer!, String!, androidx.compose.ui.text.TextStyle!, long, int, Object!);
   }
@@ -1397,7 +1397,7 @@ package androidx.compose.ui.text.font {
   public final class FontFamilyResolver_androidKt {
     method public static androidx.compose.ui.text.font.FontFamily.Resolver createFontFamilyResolver(android.content.Context context);
     method public static androidx.compose.ui.text.font.FontFamily.Resolver createFontFamilyResolver(android.content.Context context, kotlin.coroutines.CoroutineContext coroutineContext);
-    method @KotlinOnly public static androidx.compose.runtime.State<android.graphics.Typeface> resolveAsTypeface(androidx.compose.ui.text.font.FontFamily.Resolver, optional androidx.compose.ui.text.font.FontFamily? fontFamily, optional androidx.compose.ui.text.font.FontWeight fontWeight, optional androidx.compose.ui.text.font.FontStyle fontStyle, optional androidx.compose.ui.text.font.FontSynthesis fontSynthesis);
+    method @KotlinOnly public static androidx.compose.runtime.State<android.graphics.Typeface> resolveAsTypeface(receiver androidx.compose.ui.text.font.FontFamily.Resolver, optional androidx.compose.ui.text.font.FontFamily? fontFamily, optional androidx.compose.ui.text.font.FontWeight fontWeight, optional androidx.compose.ui.text.font.FontStyle fontStyle, optional androidx.compose.ui.text.font.FontSynthesis fontSynthesis);
     method @BytecodeOnly public static androidx.compose.runtime.State<android.graphics.Typeface!> resolveAsTypeface-Wqqsr6A(androidx.compose.ui.text.font.FontFamily.Resolver, androidx.compose.ui.text.font.FontFamily?, androidx.compose.ui.text.font.FontWeight, int, int);
     method @BytecodeOnly public static androidx.compose.runtime.State! resolveAsTypeface-Wqqsr6A$default(androidx.compose.ui.text.font.FontFamily.Resolver!, androidx.compose.ui.text.font.FontFamily!, androidx.compose.ui.text.font.FontWeight!, int, int, int, Object!);
   }
@@ -1411,7 +1411,7 @@ package androidx.compose.ui.text.font {
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.text.font.Font! Font-RetOiIg$default(int, androidx.compose.ui.text.font.FontWeight!, int, int, Object!);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.text.font.Font Font-YpTlLL0(int, androidx.compose.ui.text.font.FontWeight, int, int);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.text.font.Font! Font-YpTlLL0$default(int, androidx.compose.ui.text.font.FontWeight!, int, int, int, Object!);
-    method @androidx.compose.runtime.Stable public static androidx.compose.ui.text.font.FontFamily toFontFamily(androidx.compose.ui.text.font.Font);
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.text.font.FontFamily toFontFamily(receiver androidx.compose.ui.text.font.Font);
   }
 
   @androidx.compose.runtime.Immutable public final class FontListFontFamily extends androidx.compose.ui.text.font.FileBasedFontFamily implements kotlin.jvm.internal.markers.KMappedMarker java.util.List<androidx.compose.ui.text.font.Font> {
@@ -1950,9 +1950,9 @@ package androidx.compose.ui.text.input {
   }
 
   public final class TextFieldValueKt {
-    method public static androidx.compose.ui.text.AnnotatedString getSelectedText(androidx.compose.ui.text.input.TextFieldValue);
-    method public static androidx.compose.ui.text.AnnotatedString getTextAfterSelection(androidx.compose.ui.text.input.TextFieldValue, int maxChars);
-    method public static androidx.compose.ui.text.AnnotatedString getTextBeforeSelection(androidx.compose.ui.text.input.TextFieldValue, int maxChars);
+    method public static androidx.compose.ui.text.AnnotatedString getSelectedText(receiver androidx.compose.ui.text.input.TextFieldValue);
+    method public static androidx.compose.ui.text.AnnotatedString getTextAfterSelection(receiver androidx.compose.ui.text.input.TextFieldValue, int maxChars);
+    method public static androidx.compose.ui.text.AnnotatedString getTextBeforeSelection(receiver androidx.compose.ui.text.input.TextFieldValue, int maxChars);
   }
 
   @Deprecated public class TextInputService {
@@ -2071,8 +2071,8 @@ package androidx.compose.ui.text.platform {
 package androidx.compose.ui.text.platform.extensions {
 
   public final class TtsAnnotationExtensions_androidKt {
-    method public static android.text.style.TtsSpan toSpan(androidx.compose.ui.text.TtsAnnotation);
-    method public static android.text.style.TtsSpan toSpan(androidx.compose.ui.text.VerbatimTtsAnnotation);
+    method public static android.text.style.TtsSpan toSpan(receiver androidx.compose.ui.text.TtsAnnotation);
+    method public static android.text.style.TtsSpan toSpan(receiver androidx.compose.ui.text.VerbatimTtsAnnotation);
   }
 
 }
@@ -2104,7 +2104,7 @@ package androidx.compose.ui.text.style {
     method @BytecodeOnly public static boolean isSpecified-4Dl_Bck(float);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.text.style.BaselineShift lerp(androidx.compose.ui.text.style.BaselineShift start, androidx.compose.ui.text.style.BaselineShift stop, float fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float lerp-jWV1Mfo(float, float, float);
-    method @KotlinOnly public static inline androidx.compose.ui.text.style.BaselineShift takeOrElse(androidx.compose.ui.text.style.BaselineShift, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.BaselineShift> block);
+    method @KotlinOnly public static inline androidx.compose.ui.text.style.BaselineShift takeOrElse(receiver androidx.compose.ui.text.style.BaselineShift, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.BaselineShift> block);
     method @BytecodeOnly public static float takeOrElse-JpAxnlU(float, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.BaselineShift!>);
     property public static inline boolean androidx.compose.ui.text.style.BaselineShift.isSpecified;
   }
@@ -2130,7 +2130,7 @@ package androidx.compose.ui.text.style {
 
   public final class HyphensKt {
     method @BytecodeOnly public static boolean isSpecified--3fSNIE(int);
-    method @KotlinOnly public static inline androidx.compose.ui.text.style.Hyphens takeOrElse(androidx.compose.ui.text.style.Hyphens, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.Hyphens> block);
+    method @KotlinOnly public static inline androidx.compose.ui.text.style.Hyphens takeOrElse(receiver androidx.compose.ui.text.style.Hyphens, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.Hyphens> block);
     method @BytecodeOnly public static int takeOrElse-Kk21toE(int, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.Hyphens!>);
     property public static inline boolean androidx.compose.ui.text.style.Hyphens.isSpecified;
   }
@@ -2335,7 +2335,7 @@ package androidx.compose.ui.text.style {
 
   public final class TextAlignKt {
     method @BytecodeOnly public static boolean isSpecified-aXe7zB0(int);
-    method @KotlinOnly public static inline androidx.compose.ui.text.style.TextAlign takeOrElse(androidx.compose.ui.text.style.TextAlign, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.TextAlign> block);
+    method @KotlinOnly public static inline androidx.compose.ui.text.style.TextAlign takeOrElse(receiver androidx.compose.ui.text.style.TextAlign, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.TextAlign> block);
     method @BytecodeOnly public static int takeOrElse-BvjSTJw(int, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.TextAlign!>);
     property public static inline boolean androidx.compose.ui.text.style.TextAlign.isSpecified;
   }
@@ -2386,7 +2386,7 @@ package androidx.compose.ui.text.style {
 
   public final class TextDirectionKt {
     method @BytecodeOnly public static boolean isSpecified-Hejc4pk(int);
-    method @KotlinOnly public static inline androidx.compose.ui.text.style.TextDirection takeOrElse(androidx.compose.ui.text.style.TextDirection, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.TextDirection> block);
+    method @KotlinOnly public static inline androidx.compose.ui.text.style.TextDirection takeOrElse(receiver androidx.compose.ui.text.style.TextDirection, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.TextDirection> block);
     method @BytecodeOnly public static int takeOrElse-HklW4sA(int, kotlin.jvm.functions.Function0<androidx.compose.ui.text.style.TextDirection!>);
     property public static inline boolean androidx.compose.ui.text.style.TextDirection.isSpecified;
   }

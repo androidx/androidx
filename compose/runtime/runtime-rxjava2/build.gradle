@@ -59,4 +59,5 @@ androidx {
     inceptionYear = "2020"
     description = "Compose integration with RxJava 2"
     samples(project(":compose:runtime:runtime-rxjava2:runtime-rxjava2-samples"))
+    metalavaIncludeReceiverKeyword = true
 }

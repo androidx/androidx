@@ -94,7 +94,7 @@ package androidx.compose.ui.test.junit4 {
   }
 
   public final class ComposeTestRuleExt_androidKt {
-    method public static androidx.compose.ui.test.SemanticsNodeInteractionsProvider onRootWithViewInteraction(androidx.compose.ui.test.junit4.ComposeTestRule, androidx.test.espresso.ViewInteraction interaction);
+    method public static androidx.compose.ui.test.SemanticsNodeInteractionsProvider onRootWithViewInteraction(receiver androidx.compose.ui.test.junit4.ComposeTestRule, androidx.test.espresso.ViewInteraction interaction);
   }
 
   public final class StateRestorationTester {

@@ -108,6 +108,7 @@ androidx {
     inceptionYear = "2019"
     description = "Compose Text primitives and utilities"
     samples(project(":compose:ui:ui-text:ui-text-samples"))
+    metalavaIncludeReceiverKeyword = true
 }
 
 // b/484004578

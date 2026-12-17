@@ -217,6 +217,7 @@ androidx {
     addGoldenImageAssets()
     enableRobolectric()
     deviceTests.minSdkForFtlOverride = 24 // b/437944630
+    metalavaIncludeReceiverKeyword = true
 }
 
 if (!ProjectLayoutType.isPlayground(project)) {
