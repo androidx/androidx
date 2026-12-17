@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 
-@OptIn(ExperimentalRemotePlayerApi::class)
 @Suppress("RestrictedApiAndroidX")
 @Composable
 fun RemoteProceduralDemo(
@@ -53,7 +52,31 @@ fun RemoteProceduralDemo(
     writer: RemoteComposeWriterAndroid,
 ) {
     val capturedBytes = remember(writer) { writer.encodeToByteArray() }
+    RemoteProceduralDemo(
+        modifier = modifier,
+        init = init,
+        update = update,
+        onNamedAction = onNamedAction,
+        bitmapLoader = bitmapLoader,
+        customSupport = customSupport,
+        onDocument = onDocument,
+        capturedBytes = capturedBytes,
+    )
+}
 
+@OptIn(ExperimentalRemotePlayerApi::class)
+@Suppress("RestrictedApiAndroidX")
+@Composable
+fun RemoteProceduralDemo(
+    modifier: Modifier = Modifier,
+    init: (RemoteComposePlayer) -> Unit = {},
+    update: (RemoteComposePlayer) -> Unit = {},
+    onNamedAction: (String, Any?, StateUpdater) -> Unit = { _, _, _ -> },
+    bitmapLoader: BitmapLoader? = null,
+    customSupport: AndroidCustomContext? = null,
+    onDocument: (CoreDocument) -> Unit = {},
+    capturedBytes: ByteArray,
+) {
     Box(modifier = Modifier.fillMaxSize()) {
         val playerType = LocalPlayerType.current
         key(playerType, capturedBytes) {

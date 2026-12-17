@@ -32,6 +32,7 @@ import androidx.compose.remote.core.operations.FloatExpression
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.ShaderData
 import androidx.compose.remote.core.operations.Theme
+import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.layout.PropertyBundleListenerOperation
 import androidx.compose.remote.core.operations.layout.PropertyKeys.FOCUSED
 import androidx.compose.remote.core.operations.layout.PropertyKeys.PROPERTY_PRESSED
@@ -46,10 +47,14 @@ import androidx.compose.remote.core.operations.utilities.DataMap
 import androidx.compose.remote.creation.actions.ValueIntegerChange
 import androidx.compose.remote.creation.actions.ValueIntegerExpressionChange
 import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcComponentId
+import androidx.compose.remote.creation.dsl.RcFloat
 import androidx.compose.remote.creation.dsl.RcHeaderTag
 import androidx.compose.remote.creation.dsl.RcInteger
 import androidx.compose.remote.creation.dsl.RcProfile
+import androidx.compose.remote.creation.dsl.background
+import androidx.compose.remote.creation.dsl.componentId
 import androidx.compose.remote.creation.dsl.createRcBuffer
 import androidx.compose.remote.creation.dsl.onClick
 import androidx.compose.remote.creation.dsl.size
@@ -337,6 +342,61 @@ class PropertyBundleListenerWriterTest {
         assertThat(afterDown).isEqualTo(1)
         assertThat(afterUp).isEqualTo(2)
         assertThat(afterFocus).isEqualTo(3)
+    }
+
+    @Test
+    fun dslPropertyValue_withPropertyListener_readsPressedPropertyAndUpdatesColor() {
+        // Arrange
+        var pressedState: RcFloat? = null
+        var boxColor: RcColor? = null
+        val bytes =
+            createRcBuffer(
+                RcProfile(experimentalProfile(unifiedPointerInput = true), isExperimental = true),
+                RcHeaderTag.docWidth(200),
+                RcHeaderTag.docHeight(200),
+                RcHeaderTag.raw(Header.FEATURE_UNIFIED_POINTER_INPUT, 1),
+            ) {
+                val boxId = RcComponentId.of(123)
+                val pressedProp = global { propertyValue(boxId, PROPERTY_PRESSED, 0).flush() }
+                val state = global { remoteFloat(0f) }
+                val color = global {
+                    remoteColorExpression(
+                        alpha = 0xFF,
+                        hue = state * (2f / 3f),
+                        saturation = 1f,
+                        value = 1f,
+                    )
+                }
+                pressedState = state
+                boxColor = color
+                Box(
+                    modifier = Modifier.componentId(boxId).size(200f).background(color).onClick {}
+                ) {
+                    propertyListener(PROPERTY_PRESSED) { setValue(state, pressedProp) }
+                }
+            }
+        val doc = parseDocument(bytes)
+        val context = MinimalTestRemoteContext(displayInfo)
+        val router = PointerInputRouter()
+        doc.initializeContext(context)
+        doc.paint(context, Theme.UNSPECIFIED)
+        val stateVarId = Utils.idFromNan(pressedState!!.toFloat())
+        val colorId = boxColor!!.id
+
+        assertThat(context.getFloat(stateVarId)).isEqualTo(0f)
+        assertThat(context.getColor(colorId)).isEqualTo(0xFFFF0000.toInt())
+
+        // Act & Assert - Pointer press updates state to 1f and color to blue.
+        router.routeEvent(context, doc, pointerEvent(POINTER_SUBTYPE_DOWN, 50f, 50f))
+        doc.paint(context, Theme.UNSPECIFIED)
+        assertThat(context.getFloat(stateVarId)).isEqualTo(1f)
+        assertThat(context.getColor(colorId)).isEqualTo(0xFF0000FF.toInt())
+
+        // Act & Assert - Pointer release updates state to 0f and color back to red.
+        router.routeEvent(context, doc, pointerEvent(POINTER_SUBTYPE_UP, 50f, 50f))
+        doc.paint(context, Theme.UNSPECIFIED)
+        assertThat(context.getFloat(stateVarId)).isEqualTo(0f)
+        assertThat(context.getColor(colorId)).isEqualTo(0xFFFF0000.toInt())
     }
 
     @Test

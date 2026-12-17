@@ -886,6 +886,21 @@ internal open class RcScopeImpl(internal val writer: RemoteComposeWriter) : RcSc
         )
     }
 
+    override fun propertyValue(
+        component: RcComponentId,
+        propertyKey: Int,
+        defaultValue: Int,
+    ): RcFloat =
+        RcFloat(
+            writer,
+            floatArrayOf(
+                component.id.toFloat(),
+                propertyKey.toFloat(),
+                defaultValue.toFloat(),
+                Rc.FloatExpression.P_DEREF,
+            ),
+        )
+
     override fun remoteBoolean(value: Boolean): RcBool = RcBool(writer.addBoolean(value).toLong())
 
     override fun customReturnFloat(type: Int): RcCustomProperty =

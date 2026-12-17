@@ -736,6 +736,21 @@ public sealed interface RcScope {
         onChange: RcActionScope.() -> Unit,
     )
 
+    /**
+     * Reads a property value from [component]'s property bundle as an [RcFloat] expression, falling
+     * back to [defaultValue] if [component] has no property bundle or does not define
+     * [propertyKey].
+     *
+     * @param component the component whose property bundle is read
+     * @param propertyKey the key of the property to read
+     * @param defaultValue fallback value returned when the property is not present
+     */
+    public fun propertyValue(
+        component: RcComponentId,
+        propertyKey: Int,
+        defaultValue: Int = 0,
+    ): RcFloat
+
     /** Registers a boolean constant and returns a typed [RcBool] reference. */
     public fun remoteBoolean(value: Boolean): RcBool
 
