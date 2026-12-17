@@ -2653,6 +2653,236 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
     }
 
     @Test
+    fun passwordVisibilityToggle_withBackwardSelection_preservesSelectionDirection() {
+        // Arrange.
+        var passwordEnabled by mutableStateOf(false)
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = true) {
+                    setText { true }
+                    if (passwordEnabled) password()
+                    textSelectionRange = TextRange(4, 1)
+                    editableText = AnnotatedString(if (passwordEnabled) "****" else "1234")
+                }
+            )
+        }
+
+        // Act.
+        rule.runOnIdle { passwordEnabled = true }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+
+        // Assert.
+        rule.runOnIdle {
+            assertThat(dispatchedAccessibilityEvents)
+                .comparingElementsUsing(AccessibilityEventComparator)
+                .containsExactly(
+                    AccessibilityEvent().apply {
+                        eventType = TYPE_VIEW_TEXT_SELECTION_CHANGED
+                        className = "android.widget.EditText"
+                        text.add("****")
+                        itemCount = 4
+                        fromIndex = 4
+                        toIndex = 1
+                        isPassword = true
+                    },
+                    AccessibilityEvent().apply {
+                        eventType = TYPE_VIEW_TEXT_SELECTION_CHANGED
+                        className = "android.widget.EditText"
+                        text.add("****")
+                        itemCount = 4
+                        fromIndex = 4
+                        toIndex = 1
+                        isPassword = true
+                    },
+                    AccessibilityEvent().apply {
+                        eventType = TYPE_WINDOW_CONTENT_CHANGED
+                        isPassword = true
+                    },
+                )
+        }
+    }
+
+    @Test
+    fun textSelectionRangeChanged_preservesSelectionDirectionInEventAndNodeInfo() {
+        // Arrange.
+        var selection by mutableStateOf(TextRange(11))
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = true) {
+                    testTag = tag
+                    setText { true }
+                    editableText = AnnotatedString("Hello world")
+                    textSelectionRange = selection
+                }
+            )
+        }
+        val virtualViewId = rule.onNodeWithTag(tag).semanticsId()
+
+        // Act & Assert 1: Backward selection (start > end).
+        rule.runOnIdle { selection = TextRange(11, 6) }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.runOnIdle {
+            assertThat(dispatchedAccessibilityEvents)
+                .comparingElementsUsing(AccessibilityEventComparator)
+                .containsExactly(
+                    AccessibilityEvent().apply {
+                        eventType = TYPE_VIEW_TEXT_SELECTION_CHANGED
+                        text.add("Hello world")
+                        itemCount = 11
+                        fromIndex = 11
+                        toIndex = 6
+                    }
+                )
+            val info = androidComposeView.createAccessibilityNodeInfo(virtualViewId)
+            assertThat(info.textSelectionStart).isEqualTo(11)
+            assertThat(info.textSelectionEnd).isEqualTo(6)
+            dispatchedAccessibilityEvents.clear()
+        }
+
+        // Act & Assert 2: Extending backward selection keeps fromIndex pinned to the anchor.
+        rule.runOnIdle { selection = TextRange(11, 0) }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.runOnIdle {
+            assertThat(dispatchedAccessibilityEvents)
+                .comparingElementsUsing(AccessibilityEventComparator)
+                .containsExactly(
+                    AccessibilityEvent().apply {
+                        eventType = TYPE_VIEW_TEXT_SELECTION_CHANGED
+                        text.add("Hello world")
+                        itemCount = 11
+                        fromIndex = 11
+                        toIndex = 0
+                    }
+                )
+            val info = androidComposeView.createAccessibilityNodeInfo(virtualViewId)
+            assertThat(info.textSelectionStart).isEqualTo(11)
+            assertThat(info.textSelectionEnd).isEqualTo(0)
+            dispatchedAccessibilityEvents.clear()
+        }
+
+        // Act & Assert 3: Forward selection (start < end).
+        rule.runOnIdle { selection = TextRange(0, 5) }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.runOnIdle {
+            assertThat(dispatchedAccessibilityEvents)
+                .comparingElementsUsing(AccessibilityEventComparator)
+                .containsExactly(
+                    AccessibilityEvent().apply {
+                        eventType = TYPE_VIEW_TEXT_SELECTION_CHANGED
+                        text.add("Hello world")
+                        itemCount = 11
+                        fromIndex = 0
+                        toIndex = 5
+                    }
+                )
+            val info = androidComposeView.createAccessibilityNodeInfo(virtualViewId)
+            assertThat(info.textSelectionStart).isEqualTo(0)
+            assertThat(info.textSelectionEnd).isEqualTo(5)
+            dispatchedAccessibilityEvents.clear()
+        }
+
+        // Act & Assert 4: Collapsed cursor (start == end).
+        rule.runOnIdle { selection = TextRange(5, 5) }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.runOnIdle {
+            assertThat(dispatchedAccessibilityEvents)
+                .comparingElementsUsing(AccessibilityEventComparator)
+                .containsExactly(
+                    AccessibilityEvent().apply {
+                        eventType = TYPE_VIEW_TEXT_SELECTION_CHANGED
+                        text.add("Hello world")
+                        itemCount = 11
+                        fromIndex = 5
+                        toIndex = 5
+                    }
+                )
+            val info = androidComposeView.createAccessibilityNodeInfo(virtualViewId)
+            assertThat(info.textSelectionStart).isEqualTo(5)
+            assertThat(info.textSelectionEnd).isEqualTo(5)
+        }
+    }
+
+    @Test
+    fun traverseAtGranularity_backwardExtendSelection_preservesAnchorAndExtendsBackward() {
+        // Arrange.
+        var selection by mutableStateOf(TextRange(5))
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = true) {
+                    testTag = tag
+                    editableText = AnnotatedString("Hello")
+                    textSelectionRange = selection
+                    setText { true }
+                    setSelection { start, end, _ ->
+                        selection = TextRange(start, end)
+                        true
+                    }
+                }
+            )
+        }
+        val virtualViewId = rule.onNodeWithTag(tag).semanticsId()
+        val extendCharArgs =
+            Bundle().apply {
+                putInt(
+                    AccessibilityNodeInfoCompat.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT,
+                    AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_CHARACTER,
+                )
+                putBoolean(
+                    AccessibilityNodeInfoCompat.ACTION_ARGUMENT_EXTEND_SELECTION_BOOLEAN,
+                    true,
+                )
+            }
+
+        // Act & Assert 1: First backward step selects from anchor 5 to 4.
+        rule.runOnIdle {
+            val handled =
+                androidComposeView.composeAccessibilityDelegate
+                    .getAccessibilityNodeProvider(androidComposeView)
+                    .performAction(
+                        virtualViewId,
+                        AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY,
+                        extendCharArgs,
+                    )
+            assertThat(handled).isTrue()
+        }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.runOnIdle { assertThat(selection).isEqualTo(TextRange(5, 4)) }
+
+        // Act & Assert 2: Second backward step extends from anchor 5 to 3 instead of collapsing.
+        rule.runOnIdle {
+            val handled =
+                androidComposeView.composeAccessibilityDelegate
+                    .getAccessibilityNodeProvider(androidComposeView)
+                    .performAction(
+                        virtualViewId,
+                        AccessibilityNodeInfoCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY,
+                        extendCharArgs,
+                    )
+            assertThat(handled).isTrue()
+        }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.runOnIdle { assertThat(selection).isEqualTo(TextRange(5, 3)) }
+
+        // Act & Assert 3: Forward step shrinks the reversed selection back to 5..4.
+        rule.runOnIdle {
+            val handled =
+                androidComposeView.composeAccessibilityDelegate
+                    .getAccessibilityNodeProvider(androidComposeView)
+                    .performAction(
+                        virtualViewId,
+                        AccessibilityNodeInfoCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY,
+                        extendCharArgs,
+                    )
+            assertThat(handled).isTrue()
+        }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.runOnIdle { assertThat(selection).isEqualTo(TextRange(5, 4)) }
+    }
+
+    @Test
     fun textChanged_sendTextChangeEvent() {
         // Arrange.
         var textChanged by mutableStateOf(false)
