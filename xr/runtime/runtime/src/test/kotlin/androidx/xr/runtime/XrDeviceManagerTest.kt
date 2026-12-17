@@ -86,6 +86,147 @@ class XrDeviceManagerTest {
         }
 
     @Test
+    fun getAvailableDevices_returnsHostDevice() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+
+            val device = manager.getAvailableDevices().single()
+
+            assertThat(device.primaryDisplayId).isEqualTo(Display.DEFAULT_DISPLAY)
+            // Robolectric devices report no XR features, so the host device is handheld.
+            assertThat(device.formFactor).isEqualTo(FormFactor.HANDHELD)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDevices_hostDeviceContextIsDefaultDeviceContextOfApplication() =
+        runTest(testDispatcher) {
+            val activity = Robolectric.buildActivity(ComponentActivity::class.java).get()
+            val manager = XrDeviceManager.create(activity, testDispatcher)
+
+            val deviceContext = manager.getAvailableDevices().single().context
+
+            assertThat(deviceContext.deviceId).isEqualTo(Context.DEVICE_ID_DEFAULT)
+            assertThat(deviceContext.applicationContext).isSameInstanceAs(application)
+            assertThat(deviceContext).isNotSameInstanceAs(activity)
+        }
+
+    @Test
+    fun getAvailableDevices_returnsSameDeviceForEachCallAndInstance() =
+        runTest(testDispatcher) {
+            val manager1 = XrDeviceManager.create(application, testDispatcher)
+            val manager2 = XrDeviceManager.create(application, testDispatcher)
+
+            val device = manager1.getAvailableDevices().single()
+
+            assertThat(manager1.getAvailableDevices().single()).isSameInstanceAs(device)
+            assertThat(manager2.getAvailableDevices().single()).isSameInstanceAs(device)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDevices_includesConnectedProjectedDevice() =
+        runTest(testDispatcher) {
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            val projectedDisplayId = projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+
+            val devices = manager.getAvailableDevices()
+
+            assertThat(devices.map { it.context.deviceId })
+                .containsExactly(Context.DEVICE_ID_DEFAULT, projectedDevice.deviceId)
+            assertThat(
+                    devices
+                        .single { it.context.deviceId == projectedDevice.deviceId }
+                        .primaryDisplayId
+                )
+                .isEqualTo(projectedDisplayId)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDevices_disconnectedProjectedDevice_returnsHostDevice() =
+        runTest(testDispatcher) {
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            check(manager.getAvailableDevices().size == 2)
+
+            projectedDevice.close()
+
+            assertThat(manager.getAvailableDevices().map { it.context.deviceId })
+                .containsExactly(Context.DEVICE_ID_DEFAULT)
+        }
+
+    @Test
+    fun getAvailableDevices_runsOnDispatcherPassedToCreate() =
+        runTest(testDispatcher) {
+            val creationDispatcher = CountingDispatcher(testDispatcher)
+            val manager = XrDeviceManager.create(application, creationDispatcher)
+
+            val devices = manager.getAvailableDevices()
+
+            assertThat(devices).hasSize(1)
+            assertThat(creationDispatcher.dispatchCount).isGreaterThan(0)
+        }
+
+    @Test
+    fun getPreferredDevice_returnsHostDeviceForItsFormFactor() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val hostDevice = manager.getAvailableDevices().single()
+
+            assertThat(manager.getPreferredDevice(FormFactor.HANDHELD)).isSameInstanceAs(hostDevice)
+        }
+
+    @Test
+    fun getPreferredDevice_noDeviceWithFormFactor_returnsNull() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+
+            assertThat(manager.getPreferredDevice(FormFactor.HEAD_MOUNTED)).isNull()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getPreferredDevice_connectedProjectedDevice_isPreferredForHeadMounted() =
+        runTest(testDispatcher) {
+            // With a real fingerprint, XrDevice checks the device features, so the Projected device
+            // is head-mounted and the host device is handheld.
+            ShadowBuild.setFingerprint("a_real_device")
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+
+            assertThat(manager.getPreferredDevice(FormFactor.HEAD_MOUNTED)?.context?.deviceId)
+                .isEqualTo(projectedDevice.deviceId)
+            assertThat(manager.getPreferredDevice(FormFactor.HANDHELD)?.context?.deviceId)
+                .isEqualTo(Context.DEVICE_ID_DEFAULT)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getPreferredDevice_returnsMostRecentlyConnectedDeviceWithFormFactor() =
+        runTest(testDispatcher) {
+            // With a real fingerprint, XrDevice checks the device features, so the Projected
+            // devices are head-mounted.
+            ShadowBuild.setFingerprint("a_real_device")
+            TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}1")
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val projectedDevice2 = TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}2")
+            projectedDevice2.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+
+            assertThat(manager.getPreferredDevice(FormFactor.HEAD_MOUNTED)?.context?.deviceId)
+                .isEqualTo(projectedDevice2.deviceId)
+        }
+
+    @Test
     fun addPreferredDeviceChangedListener_callsListenerWithHostDevice() =
         runTest(testDispatcher) {
             val manager = XrDeviceManager.create(application, testDispatcher)

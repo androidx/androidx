@@ -57,6 +57,31 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
     private val deviceConnectionCallbacks = ConcurrentHashMap<XrDeviceConnectionCallback, Job>()
 
     /**
+     * Returns all currently available [XrDevice]s connected to the system, in no guaranteed order.
+     * Suspends until the [XrDevice]s of the available devices are created.
+     *
+     * Use [getPreferredDevice] to obtain the system's currently preferred [XrDevice].
+     *
+     * Projected devices require SDK >= 37 to be discoverable as an [XrDevice].
+     */
+    public suspend fun getAvailableDevices(): List<XrDevice> =
+        tracker.getAvailableDevices(coroutineScope.coroutineContext)
+
+    /**
+     * Returns the system's currently preferred connected [XrDevice] for the given [formFactor] (for
+     * example, the most-recently active connected projected device or XR headset for
+     * [FormFactor.HEAD_MOUNTED], or the host phone for [FormFactor.HANDHELD]), or `null` if no
+     * device matching [formFactor] is currently connected. Suspends until the [XrDevice]s of the
+     * available devices are created.
+     *
+     * Projected devices require SDK >= 37 to be discoverable as an [XrDevice].
+     *
+     * @param formFactor the [FormFactor] to query the preferred device for
+     */
+    public suspend fun getPreferredDevice(formFactor: FormFactor): XrDevice? =
+        getAvailableDevices().getPreferredDevice(formFactor)
+
+    /**
      * Adds a [listener] to receive updates when the system's preferred [XrDevice] for the given
      * [formFactor] changes.
      *
@@ -192,8 +217,10 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
          * The returned instance runs its listeners, its callbacks, and its background work, such as
          * creating [XrDevice]s, in [coroutineContext]. If [coroutineContext] has no
          * [kotlinx.coroutines.CoroutineDispatcher], as with the default [EmptyCoroutineContext],
-         * they run on [kotlinx.coroutines.Dispatchers.Default]. The background work can block, so
-         * [coroutineContext] shouldn't use a dispatcher that runs on the main thread.
+         * listeners and callbacks run on [kotlinx.coroutines.Dispatchers.Default], while
+         * [XrDeviceManager.getAvailableDevices] and [XrDeviceManager.getPreferredDevice] run on the
+         * caller's dispatcher. The background work can block, so [coroutineContext] shouldn't use a
+         * dispatcher that runs on the main thread.
          *
          * Any [kotlinx.coroutines.Job] in [coroutineContext] is ignored, so listeners and callbacks
          * stay registered until they're removed.
