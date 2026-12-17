@@ -2407,8 +2407,8 @@
       "id": 98,
       "name": "PropertyBundleListenerOperation",
       "opCodeName": "PROPERTY_BUNDLE_LISTENER",
-      "category": "Logic & Expressions Operations",
-      "description": "Listen to one or more properties of a component's PropertyBundleModifierOperation and run nested actions when any of those properties change.",
+      "category": "Modifier Operations",
+      "description": "Modifier that listens to one or more properties of a component's PropertyBundleModifierOperation and runs nested actions when any of those properties change.",
       "addedVersion": 7,
       "profiles": [
         "androidx",

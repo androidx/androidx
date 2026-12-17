@@ -49,10 +49,10 @@ public class LayoutComponentContent extends Component {
 
     /**
      * Does nothing so that a layout content wrapper does not create or bind property bundle
-     * operations of its own during inflation. The enclosing layout binds them when it inflates.
+     * listener modifiers of its own during inflation.
      */
     @Override
-    protected void attachPropertyBundleOperations(@NonNull List<?> operations) {}
+    protected void attachPropertyBundleListeners() {}
 
     /**
      * Returns the property bundle of the enclosing layout so lookups by this wrapper's ID use the

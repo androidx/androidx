@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation
 
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.Limits
 import androidx.compose.remote.core.PaintContext
 import androidx.compose.remote.core.RcPlatformServices
 import androidx.compose.remote.core.RcProfiles
@@ -31,28 +32,41 @@ import androidx.compose.remote.core.input.PointerInputRouter.POINTER_SUBTYPE_UP
 import androidx.compose.remote.core.operations.FloatExpression
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.ShaderData
+import androidx.compose.remote.core.operations.TextData
 import androidx.compose.remote.core.operations.Theme
+import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.layout.PropertyBundleListenerOperation
 import androidx.compose.remote.core.operations.layout.PropertyKeys.FOCUSED
 import androidx.compose.remote.core.operations.layout.PropertyKeys.PROPERTY_PRESSED
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.modifiers.BackgroundModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.PaddingModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ValueIntegerChangeActionOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ValueIntegerExpressionChangeActionOperation
+import androidx.compose.remote.core.operations.layout.modifiers.ValueStringChangeActionOperation
 import androidx.compose.remote.core.operations.paint.PaintBundle
 import androidx.compose.remote.core.operations.utilities.ArrayAccess
 import androidx.compose.remote.core.operations.utilities.DataMap
 import androidx.compose.remote.creation.actions.ValueIntegerChange
 import androidx.compose.remote.creation.actions.ValueIntegerExpressionChange
 import androidx.compose.remote.creation.dsl.Modifier
+import androidx.compose.remote.creation.dsl.RcColor
 import androidx.compose.remote.creation.dsl.RcComponentId
+import androidx.compose.remote.creation.dsl.RcFloat
 import androidx.compose.remote.creation.dsl.RcHeaderTag
 import androidx.compose.remote.creation.dsl.RcInteger
 import androidx.compose.remote.creation.dsl.RcProfile
+import androidx.compose.remote.creation.dsl.RcText
+import androidx.compose.remote.creation.dsl.background
+import androidx.compose.remote.creation.dsl.componentId
 import androidx.compose.remote.creation.dsl.createRcBuffer
 import androidx.compose.remote.creation.dsl.onClick
+import androidx.compose.remote.creation.dsl.padding
+import androidx.compose.remote.creation.dsl.propertyListener
 import androidx.compose.remote.creation.dsl.size
+import androidx.compose.remote.creation.modifiers.PropertyBundleListenerModifier
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.profile.Profile
 import com.google.common.truth.Truth.assertThat
@@ -68,19 +82,39 @@ class PropertyBundleListenerWriterTest {
     private val experimentalMask = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
 
     @Test
-    fun addPropertyBundleListener_writesAListenerOfTheCurrentComponentIntoTheBox() {
+    fun recordingModifier_propertyListener_returnsSelfAndAddsElement() {
+        val keys = intArrayOf(PROPERTY_PRESSED, FOCUSED)
+        val action = ValueIntegerChange(70, 1)
+        val modifier = RecordingModifier()
+
+        val returned = modifier.propertyListener(101, keys, action)
+        keys[0] = 999
+
+        assertThat(returned).isSameInstanceAs(modifier)
+        val element = modifier.list.single() as PropertyBundleListenerModifier
+        assertThat(element.componentId).isEqualTo(101)
+        assertThat(element.propertyKeys)
+            .asList()
+            .containsExactly(PROPERTY_PRESSED, FOCUSED)
+            .inOrder()
+        assertThat(element.actions).containsExactly(action)
+    }
+
+    @Test
+    fun recordingModifier_propertyListener_writesAListenerOfTheCurrentComponentIntoModifiers() {
         // Arrange
         val writer = createExperimentalWriter()
 
         // Act
         writer.root {
-            writer.startBox(RecordingModifier().size(200))
-            writer.addPropertyBundleListener(100)
+            writer.startBox(RecordingModifier().size(200).propertyListener(100))
             writer.endBox()
         }
 
         // Assert
-        val listener = parseDocument(writer).findBox().findListeners().single()
+        val box = parseDocument(writer).findBox()
+        val listener = box.findListeners().single()
+        assertThat(box.list.filterIsInstance<PropertyBundleListenerOperation>()).isEmpty()
         assertThat(listener.flags).isEqualTo(0.toShort())
         assertThat(listener.componentId)
             .isEqualTo(PropertyBundleListenerOperation.SELF_COMPONENT_ID)
@@ -88,14 +122,17 @@ class PropertyBundleListenerWriterTest {
     }
 
     @Test
-    fun addPropertyBundleListener_withMultipleKeys_writesAllPropertyKeys() {
+    fun recordingModifier_propertyListener_withMultipleKeys_writesAllPropertyKeys() {
         // Arrange
         val writer = createExperimentalWriter()
 
         // Act
         writer.root {
-            writer.startBox(RecordingModifier().size(200))
-            writer.addPropertyBundleListener(intArrayOf(PROPERTY_PRESSED, FOCUSED, 100))
+            writer.startBox(
+                RecordingModifier()
+                    .size(200)
+                    .propertyListener(intArrayOf(PROPERTY_PRESSED, FOCUSED, 100))
+            )
             writer.endBox()
         }
 
@@ -110,14 +147,17 @@ class PropertyBundleListenerWriterTest {
     }
 
     @Test
-    fun addPropertyBundleListener_withAComponentId_writesThatIdAndPropertyKeys() {
+    fun recordingModifier_propertyListener_withAComponentId_writesThatIdAndPropertyKeys() {
         // Arrange
         val writer = createExperimentalWriter()
 
         // Act
         writer.root {
-            writer.startBox(RecordingModifier().size(200))
-            writer.addPropertyBundleListener(101, intArrayOf(PROPERTY_PRESSED, FOCUSED))
+            writer.startBox(
+                RecordingModifier()
+                    .size(200)
+                    .propertyListener(101, intArrayOf(PROPERTY_PRESSED, FOCUSED))
+            )
             writer.endBox()
         }
 
@@ -131,20 +171,23 @@ class PropertyBundleListenerWriterTest {
     }
 
     @Test
-    fun addPropertyBundleListener_withActions_nestsActionsAndClosesContainer() {
+    fun recordingModifier_propertyListener_withActions_nestsActionsAndClosesContainer() {
         // Arrange
         val writer = createExperimentalWriter()
         val targetId = writer.addInteger(0).toVariableId()
 
         // Act
         writer.root {
-            writer.startBox(RecordingModifier().size(200))
-            writer.addPropertyBundleListener(PROPERTY_PRESSED, ValueIntegerChange(targetId, 7))
-            writer.addPropertyBundleListener(100)
+            writer.startBox(
+                RecordingModifier()
+                    .size(200)
+                    .propertyListener(PROPERTY_PRESSED, ValueIntegerChange(targetId, 7))
+                    .propertyListener(100)
+            )
             writer.endBox()
         }
 
-        // Assert - Both listeners are siblings in the box; only the first contains the action.
+        // Assert - Both listeners are sibling modifiers on the box; only the first has the action.
         val listeners = parseDocument(writer).findBox().findListeners()
         assertThat(listeners).hasSize(2)
         val action = listeners[0].list.single() as ValueIntegerChangeActionOperation
@@ -154,18 +197,86 @@ class PropertyBundleListenerWriterTest {
     }
 
     @Test
+    fun recordingModifier_propertyListener_chainsInOrderWithOtherModifiers() {
+        // Arrange
+        val writer = createExperimentalWriter()
+
+        // Act
+        writer.root {
+            writer.startBox(
+                RecordingModifier()
+                    .padding(8)
+                    .propertyListener(PROPERTY_PRESSED)
+                    .background(0xFF00FF00.toInt())
+            )
+            writer.endBox()
+        }
+
+        // Assert
+        val box = parseDocument(writer).findBox()
+        assertThat(box.componentModifiers.modifiersList.map { it.javaClass })
+            .containsExactly(
+                PaddingModifierOperation::class.java,
+                PropertyBundleListenerOperation::class.java,
+                BackgroundModifierOperation::class.java,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun writer_addPropertyBundleListenerOperation_overloadsDistinguishComponentIdAndKeys() {
+        // Arrange
+        val writer = createExperimentalWriter()
+
+        // Act
+        writer.root {
+            writer.startBox(
+                RecordingModifier().then { w ->
+                    w.addPropertyBundleListenerOperation(10, 42)
+                    w.addContainerEnd()
+                    w.addPropertyBundleListenerOperation(11, intArrayOf(43, 44))
+                    w.addContainerEnd()
+                    w.addPropertyBundleListenerOperation(45)
+                    w.addContainerEnd()
+                    w.addPropertyBundleListenerOperation(intArrayOf(46, 47))
+                    w.addContainerEnd()
+                }
+            )
+            writer.endBox()
+        }
+
+        // Assert
+        val listeners = parseDocument(writer).findBox().findListeners()
+        assertThat(listeners).hasSize(4)
+        assertThat(listeners[0].componentId).isEqualTo(10)
+        assertThat(listeners[0].propertyKeys).asList().containsExactly(42)
+        assertThat(listeners[1].componentId).isEqualTo(11)
+        assertThat(listeners[1].propertyKeys).asList().containsExactly(43, 44).inOrder()
+        assertThat(listeners[2].componentId)
+            .isEqualTo(PropertyBundleListenerOperation.SELF_COMPONENT_ID)
+        assertThat(listeners[2].propertyKeys).asList().containsExactly(45)
+        assertThat(listeners[3].componentId)
+            .isEqualTo(PropertyBundleListenerOperation.SELF_COMPONENT_ID)
+        assertThat(listeners[3].propertyKeys).asList().containsExactly(46, 47).inOrder()
+    }
+
+    @Test
     fun pressingAndReleasingABox_runsActionToIncrementCounter() {
-        // Arrange - Clickable box with a listener that increments changeCountId on each change.
+        // Arrange - Clickable box with a listener modifier that increments changeCountId.
         val writer = createExperimentalWriter(unifiedPointerInput = true)
         val changeCountId = writer.addInteger(0)
         val nextChangeCountId =
             writer.integerExpression(changeCountId, 1L, Rc.IntegerExpression.L_ADD)
         writer.root {
-            writer.startBox(RecordingModifier().size(200).onClick())
-            writer.addPropertyBundleListener(
-                PropertyBundleListenerOperation.SELF_COMPONENT_ID,
-                PROPERTY_PRESSED,
-                ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
+            writer.startBox(
+                RecordingModifier()
+                    .size(200)
+                    .onClick()
+                    .propertyListener(
+                        PropertyBundleListenerOperation.SELF_COMPONENT_ID,
+                        PROPERTY_PRESSED,
+                        ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
+                    )
             )
             writer.endBox()
         }
@@ -194,7 +305,8 @@ class PropertyBundleListenerWriterTest {
 
     @Test
     fun pressingABox_triggersListenerInAnotherBox() {
-        // Arrange - Column > [watcher box (100x100) with listener, clickable box (200x200)].
+        // Arrange - Column > [watcher box (100x100) with listener modifier, clickable box
+        // (200x200)].
         // The listener comes before the box it listens to.
         val writer = createExperimentalWriter(unifiedPointerInput = true)
         val clickableId = 101
@@ -203,11 +315,14 @@ class PropertyBundleListenerWriterTest {
             writer.integerExpression(changeCountId, 1L, Rc.IntegerExpression.L_ADD)
         writer.root {
             writer.startColumn(RecordingModifier(), ColumnLayout.START, ColumnLayout.TOP)
-            writer.startBox(RecordingModifier().size(100))
-            writer.addPropertyBundleListener(
-                clickableId,
-                PROPERTY_PRESSED,
-                ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
+            writer.startBox(
+                RecordingModifier()
+                    .size(100)
+                    .propertyListener(
+                        clickableId,
+                        PROPERTY_PRESSED,
+                        ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
+                    )
             )
             writer.endBox()
             writer.startBox(RecordingModifier().componentId(clickableId).size(200).onClick())
@@ -240,10 +355,14 @@ class PropertyBundleListenerWriterTest {
         val nextChangeCountId =
             writer.integerExpression(changeCountId, 1L, Rc.IntegerExpression.L_ADD)
         writer.root {
-            writer.startBox(RecordingModifier().size(200).onClick())
-            writer.addPropertyBundleListener(
-                intArrayOf(PROPERTY_PRESSED, FOCUSED),
-                ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
+            writer.startBox(
+                RecordingModifier()
+                    .size(200)
+                    .onClick()
+                    .propertyListener(
+                        intArrayOf(PROPERTY_PRESSED, FOCUSED),
+                        ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
+                    )
             )
             writer.endBox()
         }
@@ -277,14 +396,17 @@ class PropertyBundleListenerWriterTest {
                 RcHeaderTag.docWidth(100),
                 RcHeaderTag.docHeight(100),
             ) {
-                Box {
-                    propertyListener(PROPERTY_PRESSED, FOCUSED) {}
-                    propertyListener(100, component = RcComponentId.of(101)) {}
-                }
+                Box(
+                    modifier =
+                        Modifier.propertyListener(PROPERTY_PRESSED, FOCUSED) {}
+                            .propertyListener(100, component = RcComponentId.of(101)) {}
+                ) {}
             }
 
         // Assert
-        val listeners = parseDocument(bytes).findBox().findListeners()
+        val box = parseDocument(bytes).findBox()
+        assertThat(box.list.filterIsInstance<PropertyBundleListenerOperation>()).isEmpty()
+        val listeners = box.findListeners()
         assertThat(listeners.map { it.componentId })
             .containsExactly(PropertyBundleListenerOperation.SELF_COMPONENT_ID, 101)
             .inOrder()
@@ -293,6 +415,34 @@ class PropertyBundleListenerWriterTest {
             .containsExactly(PROPERTY_PRESSED, FOCUSED)
             .inOrder()
         assertThat(listeners[1].propertyKeys).asList().containsExactly(100)
+    }
+
+    @Test
+    fun dslPropertyListener_chainsWithOtherModifiersInOrder() {
+        // Act
+        val bytes =
+            createRcBuffer(
+                RcProfile(experimentalProfile(), isExperimental = true),
+                RcHeaderTag.docWidth(100),
+                RcHeaderTag.docHeight(100),
+            ) {
+                Box(
+                    modifier =
+                        Modifier.padding(4f)
+                            .propertyListener(PROPERTY_PRESSED) {}
+                            .background(0xFF0000FF.toInt())
+                ) {}
+            }
+
+        // Assert
+        val box = parseDocument(bytes).findBox()
+        assertThat(box.componentModifiers.modifiersList.map { it.javaClass })
+            .containsExactly(
+                PaddingModifierOperation::class.java,
+                PropertyBundleListenerOperation::class.java,
+                BackgroundModifierOperation::class.java,
+            )
+            .inOrder()
     }
 
     @Test
@@ -308,9 +458,14 @@ class PropertyBundleListenerWriterTest {
             ) {
                 val count = remoteInteger(0)
                 counter = count
-                Box(modifier = Modifier.size(200f).onClick {}) {
-                    propertyListener(PROPERTY_PRESSED, FOCUSED) { setValue(count, count + 1) }
-                }
+                Box(
+                    modifier =
+                        Modifier.size(200f)
+                            .onClick {}
+                            .propertyListener(PROPERTY_PRESSED, FOCUSED) {
+                                setValue(count, count + 1)
+                            }
+                ) {}
             }
         val doc = parseDocument(bytes)
         val box = doc.findBox()
@@ -340,10 +495,118 @@ class PropertyBundleListenerWriterTest {
     }
 
     @Test
-    fun addPropertyBundleListener_andDsl_requireAtLeastOnePropertyKey() {
-        val writer = createExperimentalWriter()
+    fun dslPropertyListener_withInlineTextData_loadsTextDuringDataPassAndRunsAction() {
+        // Arrange
+        var statusText: RcText? = null
+        val bytes =
+            createRcBuffer(
+                RcProfile(experimentalProfile(unifiedPointerInput = true), isExperimental = true),
+                RcHeaderTag.docWidth(200),
+                RcHeaderTag.docHeight(200),
+                RcHeaderTag.raw(Header.FEATURE_UNIFIED_POINTER_INPUT, 1),
+            ) {
+                val status = remoteText("idle")
+                statusText = status
+                Box(
+                    modifier =
+                        Modifier.size(200f)
+                            .onClick {}
+                            .propertyListener(PROPERTY_PRESSED) { setValue(status, "pressed") }
+                ) {}
+            }
+        val doc = parseDocument(bytes)
+        val box = doc.findBox()
+        val nested = box.findListeners().single().list
+        assertThat(nested.map { it.javaClass })
+            .containsExactly(
+                TextData::class.java,
+                ValueStringChangeActionOperation::class.java,
+            )
+            .inOrder()
+        val inlineTextId = (nested[0] as TextData).mTextId
+
+        val context = MinimalTestRemoteContext(displayInfo)
+        val router = PointerInputRouter()
+        doc.initializeContext(context)
+        doc.paint(context, Theme.UNSPECIFIED)
+
+        // Assert - Inline TextData was loaded during initializeContext (DATA pass).
+        assertThat(context.getText(inlineTextId)).isEqualTo("pressed")
+        assertThat(context.getText(statusText!!.id)).isEqualTo("idle")
+
+        // Act
+        router.routeEvent(context, doc, pointerEvent(POINTER_SUBTYPE_DOWN, 50f, 50f))
+
+        // Assert
+        assertThat(context.getText(statusText!!.id)).isEqualTo("pressed")
+    }
+
+    @Test
+    fun dslPropertyValue_withPropertyListener_readsPressedPropertyAndUpdatesColor() {
+        // Arrange
+        var pressedState: RcFloat? = null
+        var boxColor: RcColor? = null
+        val bytes =
+            createRcBuffer(
+                RcProfile(experimentalProfile(unifiedPointerInput = true), isExperimental = true),
+                RcHeaderTag.docWidth(200),
+                RcHeaderTag.docHeight(200),
+                RcHeaderTag.raw(Header.FEATURE_UNIFIED_POINTER_INPUT, 1),
+            ) {
+                val boxId = RcComponentId.of(123)
+                val pressedProp = global { propertyValue(boxId, PROPERTY_PRESSED, 0).flush() }
+                val state = global { remoteFloat(0f) }
+                val color = global {
+                    remoteColorExpression(
+                        alpha = 0xFF,
+                        hue = state * (2f / 3f),
+                        saturation = 1f,
+                        value = 1f,
+                    )
+                }
+                pressedState = state
+                boxColor = color
+                Box(
+                    modifier =
+                        Modifier.componentId(boxId)
+                            .size(200f)
+                            .background(color)
+                            .onClick {}
+                            .propertyListener(PROPERTY_PRESSED) { setValue(state, pressedProp) }
+                ) {}
+            }
+        val doc = parseDocument(bytes)
+        val context = MinimalTestRemoteContext(displayInfo)
+        val router = PointerInputRouter()
+        doc.initializeContext(context)
+        doc.paint(context, Theme.UNSPECIFIED)
+        val stateVarId = Utils.idFromNan(pressedState!!.toFloat())
+        val colorId = boxColor!!.id
+
+        assertThat(context.getFloat(stateVarId)).isEqualTo(0f)
+        assertThat(context.getColor(colorId)).isEqualTo(0xFFFF0000.toInt())
+
+        // Act & Assert - Pointer press updates state to 1f and color to blue.
+        router.routeEvent(context, doc, pointerEvent(POINTER_SUBTYPE_DOWN, 50f, 50f))
+        doc.paint(context, Theme.UNSPECIFIED)
+        assertThat(context.getFloat(stateVarId)).isEqualTo(1f)
+        assertThat(context.getColor(colorId)).isEqualTo(0xFF0000FF.toInt())
+
+        // Act & Assert - Pointer release updates state to 0f and color back to red.
+        router.routeEvent(context, doc, pointerEvent(POINTER_SUBTYPE_UP, 50f, 50f))
+        doc.paint(context, Theme.UNSPECIFIED)
+        assertThat(context.getFloat(stateVarId)).isEqualTo(0f)
+        assertThat(context.getColor(colorId)).isEqualTo(0xFFFF0000.toInt())
+    }
+
+    @Test
+    fun propertyListener_modifiersAndDsl_validatePropertyKeyCount() {
+        val tooMany = IntArray(Limits.MAX_PROPERTY_BUNDLE_ENTRIES + 1)
         assertThrows(IllegalArgumentException::class.java) {
-            writer.addPropertyBundleListener(IntArray(0))
+            RecordingModifier().propertyListener(IntArray(0))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RecordingModifier().propertyListener(tooMany)
         }
         assertThrows(IllegalArgumentException::class.java) {
             createRcBuffer(
@@ -351,7 +614,16 @@ class PropertyBundleListenerWriterTest {
                 RcHeaderTag.docWidth(100),
                 RcHeaderTag.docHeight(100),
             ) {
-                Box { propertyListener {} }
+                Box(modifier = Modifier.propertyListener {}) {}
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            createRcBuffer(
+                RcProfile(experimentalProfile(), isExperimental = true),
+                RcHeaderTag.docWidth(100),
+                RcHeaderTag.docHeight(100),
+            ) {
+                Box(modifier = Modifier.propertyListener(*tooMany) {}) {}
             }
         }
     }
@@ -367,7 +639,7 @@ class PropertyBundleListenerWriterTest {
             .single()
 
     private fun BoxLayout.findListeners(): List<PropertyBundleListenerOperation> =
-        list.filterIsInstance<PropertyBundleListenerOperation>()
+        componentModifiers.modifiersList.filterIsInstance<PropertyBundleListenerOperation>()
 
     /** A pointer event, the way a player creates it before it routes it. */
     private fun pointerEvent(subtype: Int, x: Float, y: Float): PointerInputEvent =
@@ -517,7 +789,9 @@ class PropertyBundleListenerWriterTest {
             mRemoteComposeState.overrideInteger(id, value)
         }
 
-        override fun overrideText(id: Int, valueId: Int) {}
+        override fun overrideText(id: Int, valueId: Int) {
+            getText(valueId)?.let { mRemoteComposeState.overrideData(id, it) }
+        }
 
         override fun loadAnimatedFloat(id: Int, animatedFloat: FloatExpression) {
             mRemoteComposeState.cacheData(id, animatedFloat)

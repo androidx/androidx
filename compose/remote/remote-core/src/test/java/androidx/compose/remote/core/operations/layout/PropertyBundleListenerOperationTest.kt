@@ -20,11 +20,11 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Limits
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.Operations
+import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.WireBuffer
 import androidx.compose.remote.core.input.addChild
-import androidx.compose.remote.core.operations.ConditionalOperations
 import androidx.compose.remote.core.operations.PointerInputTestContext
 import androidx.compose.remote.core.operations.ReferencedOperations
 import androidx.compose.remote.core.operations.TextData
@@ -32,11 +32,14 @@ import androidx.compose.remote.core.operations.layout.PropertyBundleListenerOper
 import androidx.compose.remote.core.operations.layout.PropertyKeys.FOCUSED
 import androidx.compose.remote.core.operations.layout.PropertyKeys.PROPERTY_PRESSED
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers
 import androidx.compose.remote.core.operations.layout.modifiers.ValueIntegerChangeActionOperation
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.operations.utilities.StringSerializer
 import androidx.compose.remote.core.serialize.MapSerializer
 import androidx.compose.remote.core.serialize.Serializable
 import androidx.compose.remote.core.serialize.SerializeTags
+import androidx.compose.remote.core.testing.HeadlessRemoteContext
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -232,8 +235,23 @@ class PropertyBundleListenerOperationTest {
     }
 
     @Test
-    fun `a listener inside layout content attaches to the enclosing layout bundle`() {
-        // Arrange - Content inflates before its enclosing box, as in CoreDocument.nestContainers.
+    fun `listener modifier is inflated into componentModifiers and not the component list`() {
+        // Arrange
+        val listener = PropertyBundleListenerOperation(SELF_COMPONENT_ID, PROPERTY_PRESSED)
+        val box = box(1).apply { mList.add(listener) }
+        documentWith(box)
+
+        // Act
+        box.inflate()
+
+        // Assert
+        assertThat(box.componentModifiers.modifiersList).containsExactly(listener)
+        assertThat(box.list.filterIsInstance<PropertyBundleListenerOperation>()).isEmpty()
+    }
+
+    @Test
+    fun `listener modifier before PropertyBundleModifierOperation attaches to declared bundle`() {
+        // Arrange - Listener modifier precedes the declared property bundle modifier.
         var runs = 0
         val listener =
             PropertyBundleListenerOperation(SELF_COMPONENT_ID, PROPERTY_PRESSED).apply {
@@ -241,88 +259,68 @@ class PropertyBundleListenerOperationTest {
             }
         val declared =
             PropertyBundleModifierOperation(1, 0, intArrayOf(PROPERTY_PRESSED), intArrayOf(1))
-        val content = LayoutComponentContent(2).apply { mList.add(listener) }
         val box =
             box(1).apply {
+                mList.add(listener)
                 mList.add(declared)
-                mList.add(content)
             }
         documentWith(box)
-        content.setParent(box)
-        content.inflate()
-        box.inflate()
 
         // Act
-        listener.apply(context)
+        box.inflate()
         declared.setValue(context, PROPERTY_PRESSED, 0)
 
         // Assert
         assertThat(box.propertyBundle).isSameInstanceAs(declared)
+        assertThat(box.componentModifiers.modifiersList)
+            .containsExactly(listener, declared)
+            .inOrder()
         assertThat(runs).isEqualTo(1)
     }
 
     @Test
-    fun `a listener inside canvas operations, conditional, or canvas loop attaches to the layout`() {
-        // Arrange - CanvasOperations and CanvasContent hold PaintOperations such as
-        // ConditionalOperations and LoopOperation; CanvasContent inflates before its parent layout.
-        var drawRuns = 0
-        var conditionalRuns = 0
-        var loopRuns = 0
-        val drawListener =
-            PropertyBundleListenerOperation(SELF_COMPONENT_ID, 42).apply {
-                list.add(RecordingAction { _, _ -> drawRuns++ })
-            }
-        val conditionalListener =
-            PropertyBundleListenerOperation(SELF_COMPONENT_ID, 42).apply {
-                list.add(RecordingAction { _, _ -> conditionalRuns++ })
-            }
-        val loopListener =
-            PropertyBundleListenerOperation(SELF_COMPONENT_ID, 42).apply {
-                list.add(RecordingAction { _, _ -> loopRuns++ })
-            }
-        val canvas =
-            CanvasContent(2).apply {
-                mList.add(LoopOperation(0, 0f, 1f, 3f).apply { mList.add(loopListener) })
+    fun `listener modifier after PropertyBundleModifierOperation attaches to declared bundle`() {
+        // Arrange - Listener modifier follows the declared property bundle modifier.
+        var runs = 0
+        val declared =
+            PropertyBundleModifierOperation(1, 0, intArrayOf(PROPERTY_PRESSED), intArrayOf(1))
+        val listener =
+            PropertyBundleListenerOperation(SELF_COMPONENT_ID, PROPERTY_PRESSED).apply {
+                list.add(RecordingAction { _, _ -> runs++ })
             }
         val box =
             box(1).apply {
-                setCanvasOperations(
-                    CanvasOperations().apply {
-                        mList.add(drawListener)
-                        mList.add(
-                            ConditionalOperations(ConditionalOperations.TYPE_EQ, 0f, 0f).apply {
-                                mList.add(conditionalListener)
-                            }
-                        )
-                    }
-                )
-                mList.add(canvas)
+                mList.add(declared)
+                mList.add(listener)
             }
         documentWith(box)
-        canvas.inflate()
-        box.inflate()
 
         // Act
-        box.propertyBundle!!.setValue(context, 42, 7)
+        box.inflate()
+        declared.setValue(context, PROPERTY_PRESSED, 0)
 
         // Assert
-        assertThat(drawRuns).isEqualTo(1)
-        assertThat(conditionalRuns).isEqualTo(1)
-        assertThat(loopRuns).isEqualTo(1)
+        assertThat(box.propertyBundle).isSameInstanceAs(declared)
+        assertThat(box.componentModifiers.modifiersList)
+            .containsExactly(declared, listener)
+            .inOrder()
+        assertThat(runs).isEqualTo(1)
     }
 
     @Test
-    fun `a listener inside canvas operations on a non-LayoutComponent attaches to it`() {
-        // Arrange - RootLayoutComponent is a Component (not LayoutComponent), so CanvasOperations
-        // stays in mList.
+    fun `Component inflate attaches PropertyBundleListenerOperation directly from mList`() {
+        // Arrange - Non-LayoutComponent (such as RootLayoutComponent) attaches direct listener
+        // modifiers from mList after resolving any declared PropertyBundleModifierOperation.
         var runs = 0
         val listener =
             PropertyBundleListenerOperation(SELF_COMPONENT_ID, 42).apply {
                 list.add(RecordingAction { _, _ -> runs++ })
             }
+        val declared = PropertyBundleModifierOperation(1, 0, intArrayOf(42), intArrayOf(0))
         val root =
             RootLayoutComponent(1, 0f, 0f, 100f, 100f, null, 0).apply {
-                mList.add(CanvasOperations().apply { mList.add(listener) })
+                mList.add(listener)
+                mList.add(declared)
             }
         context.useDocument(
             object : CoreDocument() {
@@ -334,67 +332,37 @@ class PropertyBundleListenerOperationTest {
 
         // Act
         root.inflate()
-        root.propertyBundle!!.setValue(context, 42, 9)
+        declared.setValue(context, 42, 9)
 
         // Assert
+        assertThat(root.propertyBundle).isSameInstanceAs(declared)
         assertThat(runs).isEqualTo(1)
     }
 
     @Test
-    fun `a listener inside canvas operations attached after LayoutComponent inflate attaches`() {
-        // Arrange - Matches CoreDocument.finishInflation where CanvasOperations follows a closed
-        // LayoutComponent and calls setComponent() after the layout has already inflated.
-        var runs = 0
-        val declared = PropertyBundleModifierOperation(1, 0, intArrayOf(42), intArrayOf(3))
-        val box = box(1).apply { mList.add(declared) }
-        documentWith(box)
-        box.inflate()
-
-        val listener =
-            PropertyBundleListenerOperation(SELF_COMPONENT_ID, 42).apply {
-                list.add(RecordingAction { _, _ -> runs++ })
-            }
-        val canvasOps = CanvasOperations().apply { mList.add(listener) }
-
-        // Act
-        canvasOps.setComponent(box)
-        listener.apply(context)
-        declared.setValue(context, 42, 11)
-
-        // Assert
-        assertThat(box.propertyBundle).isSameInstanceAs(declared)
-        assertThat(runs).isEqualTo(1)
-    }
-
-    @Test
-    fun `a listener inside impulse operation or impulse process attaches to enclosing layout`() {
-        // Arrange
-        var impulseRuns = 0
-        var processRuns = 0
-        val impulseListener =
-            PropertyBundleListenerOperation(SELF_COMPONENT_ID, 42).apply {
-                list.add(RecordingAction { _, _ -> impulseRuns++ })
-            }
-        val processListener =
-            PropertyBundleListenerOperation(SELF_COMPONENT_ID, 42).apply {
-                list.add(RecordingAction { _, _ -> processRuns++ })
-            }
-        val impulse =
-            ImpulseOperation(1f, 0f).apply {
-                mList.add(impulseListener)
-                mList.add(ImpulseProcess().apply { mList.add(processListener) })
-            }
+    fun `a listener inside layout content or canvas content is not attached to enclosing layout`() {
+        // Arrange - Modifiers belong in the component's modifier list, not inside content wrappers.
+        val contentListener = PropertyBundleListenerOperation(SELF_COMPONENT_ID, PROPERTY_PRESSED)
+        val canvasListener = PropertyBundleListenerOperation(SELF_COMPONENT_ID, PROPERTY_PRESSED)
+        val content = LayoutComponentContent(2).apply { mList.add(contentListener) }
+        val canvas = CanvasContent(3).apply { mList.add(canvasListener) }
         val box =
-            box(1).apply { setCanvasOperations(CanvasOperations().apply { mList.add(impulse) }) }
+            box(1).apply {
+                mList.add(content)
+                mList.add(canvas)
+            }
         documentWith(box)
+        content.setParent(box)
+        canvas.setParent(box)
 
         // Act
+        content.inflate()
+        canvas.inflate()
         box.inflate()
-        box.propertyBundle!!.setValue(context, 42, 13)
 
         // Assert
-        assertThat(impulseRuns).isEqualTo(1)
-        assertThat(processRuns).isEqualTo(1)
+        assertThat(box.propertyBundle).isNull()
+        assertThat(box.componentModifiers.modifiersList).isEmpty()
     }
 
     @Test
@@ -610,20 +578,21 @@ class PropertyBundleListenerOperationTest {
     }
 
     @Test
-    fun `apply in DATA mode does not duplicate inline TextData loading`() {
-        // Arrange - CoreDocument.applyOperations recurses into Container.getList() in DATA mode, so
-        // apply() skips inline TextData to avoid double-applying and double-counting ops.
+    fun `apply in DATA mode loads inline TextData when invoked via ComponentModifiers`() {
+        // Arrange - During DATA mode, CoreDocument calls ComponentModifiers.apply(context) rather
+        // than recursing into modifier containers, so apply() must load nested TextData.
         context.mode = RemoteContext.ContextMode.DATA
         val listener =
             PropertyBundleListenerOperation(SELF_COMPONENT_ID, PROPERTY_PRESSED).apply {
                 list.add(TextData(77, "pressed"))
             }
+        val componentModifiers = ComponentModifiers().apply { add(listener) }
 
         // Act
-        listener.apply(context)
+        componentModifiers.apply(context)
 
         // Assert
-        assertThat(context.getText(77)).isNull()
+        assertThat(context.getText(77)).isEqualTo("pressed")
     }
 
     @Test
@@ -802,12 +771,74 @@ class PropertyBundleListenerOperationTest {
 
         val mapSerializer = RecordingMapSerializer()
         op.serialize(mapSerializer)
+        assertThat(mapSerializer.values["tags"]).isEqualTo(listOf(SerializeTags.MODIFIER))
         assertThat(mapSerializer.values["type_name"])
             .isEqualTo(PropertyBundleListenerOperation.CLASS_NAME)
         assertThat(mapSerializer.values["flags"]).isEqualTo(0.toShort())
         assertThat(mapSerializer.values["componentId"]).isEqualTo(7)
         assertThat(mapSerializer.values["propertyKeys"]).isEqualTo(listOf(15, 25))
         assertThat(mapSerializer.values["actions"]).isEqualTo(listOf(action))
+    }
+
+    @Test
+    fun `P_DEREF FloatExpression round-trips through CoreDocument and reads updated property`() {
+        val boxId = 123
+        val targetVarId = 50
+        val exprVarId = 51
+        val profileMask = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
+        val opsMap = Operations.getOperations(CoreDocument.DOCUMENT_API_LEVEL, profileMask)!!
+        val doc = CoreDocument().apply { mProfileMask = profileMask }
+        val buffer =
+            RemoteComposeBuffer().apply {
+                setVersion(CoreDocument.DOCUMENT_API_LEVEL, profileMask, opsMap.keySet())
+                setVersion(CoreDocument.DOCUMENT_API_LEVEL, profileMask, opsMap)
+                addFloat(targetVarId, 0f)
+                addAnimatedFloat(
+                    exprVarId,
+                    boxId.toFloat(),
+                    PROPERTY_PRESSED.toFloat(),
+                    -1f,
+                    AnimatedFloatExpression.P_DEREF,
+                )
+                addRootStart()
+                addBoxStart(
+                    /* componentId = */ boxId,
+                    /* animationId = */ -1,
+                    /* horizontal = */ 0,
+                    /* vertical = */ 0,
+                )
+                addPropertyBundleListenerOperation(SELF_COMPONENT_ID, intArrayOf(PROPERTY_PRESSED))
+                addValueFloatExpressionChangeActionOperation(targetVarId, exprVarId)
+                addContainerEnd() // listener
+                addContentStart()
+                addContainerEnd() // box content
+                addContainerEnd() // box
+                addContainerEnd() // root
+            }
+
+        doc.initFromBuffer(buffer)
+        val headless = HeadlessRemoteContext()
+        doc.initializeContext(headless)
+
+        val box = doc.getComponent(boxId) as BoxLayout
+        assertThat(
+                box.componentModifiers.modifiersList.filterIsInstance<
+                    PropertyBundleListenerOperation
+                >()
+            )
+            .hasSize(1)
+        assertThat(box.list.filterIsInstance<PropertyBundleListenerOperation>()).isEmpty()
+
+        // Before PROPERTY_PRESSED is set, P_DEREF falls back to defaultValue (-1f).
+        assertThat(headless.getFloat(exprVarId)).isEqualTo(-1f)
+        assertThat(headless.getFloat(targetVarId)).isEqualTo(0f)
+
+        val bundle = doc.getComponent(boxId)!!.propertyBundle!!
+        bundle.setValue(headless, PROPERTY_PRESSED, 1)
+        assertThat(headless.getFloat(targetVarId)).isEqualTo(1f)
+
+        bundle.setValue(headless, PROPERTY_PRESSED, 0)
+        assertThat(headless.getFloat(targetVarId)).isEqualTo(0f)
     }
 
     private fun box(id: Int) = BoxLayout(null, id, -1, 0f, 0f, 100f, 50f, 0, 0)

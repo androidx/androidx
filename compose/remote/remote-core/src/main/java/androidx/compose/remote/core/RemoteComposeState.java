@@ -17,6 +17,8 @@ package androidx.compose.remote.core;
 
 import androidx.annotation.RestrictTo;
 import androidx.compose.remote.core.operations.DataDynamicListFloat;
+import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation;
 import androidx.compose.remote.core.operations.utilities.ArrayAccess;
 import androidx.compose.remote.core.operations.utilities.CollectionsAccess;
 import androidx.compose.remote.core.operations.utilities.DataMap;
@@ -744,6 +746,23 @@ public class RemoteComposeState implements CollectionsAccess {
             return array.getId(index);
         }
         return -1;
+    }
+
+    @Override
+    public int getPropertyValue(int componentId, int propertyKey, int defaultValue) {
+        if (mRemoteContext == null) {
+            return defaultValue;
+        }
+        CoreDocument document = mRemoteContext.getDocument();
+        if (document == null) {
+            return defaultValue;
+        }
+        Component component = document.getComponent(componentId);
+        if (component == null) {
+            return defaultValue;
+        }
+        PropertyBundleModifierOperation bundle = component.getPropertyBundle();
+        return bundle != null ? bundle.getValue(propertyKey, defaultValue) : defaultValue;
     }
 
     /**

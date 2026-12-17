@@ -110,15 +110,18 @@ fun PropertyListenPressedDemo(onDocument: (CoreDocument) -> Unit = {}) {
                     ColumnLayout.CENTER,
                 ) {
                     writer.box(
-                        RecordingModifier().size(400).backgroundId(colorId).onClick(),
+                        RecordingModifier()
+                            .size(400)
+                            .backgroundId(colorId)
+                            .onClick()
+                            .propertyListener(
+                                PropertyBundleListenerOperation.SELF_COMPONENT_ID,
+                                PropertyKeys.PROPERTY_PRESSED,
+                                ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
+                            ),
                         BoxLayout.CENTER,
                         BoxLayout.CENTER,
                     ) {
-                        writer.addPropertyBundleListener(
-                            PropertyBundleListenerOperation.SELF_COMPONENT_ID,
-                            PropertyKeys.PROPERTY_PRESSED,
-                            ValueIntegerExpressionChange(changeCountId, nextChangeCountId),
-                        )
                         val labelId = writer.addText("Press Me")
                         writer.textComponent(
                             RecordingModifier(),

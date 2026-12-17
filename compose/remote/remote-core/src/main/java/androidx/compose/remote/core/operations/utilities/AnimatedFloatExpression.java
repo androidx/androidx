@@ -238,9 +238,6 @@ public class AnimatedFloatExpression {
     /** Command reserved for operator use such as particles */
     public static final float CMD4 = asNan(OFFSET + 67);
 
-    /** LAST valid operator */
-    public static final int LAST_OP = OFFSET + 79;
-
     /** VAR1 operator */
     public static final float VAR1 = asNan(OFFSET + 70);
 
@@ -271,7 +268,13 @@ public class AnimatedFloatExpression {
     /** Linear interpolation between elements. like spline but linear */
     public static final float A_LERP = asNan(OFFSET + 79);
 
-    public static final int END_OP = OFFSET + 79;
+    /** Dereference a component property: (componentId, propertyKey, defaultValue) -> value */
+    public static final float P_DEREF = asNan(OFFSET + 80);
+
+    /** LAST valid operator */
+    public static final int LAST_OP = OFFSET + 80;
+    public static final int END_OP = OFFSET + 80;
+
 
     // TODO SQUARE, DUP, HYPOT, SWAP
     //    private static final float FP_PI = (float) Math.PI;
@@ -604,6 +607,7 @@ public class AnimatedFloatExpression {
         sNames.put(k++, "a_sum_xy");
         sNames.put(k++, "a_sum_sqr");
         sNames.put(k++, "a_lerp");
+        sNames.put(k++, "p_deref");
     }
 
     /** given a float command return its math name (e.g sin, cos etc.) */
@@ -759,7 +763,8 @@ public class AnimatedFloatExpression {
         2,
         2,
         1,
-        2 // a_sum_till, a_sum_xy, a_sum_sqr, a_lerp
+        2, // a_sum_till, a_sum_xy, a_sum_sqr, a_lerp
+        3, // p_deref
     };
 
     /** to be used by parser to determine if command is infix */
@@ -855,6 +860,7 @@ public class AnimatedFloatExpression {
     private static final int OP_A_SUM_XY = OFFSET + 77;
     private static final int OP_A_SUM_SQR = OFFSET + 78;
     private static final int OP_A_LERP = OFFSET + 79;
+    private static final int OP_P_DEREF = OFFSET + 80;
 
     int opEval(int sp, int id) {
         float[] array;
@@ -1258,6 +1264,15 @@ public class AnimatedFloatExpression {
                                     + t_lerp * (array[index_lerp + 1] - array[index_lerp]);
                 }
                 return sp - 1;
+
+            case OP_P_DEREF:
+                int componentId = (int) mStack[sp - 2];
+                int propertyKey = (int) mStack[sp - 1];
+                int defaultValue = (int) mStack[sp];
+                assert mCollectionsAccess != null;
+                mStack[sp - 2] =
+                        mCollectionsAccess.getPropertyValue(componentId, propertyKey, defaultValue);
+                return sp - 2;
         }
         return sp;
     }

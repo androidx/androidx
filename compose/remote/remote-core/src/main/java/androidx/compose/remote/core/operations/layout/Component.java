@@ -31,7 +31,6 @@ import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.operations.BitmapData;
 import androidx.compose.remote.core.operations.ComponentData;
 import androidx.compose.remote.core.operations.ComponentValue;
-import androidx.compose.remote.core.operations.ConditionalOperations;
 import androidx.compose.remote.core.operations.TextData;
 import androidx.compose.remote.core.operations.TouchExpression;
 import androidx.compose.remote.core.operations.layout.animation.AnimateMeasure;
@@ -49,7 +48,6 @@ import androidx.compose.remote.core.operations.layout.measure.Measurable;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers;
 import androidx.compose.remote.core.operations.layout.modifiers.LayoutComputeOperation;
-import androidx.compose.remote.core.operations.layout.modifiers.RunActionOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation2;
 import androidx.compose.remote.core.operations.paint.PaintBundle;
@@ -63,7 +61,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 
 /** Generic Component class */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -239,49 +236,19 @@ public class Component extends PaintOperation
     }
 
     /**
-     * Attaches {@link PropertyBundleListenerOperation}s in {@code operations} to this component.
-     *
-     * <p>Walks operations belonging to this component: canvas operations, loops, conditionals,
-     * impulses, run-action blocks, nested property listeners, and {@link CanvasContent} wrappers.
-     * Descending into {@link ConditionalOperations} during {@code inflate()} registers listeners
-     * unconditionally regardless of whether the conditional branch is active (matching DATA-pass
-     * behavior). Does not descend into child {@link Component}s, modifier action containers (whose
-     * children do not run {@link #apply}), or shared {@link
-     * androidx.compose.remote.core.operations.ReferencedOperations} bodies.
+     * Attaches {@link PropertyBundleListenerOperation} modifiers directly owned by this component
+     * to its property bundle.
      *
      * <p>Subclasses that only wrap a parent layout's operations ({@link LayoutComponentContent},
-     * {@link CanvasContent}) override this to no-op so operations attach to the enclosing layout
-     * instead.
-     *
-     * @param operations operations belonging to this component
+     * {@link CanvasContent}) override this to no-op so they do not own or bind modifiers.
      */
-    protected void attachPropertyBundleOperations(@NonNull List<?> operations) {
-        for (int i = 0; i < operations.size(); i++) {
-            Object op = operations.get(i);
+    protected void attachPropertyBundleListeners() {
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
             if (op instanceof PropertyBundleListenerOperation) {
                 ((PropertyBundleListenerOperation) op).attachToComponent(this);
             }
-            if (op instanceof Component) {
-                if (op instanceof CanvasContent) {
-                    attachPropertyBundleOperations(((CanvasContent) op).mList);
-                }
-            } else if (holdsOperationsOfThisComponent(op)) {
-                attachPropertyBundleOperations(((Container) op).getList());
-            }
         }
-    }
-
-    private static boolean holdsOperationsOfThisComponent(@NonNull Object op) {
-        if (!(op instanceof Container)) {
-            return false;
-        }
-        return op instanceof CanvasOperations
-                || op instanceof LoopOperation
-                || op instanceof ConditionalOperations
-                || op instanceof ImpulseOperation
-                || op instanceof ImpulseProcess
-                || op instanceof RunActionOperation
-                || op instanceof PropertyBundleListenerOperation;
     }
 
     /** Mark the component as needing a bounds animation pass */
@@ -738,7 +705,7 @@ public class Component extends PaintOperation
                 }
             }
         }
-        attachPropertyBundleOperations(mList);
+        attachPropertyBundleListeners();
     }
 
     /** Returns {@code mAnimationSpec}. */

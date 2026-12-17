@@ -23,11 +23,14 @@ import androidx.annotation.ColorInt
 import androidx.annotation.FloatRange
 import androidx.annotation.IntRange
 import androidx.annotation.RestrictTo
+import androidx.compose.remote.core.Limits
 import androidx.compose.remote.core.operations.layout.MultiClickModifier
+import androidx.compose.remote.core.operations.layout.PropertyBundleListenerOperation
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.modifiers.ClickActionModifier
 import androidx.compose.remote.creation.modifiers.EventHandlerModifier
+import androidx.compose.remote.creation.modifiers.PropertyBundleListenerModifier
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.TouchActionModifier
 
@@ -242,6 +245,37 @@ public fun Modifier.onEvent(
     condition: FloatArray? = null,
     block: RcActionScope.() -> Unit,
 ): Modifier = then(EventHandlerModifierElement(type, filter, flags, dataIds, condition, block))
+
+/**
+ * Listens to one or more properties of a component and runs [onChange] whenever any of those
+ * properties change.
+ *
+ * @param propertyKeys the keys of the properties to listen to
+ * @param component the component to listen to, or null for the component this modifier is attached
+ *   to
+ * @param onChange actions executed whenever any of the listened properties change
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun Modifier.propertyListener(
+    vararg propertyKeys: Int,
+    component: RcComponentId? = null,
+    onChange: RcActionScope.() -> Unit,
+): Modifier {
+    require(propertyKeys.isNotEmpty()) {
+        "PropertyBundleListenerOperation requires at least one property key"
+    }
+    require(propertyKeys.size <= Limits.MAX_PROPERTY_BUNDLE_ENTRIES) {
+        "Too many property listener keys: " +
+            "${propertyKeys.size} > ${Limits.MAX_PROPERTY_BUNDLE_ENTRIES}"
+    }
+    return then(
+        PropertyBundleListenerModifierElement(
+            component?.id ?: PropertyBundleListenerOperation.SELF_COMPONENT_ID,
+            propertyKeys.copyOf(),
+            onChange,
+        )
+    )
+}
 
 /** horizontalScroll modifier. */
 public fun Modifier.horizontalScroll(): Modifier = then(HorizontalScrollModifier)
@@ -775,6 +809,23 @@ internal class EventHandlerModifierElement(
         scope.block()
         val actions = scope.build(writer)
         EventHandlerModifier(type, filter, flags, dataIds, condition, actions).write(writer)
+    }
+}
+
+internal class PropertyBundleListenerModifierElement(
+    val componentId: Int,
+    val propertyKeys: IntArray,
+    val onChange: RcActionScope.() -> Unit,
+) : RecordingModifierElement, RecordingModifier.Element {
+    override fun applyTo(modifier: RecordingModifier) {
+        modifier.then(this)
+    }
+
+    override fun write(writer: RemoteComposeWriter) {
+        val scope = RcActionScopeImpl()
+        scope.onChange()
+        val actions = scope.build(writer)
+        PropertyBundleListenerModifier(componentId, propertyKeys, actions).write(writer)
     }
 }
 

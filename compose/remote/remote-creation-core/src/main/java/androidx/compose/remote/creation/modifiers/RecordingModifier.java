@@ -768,6 +768,66 @@ public class RecordingModifier {
         return this;
     }
 
+    /**
+     * Adds a {@link PropertyBundleListenerModifier} listening to one or more properties of {@code
+     * componentId}.
+     *
+     * @param componentId the ID of the component to listen to, or {@code -1} for the component
+     *     this modifier is attached to
+     * @param propertyKeys the keys of the properties to listen to
+     * @param actions optional actions to execute when any of the properties change
+     * @return this modifier
+     */
+    public @NonNull RecordingModifier propertyListener(
+            int componentId, int @NonNull [] propertyKeys, Action @NonNull ... actions) {
+        mList.add(
+                new PropertyBundleListenerModifier(
+                        componentId, propertyKeys, Arrays.asList(actions)));
+        return this;
+    }
+
+    /**
+     * Adds a {@link PropertyBundleListenerModifier} listening to one or more properties of the
+     * component this modifier is attached to.
+     *
+     * @param propertyKeys the keys of the properties to listen to
+     * @param actions optional actions to execute when any of the properties change
+     * @return this modifier
+     */
+    public @NonNull RecordingModifier propertyListener(
+            int @NonNull [] propertyKeys, Action @NonNull ... actions) {
+        mList.add(new PropertyBundleListenerModifier(propertyKeys, Arrays.asList(actions)));
+        return this;
+    }
+
+    /**
+     * Adds a {@link PropertyBundleListenerModifier} listening to a single property of {@code
+     * componentId}.
+     *
+     * @param componentId the ID of the component to listen to, or {@code -1} for the component
+     *     this modifier is attached to
+     * @param propertyKey the key of the property to listen to
+     * @param actions optional actions to execute when the property changes
+     * @return this modifier
+     */
+    public @NonNull RecordingModifier propertyListener(
+            int componentId, int propertyKey, Action @NonNull ... actions) {
+        return propertyListener(componentId, new int[] {propertyKey}, actions);
+    }
+
+    /**
+     * Adds a {@link PropertyBundleListenerModifier} listening to a single property of the
+     * component this modifier is attached to.
+     *
+     * @param propertyKey the key of the property to listen to
+     * @param actions optional actions to execute when the property changes
+     * @return this modifier
+     */
+    public @NonNull RecordingModifier propertyListener(
+            int propertyKey, Action @NonNull ... actions) {
+        return propertyListener(new int[] {propertyKey}, actions);
+    }
+
 
     /**
      * Adds a click modifier

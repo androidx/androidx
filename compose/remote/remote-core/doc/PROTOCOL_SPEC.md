@@ -26,7 +26,7 @@ This is not authoritative but is provided to give a feel for the protocol.
 | 84 | `FOCUS_ACTION` | Programmatic focus action (experimental) | Version (Int), type (Short: 0..7=REQUEST_*, 100..107=MOVE_*, 200=CLEAR, 201=CLEAR_FORCE), optional targetComponentId (Int, when type is 0..7) |
 | 95 | `MODIFIER_PROPERTY_BUNDLE` | Component property bundle (experimental) | Version, bundle ID, parent bundle ID, count, `(propertyId, value)` pairs |
 | 96 | `PROPERTY_BUNDLE_LOOKUP` | Lookup component property (experimental) | Version, value ID, component ID, property ID, default value |
-| 98 | `PROPERTY_BUNDLE_LISTENER` | Listen for component property changes (experimental) | Flags (Short, bit 0 = version), length (Int), component ID, `propertyKey`s, nested actions..., `CONTAINER_END` |
+| 98 | `PROPERTY_BUNDLE_LISTENER` | Modifier that listens for component property changes (experimental) | Flags (Short, bit 0 = version), length (Int), component ID, `propertyKey`s, nested actions..., `CONTAINER_END` |
 | 101 | `DATA_BITMAP` | Serialized image | Bitmap ID, width, height, pixels |
 | 102 | `DATA_TEXT` | Serialized string | Text ID, string content |
 | 109 | `MODIFIER_CLIP_PATH` | Clip component to path (experimental) | Path ID |
