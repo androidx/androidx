@@ -97,6 +97,7 @@ import androidx.xr.scenecore.testapp.spatialaudio.SpatialAudioComponentsActivity
 import androidx.xr.scenecore.testapp.spatialcapabilities.SpatialCapabilitiesActivity
 import androidx.xr.scenecore.testapp.spatialuser.SpatialUserActivity
 import androidx.xr.scenecore.testapp.standalone.StandaloneActivity
+import androidx.xr.scenecore.testapp.surfacecurved.SurfaceEntityCurvedActivity
 import androidx.xr.scenecore.testapp.surfacecustommesh.SurfaceEntityCustomMeshActivity
 import androidx.xr.scenecore.testapp.surfaceimage.SurfaceEntityImageActivity
 import androidx.xr.scenecore.testapp.surfaceinteraction.SurfaceEntityInteractionActivity
@@ -467,6 +468,8 @@ class MainActivity : AppCompatActivity() {
             Tests.PANEL_BLEND_MODE_TEST.test ->
                 startActivity(createIntent<PanelBlendModeTestActivity>())
 
+            Tests.SURFACE_ENTITY_CURVED_TEST.test ->
+                startActivity(createIntent<SurfaceEntityCurvedActivity>())
             else -> {
                 Log.i(ACTIVITY_NAME, "DO_NOTHING")
             }
@@ -585,6 +588,10 @@ class MainActivity : AppCompatActivity() {
                             R.string.cuj_surface_entity_custom_mesh_test,
                             Tests.SURFACE_CUSTOM_MESH_TEST.test,
                         ),
+                        TestCase(
+                            R.string.cuj_surface_entity_curved_test,
+                            Tests.SURFACE_ENTITY_CURVED_TEST.test,
+                        ),
                     ),
                 "MODELS & AUDIO" to
                     listOf(
@@ -663,5 +670,6 @@ class MainActivity : AppCompatActivity() {
         HAND_TRACKING_TEST(32),
         PANEL_BLEND_MODE_TEST(33),
         ROTATABLE_COMPONENT_TEST(34),
+        SURFACE_ENTITY_CURVED_TEST(35),
     }
 }

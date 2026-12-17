@@ -773,6 +773,22 @@ public class ImpressApiImpl : ImpressApi {
             cornerRadius,
         )
 
+    override fun setStereoSurfaceEntityCanvasShapeCurvedRect(
+        impressNode: ImpressNode,
+        width: Float,
+        height: Float,
+        cornerRadius: Float,
+        curveRadius: Float,
+    ): Unit =
+        nSetStereoSurfaceEntityCanvasShapeCurvedRect(
+            getViewNativeHandle(view),
+            impressNode.handle,
+            width,
+            height,
+            cornerRadius,
+            curveRadius,
+        )
+
     override fun setStereoSurfaceEntityCanvasShapeSphere(
         impressNode: ImpressNode,
         radius: Float,
@@ -2169,6 +2185,15 @@ public class ImpressApiImpl : ImpressApi {
         width: Float,
         height: Float,
         cornerRadius: Float,
+    )
+
+    private external fun nSetStereoSurfaceEntityCanvasShapeCurvedRect(
+        view: Long,
+        impressNode: Int,
+        width: Float,
+        height: Float,
+        cornerRadius: Float,
+        curveRadius: Float,
     )
 
     private external fun nSetStereoSurfaceEntityCanvasShapeSphere(

@@ -559,6 +559,24 @@ public interface ImpressApi {
     )
 
     /**
+     * This method sets the canvas shape of a StereoSurfaceEntity using its Impress node object to a
+     * curved rectangle.
+     *
+     * @param impressNode The Impress node which hosts the StereoSurfaceEntity to be updated.
+     * @param width The width in local spatial units.
+     * @param height The height in local spatial units.
+     * @param cornerRadius The radius of the corners.
+     * @param curveRadius The radius of the overall curve.
+     */
+    public fun setStereoSurfaceEntityCanvasShapeCurvedRect(
+        impressNode: ImpressNode,
+        width: Float,
+        height: Float,
+        cornerRadius: Float,
+        curveRadius: Float,
+    )
+
+    /**
      * This method sets the canvas shape of a StereoSurfaceEntity using its Impress node object.
      *
      * @param impressNode The Impress node which hosts the StereoSurfaceEntity to be updated.

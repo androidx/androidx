@@ -19,10 +19,14 @@
 package androidx.xr.scenecore
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.xr.runtime.math.FloatSize2d
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.PI
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
 @RunWith(AndroidJUnit4::class)
 class SurfaceEntityTest {
 
@@ -99,5 +103,227 @@ class SurfaceEntityTest {
         assertThat(SurfaceEntity.ContentColorMetadata.ColorRange.FULL.toString()).isEqualTo("FULL")
         assertThat(SurfaceEntity.ContentColorMetadata.ColorRange.LIMITED.toString())
             .isEqualTo("LIMITED")
+    }
+
+    @Test
+    fun curvedRect_defaultValues() {
+        val rect = SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, 1.0f), arcDegrees = 0.0f)
+        assertThat(rect.extents).isEqualTo(FloatSize2d(2.0f, 1.0f))
+        assertThat(rect.arcDegrees).isEqualTo(0.0f)
+        assertThat(rect.cornerRadius).isEqualTo(0.0f)
+        assertThat(rect.curveRadius).isEqualTo(Float.POSITIVE_INFINITY)
+    }
+
+    @Test
+    fun curvedRect_validArcDegrees_computesCurveRadius() {
+        val concaveRect =
+            SurfaceEntity.Shape.CurvedRect(
+                extents = FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 180.0f,
+                cornerRadius = 0.1f,
+            )
+        assertThat(concaveRect.arcDegrees).isEqualTo(180.0f)
+        assertThat(concaveRect.curveRadius).isWithin(1e-5f).of((2.0 / PI).toFloat())
+
+        val convexRect =
+            SurfaceEntity.Shape.CurvedRect(
+                extents = FloatSize2d(2.0f, 1.0f),
+                arcDegrees = -180.0f,
+                cornerRadius = 0.1f,
+            )
+        assertThat(convexRect.arcDegrees).isEqualTo(-180.0f)
+        assertThat(convexRect.curveRadius).isWithin(1e-5f).of((-2.0 / PI).toFloat())
+    }
+
+    @Test
+    fun curvedRect_invalidArcDegrees_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, 1.0f), arcDegrees = 360.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, 1.0f), arcDegrees = -360.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, 1.0f), arcDegrees = Float.NaN)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = Float.POSITIVE_INFINITY,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = Float.NEGATIVE_INFINITY,
+            )
+        }
+    }
+
+    @Test
+    fun curvedRect_invalidExtents_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(FloatSize2d(-1.0f, 1.0f), arcDegrees = 60.0f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, -1.0f), arcDegrees = 60.0f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(FloatSize2d(Float.NaN, 1.0f), arcDegrees = 60.0f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, Float.NaN), arcDegrees = 60.0f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(Float.POSITIVE_INFINITY, 1.0f),
+                arcDegrees = 60.0f,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, Float.POSITIVE_INFINITY),
+                arcDegrees = 60.0f,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(Float.NEGATIVE_INFINITY, 1.0f),
+                arcDegrees = 60.0f,
+            )
+        }
+    }
+
+    @Test
+    fun curvedRect_invalidCornerRadius_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 60.0f,
+                cornerRadius = -0.1f,
+            )
+        }
+        // The maximum is half of the smaller dimension, which is 0.5f for these extents.
+        assertThrows(IllegalArgumentException::class.java) {
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 60.0f,
+                cornerRadius = 0.51f,
+            )
+        }
+    }
+
+    @Test
+    fun curvedRect_nonFiniteCornerRadius_throwsIllegalArgumentException() {
+        // NaN and Infinity are rejected by the dedicated finiteness check rather than by the
+        // maxRadius comparison, so the message is asserted to pin down which check fires.
+        val nanFailure =
+            assertThrows(IllegalArgumentException::class.java) {
+                SurfaceEntity.Shape.CurvedRect(
+                    FloatSize2d(2.0f, 1.0f),
+                    arcDegrees = 60.0f,
+                    cornerRadius = Float.NaN,
+                )
+            }
+        assertThat(nanFailure).hasMessageThat().contains("cornerRadius must be finite")
+
+        val infinityFailure =
+            assertThrows(IllegalArgumentException::class.java) {
+                SurfaceEntity.Shape.CurvedRect(
+                    FloatSize2d(2.0f, 1.0f),
+                    arcDegrees = 60.0f,
+                    cornerRadius = Float.POSITIVE_INFINITY,
+                )
+            }
+        assertThat(infinityFailure).hasMessageThat().contains("cornerRadius must be finite")
+    }
+
+    @Test
+    fun curvedRect_boundaryValues_doesNotThrow() {
+        // cornerRadius may be exactly half of the smaller dimension.
+        val corner =
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 60.0f,
+                cornerRadius = 0.5f,
+            )
+        assertThat(corner.cornerRadius).isEqualTo(0.5f)
+
+        // Both ends of the arcDegrees range are inclusive.
+        val maxArc = SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, 1.0f), arcDegrees = 360.0f)
+        assertThat(maxArc.arcDegrees).isEqualTo(360.0f)
+        val minArc = SurfaceEntity.Shape.CurvedRect(FloatSize2d(2.0f, 1.0f), arcDegrees = -360.0f)
+        assertThat(minArc.arcDegrees).isEqualTo(-360.0f)
+
+        // Zero extents are allowed and yield an infinite curve radius.
+        val empty = SurfaceEntity.Shape.CurvedRect(FloatSize2d(0.0f, 0.0f), arcDegrees = 90.0f)
+        assertThat(empty.curveRadius).isEqualTo(Float.POSITIVE_INFINITY)
+    }
+
+    @Test
+    fun curvedRect_equalsAndHashCode_sameValues_areEqual() {
+        val rect1 =
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 60.0f,
+                cornerRadius = 0.1f,
+            )
+        val rect2 =
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 60.0f,
+                cornerRadius = 0.1f,
+            )
+
+        assertThat(rect1).isEqualTo(rect2)
+        assertThat(rect1.hashCode()).isEqualTo(rect2.hashCode())
+    }
+
+    @Test
+    fun curvedRect_equals_differentValues_areNotEqual() {
+        val rect =
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 60.0f,
+                cornerRadius = 0.1f,
+            )
+
+        assertThat(rect)
+            .isNotEqualTo(
+                SurfaceEntity.Shape.CurvedRect(
+                    FloatSize2d(3.0f, 1.0f),
+                    arcDegrees = 60.0f,
+                    cornerRadius = 0.1f,
+                )
+            )
+        assertThat(rect)
+            .isNotEqualTo(
+                SurfaceEntity.Shape.CurvedRect(
+                    FloatSize2d(2.0f, 1.0f),
+                    arcDegrees = 90.0f,
+                    cornerRadius = 0.1f,
+                )
+            )
+        assertThat(rect)
+            .isNotEqualTo(
+                SurfaceEntity.Shape.CurvedRect(
+                    FloatSize2d(2.0f, 1.0f),
+                    arcDegrees = 60.0f,
+                    cornerRadius = 0.2f,
+                )
+            )
+    }
+
+    @Test
+    fun curvedRect_toString_containsAllProperties() {
+        val rect =
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 60.0f,
+                cornerRadius = 0.1f,
+            )
+
+        assertThat(rect.toString()).contains("arcDegrees=60.0")
+        assertThat(rect.toString()).contains("cornerRadius=0.1")
     }
 }

@@ -261,6 +261,44 @@ class ResizableComponentImplTest {
     }
 
     @Test
+    fun addResizableComponentToCurvedRectSurface_getsCurvedRectExtents() {
+        val curvedRectShape = SurfaceEntity.Shape.CurvedRect(FloatSize2d(2f, 3f), 0.1f, 5f)
+        val expectedDimensions =
+            Dimensions(curvedRectShape.extents.width, curvedRectShape.extents.height, 0f)
+
+        // case for attach without set size
+        val resizableComponent =
+            ResizableComponentImpl(fakeExecutor, xrExtensions, MIN_DIMENSIONS, MAX_DIMENSIONS)
+
+        val entity = createTestSurfaceEntity(curvedRectShape) as AndroidXrEntity
+        assertThat(entity.addComponent(resizableComponent)).isTrue()
+
+        val options = nodeRepository.getReformOptions(entity.getNode())
+
+        assertThat(options.currentSize.x).isEqualTo(expectedDimensions.width)
+        assertThat(options.currentSize.y).isEqualTo(expectedDimensions.height)
+        assertThat(options.currentSize.z).isEqualTo(expectedDimensions.depth)
+        assertThat(resizableComponent.size.width).isEqualTo(expectedDimensions.width)
+        assertThat(resizableComponent.size.height).isEqualTo(expectedDimensions.height)
+        assertThat(resizableComponent.size.depth).isEqualTo(expectedDimensions.depth)
+
+        entity.removeComponent(resizableComponent)
+
+        // case for preset size
+        val inputSize = Dimensions(0f, 5f, 40f)
+
+        resizableComponent.size = inputSize
+        assertThat(entity.addComponent(resizableComponent)).isTrue()
+
+        assertThat(options.currentSize.x).isEqualTo(expectedDimensions.width)
+        assertThat(options.currentSize.y).isEqualTo(expectedDimensions.height)
+        assertThat(options.currentSize.z).isEqualTo(expectedDimensions.depth)
+        assertThat(resizableComponent.size.width).isEqualTo(expectedDimensions.width)
+        assertThat(resizableComponent.size.height).isEqualTo(expectedDimensions.height)
+        assertThat(resizableComponent.size.depth).isEqualTo(expectedDimensions.depth)
+    }
+
+    @Test
     fun addResizableComponent_setsMinMaxSizeOnNodeReformOptions() {
         val inputMin = Dimensions(Float.NaN, 1f, 2f)
         val inputMax = Dimensions(Float.NaN, -1f, 1f)

@@ -27,6 +27,7 @@ import androidx.xr.runtime.math.Matrix4
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.AnchorSpace.State
 import androidx.xr.scenecore.Entity
+import androidx.xr.scenecore.ExperimentalSurfaceEntityCurvedRectApi
 import androidx.xr.scenecore.HitTestResult
 import androidx.xr.scenecore.HitTestResult.SurfaceType
 import androidx.xr.scenecore.HitTestResult.SurfaceTypeValue
@@ -58,6 +59,7 @@ import androidx.xr.scenecore.runtime.SpatializerConstants as RtSpatializerConsta
 import androidx.xr.scenecore.runtime.SurfaceEntity.EdgeFeather as RtEdgeFeather
 import androidx.xr.scenecore.runtime.SurfaceEntity.Shape as RtShape
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.PI
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
@@ -165,6 +167,7 @@ class TesterUtilsTest {
 
     // region Geometry (Edges)
 
+    @OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
     @Test
     fun shapeToRtShape_convertsCorrectly() {
         // 1. Test Quad
@@ -179,7 +182,17 @@ class TesterUtilsTest {
         assertThat(rtQuad.extents.height).isEqualTo(extents.height)
         assertThat(rtQuad.cornerRadius).isEqualTo(cornerRadius)
 
-        // 2. Test Sphere
+        // 2. Test CurvedRect
+        val curvedRect = Shape.CurvedRect(extents, arcDegrees = 180.0f, cornerRadius = cornerRadius)
+        val rtCurvedRect = curvedRect.toRtShape()
+
+        assertThat(rtCurvedRect).isInstanceOf(RtShape.CurvedRect::class.java)
+        rtCurvedRect as RtShape.CurvedRect
+        assertThat(rtCurvedRect.extents).isEqualTo(extents)
+        assertThat(rtCurvedRect.cornerRadius).isEqualTo(cornerRadius)
+        assertThat(rtCurvedRect.curveRadius).isWithin(1e-5f).of((2.0 / PI).toFloat())
+
+        // 3. Test Sphere
         val sphereRadius = 4.0f
         val sphere = Shape.Sphere(sphereRadius)
         val rtSphere = sphere.toRtShape()
@@ -188,7 +201,7 @@ class TesterUtilsTest {
         rtSphere as RtShape.Sphere
         assertThat(rtSphere.radius).isEqualTo(sphereRadius)
 
-        // 3. Test Hemisphere
+        // 4. Test Hemisphere
         val hemisphereRadius = 5.0f
         val hemisphere = Shape.Hemisphere(hemisphereRadius)
         val rtHemisphere = hemisphere.toRtShape()
@@ -198,6 +211,27 @@ class TesterUtilsTest {
         assertThat(rtHemisphere.radius).isEqualTo(hemisphereRadius)
     }
 
+    @OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
+    @Test
+    fun shapeToRtShape_curvedRectEdgeCases_convertsCorrectly() {
+        val extents = FloatSize2d(2.0f, 1.0f)
+
+        val convex = Shape.CurvedRect(extents, arcDegrees = -180.0f, cornerRadius = 0.1f)
+        val rtConvex = convex.toRtShape() as RtShape.CurvedRect
+        assertThat(rtConvex.extents).isEqualTo(extents)
+        assertThat(rtConvex.cornerRadius).isEqualTo(0.1f)
+        assertThat(rtConvex.curveRadius).isWithin(1e-5f).of((-2.0 / PI).toFloat())
+
+        val flat = Shape.CurvedRect(extents, arcDegrees = 0.0f, cornerRadius = 0.2f)
+        val rtFlat = flat.toRtShape() as RtShape.CurvedRect
+        assertThat(rtFlat.curveRadius).isEqualTo(Float.POSITIVE_INFINITY)
+
+        val zeroWidth = Shape.CurvedRect(FloatSize2d(0.0f, 1.0f), arcDegrees = 90.0f)
+        val rtZeroWidth = zeroWidth.toRtShape() as RtShape.CurvedRect
+        assertThat(rtZeroWidth.curveRadius).isEqualTo(Float.POSITIVE_INFINITY)
+    }
+
+    @OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
     @Test
     fun rtShapeToShape_convertsCorrectly() {
         // 1. Test Quad
@@ -212,7 +246,18 @@ class TesterUtilsTest {
         assertThat(quad.extents.height).isEqualTo(extents.height)
         assertThat(quad.cornerRadius).isEqualTo(cornerRadius)
 
-        // 2. Test Sphere
+        // 2. Test CurvedRect
+        val rtCurvedRect =
+            RtShape.CurvedRect(extents, cornerRadius, curveRadius = (2.0 / PI).toFloat())
+        val curvedRect = rtCurvedRect.toShape()
+
+        assertThat(curvedRect).isInstanceOf(Shape.CurvedRect::class.java)
+        curvedRect as Shape.CurvedRect
+        assertThat(curvedRect.extents).isEqualTo(extents)
+        assertThat(curvedRect.cornerRadius).isEqualTo(cornerRadius)
+        assertThat(curvedRect.arcDegrees).isWithin(1e-4f).of(180.0f)
+
+        // 3. Test Sphere
         val sphereRadius = 4.0f
         val rtSphere = RtShape.Sphere(sphereRadius)
         val sphere = rtSphere.toShape()
@@ -221,7 +266,7 @@ class TesterUtilsTest {
         sphere as Shape.Sphere
         assertThat(sphere.radius).isEqualTo(sphereRadius)
 
-        // 3. Test Hemisphere
+        // 4. Test Hemisphere
         val hemisphereRadius = 5.0f
         val rtHemisphere = RtShape.Hemisphere(hemisphereRadius)
         val hemisphere = rtHemisphere.toShape()
@@ -229,6 +274,46 @@ class TesterUtilsTest {
         assertThat(hemisphere).isInstanceOf(Shape.Hemisphere::class.java)
         hemisphere as Shape.Hemisphere
         assertThat(hemisphere.radius).isEqualTo(hemisphereRadius)
+    }
+
+    @OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
+    @Test
+    fun rtShapeToShape_curvedRectEdgeCases_convertsCorrectly() {
+        val extents = FloatSize2d(2.0f, 1.0f)
+
+        val rtConvex =
+            RtShape.CurvedRect(extents, cornerRadius = 0.1f, curveRadius = (-2.0 / PI).toFloat())
+        val convex = rtConvex.toShape() as Shape.CurvedRect
+        assertThat(convex.extents).isEqualTo(extents)
+        assertThat(convex.cornerRadius).isEqualTo(0.1f)
+        assertThat(convex.arcDegrees).isWithin(1e-4f).of(-180.0f)
+
+        val rtPosInf =
+            RtShape.CurvedRect(extents, cornerRadius = 0.2f, curveRadius = Float.POSITIVE_INFINITY)
+        val posInf = rtPosInf.toShape() as Shape.CurvedRect
+        assertThat(posInf.arcDegrees).isEqualTo(0.0f)
+
+        val rtNegInf =
+            RtShape.CurvedRect(extents, cornerRadius = 0.2f, curveRadius = Float.NEGATIVE_INFINITY)
+        val negInf = rtNegInf.toShape() as Shape.CurvedRect
+        assertThat(negInf.arcDegrees).isEqualTo(0.0f)
+
+        val rtZeroRadius = RtShape.CurvedRect(extents, cornerRadius = 0.2f, curveRadius = 0.0f)
+        val zeroRadius = rtZeroRadius.toShape() as Shape.CurvedRect
+        assertThat(zeroRadius.arcDegrees).isEqualTo(0.0f)
+
+        val rtZeroWidth =
+            RtShape.CurvedRect(FloatSize2d(0.0f, 1.0f), cornerRadius = 0.0f, curveRadius = 5.0f)
+        val zeroWidth = rtZeroWidth.toShape() as Shape.CurvedRect
+        assertThat(zeroWidth.arcDegrees).isEqualTo(0.0f)
+
+        val fullPositive = Shape.CurvedRect(extents, arcDegrees = 360.0f, cornerRadius = 0.1f)
+        val roundTrippedPositive = fullPositive.toRtShape().toShape() as Shape.CurvedRect
+        assertThat(roundTrippedPositive.arcDegrees).isWithin(1e-4f).of(360.0f)
+
+        val fullNegative = Shape.CurvedRect(extents, arcDegrees = -360.0f, cornerRadius = 0.1f)
+        val roundTrippedNegative = fullNegative.toRtShape().toShape() as Shape.CurvedRect
+        assertThat(roundTrippedNegative.arcDegrees).isWithin(1e-4f).of(-360.0f)
     }
 
     @Test

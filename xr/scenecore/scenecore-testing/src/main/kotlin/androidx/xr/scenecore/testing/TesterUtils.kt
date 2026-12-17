@@ -18,6 +18,7 @@ package androidx.xr.scenecore.testing
 
 import android.annotation.SuppressLint
 import androidx.xr.scenecore.AnchorSpace.State
+import androidx.xr.scenecore.ExperimentalSurfaceEntityCurvedRectApi
 import androidx.xr.scenecore.HitTestResult
 import androidx.xr.scenecore.HitTestResult.SurfaceType
 import androidx.xr.scenecore.InputEvent
@@ -118,9 +119,23 @@ internal fun Int.toState(): State {
 
 // region Geometry (Shapes & Edges)
 /** Extension function that converts a [Shape] to a [RtShape]. */
+@OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
 internal fun Shape.toRtShape(): RtShape {
     return when (this) {
         is Shape.Quad -> RtShape.Quad(extents = this.extents, cornerRadius = this.cornerRadius)
+        is Shape.CurvedRect -> {
+            val curveRadius =
+                if (this.arcDegrees == 0.0f || this.extents.width == 0.0f) {
+                    Float.POSITIVE_INFINITY
+                } else {
+                    this.extents.width / Math.toRadians(this.arcDegrees.toDouble()).toFloat()
+                }
+            RtShape.CurvedRect(
+                extents = this.extents,
+                cornerRadius = this.cornerRadius,
+                curveRadius = curveRadius,
+            )
+        }
         is Shape.Sphere -> RtShape.Sphere(radius = this.radius)
         is Shape.Hemisphere -> RtShape.Hemisphere(radius = this.radius)
         else -> throw IllegalArgumentException("Unknown Shape type: ${this::class.java}")
@@ -128,9 +143,29 @@ internal fun Shape.toRtShape(): RtShape {
 }
 
 /** Extension function that converts a [RtShape] to a [Shape]. */
+@OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
 internal fun RtShape.toShape(): Shape {
     return when (this) {
         is RtShape.Quad -> Shape.Quad(extents = this.extents, cornerRadius = this.cornerRadius)
+        is RtShape.CurvedRect -> {
+            val arcDegrees =
+                if (
+                    this.curveRadius.isInfinite() ||
+                        this.curveRadius == 0.0f ||
+                        this.extents.width == 0.0f
+                ) {
+                    0.0f
+                } else {
+                    Math.toDegrees(this.extents.width.toDouble() / this.curveRadius.toDouble())
+                        .toFloat()
+                        .coerceIn(-360.0f, 360.0f)
+                }
+            Shape.CurvedRect(
+                extents = this.extents,
+                arcDegrees = arcDegrees,
+                cornerRadius = this.cornerRadius,
+            )
+        }
         is RtShape.Sphere -> Shape.Sphere(radius = this.radius)
         is RtShape.Hemisphere -> Shape.Hemisphere(radius = this.radius)
         else -> throw IllegalArgumentException("Unknown RtShape type: ${this::class.java}")

@@ -63,6 +63,7 @@
     <string name="cuj_surface_entity_imagetest">Surface Entity Image Display Test Case</string>
     <string name="cuj_surface_entity_interaction_test">Surface Entity Interaction Test Case</string>
     <string name="cuj_surface_entity_playbacktest">Surface Entity Playback Test Case</string>
+    <string name="cuj_surface_entity_curved_test">Surface Entity Curved Test Case</string>
     <string name="dev_memory_leak_test">Memory Leak (Dev) Test Case</string>
     <string name="cuj_panel_coordinates_test">Panel Coordinates Test</string>
     <string name="cuj_gltf_model_animation_test">GLTF Model Animation Test Case</string>

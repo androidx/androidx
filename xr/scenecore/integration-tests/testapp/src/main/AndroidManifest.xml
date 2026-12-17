@@ -107,6 +107,9 @@
             android:name=".surfaceplayback.SurfaceEntityPlaybackActivity"
             android:exported="true" />
         <activity
+            android:name=".surfacecurved.SurfaceEntityCurvedActivity"
+            android:exported="true" />
+        <activity
             android:name=".movable.MovableActivity"
             android:exported="true" />
         <activity
