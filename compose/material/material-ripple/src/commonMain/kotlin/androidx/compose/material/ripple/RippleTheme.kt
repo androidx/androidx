@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.ripple
 
 import androidx.compose.foundation.interaction.Interaction
@@ -137,6 +139,16 @@ public interface RippleTheme {
  * @property hoveredAlpha the alpha used when the ripple is hovered
  * @property pressedAlpha the alpha used when the ripple is pressed
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. For Material 3 apps, configure ripple " +
+            "behavior via androidx.compose.material3.LocalRippleThemeConfiguration, " +
+            "RippleConfiguration, and androidx.compose.material3.ripple; for custom ripple " +
+            "nodes, use androidx.compose.material3.ripple.RippleNodeConfiguration (in " +
+            "androidx.compose.material3:material3-ripple). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Immutable
 public class RippleAlpha(
     public val draggedAlpha: Float,

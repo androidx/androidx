@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.ripple
 
 import androidx.collection.mutableObjectListOf
@@ -88,6 +90,16 @@ import kotlinx.coroutines.launch
  * @param rippleAlpha the [RippleAlpha] that will be applied to the [color] depending on the state
  *   of the ripple.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ripple.createRippleModifierNode (in " +
+            "androidx.compose.material3:material3-ripple), which takes a " +
+            "() -> RippleNodeConfiguration lambda instead of bounded, radius, color, and " +
+            "rippleAlpha. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public fun createRippleModifierNode(
     interactionSource: InteractionSource,
     bounded: Boolean,
