@@ -116,7 +116,9 @@ object CollectionTypeNames {
 
 object KotlinCollectionMemberNames {
     val LIST_OF = KotlinTypeNames.COLLECTIONS_KT.packageMember("listOf")
+    val EMPTY_LIST = KotlinTypeNames.COLLECTIONS_KT.packageMember("emptyList")
     val MUTABLE_LIST_OF = KotlinTypeNames.COLLECTIONS_KT.packageMember("mutableListOf")
+    val EMPTY_SET = KotlinTypeNames.SETS_KT.packageMember("emptySet")
     val MUTABLE_SET_OF = KotlinTypeNames.SETS_KT.packageMember("mutableSetOf")
     val MUTABLE_MAP_OF = KotlinTypeNames.MAPS_KT.packageMember("mutableMapOf")
     val MAP_OF = KotlinTypeNames.MAPS_KT.packageMember("mapOf")

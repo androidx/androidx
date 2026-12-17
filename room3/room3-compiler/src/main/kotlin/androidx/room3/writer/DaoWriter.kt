@@ -165,17 +165,23 @@ class DaoWriter(val dao: Dao, private val dbElement: XElement, writerContext: Wr
         }
     }
 
-    private fun createTypeConverterListFunction(): XFunSpec =
-        createConverterListFunction(
+    private fun createTypeConverterListFunction(): XFunSpec {
+        val requiredConverters = getRequiredColumnTypeConverters()
+        dao.requiredColumnTypeConverters = requiredConverters
+        return createConverterListFunction(
             GET_LIST_OF_COLUMN_TYPE_CONVERTERS_FUNCTION,
-            getRequiredColumnTypeConverters(),
+            requiredConverters,
         )
+    }
 
-    private fun createDaoReturnTypeConverterListFunction(): XFunSpec =
-        createConverterListFunction(
+    private fun createDaoReturnTypeConverterListFunction(): XFunSpec {
+        val requiredConverters = getRequiredDaoReturnTypeConverters()
+        dao.requiredDaoReturnTypeConverters = requiredConverters
+        return createConverterListFunction(
             GET_LIST_OF_DAO_RETURN_TYPE_CONVERTERS_FUNCTION,
-            getRequiredDaoReturnTypeConverters(),
+            requiredConverters,
         )
+    }
 
     private fun createConverterListFunction(
         functionName: String,

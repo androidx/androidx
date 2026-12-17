@@ -36,6 +36,11 @@ data class Dao(
     // parsed dao might have a suffix if it is used in multiple databases.
     private var suffix: String? = null
 
+    // Populated when DaoWriter writes this DAO so DatabaseWriter can emit required converters
+    // directly without referencing Dao_Impl at runtime.
+    var requiredColumnTypeConverters: Set<XClassName>? = null
+    var requiredDaoReturnTypeConverters: Set<XClassName>? = null
+
     fun setSuffix(newSuffix: String) {
         check(this.suffix == null) { "cannot set suffix twice" }
         require(newSuffix.isNotEmpty()) { "suffix can't be empty" }

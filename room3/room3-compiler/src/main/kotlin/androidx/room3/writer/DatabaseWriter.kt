@@ -19,6 +19,7 @@ package androidx.room3.writer
 import androidx.room3.compiler.codegen.CodeLanguage
 import androidx.room3.compiler.codegen.KFunSpec
 import androidx.room3.compiler.codegen.VisibilityModifier
+import androidx.room3.compiler.codegen.XClassName
 import androidx.room3.compiler.codegen.XCodeBlock
 import androidx.room3.compiler.codegen.XCodeBlock.Builder.Companion.applyTo
 import androidx.room3.compiler.codegen.XFunSpec
@@ -41,6 +42,7 @@ import androidx.room3.ext.RoomTypeNames
 import androidx.room3.ext.decapitalize
 import androidx.room3.ext.stripNonJava
 import androidx.room3.solver.CodeGenScope
+import androidx.room3.vo.Dao
 import androidx.room3.vo.DaoFunction
 import androidx.room3.vo.Database
 import java.util.Locale
@@ -74,6 +76,7 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
             kotlinMethodName = "getRequiredColumnTypeConverterClasses",
             tmpVarName = "_columnTypeConvertersMap",
             daoFunctionGetName = DaoWriter.GET_LIST_OF_COLUMN_TYPE_CONVERTERS_FUNCTION,
+            getKnownConverters = { it.requiredColumnTypeConverters },
         )
 
     private fun createCreateDaoReturnTypeConvertersMap(): XFunSpec =
@@ -82,6 +85,7 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
             kotlinMethodName = "getRequiredDaoReturnTypeConverterClasses",
             tmpVarName = "_daoReturnTypeConvertersMap",
             daoFunctionGetName = DaoWriter.GET_LIST_OF_DAO_RETURN_TYPE_CONVERTERS_FUNCTION,
+            getKnownConverters = { it.requiredDaoReturnTypeConverters },
         )
 
     private fun createRequiredConvertersMap(
@@ -89,6 +93,7 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
         kotlinMethodName: String,
         tmpVarName: String,
         daoFunctionGetName: String,
+        getKnownConverters: (Dao) -> Set<XClassName>?,
     ): XFunSpec {
         val scope = CodeGenScope(this)
         val typeConvertersVar = scope.getTmpVar(tmpVarName)
@@ -98,27 +103,59 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
                 classOfAnyTypeName,
                 CommonTypeNames.LIST.parametrizedBy(classOfAnyTypeName),
             )
-        val body =
-            XCodeBlock.builder()
-                .addLocalVal(
-                    typeConvertersVar,
-                    typeConvertersTypeName,
-                    "%M()",
-                    KotlinCollectionMemberNames.MUTABLE_MAP_OF,
-                )
-                .apply {
-                    database.daoFunctions.forEach {
-                        addStatement(
-                            "%L.put(%L, %T.%L())",
-                            typeConvertersVar,
-                            XCodeBlock.ofKotlinClassLiteral(it.dao.typeName),
-                            it.dao.implTypeName,
-                            daoFunctionGetName,
-                        )
-                    }
+        val allKnown = database.daoFunctions.all { getKnownConverters(it.dao) != null }
+        val nonEmptyKnown =
+            if (allKnown) {
+                database.daoFunctions.mapNotNull { daoFn ->
+                    val converters = checkNotNull(getKnownConverters(daoFn.dao))
+                    if (converters.isNotEmpty()) daoFn to converters else null
                 }
-                .addStatement("return %L", typeConvertersVar)
-                .build()
+            } else {
+                null
+            }
+        val body =
+            if (nonEmptyKnown != null && nonEmptyKnown.isEmpty()) {
+                XCodeBlock.builder()
+                    .addStatement("return %M()", KotlinCollectionMemberNames.EMPTY_MAP)
+                    .build()
+            } else {
+                XCodeBlock.builder()
+                    .addLocalVal(
+                        typeConvertersVar,
+                        typeConvertersTypeName,
+                        "%M()",
+                        KotlinCollectionMemberNames.MUTABLE_MAP_OF,
+                    )
+                    .apply {
+                        if (nonEmptyKnown != null) {
+                            nonEmptyKnown.forEach { (daoFn, converters) ->
+                                val placeholders = converters.joinToString(", ") { "%L" }
+                                val converterLiterals = converters.map {
+                                    XCodeBlock.ofKotlinClassLiteral(it)
+                                }
+                                addStatement(
+                                    "%L.put(%L, %M($placeholders))",
+                                    typeConvertersVar,
+                                    XCodeBlock.ofKotlinClassLiteral(daoFn.dao.typeName),
+                                    KotlinCollectionMemberNames.LIST_OF,
+                                    *converterLiterals.toTypedArray(),
+                                )
+                            }
+                        } else {
+                            database.daoFunctions.forEach {
+                                addStatement(
+                                    "%L.put(%L, %T.%L())",
+                                    typeConvertersVar,
+                                    XCodeBlock.ofKotlinClassLiteral(it.dao.typeName),
+                                    it.dao.implTypeName,
+                                    daoFunctionGetName,
+                                )
+                            }
+                        }
+                    }
+                    .addStatement("return %L", typeConvertersVar)
+                    .build()
+            }
         return XFunSpec.builder(
                 name = XName.of(java = javaMethodName, kotlin = kotlinMethodName),
                 visibility = VisibilityModifier.PROTECTED,
@@ -140,20 +177,22 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
             CommonTypeNames.KOTLIN_CLASS.parametrizedBy(
                 XTypeName.getProducerExtendsName(RoomTypeNames.AUTO_MIGRATION_SPEC)
             )
+        val providedAutoMigrations = database.autoMigrations.filter { it.isSpecProvided }
         val autoMigrationSpecsVar = scope.getTmpVar("_autoMigrationSpecsSet")
         val body = buildCodeBlock { language ->
-            val classOfAutoMigrationSpecTypeName = classOfAutoMigrationSpecTypeName(language)
-            val autoMigrationSpecsTypeName =
-                CommonTypeNames.MUTABLE_SET.parametrizedBy(classOfAutoMigrationSpecTypeName)
-            addLocalVal(
-                autoMigrationSpecsVar,
-                autoMigrationSpecsTypeName,
-                "%M()",
-                KotlinCollectionMemberNames.MUTABLE_SET_OF,
-            )
-            database.autoMigrations
-                .filter { it.isSpecProvided }
-                .forEach { autoMigration ->
+            if (providedAutoMigrations.isEmpty()) {
+                addStatement("return %M()", KotlinCollectionMemberNames.EMPTY_SET)
+            } else {
+                val classOfAutoMigrationSpecTypeName = classOfAutoMigrationSpecTypeName(language)
+                val autoMigrationSpecsTypeName =
+                    CommonTypeNames.MUTABLE_SET.parametrizedBy(classOfAutoMigrationSpecTypeName)
+                addLocalVal(
+                    autoMigrationSpecsVar,
+                    autoMigrationSpecsTypeName,
+                    "%M()",
+                    KotlinCollectionMemberNames.MUTABLE_SET_OF,
+                )
+                providedAutoMigrations.forEach { autoMigration ->
                     val specClassName = checkNotNull(autoMigration.specClassName)
                     addStatement(
                         "%L.add(%L)",
@@ -161,7 +200,8 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
                         XCodeBlock.ofKotlinClassLiteral(specClassName),
                     )
                 }
-            addStatement("return %L", autoMigrationSpecsVar)
+                addStatement("return %L", autoMigrationSpecsVar)
+            }
         }
         return XFunSpec.builder(
                 name =
@@ -208,66 +248,92 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
         val body =
             XCodeBlock.builder()
                 .apply {
-                    val shadowTablesVar = "_shadowTablesMap"
-                    val shadowTablesTypeParam =
-                        arrayOf(CommonTypeNames.STRING, CommonTypeNames.STRING)
-                    val shadowTablesTypeName =
-                        CommonTypeNames.MUTABLE_MAP.parametrizedBy(*shadowTablesTypeParam)
                     val shadowTableNames =
                         database.entities
                             .filter { it.shadowTableName != null }
                             .map { it.tableName to it.shadowTableName }
-                    addLocalVariable(
-                        name = shadowTablesVar,
-                        typeName = shadowTablesTypeName,
-                        assignExpr =
-                            XCodeBlock.of("%M()", KotlinCollectionMemberNames.MUTABLE_MAP_OF),
-                    )
-                    shadowTableNames.forEach { (tableName, shadowTableName) ->
-                        addStatement("%L.put(%S, %S)", shadowTablesVar, tableName, shadowTableName)
-                    }
-                    val viewTablesVar = scope.getTmpVar("_viewTables")
-                    val viewTableTypeParam =
-                        arrayOf(
-                            CommonTypeNames.STRING,
-                            CommonTypeNames.SET.parametrizedBy(CommonTypeNames.STRING),
-                        )
-                    val viewTablesTypeName =
-                        CommonTypeNames.MUTABLE_MAP.parametrizedBy(*viewTableTypeParam)
-                    addLocalVariable(
-                        name = viewTablesVar,
-                        typeName = viewTablesTypeName,
-                        assignExpr =
-                            XCodeBlock.of("%M()", KotlinCollectionMemberNames.MUTABLE_MAP_OF),
-                    )
-                    val tablesType =
-                        CommonTypeNames.MUTABLE_SET.parametrizedBy(CommonTypeNames.STRING)
-                    for (view in database.views) {
-                        val tablesVar = scope.getTmpVar("_tables")
-                        addLocalVariable(
-                            name = tablesVar,
-                            typeName = tablesType,
-                            assignExpr =
-                                XCodeBlock.of("%M()", KotlinCollectionMemberNames.MUTABLE_SET_OF),
-                        )
-                        for (table in view.tables) {
-                            addStatement("%L.add(%S)", tablesVar, table)
+                    val shadowTablesArg: XCodeBlock =
+                        if (shadowTableNames.isEmpty()) {
+                            XCodeBlock.of("%M()", KotlinCollectionMemberNames.EMPTY_MAP)
+                        } else {
+                            val shadowTablesVar = "_shadowTablesMap"
+                            val shadowTablesTypeParam =
+                                arrayOf(CommonTypeNames.STRING, CommonTypeNames.STRING)
+                            val shadowTablesTypeName =
+                                CommonTypeNames.MUTABLE_MAP.parametrizedBy(*shadowTablesTypeParam)
+                            addLocalVariable(
+                                name = shadowTablesVar,
+                                typeName = shadowTablesTypeName,
+                                assignExpr =
+                                    XCodeBlock.of(
+                                        "%M()",
+                                        KotlinCollectionMemberNames.MUTABLE_MAP_OF,
+                                    ),
+                            )
+                            shadowTableNames.forEach { (tableName, shadowTableName) ->
+                                addStatement(
+                                    "%L.put(%S, %S)",
+                                    shadowTablesVar,
+                                    tableName,
+                                    shadowTableName,
+                                )
+                            }
+                            XCodeBlock.of("%L", shadowTablesVar)
                         }
-                        addStatement(
-                            "%L.put(%S, %L)",
-                            viewTablesVar,
-                            view.viewName.lowercase(Locale.US),
-                            tablesVar,
-                        )
-                    }
+                    val viewTablesArg: XCodeBlock =
+                        if (database.views.isEmpty()) {
+                            XCodeBlock.of("%M()", KotlinCollectionMemberNames.EMPTY_MAP)
+                        } else {
+                            val viewTablesVar = scope.getTmpVar("_viewTables")
+                            val viewTableTypeParam =
+                                arrayOf(
+                                    CommonTypeNames.STRING,
+                                    CommonTypeNames.SET.parametrizedBy(CommonTypeNames.STRING),
+                                )
+                            val viewTablesTypeName =
+                                CommonTypeNames.MUTABLE_MAP.parametrizedBy(*viewTableTypeParam)
+                            addLocalVariable(
+                                name = viewTablesVar,
+                                typeName = viewTablesTypeName,
+                                assignExpr =
+                                    XCodeBlock.of(
+                                        "%M()",
+                                        KotlinCollectionMemberNames.MUTABLE_MAP_OF,
+                                    ),
+                            )
+                            val tablesType =
+                                CommonTypeNames.MUTABLE_SET.parametrizedBy(CommonTypeNames.STRING)
+                            for (view in database.views) {
+                                val tablesVar = scope.getTmpVar("_tables")
+                                addLocalVariable(
+                                    name = tablesVar,
+                                    typeName = tablesType,
+                                    assignExpr =
+                                        XCodeBlock.of(
+                                            "%M()",
+                                            KotlinCollectionMemberNames.MUTABLE_SET_OF,
+                                        ),
+                                )
+                                for (table in view.tables) {
+                                    addStatement("%L.add(%S)", tablesVar, table)
+                                }
+                                addStatement(
+                                    "%L.put(%S, %L)",
+                                    viewTablesVar,
+                                    view.viewName.lowercase(Locale.US),
+                                    tablesVar,
+                                )
+                            }
+                            XCodeBlock.of("%L", viewTablesVar)
+                        }
                     val tableNames = database.entities.joinToString(", ") { "\"${it.tableName}\"" }
                     addStatement(
                         "return %L",
                         XCodeBlock.ofNewInstance(
                             RoomTypeNames.INVALIDATION_TRACKER,
                             "this, %L, %L, %L",
-                            shadowTablesVar,
-                            viewTablesVar,
+                            shadowTablesArg,
+                            viewTablesArg,
                             tableNames,
                         ),
                     )
@@ -378,35 +444,43 @@ class DatabaseWriter(val database: Database, writerContext: WriterContext) :
         val specsMapParamName = "autoMigrationSpecs"
         val listVar = scope.getTmpVar("_autoMigrations")
         val body =
-            XCodeBlock.builder()
-                .addLocalVal(
-                    listVar,
-                    CommonTypeNames.MUTABLE_LIST.parametrizedBy(RoomTypeNames.MIGRATION),
-                    "%M()",
-                    KotlinCollectionMemberNames.MUTABLE_LIST_OF,
-                )
-                .apply {
-                    database.autoMigrations.forEach { autoMigrationResult ->
-                        val implTypeName = autoMigrationResult.getImplTypeName(database.typeName)
-                        val newInstanceCode =
-                            if (autoMigrationResult.isSpecProvided) {
-                                val specClassName = checkNotNull(autoMigrationResult.specClassName)
-                                // For Kotlin use getValue() as the Map's values are never null.
-                                XCodeBlock.ofNewInstance(
-                                    implTypeName,
-                                    "%L.%L(%L)",
-                                    specsMapParamName,
-                                    XName.of(java = "get", kotlin = "getValue"),
-                                    XCodeBlock.ofKotlinClassLiteral(specClassName),
-                                )
-                            } else {
-                                XCodeBlock.ofNewInstance(implTypeName)
-                            }
-                        addStatement("%L.add(%L)", listVar, newInstanceCode)
+            if (database.autoMigrations.isEmpty()) {
+                XCodeBlock.builder()
+                    .addStatement("return %M()", KotlinCollectionMemberNames.EMPTY_LIST)
+                    .build()
+            } else {
+                XCodeBlock.builder()
+                    .addLocalVal(
+                        listVar,
+                        CommonTypeNames.MUTABLE_LIST.parametrizedBy(RoomTypeNames.MIGRATION),
+                        "%M()",
+                        KotlinCollectionMemberNames.MUTABLE_LIST_OF,
+                    )
+                    .apply {
+                        database.autoMigrations.forEach { autoMigrationResult ->
+                            val implTypeName =
+                                autoMigrationResult.getImplTypeName(database.typeName)
+                            val newInstanceCode =
+                                if (autoMigrationResult.isSpecProvided) {
+                                    val specClassName =
+                                        checkNotNull(autoMigrationResult.specClassName)
+                                    // For Kotlin use getValue() as the Map's values are never null.
+                                    XCodeBlock.ofNewInstance(
+                                        implTypeName,
+                                        "%L.%L(%L)",
+                                        specsMapParamName,
+                                        XName.of(java = "get", kotlin = "getValue"),
+                                        XCodeBlock.ofKotlinClassLiteral(specClassName),
+                                    )
+                                } else {
+                                    XCodeBlock.ofNewInstance(implTypeName)
+                                }
+                            addStatement("%L.add(%L)", listVar, newInstanceCode)
+                        }
                     }
-                }
-                .addStatement("return %L", listVar)
-                .build()
+                    .addStatement("return %L", listVar)
+                    .build()
+            }
 
         return XFunSpec.builder(
                 name = XName.of(java = "getAutoMigrations", kotlin = "createAutoMigrations"),
