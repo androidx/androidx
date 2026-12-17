@@ -697,30 +697,42 @@ fun ListDetailWithNavigation3Sample() {
                     )
                 }
 
-                entry<DetailKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                entry<DetailKey>(metadata = ListDetailSceneStrategy.detailPane()) { detailKey ->
                     val scaffoldSceneScope = LocalListDetailSceneScope.current
                     DetailPaneContent(
-                        selectedItem = selectedIndex?.let { items[it] },
+                        selectedItem = items[detailKey.index],
                         onShowExtra = {
-                            val dest = ExtraKey(selectedIndex!!)
-                            if (backStack.last() != dest) backStack.add(dest)
+                            val dest = ExtraKey(detailKey.index)
+                            if (backStack.lastOrNull() != dest) backStack.add(dest)
                         },
                         backButton =
                             if (scaffoldSceneScope == null) {
                                 // Only show back button in a single-pane context
-                                { BackButton(onClick = { backStack.removeLastOrNull() }) }
+                                {
+                                    BackButton(
+                                        onClick = {
+                                            if (backStack.size > 1) backStack.removeLastOrNull()
+                                        }
+                                    )
+                                }
                             } else null,
                     )
                 }
 
-                entry<ExtraKey>(metadata = ListDetailSceneStrategy.extraPane()) {
+                entry<ExtraKey>(metadata = ListDetailSceneStrategy.extraPane()) { extraKey ->
                     val scaffoldSceneScope = LocalListDetailSceneScope.current
                     ExtraPaneContent(
-                        item = extraItems[selectedIndex!!],
+                        item = extraItems[extraKey.index],
                         backButton =
                             if (scaffoldSceneScope == null) {
                                 // Only show back button in a single-pane context
-                                { BackButton(onClick = { backStack.removeLastOrNull() }) }
+                                {
+                                    BackButton(
+                                        onClick = {
+                                            if (backStack.size > 1) backStack.removeLastOrNull()
+                                        }
+                                    )
+                                }
                             } else null,
                     )
                 }
