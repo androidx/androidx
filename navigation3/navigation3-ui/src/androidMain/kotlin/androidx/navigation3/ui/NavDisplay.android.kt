@@ -21,34 +21,30 @@ package androidx.navigation3.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.MutableContentTransform
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation3.scene.Scene
 import androidx.navigationevent.NavigationEvent
 
-internal const val DEFAULT_TRANSITION_DURATION_MILLISECOND = 700
-
 public actual fun <T : Any> defaultTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
-    ContentTransform(
-        fadeIn(animationSpec = tween(DEFAULT_TRANSITION_DURATION_MILLISECOND)),
-        fadeOut(animationSpec = tween(DEFAULT_TRANSITION_DURATION_MILLISECOND)),
-    )
+    HorizontalSharedAxisNavigationTransitions.forwardTransform()
 }
 
 public actual fun <T : Any> defaultPopTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
-    ContentTransform(
-        fadeIn(animationSpec = tween(DEFAULT_TRANSITION_DURATION_MILLISECOND)),
-        fadeOut(animationSpec = tween(DEFAULT_TRANSITION_DURATION_MILLISECOND)),
-    )
+    HorizontalSharedAxisNavigationTransitions.backwardTransform()
 }
 
-public actual fun <T : Any> defaultPredictivePopTransitionSpec():
-    AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
+private val DefaultPredictivePopTransitionSpec:
+    AnimatedContentTransitionScope<Scene<Any>>.(
+        @NavigationEvent.SwipeEdge Int
+    ) -> ContentTransform =
     {
         ContentTransform(
             fadeIn(
@@ -60,3 +56,33 @@ public actual fun <T : Any> defaultPredictivePopTransitionSpec():
             scaleOut(targetScale = 0.7f),
         )
     }
+
+@Suppress("UNCHECKED_CAST")
+public actual fun <T : Any> defaultPredictivePopTransitionSpec():
+    AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
+    DefaultPredictivePopTransitionSpec
+        as
+        AnimatedContentTransitionScope<Scene<T>>.(
+            @NavigationEvent.SwipeEdge Int
+        ) -> ContentTransform
+
+@Composable
+public actual fun <T : Any> defaultPredictivePopTransformSpec():
+    AnimatedContentTransitionScope<Scene<T>>.(
+        backEvent: () -> NavigationEvent
+    ) -> MutableContentTransform {
+    val density = LocalDensity.current
+    val scrimColor = HorizontalSharedAxisNavigationTransitions.scrimColor
+    return remember(density, scrimColor) {
+        { backEvent ->
+            HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
+                backEvent = backEvent,
+                density = density,
+                scrimColor = scrimColor,
+            )
+        }
+    }
+}
+
+internal actual fun isDefaultPredictivePopTransitionSpec(spec: Any): Boolean =
+    spec === DefaultPredictivePopTransitionSpec

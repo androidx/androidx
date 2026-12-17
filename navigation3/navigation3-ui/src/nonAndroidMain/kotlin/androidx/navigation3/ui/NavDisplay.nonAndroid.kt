@@ -21,6 +21,8 @@ package androidx.navigation3.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.MutableContentTransform
+import androidx.compose.runtime.Composable
 import androidx.navigation3.scene.Scene
 import androidx.navigationevent.NavigationEvent
 import kotlin.jvm.JvmMultifileClass
@@ -35,3 +37,11 @@ public actual fun <T : Any> defaultPopTransitionSpec():
 public actual fun <T : Any> defaultPredictivePopTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform =
     implementedInJetBrainsFork()
+
+@Composable
+public actual fun <T : Any> defaultPredictivePopTransformSpec():
+    AnimatedContentTransitionScope<Scene<T>>.(
+        backEvent: () -> NavigationEvent
+    ) -> MutableContentTransform = implementedInJetBrainsFork()
+
+internal actual fun isDefaultPredictivePopTransitionSpec(spec: Any): Boolean = false

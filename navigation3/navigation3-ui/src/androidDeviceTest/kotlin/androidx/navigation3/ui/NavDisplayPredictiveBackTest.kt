@@ -600,6 +600,7 @@ class NavDisplayPredictiveBackTest {
                     backStack = backStack,
                     sceneStrategies = listOf(listDetailStrategy),
                     sharedTransitionScope = this,
+                    predictivePopTransformSpec = { MutableContentTransform {} },
                     onBack = { backStack.removeAt(backStack.lastIndex) },
                 ) { key ->
                     when (key) {
