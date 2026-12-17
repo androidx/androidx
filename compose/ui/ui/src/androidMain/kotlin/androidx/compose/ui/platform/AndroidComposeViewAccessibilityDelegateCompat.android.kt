@@ -3110,8 +3110,8 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(
                             if (becamePasswordNode || becameNotPasswordNode) {
                                 val textRange =
                                     newNode.unmergedConfig[SemanticsProperties.TextSelectionRange]
-                                event.fromIndex = textRange.min
-                                event.toIndex = textRange.max
+                                event.fromIndex = textRange.start
+                                event.toIndex = textRange.end
                                 sendEvent(event)
                             }
                         } else {
@@ -3193,11 +3193,14 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(
             if (textSelectionRangeChanged) {
                 val newText = newNode.unmergedConfig.getTextForTextField()?.text ?: ""
                 val textRange = newNode.unmergedConfig[SemanticsProperties.TextSelectionRange]
+                // Preserve directional (start, end) rather than (min, max) to match TextView:
+                // accessibility services like TalkBack expect fromIndex pinned to the anchor and
+                // toIndex tracking the moving cursor during backward selection (b/595920648).
                 val event =
                     createTextSelectionChangedEvent(
                         semanticsNodeIdToAccessibilityVirtualNodeId(id),
-                        textRange.min,
-                        textRange.max,
+                        textRange.start,
+                        textRange.end,
                         newText.length,
                         trimToSize(newText, ParcelSafeTextLength),
                     )
@@ -3583,14 +3586,17 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(
         return true
     }
 
-    /** Returns selection start and end indices in original text */
+    /**
+     * Returns the directional selection start (anchor) index in original text; may be greater than
+     * [getAccessibilitySelectionEnd] for reversed selections, matching `TextView`.
+     */
     private fun getAccessibilitySelectionStart(node: SemanticsNode): Int {
         // If there is ContentDescription, it will be used instead of text during traversal.
         if (
             !node.unmergedConfig.contains(SemanticsProperties.ContentDescription) &&
                 node.unmergedConfig.contains(SemanticsProperties.TextSelectionRange)
         ) {
-            return node.unmergedConfig[SemanticsProperties.TextSelectionRange].min
+            return node.unmergedConfig[SemanticsProperties.TextSelectionRange].start
         }
         return accessibilityCursorPosition
     }
@@ -3601,7 +3607,7 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(
             !node.unmergedConfig.contains(SemanticsProperties.ContentDescription) &&
                 node.unmergedConfig.contains(SemanticsProperties.TextSelectionRange)
         ) {
-            return node.unmergedConfig[SemanticsProperties.TextSelectionRange].max
+            return node.unmergedConfig[SemanticsProperties.TextSelectionRange].end
         }
         return accessibilityCursorPosition
     }
