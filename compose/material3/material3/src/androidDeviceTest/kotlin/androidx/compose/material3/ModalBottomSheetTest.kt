@@ -86,7 +86,6 @@ import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
@@ -276,19 +275,14 @@ class ModalBottomSheetTest {
         rule.onNodeWithTag(sheetTag).assertDoesNotExist()
     }
 
-    @After
-    fun resetFlag() {
-        ComposeMaterial3Flags.isBottomSheetPartiallyExpandedDeterministicEnabled = true
-    }
-
+    @Suppress("Deprecation")
     @Test
     fun modalBottomSheet_defaultStateForSmallContentIsFullExpanded() {
-        ComposeMaterial3Flags.isBottomSheetPartiallyExpandedDeterministicEnabled = false
         lateinit var sheetState: SheetState
         var height by mutableStateOf(0.dp)
 
         rule.setContent {
-            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+            sheetState = rememberModalBottomSheetState()
 
             ModalBottomSheet(
                 onDismissRequest = {},
@@ -305,14 +299,14 @@ class ModalBottomSheetTest {
         rule.onNodeWithTag(sheetTag).assertTopPositionInRootIsEqualTo(height - sheetHeight)
     }
 
+    @Suppress("Deprecation")
     @Test
     fun modalBottomSheet_defaultStateForLargeContentIsHalfExpanded() {
-        ComposeMaterial3Flags.isBottomSheetPartiallyExpandedDeterministicEnabled = false
         lateinit var sheetState: SheetState
         var screenHeightPx by mutableStateOf(0f)
 
         rule.setContent {
-            sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+            sheetState = rememberModalBottomSheetState()
             ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
                 Box(
                     Modifier

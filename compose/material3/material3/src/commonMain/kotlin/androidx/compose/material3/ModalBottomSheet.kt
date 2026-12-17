@@ -174,13 +174,7 @@ public fun ModalBottomSheet(
     }
     if (sheetState.hasExpandedState) {
         LaunchedEffect(sheetState) {
-            val shouldShow =
-                if (ComposeMaterial3Flags.isModalBottomSheetStateRestorationFixEnabled) {
-                    sheetState.targetValue == Hidden
-                } else {
-                    true
-                }
-            if (shouldShow) {
+            if (sheetState.targetValue == Hidden) {
                 sheetState.show()
             }
         }

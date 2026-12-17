@@ -128,8 +128,7 @@ internal constructor(
         velocityThreshold = velocityThreshold,
         initialValue = initialValue,
         confirmValueChange = confirmValueChange,
-        isBottomSheetPartiallyExpandedDeterministicEnabled =
-            ComposeMaterial3Flags.isBottomSheetPartiallyExpandedDeterministicEnabled,
+        isBottomSheetPartiallyExpandedDeterministicEnabled = true,
     )
 
     @Deprecated(
@@ -417,8 +416,7 @@ internal constructor(
                 positionalThreshold = positionalThreshold,
                 velocityThreshold = velocityThreshold,
                 confirmValueChange = confirmValueChange,
-                isBottomSheetPartiallyExpandedDeterministicEnabled =
-                    ComposeMaterial3Flags.isBottomSheetPartiallyExpandedDeterministicEnabled,
+                isBottomSheetPartiallyExpandedDeterministicEnabled = true,
             )
 
         internal fun Saver(
@@ -752,8 +750,7 @@ internal fun rememberSheetState(
     initialValue: SheetValue = Hidden,
     positionalThreshold: Dp = BottomSheetDefaults.PositionalThreshold,
     velocityThreshold: Dp = BottomSheetDefaults.VelocityThreshold,
-    isBottomSheetPartiallyExpandedDeterministicEnabled: Boolean =
-        ComposeMaterial3Flags.isBottomSheetPartiallyExpandedDeterministicEnabled,
+    isBottomSheetPartiallyExpandedDeterministicEnabled: Boolean = true,
 ): SheetState {
     val density = LocalDensity.current
     val positionalThresholdToPx = { with(density) { positionalThreshold.toPx() } }

@@ -66,20 +66,6 @@ public object ComposeMaterial3Flags {
     public var isPrecisionPointerComponentSizingEnabled: Boolean = false
 
     /**
-     * This flag affects [BottomSheet] and [ModalBottomSheet].
-     *
-     * When true (default), BottomSheet will always include [SheetValue.PartiallyExpanded] if
-     * provided in [SheetState.enabledValues], which will be half the size of the sheet content, at
-     * most half of the screen size.
-     *
-     * When false, the legacy auto-exclusion logic is enabled.
-     */
-    // TODO: b/512076811
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isBottomSheetPartiallyExpandedDeterministicEnabled: Boolean = true
-
-    /**
      * This flag affects [TimePicker].
      *
      * When true (default), TimePicker AM/PM toggle buttons will use shape morph buttons and bold
@@ -105,18 +91,6 @@ public object ComposeMaterial3Flags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isExpressiveListItemHeightBasedOnTextLinesFixEnabled: Boolean = true
-
-    /**
-     * When true (default), ModalBottomSheet will only trigger its initial entrance animation when
-     * [SheetState.targetValue] is [SheetValue.Hidden], preserving restored state (e.g. expanded
-     * state) across configuration changes or process recreation.
-     *
-     * When false, the legacy behavior is used where show() is called unconditionally.
-     */
-    // TODO: b/539999255
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isModalBottomSheetStateRestorationFixEnabled: Boolean = true
 
     /**
      * Whether to use Modifier.Node instead of Modifier.composed in
