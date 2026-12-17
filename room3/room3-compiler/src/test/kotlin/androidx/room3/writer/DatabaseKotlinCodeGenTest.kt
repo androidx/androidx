@@ -289,6 +289,67 @@ class DatabaseKotlinCodeGenTest {
         runTest(sources = listOf(src), expectedFilePath = getTestGoldenPath(testName.methodName))
     }
 
+    @Test
+    fun database_providedConverters() {
+        val src =
+            Source.kotlin(
+                "MyDatabase.kt",
+                """
+                import androidx.room3.*
+
+                @Database(entities = [MyEntity::class], version = 1, exportSchema = false)
+                @ColumnTypeConverters(FooConverter::class)
+                @DaoReturnTypeConverters(FooReturnTypeConverter::class)
+                abstract class MyDatabase : RoomDatabase() {
+                  abstract fun getDao(): MyDao
+                  abstract fun getSimpleDao(): SimpleDao
+                }
+
+                @Dao
+                interface MyDao {
+                  @Query("SELECT * FROM MyEntity")
+                  suspend fun getEntity(): FooResult<MyEntity>
+                }
+
+                @Dao
+                interface SimpleDao {
+                  @Query("SELECT pk FROM MyEntity")
+                  fun getIds(): List<Int>
+                }
+
+                @Entity
+                data class MyEntity(
+                    @PrimaryKey
+                    val pk: Int,
+                    val foo: Foo,
+                )
+
+                data class Foo(val data: String)
+
+                class FooResult<T>(val data: T)
+
+                @ProvidedColumnTypeConverter
+                class FooConverter(val default: String) {
+                  @ColumnTypeConverter
+                  fun fromString(data: String?): Foo = Foo(data ?: default)
+
+                  @ColumnTypeConverter
+                  fun toString(foo: Foo): String = foo.data
+                }
+
+                @ProvidedDaoReturnTypeConverter
+                class FooReturnTypeConverter(val default: String) {
+                  @DaoReturnTypeConverter([OperationType.READ])
+                  suspend fun <T> convert(executeAndConvert: suspend () -> T): FooResult<T> {
+                    return FooResult(executeAndConvert.invoke())
+                  }
+                }
+                """
+                    .trimIndent(),
+            )
+        runTest(sources = listOf(src), expectedFilePath = getTestGoldenPath(testName.methodName))
+    }
+
     private fun getTestGoldenPath(testName: String): String {
         return "kotlinCodeGen/$testName.kt"
     }

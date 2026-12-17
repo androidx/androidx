@@ -15,11 +15,12 @@ import kotlin.String
 import kotlin.Suppress
 import kotlin.collections.List
 import kotlin.collections.Map
-import kotlin.collections.MutableList
 import kotlin.collections.MutableMap
 import kotlin.collections.MutableSet
 import kotlin.collections.Set
-import kotlin.collections.mutableListOf
+import kotlin.collections.emptyList
+import kotlin.collections.emptyMap
+import kotlin.collections.emptySet
 import kotlin.collections.mutableMapOf
 import kotlin.collections.mutableSetOf
 import kotlin.reflect.KClass
@@ -146,27 +147,13 @@ internal class MyDatabase_Impl : MyDatabase() {
     performClear(this, true, "MyParentEntity", "MyEntity", "MyFtsEntity")
   }
 
-  protected override fun getRequiredColumnTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {
-    val _columnTypeConvertersMap: MutableMap<KClass<*>, List<KClass<*>>> = mutableMapOf()
-    _columnTypeConvertersMap.put(MyDao::class, MyDao_Impl.getRequiredColumnConverters())
-    return _columnTypeConvertersMap
-  }
+  protected override fun getRequiredColumnTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> = emptyMap()
 
-  protected override fun getRequiredDaoReturnTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {
-    val _daoReturnTypeConvertersMap: MutableMap<KClass<*>, List<KClass<*>>> = mutableMapOf()
-    _daoReturnTypeConvertersMap.put(MyDao::class, MyDao_Impl.getRequiredDaoReturnTypeConverters())
-    return _daoReturnTypeConvertersMap
-  }
+  protected override fun getRequiredDaoReturnTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> = emptyMap()
 
-  public override fun getRequiredAutoMigrationSpecClasses(): Set<KClass<out AutoMigrationSpec>> {
-    val _autoMigrationSpecsSet: MutableSet<KClass<out AutoMigrationSpec>> = mutableSetOf()
-    return _autoMigrationSpecsSet
-  }
+  public override fun getRequiredAutoMigrationSpecClasses(): Set<KClass<out AutoMigrationSpec>> = emptySet()
 
-  public override fun createAutoMigrations(autoMigrationSpecs: Map<KClass<out AutoMigrationSpec>, AutoMigrationSpec>): List<Migration> {
-    val _autoMigrations: MutableList<Migration> = mutableListOf()
-    return _autoMigrations
-  }
+  public override fun createAutoMigrations(autoMigrationSpecs: Map<KClass<out AutoMigrationSpec>, AutoMigrationSpec>): List<Migration> = emptyList()
 
   public override fun getDao(): MyDao = _myDao.value
 }

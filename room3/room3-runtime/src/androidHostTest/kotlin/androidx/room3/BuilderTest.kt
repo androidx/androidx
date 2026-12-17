@@ -35,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verifyNoInteractions
 
 @RunWith(JUnit4::class)
 class BuilderTest {
@@ -353,6 +354,7 @@ class BuilderTest {
         assertThat(config.name).isNull()
         assertThat(config.allowMainThreadQueries).isFalse()
         assertThat(config.journalMode).isEqualTo(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+        verifyNoInteractions(context)
     }
 
     @Test

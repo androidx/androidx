@@ -761,34 +761,44 @@ internal fun validateMigrationsNotRequired(
 }
 
 internal fun RoomDatabase.validateAutoMigrations(configuration: DatabaseConfiguration) {
-    val autoMigrationSpecs = mutableMapOf<KClass<out AutoMigrationSpec>, AutoMigrationSpec>()
     val requiredAutoMigrationSpecs = getRequiredAutoMigrationSpecClasses()
-    val usedSpecs = BooleanArray(configuration.autoMigrationSpecs.size)
-    for (spec in requiredAutoMigrationSpecs) {
-        var foundIndex = -1
-        for (providedIndex in configuration.autoMigrationSpecs.indices.reversed()) {
-            val provided: Any = configuration.autoMigrationSpecs[providedIndex]
-            if (spec.isInstance(provided)) {
-                foundIndex = providedIndex
-                usedSpecs[foundIndex] = true
-                break
+    val providedSpecs = configuration.autoMigrationSpecs
+    val autoMigrationSpecs =
+        if (requiredAutoMigrationSpecs.isEmpty() && providedSpecs.isEmpty()) {
+            emptyMap()
+        } else {
+            val map = mutableMapOf<KClass<out AutoMigrationSpec>, AutoMigrationSpec>()
+            val usedSpecs = BooleanArray(providedSpecs.size)
+            for (spec in requiredAutoMigrationSpecs) {
+                var foundIndex = -1
+                for (providedIndex in providedSpecs.indices.reversed()) {
+                    val provided: Any = providedSpecs[providedIndex]
+                    if (spec.isInstance(provided)) {
+                        foundIndex = providedIndex
+                        usedSpecs[foundIndex] = true
+                        break
+                    }
+                }
+                require(foundIndex >= 0) {
+                    "A required auto migration spec (${spec.getQualifiedName()}) is missing in the " +
+                        "database configuration."
+                }
+                map[spec] = providedSpecs[foundIndex]
             }
+            for (providedIndex in providedSpecs.indices.reversed()) {
+                require(providedIndex < usedSpecs.size && usedSpecs[providedIndex]) {
+                    "Unexpected auto migration specs found. " +
+                        "Annotate AutoMigrationSpec implementation with " +
+                        "@ProvidedAutoMigrationSpec annotation or remove this spec from the " +
+                        "builder."
+                }
+            }
+            map
         }
-        require(foundIndex >= 0) {
-            "A required auto migration spec (${spec.getQualifiedName()}) is missing in the " +
-                "database configuration."
-        }
-        autoMigrationSpecs[spec] = configuration.autoMigrationSpecs[foundIndex]
-    }
-    for (providedIndex in configuration.autoMigrationSpecs.indices.reversed()) {
-        require(providedIndex < usedSpecs.size && usedSpecs[providedIndex]) {
-            "Unexpected auto migration specs found. " +
-                "Annotate AutoMigrationSpec implementation with " +
-                "@ProvidedAutoMigrationSpec annotation or remove this spec from the " +
-                "builder."
-        }
-    }
     val autoMigrations = createAutoMigrations(autoMigrationSpecs)
+    if (autoMigrations.isEmpty()) {
+        return
+    }
     for (autoMigration in autoMigrations) {
         val migrationExists =
             configuration.migrationContainer.contains(
@@ -839,17 +849,20 @@ internal fun RoomDatabase.validateDaoReturnTypeConverters(configuration: Databas
     )
 }
 
-private fun validateProvidedConverters(
+private inline fun validateProvidedConverters(
     requiredFactories: Map<KClass<*>, List<KClass<*>>>,
     providedConverters: List<Any>,
     missingErrorMessage: (converterClass: KClass<*>, daoClass: KClass<*>) -> String,
     unexpectedErrorMessage: (converterInstance: Any) -> String,
     registerConverter: (converterClass: KClass<*>, converterInstance: Any) -> Unit,
 ) {
+    if (requiredFactories.isEmpty() && providedConverters.isEmpty()) {
+        return
+    }
     // Indices for each converter on whether it is used or not so that we can throw an exception
     // if developer provides an unused converter. It is not necessarily an error but likely
     // to be because why would developer add a converter if it won't be used?
-    val used = BooleanArray(providedConverters.size)
+    val used = if (providedConverters.isEmpty()) null else BooleanArray(providedConverters.size)
     requiredFactories.forEach { (daoName, converters) ->
         for (converter in converters) {
             var foundIndex = -1
@@ -858,7 +871,7 @@ private fun validateProvidedConverters(
                 val provided = providedConverters[providedIndex]
                 if (converter.isInstance(provided)) {
                     foundIndex = providedIndex
-                    used[foundIndex] = true
+                    used!![foundIndex] = true
                     break
                 }
             }
@@ -867,6 +880,9 @@ private fun validateProvidedConverters(
         }
     }
     // now, make sure all provided factories are used
+    if (used == null) {
+        return
+    }
     for (providedIndex in providedConverters.indices.reversed()) {
         if (!used[providedIndex]) {
             val converter = providedConverters[providedIndex]
