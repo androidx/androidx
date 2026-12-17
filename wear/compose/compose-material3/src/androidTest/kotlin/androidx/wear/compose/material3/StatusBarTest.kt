@@ -2792,11 +2792,11 @@ class StatusBarTest {
     }
 
     @Test
-    fun rememberScaffoldStatusBarState_togglingSuppressWhenStandalone_preservesInstance() {
+    fun rememberStatusBarState_togglingSuppressWhenStandalone_preservesInstance() {
         val view = createAttachedTestView()
         val scaffoldState = ScreenScaffoldState(mutableStateOf(null))
         var suppressWhenStandalone by mutableStateOf(false)
-        var latestState: ScaffoldStatusBarState? = null
+        var latestState: StatusBarState? = null
 
         composeTestRule.setContent {
             CompositionLocalProvider(
@@ -2804,7 +2804,7 @@ class StatusBarTest {
                 LocalView provides view,
             ) {
                 val statusBarState =
-                    rememberScaffoldStatusBarState(
+                    rememberStatusBarState(
                         unsuppressedStatusBarMode = StatusBarMode.Disabled,
                         suppressWhenStandalone = suppressWhenStandalone,
                     )
@@ -2812,7 +2812,7 @@ class StatusBarTest {
                 scaffoldState.StatusBarRegistration(statusBarState)
             }
         }
-        lateinit var initialState: ScaffoldStatusBarState
+        lateinit var initialState: StatusBarState
         composeTestRule.runOnIdle {
             initialState = latestState!!
             Assert.assertEquals(0, view.attachListenerCount)
@@ -2843,7 +2843,7 @@ class StatusBarTest {
         val standaloneScaffoldState = ScreenScaffoldState(mutableStateOf(null))
         val suppressedParent = createStatusBarState()
         var statusBarEnabled by mutableStateOf(false)
-        val activeParent = mutableStateOf<ScaffoldStatusBarState?>(null)
+        val activeParent = mutableStateOf<StatusBarState?>(null)
         val standaloneParent = CountingParentState(activeParent)
         val directStandaloneParent = CountingParentState(activeParent)
         val standaloneStatusBarState = createStatusBarState(parentStatusBarState = standaloneParent)
@@ -2931,7 +2931,7 @@ class StatusBarTest {
         val standaloneScaffoldState = ScreenScaffoldState(mutableStateOf(null))
         val suppressedParent = createStatusBarState()
         var screenIsActive by mutableStateOf(false)
-        val activeParent = mutableStateOf<ScaffoldStatusBarState?>(null)
+        val activeParent = mutableStateOf<StatusBarState?>(null)
         val standaloneParent = CountingParentState(activeParent)
         val directStandaloneParent = CountingParentState(activeParent)
         val standaloneStatusBarState = createStatusBarState(parentStatusBarState = standaloneParent)
@@ -3669,8 +3669,7 @@ class StatusBarTest {
                                         }
                                     }
                             )
-                            inheritedShow =
-                                LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                            inheritedShow = LocalStatusBarState.current?.showStatusBar?.value
                         }
                     }
                 }
@@ -3721,8 +3720,7 @@ class StatusBarTest {
                                         }
                                     }
                             )
-                            innerInheritedShow =
-                                LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                            innerInheritedShow = LocalStatusBarState.current?.showStatusBar?.value
                         }
                     }
                 }
@@ -3782,7 +3780,7 @@ class StatusBarTest {
                                         }
                                 )
                                 innerInheritedShow =
-                                    LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                                    LocalStatusBarState.current?.showStatusBar?.value
                             }
                         }
                     }
@@ -3843,7 +3841,7 @@ class StatusBarTest {
                                         }
                                 )
                                 innerInheritedShow =
-                                    LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                                    LocalStatusBarState.current?.showStatusBar?.value
                             }
                         }
                     }
@@ -4132,11 +4130,10 @@ class StatusBarTest {
                             compositionCount++
                             if (frame0ShowStatusBar == null) {
                                 frame0ShowStatusBar =
-                                    LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                                    LocalStatusBarState.current?.showStatusBar?.value
                             }
                             finalTopPadding = padding.calculateTopPadding()
-                            finalShowStatusBar =
-                                LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                            finalShowStatusBar = LocalStatusBarState.current?.showStatusBar?.value
                             Box(modifier = Modifier.fillMaxSize())
                         }
                     }
@@ -4172,36 +4169,34 @@ class StatusBarTest {
     }
 
     @Test
-    fun screenScaffold_dynamicRebindingOfLocalScaffoldStatusBarState_updatesDerivedState() {
+    fun screenScaffold_dynamicRebindingOfLocalStatusBarState_updatesDerivedState() {
         val falseState =
-            ScaffoldStatusBarState(
+            StatusBarState(
                 timeText = mutableStateOf(null),
                 unsuppressedStatusBarMode = mutableStateOf(StatusBarMode.Disabled),
                 isSupported = mutableStateOf(true),
                 parentStatusBarState = mutableStateOf(null),
             )
         val trueState =
-            ScaffoldStatusBarState(
+            StatusBarState(
                 timeText = mutableStateOf(null),
                 unsuppressedStatusBarMode = mutableStateOf(StatusBarMode.Enabled),
                 isSupported = mutableStateOf(true),
                 parentStatusBarState = mutableStateOf(null),
             )
-        var parentStateInstance by mutableStateOf<ScaffoldStatusBarState?>(falseState)
+        var parentStateInstance by mutableStateOf<StatusBarState?>(falseState)
         var observedShowStatusBar: Boolean? = null
         var observedTopPadding: androidx.compose.ui.unit.Dp? = null
 
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
-                    CompositionLocalProvider(
-                        LocalScaffoldStatusBarState provides parentStateInstance
-                    ) {
+                    CompositionLocalProvider(LocalStatusBarState provides parentStateInstance) {
                         ScreenScaffold(
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                         ) { padding ->
                             observedShowStatusBar =
-                                LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                                LocalStatusBarState.current?.showStatusBar?.value
                             observedTopPadding = padding.calculateTopPadding()
                             Box(modifier = Modifier.fillMaxSize())
                         }
@@ -4217,7 +4212,7 @@ class StatusBarTest {
         parentStateInstance = trueState
         composeTestRule.waitForIdle()
         Assert.assertEquals(
-            "ScreenScaffold should reflect the newly provided LocalScaffoldStatusBarState instance",
+            "ScreenScaffold should reflect the newly provided LocalStatusBarState instance",
             true,
             observedShowStatusBar,
         )
@@ -4253,7 +4248,7 @@ class StatusBarTest {
                         ) { padding ->
                             observedTopPadding = padding.calculateTopPadding()
                             observedShowStatusBar =
-                                LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                                LocalStatusBarState.current?.showStatusBar?.value
                             Box(modifier = Modifier.fillMaxSize())
                         }
                     }
@@ -4719,8 +4714,7 @@ class StatusBarTest {
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                         ) { padding ->
                             observedPadding = padding.calculateTopPadding()
-                            isSuppressedObserved =
-                                LocalScaffoldStatusBarState.current?.isSuppressed?.value
+                            isSuppressedObserved = LocalStatusBarState.current?.isSuppressed?.value
                             Box(modifier = Modifier.fillMaxSize())
                         }
                     }
@@ -4760,7 +4754,7 @@ class StatusBarTest {
                             ) { padding ->
                                 observedPadding = padding.calculateTopPadding()
                                 isSuppressedObserved =
-                                    LocalScaffoldStatusBarState.current?.isSuppressed?.value
+                                    LocalStatusBarState.current?.isSuppressed?.value
                                 Box(modifier = Modifier.fillMaxSize())
                             }
                         }
@@ -6010,10 +6004,10 @@ class StatusBarTest {
     private fun createStatusBarState(
         unsuppressedStatusBarMode: State<StatusBarMode> = mutableStateOf(StatusBarMode.Inherit),
         isSupported: State<Boolean> = mutableStateOf(true),
-        parentStatusBarState: State<ScaffoldStatusBarState?> = mutableStateOf(null),
+        parentStatusBarState: State<StatusBarState?> = mutableStateOf(null),
         suppressWhenStandalone: State<Boolean> = mutableStateOf(false),
-    ): ScaffoldStatusBarState =
-        ScaffoldStatusBarState(
+    ): StatusBarState =
+        StatusBarState(
             timeText = mutableStateOf(null),
             unsuppressedStatusBarMode = unsuppressedStatusBarMode,
             isSupported = isSupported,
@@ -6022,14 +6016,14 @@ class StatusBarTest {
         )
 
     private class CountingParentState(
-        private val backingState: State<ScaffoldStatusBarState?> = mutableStateOf(null)
-    ) : State<ScaffoldStatusBarState?> {
+        private val backingState: State<StatusBarState?> = mutableStateOf(null)
+    ) : State<StatusBarState?> {
         private val invalidationVersion = mutableIntStateOf(0)
 
         var readCount: Int = 0
             private set
 
-        override val value: ScaffoldStatusBarState?
+        override val value: StatusBarState?
             get() {
                 readCount++
                 invalidationVersion.intValue

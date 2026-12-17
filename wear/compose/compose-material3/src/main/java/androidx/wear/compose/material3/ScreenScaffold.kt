@@ -1513,7 +1513,7 @@ public fun ScreenScaffold(
     content: @Composable BoxScope.(PaddingValues) -> Unit,
 ): Unit {
     val statusBarState =
-        rememberScaffoldStatusBarState(
+        rememberStatusBarState(
             timeText = timeText,
             unsuppressedStatusBarMode =
                 if (timeText != null) StatusBarMode.Disabled else StatusBarMode.Inherit,
@@ -1550,7 +1550,7 @@ public fun ScreenScaffold(
         }
 
     CompositionLocalProvider(
-        LocalScaffoldStatusBarState provides statusBarState,
+        LocalStatusBarState provides statusBarState,
         LocalScaffoldState provides scaffoldState,
     ) {
         WrapWithOverscrollFactoryIfRequired(overscrollEffect) {

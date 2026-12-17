@@ -114,7 +114,7 @@ public fun AppScaffold(
     AnimationCoordinator.Looper()
 
     val statusBarState =
-        rememberScaffoldStatusBarState(
+        rememberStatusBarState(
             timeText = timeText,
             unsuppressedStatusBarMode =
                 if (timeText === AppScaffoldDefaults.timeText) StatusBarMode.Enabled
@@ -145,7 +145,7 @@ public fun AppScaffold(
     CompositionLocalProvider(
         LocalScaffoldState provides scaffoldState,
         LocalContentColor provides contentColor,
-        LocalScaffoldStatusBarState provides statusBarState,
+        LocalStatusBarState provides statusBarState,
     ) {
         Box(Modifier.fillMaxSize().background(containerColor)) {
             Box(

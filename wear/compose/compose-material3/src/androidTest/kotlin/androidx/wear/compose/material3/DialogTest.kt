@@ -680,12 +680,12 @@ class DialogTest {
     }
 
     @Test
-    fun plainDialog_withoutScaffold_providesLocalScaffoldStatusBarStateDisabled() {
-        var observedState: ScaffoldStatusBarState? = null
+    fun plainDialog_withoutScaffold_providesLocalStatusBarStateDisabled() {
+        var observedState: StatusBarState? = null
         rule.setContentWithTheme {
             WithMockStatusBarInsets {
                 Dialog(visible = true, onDismissRequest = {}) {
-                    observedState = LocalScaffoldStatusBarState.current
+                    observedState = LocalStatusBarState.current
                 }
             }
         }
@@ -712,7 +712,7 @@ class DialogTest {
                                     }
                                 }
                         )
-                        innerShow = LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                        innerShow = LocalStatusBarState.current?.showStatusBar?.value
                     }
                 }
             }
