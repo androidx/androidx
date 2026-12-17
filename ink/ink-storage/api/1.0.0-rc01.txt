@@ -2,8 +2,8 @@
 package androidx.ink.storage {
 
   @SuppressCompatibility public final class AndroidBrushFamilyExtensions {
-    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static androidx.ink.brush.BrushFamily decode(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
-    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static void encode(androidx.ink.brush.BrushFamily, java.io.OutputStream output, androidx.ink.brush.TextureBitmapStore textureBitmapStore);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static androidx.ink.brush.BrushFamily decode(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static void encode(receiver androidx.ink.brush.BrushFamily, java.io.OutputStream output, androidx.ink.brush.TextureBitmapStore textureBitmapStore);
   }
 
   @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public final class AndroidBrushFamilySerialization {
@@ -17,8 +17,8 @@ package androidx.ink.storage {
   }
 
   @SuppressCompatibility public final class BrushFamilyExtensions {
-    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static androidx.ink.brush.BrushFamily decode(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input);
-    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static void encode(androidx.ink.brush.BrushFamily, java.io.OutputStream output);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static androidx.ink.brush.BrushFamily decode(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static void encode(receiver androidx.ink.brush.BrushFamily, java.io.OutputStream output);
   }
 
   @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public final class BrushFamilySerialization {
@@ -28,8 +28,8 @@ package androidx.ink.storage {
   }
 
   public final class StrokeInputBatchExtensions {
-    method public static androidx.ink.strokes.ImmutableStrokeInputBatch decode(androidx.ink.strokes.StrokeInputBatch.Companion, java.io.InputStream input);
-    method public static void encode(androidx.ink.strokes.StrokeInputBatch, java.io.OutputStream output);
+    method public static androidx.ink.strokes.ImmutableStrokeInputBatch decode(receiver androidx.ink.strokes.StrokeInputBatch.Companion, java.io.InputStream input);
+    method public static void encode(receiver androidx.ink.strokes.StrokeInputBatch, java.io.OutputStream output);
   }
 
   public final class StrokeInputBatchSerialization {

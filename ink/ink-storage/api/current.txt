@@ -3,12 +3,12 @@
 package androidx.ink.storage {
 
   public final class AndroidBrushFamilyExtensions {
-    method public static androidx.ink.brush.BrushFamily decode(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.brush.Version maxVersion, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
-    method public static androidx.ink.brush.BrushFamily decode(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
-    method public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.brush.Version maxVersion, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
-    method public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
-    method public static void encode(androidx.ink.brush.BrushFamily, java.io.OutputStream output, androidx.ink.brush.TextureBitmapStore textureBitmapStore);
-    method public static void encodeMultiple(java.util.List<androidx.ink.brush.BrushFamily>, java.io.OutputStream output, androidx.ink.brush.TextureBitmapStore textureBitmapStore);
+    method public static androidx.ink.brush.BrushFamily decode(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.brush.Version maxVersion, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
+    method public static androidx.ink.brush.BrushFamily decode(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
+    method public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.brush.Version maxVersion, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
+    method public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, androidx.ink.storage.BrushFamilyDecodeCallback getClientTextureId);
+    method public static void encode(receiver androidx.ink.brush.BrushFamily, java.io.OutputStream output, androidx.ink.brush.TextureBitmapStore textureBitmapStore);
+    method public static void encodeMultiple(receiver java.util.List<androidx.ink.brush.BrushFamily>, java.io.OutputStream output, androidx.ink.brush.TextureBitmapStore textureBitmapStore);
   }
 
   public final class AndroidBrushFamilySerialization {
@@ -26,20 +26,20 @@ package androidx.ink.storage {
   }
 
   public final class BrushFamilyExtensions {
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.brush.BrushFamily decode(androidx.ink.brush.BrushFamily.Companion, byte[] input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.brush.BrushFamily decode(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.brush.BrushFamily decode(receiver androidx.ink.brush.BrushFamily.Companion, byte[] input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.brush.BrushFamily decode(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
     method @BytecodeOnly @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.brush.BrushFamily! decode$default(androidx.ink.brush.BrushFamily.Companion!, byte[]!, androidx.ink.brush.Version!, androidx.ink.storage.OnDecodeTexturePngBytes!, int, Object!) throws java.io.IOException;
     method @BytecodeOnly @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.brush.BrushFamily! decode$default(androidx.ink.brush.BrushFamily.Companion!, java.io.InputStream!, androidx.ink.brush.Version!, androidx.ink.storage.OnDecodeTexturePngBytes!, int, Object!) throws java.io.IOException;
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(androidx.ink.brush.BrushFamily.Companion, byte[] input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(receiver androidx.ink.brush.BrushFamily.Companion, byte[] input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static java.util.List<androidx.ink.brush.BrushFamily> decodeMultiple(receiver androidx.ink.brush.BrushFamily.Companion, java.io.InputStream input, optional androidx.ink.brush.Version maxVersion, optional androidx.ink.storage.OnDecodeTexturePngBytes? onDecodeTexture) throws java.io.IOException;
     method @BytecodeOnly @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static java.util.List! decodeMultiple$default(androidx.ink.brush.BrushFamily.Companion!, byte[]!, androidx.ink.brush.Version!, androidx.ink.storage.OnDecodeTexturePngBytes!, int, Object!) throws java.io.IOException;
     method @BytecodeOnly @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static java.util.List! decodeMultiple$default(androidx.ink.brush.BrushFamily.Companion!, java.io.InputStream!, androidx.ink.brush.Version!, androidx.ink.storage.OnDecodeTexturePngBytes!, int, Object!) throws java.io.IOException;
-    method public static byte[] encode(androidx.ink.brush.BrushFamily, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
-    method public static void encode(androidx.ink.brush.BrushFamily, java.io.OutputStream output, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
+    method public static byte[] encode(receiver androidx.ink.brush.BrushFamily, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
+    method public static void encode(receiver androidx.ink.brush.BrushFamily, java.io.OutputStream output, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
     method @BytecodeOnly public static byte[]! encode$default(androidx.ink.brush.BrushFamily!, androidx.ink.storage.TexturePngBytesLookup!, int, Object!);
     method @BytecodeOnly public static void encode$default(androidx.ink.brush.BrushFamily!, java.io.OutputStream!, androidx.ink.storage.TexturePngBytesLookup!, int, Object!);
-    method public static byte[] encodeMultiple(java.util.List<androidx.ink.brush.BrushFamily>, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
-    method public static void encodeMultiple(java.util.List<androidx.ink.brush.BrushFamily>, java.io.OutputStream output, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
+    method public static byte[] encodeMultiple(receiver java.util.List<androidx.ink.brush.BrushFamily>, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
+    method public static void encodeMultiple(receiver java.util.List<androidx.ink.brush.BrushFamily>, java.io.OutputStream output, optional androidx.ink.storage.TexturePngBytesLookup? textureIdToPngBytes);
     method @BytecodeOnly public static byte[]! encodeMultiple$default(java.util.List!, androidx.ink.storage.TexturePngBytesLookup!, int, Object!);
     method @BytecodeOnly public static void encodeMultiple$default(java.util.List!, java.io.OutputStream!, androidx.ink.storage.TexturePngBytesLookup!, int, Object!);
   }
@@ -85,10 +85,10 @@ package androidx.ink.storage {
   }
 
   public final class PartitionedMeshExtensions {
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.geometry.PartitionedMesh decode(androidx.ink.geometry.PartitionedMesh.Companion, byte[] input) throws java.io.IOException;
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.geometry.PartitionedMesh decode(androidx.ink.geometry.PartitionedMesh.Companion, java.io.InputStream input) throws java.io.IOException;
-    method public static byte[] encode(androidx.ink.geometry.PartitionedMesh);
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static void encode(androidx.ink.geometry.PartitionedMesh, java.io.OutputStream output) throws java.io.IOException;
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.geometry.PartitionedMesh decode(receiver androidx.ink.geometry.PartitionedMesh.Companion, byte[] input) throws java.io.IOException;
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.geometry.PartitionedMesh decode(receiver androidx.ink.geometry.PartitionedMesh.Companion, java.io.InputStream input) throws java.io.IOException;
+    method public static byte[] encode(receiver androidx.ink.geometry.PartitionedMesh);
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static void encode(receiver androidx.ink.geometry.PartitionedMesh, java.io.OutputStream output) throws java.io.IOException;
   }
 
   public final class PartitionedMeshSerialization {
@@ -100,10 +100,10 @@ package androidx.ink.storage {
   }
 
   public final class StrokeInputBatchExtensions {
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.strokes.ImmutableStrokeInputBatch decode(androidx.ink.strokes.StrokeInputBatch.Companion, byte[] input) throws java.io.IOException;
-    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.strokes.ImmutableStrokeInputBatch decode(androidx.ink.strokes.StrokeInputBatch.Companion, java.io.InputStream input) throws java.io.IOException;
-    method public static byte[] encode(androidx.ink.strokes.StrokeInputBatch);
-    method public static void encode(androidx.ink.strokes.StrokeInputBatch, java.io.OutputStream output);
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.strokes.ImmutableStrokeInputBatch decode(receiver androidx.ink.strokes.StrokeInputBatch.Companion, byte[] input) throws java.io.IOException;
+    method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static androidx.ink.strokes.ImmutableStrokeInputBatch decode(receiver androidx.ink.strokes.StrokeInputBatch.Companion, java.io.InputStream input) throws java.io.IOException;
+    method public static byte[] encode(receiver androidx.ink.strokes.StrokeInputBatch);
+    method public static void encode(receiver androidx.ink.strokes.StrokeInputBatch, java.io.OutputStream output);
   }
 
   public final class StrokeInputBatchSerialization {

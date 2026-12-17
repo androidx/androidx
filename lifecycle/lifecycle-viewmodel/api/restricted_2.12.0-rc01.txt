@@ -8,7 +8,7 @@ package androidx.lifecycle {
   }
 
   public final class AndroidViewModel_androidKt {
-    method @InaccessibleFromKotlin public static inline android.app.Application getApplication(androidx.lifecycle.AndroidViewModel);
+    method @InaccessibleFromKotlin public static inline android.app.Application getApplication(receiver androidx.lifecycle.AndroidViewModel);
     property public static inline android.app.Application androidx.lifecycle.AndroidViewModel.application;
   }
 
@@ -33,7 +33,7 @@ package androidx.lifecycle {
   }
 
   public final class ViewModelKt {
-    method @InaccessibleFromKotlin public static kotlinx.coroutines.CoroutineScope getViewModelScope(androidx.lifecycle.ViewModel);
+    method @InaccessibleFromKotlin public static kotlinx.coroutines.CoroutineScope getViewModelScope(receiver androidx.lifecycle.ViewModel);
     property public static kotlinx.coroutines.CoroutineScope androidx.lifecycle.ViewModel.viewModelScope;
   }
 
@@ -109,8 +109,8 @@ package androidx.lifecycle {
   }
 
   public final class ViewModelProviderGetKt {
-    method @KotlinOnly @MainThread public static inline <reified VM extends androidx.lifecycle.ViewModel> VM get(androidx.lifecycle.ViewModelProvider);
-    method @KotlinOnly @MainThread public static inline <reified VM extends androidx.lifecycle.ViewModel> VM get(androidx.lifecycle.ViewModelProvider, String key);
+    method @KotlinOnly @MainThread public static inline <reified VM extends androidx.lifecycle.ViewModel> VM get(receiver androidx.lifecycle.ViewModelProvider);
+    method @KotlinOnly @MainThread public static inline <reified VM extends androidx.lifecycle.ViewModel> VM get(receiver androidx.lifecycle.ViewModelProvider, String key);
   }
 
   public class ViewModelStore {
@@ -124,8 +124,8 @@ package androidx.lifecycle {
   }
 
   public final class ViewModelStoreOwnerDefaults {
-    method @InaccessibleFromKotlin public static androidx.lifecycle.viewmodel.CreationExtras getViewModelCreationExtras(androidx.lifecycle.ViewModelStoreOwner?);
-    method @InaccessibleFromKotlin public static androidx.lifecycle.ViewModelProvider.Factory getViewModelProviderFactory(androidx.lifecycle.ViewModelStoreOwner?);
+    method @InaccessibleFromKotlin public static androidx.lifecycle.viewmodel.CreationExtras getViewModelCreationExtras(receiver androidx.lifecycle.ViewModelStoreOwner?);
+    method @InaccessibleFromKotlin public static androidx.lifecycle.ViewModelProvider.Factory getViewModelProviderFactory(receiver androidx.lifecycle.ViewModelStoreOwner?);
     property public static androidx.lifecycle.viewmodel.CreationExtras androidx.lifecycle.ViewModelStoreOwner?.defaultViewModelCreationExtras;
     property public static androidx.lifecycle.ViewModelProvider.Factory androidx.lifecycle.ViewModelStoreOwner?.defaultViewModelProviderFactory;
   }
@@ -135,10 +135,10 @@ package androidx.lifecycle {
   }
 
   public final class ViewTreeViewModelStoreOwner {
-    method @KotlinOnly public static androidx.lifecycle.ViewModelStoreOwner? findViewTreeViewModelStoreOwner(android.view.View);
-    method @InaccessibleFromKotlin public static androidx.lifecycle.ViewModelStoreOwner? get(android.view.View);
-    method @InaccessibleFromKotlin public static void set(android.view.View, androidx.lifecycle.ViewModelStoreOwner? viewModelStoreOwner);
-    method @KotlinOnly public static void setViewTreeViewModelStoreOwner(android.view.View, androidx.lifecycle.ViewModelStoreOwner? viewModelStoreOwner);
+    method @KotlinOnly public static androidx.lifecycle.ViewModelStoreOwner? findViewTreeViewModelStoreOwner(receiver android.view.View);
+    method @InaccessibleFromKotlin public static androidx.lifecycle.ViewModelStoreOwner? get(receiver android.view.View);
+    method @InaccessibleFromKotlin public static void set(receiver android.view.View, androidx.lifecycle.ViewModelStoreOwner? viewModelStoreOwner);
+    method @KotlinOnly public static void setViewTreeViewModelStoreOwner(receiver android.view.View, androidx.lifecycle.ViewModelStoreOwner? viewModelStoreOwner);
   }
 
 }
@@ -167,9 +167,9 @@ package androidx.lifecycle.viewmodel {
     method public static androidx.lifecycle.viewmodel.CreationExtras CreationExtras(optional androidx.lifecycle.viewmodel.CreationExtras initialExtras);
     method public static androidx.lifecycle.viewmodel.CreationExtras CreationExtras(optional androidx.lifecycle.viewmodel.CreationExtras initialExtras, optional kotlin.jvm.functions.Function1<? super androidx.lifecycle.viewmodel.MutableCreationExtras,kotlin.Unit> builderAction);
     method @BytecodeOnly public static androidx.lifecycle.viewmodel.CreationExtras! CreationExtras$default(androidx.lifecycle.viewmodel.CreationExtras!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static operator boolean contains(androidx.lifecycle.viewmodel.CreationExtras, androidx.lifecycle.viewmodel.CreationExtras.Key<? extends java.lang.Object?> key);
-    method public static operator androidx.lifecycle.viewmodel.MutableCreationExtras plus(androidx.lifecycle.viewmodel.CreationExtras, androidx.lifecycle.viewmodel.CreationExtras creationExtras);
-    method public static operator void plusAssign(androidx.lifecycle.viewmodel.MutableCreationExtras, androidx.lifecycle.viewmodel.CreationExtras creationExtras);
+    method public static operator boolean contains(receiver androidx.lifecycle.viewmodel.CreationExtras, androidx.lifecycle.viewmodel.CreationExtras.Key<? extends java.lang.Object?> key);
+    method public static operator androidx.lifecycle.viewmodel.MutableCreationExtras plus(receiver androidx.lifecycle.viewmodel.CreationExtras, androidx.lifecycle.viewmodel.CreationExtras creationExtras);
+    method public static operator void plusAssign(receiver androidx.lifecycle.viewmodel.MutableCreationExtras, androidx.lifecycle.viewmodel.CreationExtras creationExtras);
   }
 
   @androidx.lifecycle.viewmodel.ViewModelFactoryDsl public final class InitializerViewModelFactoryBuilder {
@@ -179,7 +179,7 @@ package androidx.lifecycle.viewmodel {
   }
 
   public final class InitializerViewModelFactoryKt {
-    method @KotlinOnly public static inline <reified VM extends androidx.lifecycle.ViewModel> void initializer(androidx.lifecycle.viewmodel.InitializerViewModelFactoryBuilder, kotlin.jvm.functions.Function1<androidx.lifecycle.viewmodel.CreationExtras,VM> initializer);
+    method @KotlinOnly public static inline <reified VM extends androidx.lifecycle.ViewModel> void initializer(receiver androidx.lifecycle.viewmodel.InitializerViewModelFactoryBuilder, kotlin.jvm.functions.Function1<androidx.lifecycle.viewmodel.CreationExtras,VM> initializer);
     method public static inline androidx.lifecycle.ViewModelProvider.Factory viewModelFactory(kotlin.jvm.functions.Function1<? super androidx.lifecycle.viewmodel.InitializerViewModelFactoryBuilder,kotlin.Unit> builder);
   }
 

@@ -300,7 +300,7 @@ package androidx.graphics.opengl.egl {
     method public androidx.graphics.opengl.egl.EGLConfigAttributes build();
     method public void include(androidx.graphics.opengl.egl.EGLConfigAttributes attributes);
     method public androidx.graphics.opengl.egl.EGLConfigAttributes.Builder setAttribute(int attribute, int value);
-    method @InaccessibleFromJava @kotlin.jvm.JvmSynthetic public infix void to(int, int that);
+    method @InaccessibleFromJava @kotlin.jvm.JvmSynthetic public infix void to(receiver int, int that);
   }
 
   public static final class EGLConfigAttributes.Companion {

@@ -53,8 +53,8 @@ package androidx.graphics.path {
   }
 
   public final class PathUtilities {
-    method public static operator androidx.graphics.path.PathIterator iterator(android.graphics.Path);
-    method public static androidx.graphics.path.PathIterator iterator(android.graphics.Path, androidx.graphics.path.PathIterator.ConicEvaluation conicEvaluation, optional float tolerance);
+    method public static operator androidx.graphics.path.PathIterator iterator(receiver android.graphics.Path);
+    method public static androidx.graphics.path.PathIterator iterator(receiver android.graphics.Path, androidx.graphics.path.PathIterator.ConicEvaluation conicEvaluation, optional float tolerance);
     method @BytecodeOnly public static androidx.graphics.path.PathIterator! iterator$default(android.graphics.Path!, androidx.graphics.path.PathIterator.ConicEvaluation!, float, int, Object!);
   }
 

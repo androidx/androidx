@@ -54,4 +54,5 @@ androidx {
     inceptionYear = "2024"
     description = "Test utils for Health Connect. This library should be added as a test dependency when writing unit tests that call HealthConnect APIs."
     samples(project(":health:connect:connect-testing-samples"))
+    metalavaIncludeReceiverKeyword = true
 }

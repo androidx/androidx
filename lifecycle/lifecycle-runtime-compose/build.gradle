@@ -114,4 +114,5 @@ androidx {
     inceptionYear = "2021"
     description = "Compose integration with Lifecycle"
     samples(project(":lifecycle:lifecycle-runtime-compose:lifecycle-runtime-compose-samples"))
+    metalavaIncludeReceiverKeyword = true
 }

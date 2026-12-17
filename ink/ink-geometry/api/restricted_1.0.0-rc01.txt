@@ -29,24 +29,24 @@ package androidx.ink.geometry {
   }
 
   public final class AndroidGraphicsConverter {
-    method public static androidx.ink.geometry.BoxAccumulator add(androidx.ink.geometry.BoxAccumulator, android.graphics.RectF rect);
+    method public static androidx.ink.geometry.BoxAccumulator add(receiver androidx.ink.geometry.BoxAccumulator, android.graphics.RectF rect);
     method public static androidx.ink.geometry.ImmutableAffineTransform? createAffineTransform(android.graphics.Matrix matrix);
     method public static androidx.ink.geometry.ImmutableBox? createBox(android.graphics.RectF rect);
     method public static androidx.ink.geometry.ImmutableVec createVec(android.graphics.PointF point);
-    method public static androidx.ink.geometry.ImmutableAffineTransform? from(androidx.ink.geometry.ImmutableAffineTransform.Companion, android.graphics.Matrix matrix);
-    method public static androidx.ink.geometry.ImmutableBox? from(androidx.ink.geometry.ImmutableBox.Companion, android.graphics.RectF rect);
-    method public static androidx.ink.geometry.ImmutableVec from(androidx.ink.geometry.ImmutableVec.Companion, android.graphics.PointF point);
-    method @CheckResult public static boolean getBounds(androidx.ink.geometry.BoxAccumulator, android.graphics.RectF outRect);
-    method public static android.graphics.Path outlinesToPath(androidx.ink.geometry.PartitionedMesh, @IntRange(from=0L) int renderGroupIndex);
-    method public static androidx.ink.geometry.MutableAffineTransform populateFrom(androidx.ink.geometry.MutableAffineTransform, android.graphics.Matrix matrix);
-    method public static androidx.ink.geometry.MutableVec populateFrom(androidx.ink.geometry.MutableVec, android.graphics.PointF point);
-    method public static void populateMatrix(androidx.ink.geometry.AffineTransform, android.graphics.Matrix out);
-    method public static android.graphics.Path populateOutlines(androidx.ink.geometry.PartitionedMesh, @IntRange(from=0L) int renderGroupIndex, android.graphics.Path out);
-    method public static android.graphics.PointF populatePointF(androidx.ink.geometry.Vec, android.graphics.PointF out);
-    method public static android.graphics.RectF populateRectF(androidx.ink.geometry.Box, android.graphics.RectF out);
-    method public static android.graphics.Matrix toMatrix(androidx.ink.geometry.AffineTransform);
-    method public static android.graphics.PointF toPointF(androidx.ink.geometry.Vec);
-    method public static android.graphics.RectF toRectF(androidx.ink.geometry.Box);
+    method public static androidx.ink.geometry.ImmutableAffineTransform? from(receiver androidx.ink.geometry.ImmutableAffineTransform.Companion, android.graphics.Matrix matrix);
+    method public static androidx.ink.geometry.ImmutableBox? from(receiver androidx.ink.geometry.ImmutableBox.Companion, android.graphics.RectF rect);
+    method public static androidx.ink.geometry.ImmutableVec from(receiver androidx.ink.geometry.ImmutableVec.Companion, android.graphics.PointF point);
+    method @CheckResult public static boolean getBounds(receiver androidx.ink.geometry.BoxAccumulator, android.graphics.RectF outRect);
+    method public static android.graphics.Path outlinesToPath(receiver androidx.ink.geometry.PartitionedMesh, @IntRange(from=0L) int renderGroupIndex);
+    method public static androidx.ink.geometry.MutableAffineTransform populateFrom(receiver androidx.ink.geometry.MutableAffineTransform, android.graphics.Matrix matrix);
+    method public static androidx.ink.geometry.MutableVec populateFrom(receiver androidx.ink.geometry.MutableVec, android.graphics.PointF point);
+    method public static void populateMatrix(receiver androidx.ink.geometry.AffineTransform, android.graphics.Matrix out);
+    method public static android.graphics.Path populateOutlines(receiver androidx.ink.geometry.PartitionedMesh, @IntRange(from=0L) int renderGroupIndex, android.graphics.Path out);
+    method public static android.graphics.PointF populatePointF(receiver androidx.ink.geometry.Vec, android.graphics.PointF out);
+    method public static android.graphics.RectF populateRectF(receiver androidx.ink.geometry.Box, android.graphics.RectF out);
+    method public static android.graphics.Matrix toMatrix(receiver androidx.ink.geometry.AffineTransform);
+    method public static android.graphics.PointF toPointF(receiver androidx.ink.geometry.Vec);
+    method public static android.graphics.RectF toRectF(receiver androidx.ink.geometry.Box);
   }
 
   public final class Angle {
@@ -223,47 +223,47 @@ package androidx.ink.geometry {
   }
 
   public final class Intersection {
-    method public static boolean intersects(androidx.ink.geometry.Box, androidx.ink.geometry.Box other);
-    method public static boolean intersects(androidx.ink.geometry.Box, androidx.ink.geometry.Parallelogram parallelogram);
-    method public static boolean intersects(androidx.ink.geometry.Box, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToBox);
-    method public static boolean intersects(androidx.ink.geometry.Box, androidx.ink.geometry.Segment segment);
-    method public static boolean intersects(androidx.ink.geometry.Box, androidx.ink.geometry.Triangle triangle);
-    method public static boolean intersects(androidx.ink.geometry.Box, androidx.ink.geometry.Vec point);
-    method public static boolean intersects(androidx.ink.geometry.Box, float x, float y);
-    method public static boolean intersects(androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Box box);
-    method public static boolean intersects(androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Parallelogram other);
-    method public static boolean intersects(androidx.ink.geometry.Parallelogram, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToParallelogram);
-    method public static boolean intersects(androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Segment segment);
-    method public static boolean intersects(androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Triangle triangle);
-    method public static boolean intersects(androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Vec point);
-    method public static boolean intersects(androidx.ink.geometry.Parallelogram, float x, float y);
-    method public static boolean intersects(androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Box box, androidx.ink.geometry.AffineTransform meshToBox);
-    method public static boolean intersects(androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Parallelogram parallelogram, androidx.ink.geometry.AffineTransform meshToParallelogram);
-    method public static boolean intersects(androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.PartitionedMesh other, androidx.ink.geometry.AffineTransform thisToCommonTransform, androidx.ink.geometry.AffineTransform otherToCommonTransform);
-    method public static boolean intersects(androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Segment segment, androidx.ink.geometry.AffineTransform meshToSegment);
-    method public static boolean intersects(androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Triangle triangle, androidx.ink.geometry.AffineTransform meshToTriangle);
-    method public static boolean intersects(androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Vec point, androidx.ink.geometry.AffineTransform meshToPoint);
-    method public static boolean intersects(androidx.ink.geometry.PartitionedMesh, float x, float y, androidx.ink.geometry.AffineTransform meshToPoint);
-    method public static boolean intersects(androidx.ink.geometry.Segment, androidx.ink.geometry.Box box);
-    method public static boolean intersects(androidx.ink.geometry.Segment, androidx.ink.geometry.Parallelogram parallelogram);
-    method public static boolean intersects(androidx.ink.geometry.Segment, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToSegment);
-    method public static boolean intersects(androidx.ink.geometry.Segment, androidx.ink.geometry.Segment other);
-    method public static boolean intersects(androidx.ink.geometry.Segment, androidx.ink.geometry.Triangle triangle);
-    method public static boolean intersects(androidx.ink.geometry.Segment, androidx.ink.geometry.Vec point);
-    method public static boolean intersects(androidx.ink.geometry.Segment, float x, float y);
-    method public static boolean intersects(androidx.ink.geometry.Triangle, androidx.ink.geometry.Box box);
-    method public static boolean intersects(androidx.ink.geometry.Triangle, androidx.ink.geometry.Parallelogram parallelogram);
-    method public static boolean intersects(androidx.ink.geometry.Triangle, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToTriangle);
-    method public static boolean intersects(androidx.ink.geometry.Triangle, androidx.ink.geometry.Segment segment);
-    method public static boolean intersects(androidx.ink.geometry.Triangle, androidx.ink.geometry.Triangle other);
-    method public static boolean intersects(androidx.ink.geometry.Triangle, androidx.ink.geometry.Vec point);
-    method public static boolean intersects(androidx.ink.geometry.Triangle, float x, float y);
-    method public static boolean intersects(androidx.ink.geometry.Vec, androidx.ink.geometry.Box box);
-    method public static boolean intersects(androidx.ink.geometry.Vec, androidx.ink.geometry.Parallelogram parallelogram);
-    method public static boolean intersects(androidx.ink.geometry.Vec, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToPoint);
-    method public static boolean intersects(androidx.ink.geometry.Vec, androidx.ink.geometry.Segment segment);
-    method public static boolean intersects(androidx.ink.geometry.Vec, androidx.ink.geometry.Triangle triangle);
-    method public static boolean intersects(androidx.ink.geometry.Vec, androidx.ink.geometry.Vec other);
+    method public static boolean intersects(receiver androidx.ink.geometry.Box, androidx.ink.geometry.Box other);
+    method public static boolean intersects(receiver androidx.ink.geometry.Box, androidx.ink.geometry.Parallelogram parallelogram);
+    method public static boolean intersects(receiver androidx.ink.geometry.Box, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToBox);
+    method public static boolean intersects(receiver androidx.ink.geometry.Box, androidx.ink.geometry.Segment segment);
+    method public static boolean intersects(receiver androidx.ink.geometry.Box, androidx.ink.geometry.Triangle triangle);
+    method public static boolean intersects(receiver androidx.ink.geometry.Box, androidx.ink.geometry.Vec point);
+    method public static boolean intersects(receiver androidx.ink.geometry.Box, float x, float y);
+    method public static boolean intersects(receiver androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Box box);
+    method public static boolean intersects(receiver androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Parallelogram other);
+    method public static boolean intersects(receiver androidx.ink.geometry.Parallelogram, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToParallelogram);
+    method public static boolean intersects(receiver androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Segment segment);
+    method public static boolean intersects(receiver androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Triangle triangle);
+    method public static boolean intersects(receiver androidx.ink.geometry.Parallelogram, androidx.ink.geometry.Vec point);
+    method public static boolean intersects(receiver androidx.ink.geometry.Parallelogram, float x, float y);
+    method public static boolean intersects(receiver androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Box box, androidx.ink.geometry.AffineTransform meshToBox);
+    method public static boolean intersects(receiver androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Parallelogram parallelogram, androidx.ink.geometry.AffineTransform meshToParallelogram);
+    method public static boolean intersects(receiver androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.PartitionedMesh other, androidx.ink.geometry.AffineTransform thisToCommonTransform, androidx.ink.geometry.AffineTransform otherToCommonTransform);
+    method public static boolean intersects(receiver androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Segment segment, androidx.ink.geometry.AffineTransform meshToSegment);
+    method public static boolean intersects(receiver androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Triangle triangle, androidx.ink.geometry.AffineTransform meshToTriangle);
+    method public static boolean intersects(receiver androidx.ink.geometry.PartitionedMesh, androidx.ink.geometry.Vec point, androidx.ink.geometry.AffineTransform meshToPoint);
+    method public static boolean intersects(receiver androidx.ink.geometry.PartitionedMesh, float x, float y, androidx.ink.geometry.AffineTransform meshToPoint);
+    method public static boolean intersects(receiver androidx.ink.geometry.Segment, androidx.ink.geometry.Box box);
+    method public static boolean intersects(receiver androidx.ink.geometry.Segment, androidx.ink.geometry.Parallelogram parallelogram);
+    method public static boolean intersects(receiver androidx.ink.geometry.Segment, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToSegment);
+    method public static boolean intersects(receiver androidx.ink.geometry.Segment, androidx.ink.geometry.Segment other);
+    method public static boolean intersects(receiver androidx.ink.geometry.Segment, androidx.ink.geometry.Triangle triangle);
+    method public static boolean intersects(receiver androidx.ink.geometry.Segment, androidx.ink.geometry.Vec point);
+    method public static boolean intersects(receiver androidx.ink.geometry.Segment, float x, float y);
+    method public static boolean intersects(receiver androidx.ink.geometry.Triangle, androidx.ink.geometry.Box box);
+    method public static boolean intersects(receiver androidx.ink.geometry.Triangle, androidx.ink.geometry.Parallelogram parallelogram);
+    method public static boolean intersects(receiver androidx.ink.geometry.Triangle, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToTriangle);
+    method public static boolean intersects(receiver androidx.ink.geometry.Triangle, androidx.ink.geometry.Segment segment);
+    method public static boolean intersects(receiver androidx.ink.geometry.Triangle, androidx.ink.geometry.Triangle other);
+    method public static boolean intersects(receiver androidx.ink.geometry.Triangle, androidx.ink.geometry.Vec point);
+    method public static boolean intersects(receiver androidx.ink.geometry.Triangle, float x, float y);
+    method public static boolean intersects(receiver androidx.ink.geometry.Vec, androidx.ink.geometry.Box box);
+    method public static boolean intersects(receiver androidx.ink.geometry.Vec, androidx.ink.geometry.Parallelogram parallelogram);
+    method public static boolean intersects(receiver androidx.ink.geometry.Vec, androidx.ink.geometry.PartitionedMesh mesh, androidx.ink.geometry.AffineTransform meshToPoint);
+    method public static boolean intersects(receiver androidx.ink.geometry.Vec, androidx.ink.geometry.Segment segment);
+    method public static boolean intersects(receiver androidx.ink.geometry.Vec, androidx.ink.geometry.Triangle triangle);
+    method public static boolean intersects(receiver androidx.ink.geometry.Vec, androidx.ink.geometry.Vec other);
     field public static final androidx.ink.geometry.Intersection INSTANCE;
   }
 

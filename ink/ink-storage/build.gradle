@@ -87,6 +87,7 @@ androidx {
     description = "Efficiently store and retrieve Ink strokes"
     enableRobolectric()
     usePlatformSpecificCacheForJvmTests = true
+    metalavaIncludeReceiverKeyword = true
 }
 
 def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))
