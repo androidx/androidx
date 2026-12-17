@@ -20,9 +20,6 @@ package androidx.compose.material3.internal
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.material3.ComposeMaterial3Flags.isAnchoredDraggableComponentsInvalidationFixEnabled
-import androidx.compose.material3.ComposeMaterial3Flags.isAnchoredDraggableComponentsStrictOffsetCheckEnabled
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Measurable
@@ -111,14 +108,12 @@ private class DraggableAnchorsNode<T>(
         get() =
             requireLayoutDirection() == LayoutDirection.Rtl && orientation == Orientation.Horizontal
 
-    @OptIn(ExperimentalMaterial3Api::class)
     fun update(
         state: AnchoredDraggableState<T>,
         anchors: (size: IntSize, constraints: Constraints) -> Pair<DraggableAnchors<T>, T>,
         orientation: Orientation,
     ) {
-        val shouldInvalidateMeasure =
-            isAnchoredDraggableComponentsInvalidationFixEnabled && this.state != state
+        val shouldInvalidateMeasure = this.state != state
         this.state = state
         this.anchors = anchors
         this.orientation = orientation
@@ -128,7 +123,6 @@ private class DraggableAnchorsNode<T>(
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun MeasureScope.measure(
         measurable: Measurable,
         constraints: Constraints,
@@ -169,15 +163,7 @@ private class DraggableAnchorsNode<T>(
                     state.offset
                 }
 
-            // By default, we want to be strict about cases with uninitialized offsets and throw an
-            // exception.
-            if (isAnchoredDraggableComponentsStrictOffsetCheckEnabled) {
-                checkOffsetIsValid(offset, isLookingAhead)
-            } else {
-                // For debugging purposes, we allow the offset to be uninitialized by disabling the
-                // flag. In that case, we don't place anything.
-                if (offset.isNaN()) return@layout
-            }
+            checkOffsetIsValid(offset, isLookingAhead)
 
             val rtlModifier = if (isReverseDirection) -1f else 1f
             val xOffset = if (orientation == Orientation.Horizontal) offset * rtlModifier else 0f
