@@ -245,6 +245,24 @@ internal sealed class CanvasOp {
         override fun toString(): String = "Draw"
     }
 
+    /**
+     * Represents a paint-state reset that invalidates tracked paint state in stream order without
+     * emitting wire commands or counting as a drawing primitive.
+     */
+    class PaintReset(val action: () -> Unit) : CanvasOp() {
+        override fun write(writer: RemoteDocumentWriter, creationState: RemoteComposeCaptureState) {
+            action()
+        }
+
+        // Paint tracker invalidation only; does not draw pixels directly.
+        override fun containsDrawingPrimitives(): Boolean = false
+
+        // Emits no wire commands directly; only forces the next draw to emit a full paint bundle.
+        override fun emitsWireCommands(): Boolean = false
+
+        override fun toString(): String = "PaintReset"
+    }
+
     /** Represents a clipping operation. */
     class Clip(val action: (RemoteDocumentWriter) -> Unit) : CanvasOp() {
         override fun write(writer: RemoteDocumentWriter, creationState: RemoteComposeCaptureState) {
