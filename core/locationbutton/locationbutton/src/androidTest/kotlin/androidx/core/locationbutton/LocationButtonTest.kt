@@ -18,6 +18,7 @@ package androidx.core.locationbutton
 
 import android.app.Activity
 import android.app.Presentation
+import android.app.UiAutomation
 import android.app.permissionui.LocationButtonClient
 import android.app.permissionui.LocationButtonRequest
 import android.app.permissionui.LocationButtonSession
@@ -32,12 +33,17 @@ import android.os.IBinder
 import android.os.LocaleList
 import android.os.SystemClock
 import android.view.Display
+import android.view.MotionEvent
 import android.view.SurfaceControlViewHost
 import android.view.View
 import android.view.View.MeasureSpec
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import android.widget.FrameLayout
 import android.window.InputTransferToken
 import androidx.annotation.RequiresApi
+import androidx.core.locationbutton.test.R as TestR
 import androidx.core.locationbutton.testing.TestLocationButtonProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,6 +51,7 @@ import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import org.junit.Assert.assertThrows
@@ -455,7 +462,7 @@ public class LocationButtonTest {
 
         instrumentation.waitForIdleSync()
 
-        activityRule.scenario.onActivity { _ -> button.localButtonView.performClick() }
+        activityRule.scenario.onActivity { _ -> button.performClick() }
 
         instrumentation.waitForIdleSync()
 
@@ -501,7 +508,7 @@ public class LocationButtonTest {
 
         instrumentation.waitForIdleSync()
 
-        activityRule.scenario.onActivity { _ -> button.localButtonView.performClick() }
+        activityRule.scenario.onActivity { _ -> button.performClick() }
 
         instrumentation.waitForIdleSync()
 
@@ -556,7 +563,7 @@ public class LocationButtonTest {
         instrumentation.waitForIdleSync()
 
         // Click should still work
-        activityRule.scenario.onActivity { _ -> button.localButtonView.performClick() }
+        activityRule.scenario.onActivity { _ -> button.performClick() }
         instrumentation.waitForIdleSync()
 
         assertThat(permissionResultCallCount).isEqualTo(1)
@@ -579,7 +586,7 @@ public class LocationButtonTest {
 
         activityRule.scenario.onActivity { _ ->
             assertThrows(IllegalStateException::class.java) {
-                button.localButtonView.performClick()
+                button.performClick()
             }
         }
     }
@@ -967,6 +974,534 @@ public class LocationButtonTest {
             assertThat(button.safePaddingRight).isEqualTo(minPaddingPx)
             assertThat(button.safePaddingBottom).isEqualTo(minPaddingPx)
         }
+    }
+
+    @Test
+    public fun testLocalButtonIsLaidOutInsidePadding() {
+        activityRule.scenario.onActivity { activity ->
+            val button = LocationButton(activity)
+            val wrapSpec = MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST)
+            button.measure(wrapSpec, wrapSpec)
+            val wrappedWidth = button.measuredWidth
+            val wrappedHeight = button.measuredHeight
+            val localButton = button.localButtonView
+            val density = activity.resources.displayMetrics.density
+            val extraSize = (40 * density).toInt()
+            val tallExtraSize = (200 * density).toInt()
+
+            for (extra in listOf(0, extraSize, tallExtraSize)) {
+                val width = wrappedWidth + extra
+                val height = wrappedHeight + extra
+                button.measure(
+                    MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+                )
+                button.layout(0, 0, button.measuredWidth, button.measuredHeight)
+
+                assertThat(localButton.left).isEqualTo(button.safePaddingLeft)
+                assertThat(localButton.top).isEqualTo(button.safePaddingTop)
+                assertThat(localButton.right)
+                    .isEqualTo(button.measuredWidth - button.safePaddingRight)
+                assertThat(localButton.bottom)
+                    .isEqualTo(button.measuredHeight - button.safePaddingBottom)
+            }
+        }
+    }
+
+    @Test
+    public fun testSetPaddingKeepsLocalButtonPadding() {
+        activityRule.scenario.onActivity { activity ->
+            val button = LocationButton(activity)
+            val wrapSpec = MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST)
+            button.measure(wrapSpec, wrapSpec)
+            val localButton = button.localButtonView
+            val paddingStart = localButton.paddingStart
+            val paddingEnd = localButton.paddingEnd
+            val localWidth = localButton.measuredWidth
+            val padding = (8 * activity.resources.displayMetrics.density).toInt()
+
+            button.setPadding(padding, padding, padding, padding)
+            button.measure(wrapSpec, wrapSpec)
+
+            // The padding of LocationButton goes around the local button, which keeps its own
+            // Material 3 padding around the icon and the label, so it doesn't get narrower.
+            assertThat(localButton.paddingStart).isEqualTo(paddingStart)
+            assertThat(localButton.paddingEnd).isEqualTo(paddingEnd)
+            assertThat(localButton.measuredWidth).isEqualTo(localWidth)
+            assertThat(button.measuredWidth)
+                .isEqualTo(localWidth + button.safePaddingLeft + button.safePaddingRight)
+        }
+    }
+
+    @Test
+    public fun testLocalAccessibilityTreeAndActionClickViaUiAutomation() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN)
+        var requestCount = 0
+        lateinit var button: LocationButton
+        lateinit var expectedText: String
+        lateinit var packageName: String
+        activityRule.scenario.onActivity { activity ->
+            packageName = activity.packageName
+            expectedText = activity.getString(R.string.location_button_precise_location)
+            button =
+                LocationButton(activity).apply {
+                    setOnRequestPermissionsListener { requestCount++ }
+                }
+            activity.setContentView(FrameLayout(activity).apply { addView(button) })
+        }
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ ->
+            assertThat(button.localButtonView.importantForAccessibility)
+                .isEqualTo(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
+            assertThat(button.localButtonView.isImportantForAccessibility).isFalse()
+
+            val info = button.createAccessibilityNodeInfo()
+            assertThat(info.className.toString()).isEqualTo(Button::class.java.name)
+            assertThat(info.text?.toString()).isEqualTo(expectedText)
+            assertThat(info.contentDescription).isNull()
+            assertThat(info.isImportantForAccessibility).isTrue()
+            assertThat(info.isClickable).isTrue()
+            assertThat(info.isFocusable).isTrue()
+            assertThat(info.isEnabled).isTrue()
+            assertThat(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in info.actionList)
+                .isTrue()
+            assertThat(info.childCount).isEqualTo(0)
+        }
+
+        val uiAutomation = instrumentation.uiAutomation
+        val rootNode = waitForAppRootNode(uiAutomation, packageName)
+        val buttonNodes = collectNodesByClassName(rootNode, Button::class.java.name)
+        assertThat(buttonNodes).hasSize(1)
+        val buttonNode = buttonNodes.single()
+        for (index in 0..<buttonNode.childCount) {
+            val child = checkNotNull(buttonNode.getChild(index))
+            assertThat(child.isImportantForAccessibility).isFalse()
+            assertThat(child.isClickable).isFalse()
+            assertThat(child.text).isNull()
+        }
+
+        val matchedNodes = rootNode.findAccessibilityNodeInfosByText(expectedText)
+        assertThat(matchedNodes).hasSize(1)
+        val matchedNode = matchedNodes.single()
+        assertThat(matchedNode.className.toString()).isEqualTo(Button::class.java.name)
+        assertThat(matchedNode.isClickable).isTrue()
+        assertThat(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in matchedNode.actionList)
+            .isTrue()
+
+        val clickedEvent =
+            uiAutomation.executeAndWaitForEvent(
+                {
+                    assertThat(matchedNode.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                        .isTrue()
+                },
+                { event ->
+                    event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
+                        event.packageName?.toString() == packageName
+                },
+                TIMEOUT_MILLIS,
+            )
+        instrumentation.waitForIdleSync()
+
+        assertThat(requestCount).isEqualTo(1)
+        assertThat(clickedEvent.className?.toString()).isEqualTo(Button::class.java.name)
+        assertThat(clickedEvent.text.map { it.toString() }).containsExactly(expectedText)
+    }
+
+    @Test
+    public fun testLocalAccessibilityVariants() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN)
+        lateinit var button: LocationButton
+        lateinit var defaultText: String
+        lateinit var packageName: String
+        activityRule.scenario.onActivity { activity ->
+            packageName = activity.packageName
+            defaultText = activity.getString(R.string.location_button_precise_location)
+            button = LocationButton(activity).apply { setTextType(LocationButton.TEXT_TYPE_NONE) }
+            activity.setContentView(FrameLayout(activity).apply { addView(button) })
+        }
+        instrumentation.waitForIdleSync()
+
+        // 1. Icon-only (TEXT_TYPE_NONE): info.text stays null (not ""), and event text is empty.
+        activityRule.scenario.onActivity { _ ->
+            val info = button.createAccessibilityNodeInfo()
+            assertThat(info.text).isNull()
+            val event = createAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
+            button.onPopulateAccessibilityEvent(event)
+            assertThat(event.text).isEmpty()
+        }
+        val uiAutomation = instrumentation.uiAutomation
+        assertThat(
+                waitForAppRootNode(uiAutomation, packageName)
+                    .findAccessibilityNodeInfosByText(defaultText)
+            )
+            .isEmpty()
+
+        // 2. Visible text + custom contentDescription: both are exposed without duplicate matches.
+        activityRule.scenario.onActivity { _ ->
+            button.setTextType(LocationButton.TEXT_TYPE_PRECISE_LOCATION)
+            button.contentDescription = "Allow precise GPS"
+            val info = button.createAccessibilityNodeInfo()
+            assertThat(info.contentDescription?.toString()).isEqualTo("Allow precise GPS")
+            assertThat(info.text?.toString()).isEqualTo(defaultText)
+        }
+        instrumentation.waitForIdleSync()
+
+        val rootWithDescription = waitForAppRootNode(uiAutomation, packageName)
+        assertThat(rootWithDescription.findAccessibilityNodeInfosByText("precise")).hasSize(1)
+        val byDescription =
+            rootWithDescription.findAccessibilityNodeInfosByText("Allow precise GPS")
+        assertThat(byDescription).hasSize(1)
+        assertThat(byDescription.single().isClickable).isTrue()
+
+        // 3. Caller AccessibilityDelegate setting custom info.text is preserved.
+        activityRule.scenario.onActivity { _ ->
+            button.accessibilityDelegate =
+                object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(
+                        host: View,
+                        info: AccessibilityNodeInfo,
+                    ) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.text = "Custom delegate label"
+                    }
+                }
+            assertThat(button.createAccessibilityNodeInfo().text?.toString())
+                .isEqualTo("Custom delegate label")
+            button.accessibilityDelegate = null
+        }
+
+        // 4. android:textAllCaps="true" exposes uppercase transformed text, and disabled state
+        // blocks ACTION_CLICK.
+        var disabledClickCount = 0
+        lateinit var allCapsButton: LocationButton
+        activityRule.scenario.onActivity { activity ->
+            allCapsButton =
+                LocationButton(
+                        activity,
+                        null,
+                        0,
+                        TestR.style.Widget_AndroidXCore_LocationButton_Test_AllCaps,
+                    )
+                    .apply { setOnRequestPermissionsListener { disabledClickCount++ } }
+            activity.setContentView(FrameLayout(activity).apply { addView(allCapsButton) })
+        }
+        instrumentation.waitForIdleSync()
+
+        val expectedUpper = defaultText.uppercase(Locale.getDefault())
+        activityRule.scenario.onActivity { _ ->
+            assertThat(allCapsButton.localButtonView.text.toString()).isEqualTo(defaultText)
+            assertThat(allCapsButton.createAccessibilityNodeInfo().text?.toString())
+                .isEqualTo(expectedUpper)
+            val event = createAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
+            allCapsButton.onPopulateAccessibilityEvent(event)
+            assertThat(event.text.map { it.toString() }).containsExactly(expectedUpper)
+        }
+        assertThat(
+                waitForAppRootNode(uiAutomation, packageName)
+                    .findAccessibilityNodeInfosByText(defaultText)
+            )
+            .hasSize(1)
+
+        activityRule.scenario.onActivity { _ ->
+            allCapsButton.isEnabled = false
+            val disabledInfo = allCapsButton.createAccessibilityNodeInfo()
+            assertThat(disabledInfo.isEnabled).isFalse()
+            assertThat(
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in
+                        disabledInfo.actionList
+                )
+                .isFalse()
+            assertThat(
+                    allCapsButton.performAccessibilityAction(
+                        AccessibilityNodeInfo.ACTION_CLICK,
+                        null,
+                    )
+                )
+                .isFalse()
+        }
+        instrumentation.waitForIdleSync()
+
+        val disabledNode =
+            waitForAppRootNode(uiAutomation, packageName)
+                .findAccessibilityNodeInfosByText(defaultText)
+                .single()
+        assertThat(disabledNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)).isFalse()
+        assertThat(disabledClickCount).isEqualTo(0)
+    }
+
+    @Test
+    public fun testLocalAccessibilityLiveLabelUpdatesEvictCache() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN)
+        lateinit var button: LocationButton
+        lateinit var useText: String
+        lateinit var shareText: String
+        lateinit var nearMyText: String
+        lateinit var packageName: String
+        activityRule.scenario.onActivity { activity ->
+            packageName = activity.packageName
+            useText = activity.getString(R.string.location_button_use_precise_location)
+            shareText = activity.getString(R.string.location_button_share_precise_location)
+            nearMyText = activity.getString(R.string.location_button_near_my_precise_location)
+            val density = activity.resources.displayMetrics.density
+            val fixedWidthPx = (320 * density).toInt()
+            val fixedHeightPx = (64 * density).toInt()
+            button =
+                LocationButton(activity).apply {
+                    setTextType(LocationButton.TEXT_TYPE_USE_PRECISE_LOCATION)
+                }
+            activity.setContentView(
+                FrameLayout(activity).apply {
+                    addView(button, FrameLayout.LayoutParams(fixedWidthPx, fixedHeightPx))
+                }
+            )
+        }
+        instrumentation.waitForIdleSync()
+
+        val uiAutomation = instrumentation.uiAutomation
+        // Seed AccessibilityCache with LocationButton's initial node.
+        val initialRoot = waitForAppRootNode(uiAutomation, packageName)
+        assertThat(initialRoot.findAccessibilityNodeInfosByText(useText)).hasSize(1)
+
+        // Updating textType inside fixed bounds must emit CONTENT_CHANGE_TYPE_TEXT and evict the
+        // stale label from AccessibilityCache.
+        uiAutomation.executeAndWaitForEvent(
+            {
+                activityRule.scenario.onActivity { _ ->
+                    button.setTextType(LocationButton.TEXT_TYPE_SHARE_PRECISE_LOCATION)
+                }
+            },
+            { event ->
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+                    (event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT) !=
+                        0 &&
+                    event.packageName?.toString() == packageName
+            },
+            TIMEOUT_MILLIS,
+        )
+        instrumentation.waitForIdleSync()
+
+        val updatedRoot = waitForAppRootNode(uiAutomation, packageName)
+        assertThat(updatedRoot.findAccessibilityNodeInfosByText(useText)).isEmpty()
+        val shareNodes = updatedRoot.findAccessibilityNodeInfosByText(shareText)
+        assertThat(shareNodes).hasSize(1)
+        assertThat(shareNodes.single().text?.toString()).isEqualTo(shareText)
+
+        // Second live update to another label within the same fixed bounds.
+        uiAutomation.executeAndWaitForEvent(
+            {
+                activityRule.scenario.onActivity { _ ->
+                    button.setTextType(LocationButton.TEXT_TYPE_NEAR_MY_PRECISE_LOCATION)
+                }
+            },
+            { event ->
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+                    (event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT) !=
+                        0 &&
+                    event.packageName?.toString() == packageName
+            },
+            TIMEOUT_MILLIS,
+        )
+        instrumentation.waitForIdleSync()
+
+        val secondUpdatedRoot = waitForAppRootNode(uiAutomation, packageName)
+        assertThat(secondUpdatedRoot.findAccessibilityNodeInfosByText(shareText)).isEmpty()
+        val nearMyNodes = secondUpdatedRoot.findAccessibilityNodeInfosByText(nearMyText)
+        assertThat(nearMyNodes).hasSize(1)
+        assertThat(nearMyNodes.single().text?.toString()).isEqualTo(nearMyText)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public fun testRemoteAccessibilityHidesLocalButtonBeforeAndAfterSessionOpens() {
+        var openPendingSession: (() -> Unit)? = null
+        val provider =
+            object : TestLocationButtonProvider(instrumentation.targetContext) {
+                override fun openSession(
+                    activity: Activity,
+                    hostToken: IBinder,
+                    displayId: Int,
+                    request: LocationButtonRequest,
+                    executor: Executor,
+                    client: LocationButtonClient,
+                ) {
+                    openPendingSession = {
+                        super.openSession(activity, hostToken, displayId, request, executor, client)
+                    }
+                }
+            }
+
+        lateinit var button: LocationButton
+        lateinit var defaultText: String
+        lateinit var packageName: String
+        activityRule.scenario.onActivity { activity ->
+            packageName = activity.packageName
+            defaultText = activity.getString(R.string.location_button_precise_location)
+            button = LocationButton(activity).apply { setLocationButtonProvider(provider) }
+            activity.setContentView(FrameLayout(activity).apply { addView(button) })
+        }
+        instrumentation.waitForIdleSync()
+        assertThat(waitUntilOnMainThread { openPendingSession != null }).isTrue()
+
+        // Before onSessionOpened: localButtonView is still visible visually, but neither
+        // localButtonView nor LocationButton exposes an interactive or searchable local Button.
+        activityRule.scenario.onActivity { _ ->
+            assertThat(button.isLocalButtonVisible).isTrue()
+            assertThat(button.localButtonView.importantForAccessibility)
+                .isEqualTo(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
+            assertThat(button.localButtonView.isImportantForAccessibility).isFalse()
+            assertThat(button.isClickable).isFalse()
+            assertThat(button.isFocusable).isFalse()
+            assertThat(button.isImportantForAccessibility).isFalse()
+            assertThat(button.createAccessibilityNodeInfo().text).isNull()
+            val outViews = ArrayList<View>()
+            button.findViewsWithText(outViews, defaultText, View.FIND_VIEWS_WITH_TEXT)
+            assertThat(outViews).isEmpty()
+        }
+
+        val uiAutomation = instrumentation.uiAutomation
+        assertThat(
+                waitForAppRootNode(uiAutomation, packageName)
+                    .findAccessibilityNodeInfosByText(defaultText)
+            )
+            .isEmpty()
+
+        // Complete opening the remote session and verify localButtonView remains unexposed.
+        openPendingSession?.invoke()
+        assertThat(waitUntilOnMainThread { button.isRemoteSessionActive }).isTrue()
+
+        activityRule.scenario.onActivity { _ ->
+            assertThat(button.isLocalButtonVisible).isFalse()
+            assertThat(button.localButtonView.isImportantForAccessibility).isFalse()
+            assertThat(button.isImportantForAccessibility).isFalse()
+        }
+        assertThat(
+                waitForAppRootNode(uiAutomation, packageName)
+                    .findAccessibilityNodeInfosByText(defaultText)
+            )
+            .isEmpty()
+    }
+
+    private fun waitForAppRootNode(
+        uiAutomation: UiAutomation,
+        packageName: String,
+    ): AccessibilityNodeInfo {
+        val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = uiAutomation.rootInActiveWindow
+            if (root != null && root.packageName?.toString() == packageName) {
+                return root
+            }
+            SystemClock.sleep(POLL_INTERVAL_MILLIS)
+        }
+        return checkNotNull(uiAutomation.rootInActiveWindow) {
+            "Timed out waiting for active window root node for $packageName"
+        }
+    }
+
+    private fun collectNodesByClassName(
+        node: AccessibilityNodeInfo?,
+        targetClassName: String,
+    ): List<AccessibilityNodeInfo> {
+        if (node == null) {
+            return emptyList()
+        }
+        val matches = ArrayList<AccessibilityNodeInfo>()
+        if (node.className?.toString() == targetClassName) {
+            matches.add(node)
+        }
+        for (index in 0..<node.childCount) {
+            matches.addAll(collectNodesByClassName(node.getChild(index), targetClassName))
+        }
+        return matches
+    }
+
+    private fun createAccessibilityEvent(eventType: Int): AccessibilityEvent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            AccessibilityEvent(eventType)
+        } else {
+            @Suppress("DEPRECATION") AccessibilityEvent.obtain(eventType)
+        }
+
+    @Test
+    public fun testLocalButtonHasNoElevationWhilePressed() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN)
+        lateinit var button: LocationButton
+        activityRule.scenario.onActivity { activity ->
+            button = LocationButton(activity)
+            activity.setContentView(FrameLayout(activity).apply { addView(button) })
+        }
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity {
+            val localButton = button.localButtonView
+            assertThat(localButton.stateListAnimator).isNull()
+            assertThat(localButton.elevation).isEqualTo(0f)
+            assertThat(localButton.translationZ).isEqualTo(0f)
+
+            button.isPressed = true
+            localButton.jumpDrawablesToCurrentState()
+            assertThat(localButton.elevation).isEqualTo(0f)
+            assertThat(localButton.translationZ).isEqualTo(0f)
+        }
+    }
+
+    @Test
+    public fun testLargePaddingDisablesClipToPadding() {
+        activityRule.scenario.onActivity { activity ->
+            val density = activity.resources.displayMetrics.density
+            val largePaddingPx = (16 * density).toInt()
+            val button =
+                LocationButton(activity).apply {
+                    setPadding(largePaddingPx, largePaddingPx, largePaddingPx, largePaddingPx)
+                }
+            val wrapSpec = MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST)
+            button.measure(wrapSpec, wrapSpec)
+            button.layout(0, 0, button.measuredWidth, button.measuredHeight)
+
+            assertThat(button.clipToPadding).isFalse()
+            assertThat(button.localButtonView.left).isEqualTo(button.safePaddingLeft)
+            assertThat(button.localButtonView.left).isLessThan(largePaddingPx)
+            assertThat(button.localButtonView.top).isEqualTo(button.safePaddingTop)
+            assertThat(button.localButtonView.top).isLessThan(largePaddingPx)
+        }
+    }
+
+    @Test
+    public fun testTapOnPaddingRequestsPermissions() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN)
+        var requestCount = 0
+        lateinit var button: LocationButton
+        activityRule.scenario.onActivity { activity ->
+            val density = activity.resources.displayMetrics.density
+            val sizePx = (48 * density).toInt()
+            val paddingPx = (8 * density).toInt()
+            button =
+                LocationButton(activity).apply {
+                    setPadding(paddingPx, paddingPx, paddingPx, paddingPx)
+                    setOnRequestPermissionsListener { requestCount++ }
+                }
+            activity.setContentView(FrameLayout(activity).apply { addView(button, sizePx, sizePx) })
+        }
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ ->
+            // Tap inside the top padding, outside the local button.
+            val x = button.width / 2f
+            val y = button.safePaddingTop / 2f
+            assertThat(y).isLessThan(button.localButtonView.top.toFloat())
+            val downTime = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event =
+                    MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+                button.dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+        instrumentation.waitForIdleSync()
+
+        // Like a platform Button, the whole view is the touch target, padding included.
+        assertThat(requestCount).isEqualTo(1)
     }
 
     /** Polls [condition] on the main thread until it's true or the timeout passes. */

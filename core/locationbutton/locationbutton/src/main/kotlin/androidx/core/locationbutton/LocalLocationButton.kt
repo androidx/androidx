@@ -24,10 +24,13 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.os.LocaleList
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.AppCompatButton
 import androidx.core.content.ContextCompat
@@ -155,6 +158,37 @@ constructor(
     override fun onConfigurationChanged(newConfig: Configuration?) {
         super.onConfigurationChanged(newConfig)
         text = getTextForType(textType)
+    }
+
+    override fun findViewsWithText(
+        outViews: ArrayList<View>,
+        searched: CharSequence?,
+        flags: Int,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            return
+        }
+        super.findViewsWithText(outViews, searched, flags)
+        if (outViews.remove(this)) {
+            val parentView = parent as? View
+            if (parentView != null && parentView !in outViews) {
+                outViews.add(parentView)
+            }
+        }
+    }
+
+    override fun dispatchPopulateAccessibilityEvent(event: AccessibilityEvent?): Boolean = false
+
+    override fun sendAccessibilityEventUnchecked(event: AccessibilityEvent?) {
+        // TextView.sendAccessibilityEventUnchecked drops TYPE_VIEW_SCROLLED from internal text
+        // scrolling; keep that filter since we forward to the parent instead of calling super.
+        if (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN &&
+                event != null &&
+                event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED
+        ) {
+            (parent as? View)?.sendAccessibilityEventUnchecked(event)
+        }
     }
 
     private fun updateBackgroundIfDirty() {
