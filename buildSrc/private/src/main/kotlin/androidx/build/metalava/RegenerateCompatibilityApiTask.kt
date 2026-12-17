@@ -157,6 +157,7 @@ constructor(workerExecutor: WorkerExecutor, private val objectFactory: ObjectFac
             hasJvmOrAndroidTarget: Boolean,
             multiplatform: Boolean,
             targetsJavaConsumers: Provider<Boolean>,
+            includeReceiverKeyword: Provider<Boolean>,
             bootClasspath: FileCollection,
         ): TaskProvider<RegenerateCompatibilityApiTask>? {
             val groupId = project.group.toString()
@@ -232,6 +233,7 @@ constructor(workerExecutor: WorkerExecutor, private val objectFactory: ObjectFac
                 task.hasJvmOrAndroidTarget.set(hasJvmOrAndroidTarget)
                 task.multiplatform.set(multiplatform)
                 task.targetsJavaConsumers.set(targetsJavaConsumers)
+                task.includeReceiverKeyword.set(includeReceiverKeyword)
             }
         }
 

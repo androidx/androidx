@@ -63,6 +63,7 @@ internal object MetalavaTasks {
         val generateRestrictToLibraryGroupAPIs = !extension.mavenGroup!!.requireSameVersion
         val kotlinSourceLevel: Provider<KotlinVersion> = extension.kotlinApiVersion
         val targetsJavaConsumers = extension.type.map { !it.targetsKotlinConsumersOnly }
+        val includeReceiverKeyword: Provider<Boolean> = extension.metalavaIncludeReceiverKeyword
         val multiplatform = compilationInputs is MultiplatformCompilationInputs
         val hasJvmOrAndroidTarget = config !is KmpNoJvmApiTaskConfig
         val hasAndroidTarget =
@@ -80,6 +81,7 @@ internal object MetalavaTasks {
                 task.kotlinSourceLevel.set(kotlinSourceLevel)
                 task.multiplatform.set(multiplatform)
                 task.hasJvmOrAndroidTarget.set(hasJvmOrAndroidTarget)
+                task.includeReceiverKeyword.set(includeReceiverKeyword)
 
                 // Arguments needed for generating the API levels JSON
                 task.projectApiDirectory.set(project.layout.projectDirectory.dir("api"))
@@ -142,6 +144,7 @@ internal object MetalavaTasks {
                     hasJvmOrAndroidTarget,
                     multiplatform,
                     targetsJavaConsumers,
+                    includeReceiverKeyword,
                     compilationInputs.bootClasspath,
                 )
 
@@ -167,6 +170,7 @@ internal object MetalavaTasks {
                 task.kotlinSourceLevel.set(kotlinSourceLevel)
                 task.multiplatform.set(multiplatform)
                 task.hasJvmOrAndroidTarget.set(hasJvmOrAndroidTarget)
+                task.includeReceiverKeyword.set(includeReceiverKeyword)
                 applyInputs(compilationInputs, task, generateApiDependencies, androidManifest)
             }
 
