@@ -2285,6 +2285,12 @@ public class CoreDocument implements Serializable {
             if (op instanceof Container) {
                 getNamedVars(type, ((Container) op).getList(), list);
             }
+            if (op instanceof LayoutComponent) {
+                CanvasOperations canvasOperations = ((LayoutComponent) op).getCanvasOperations();
+                if (canvasOperations != null) {
+                    getNamedVars(type, canvasOperations.getList(), list);
+                }
+            }
         }
     }
 
