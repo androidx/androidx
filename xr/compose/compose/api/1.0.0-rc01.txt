@@ -16,8 +16,8 @@ package androidx.xr.compose {
 package androidx.xr.compose.platform {
 
   public final class ActivityExtKt {
-    method public static suspend Object? requestFullSpace(androidx.activity.ComponentActivity, kotlin.coroutines.Continuation<? super androidx.xr.compose.platform.SpaceRequestResult>);
-    method public static suspend Object? requestHomeSpace(androidx.activity.ComponentActivity, kotlin.coroutines.Continuation<? super androidx.xr.compose.platform.SpaceRequestResult>);
+    method public static suspend Object? requestFullSpace(receiver androidx.activity.ComponentActivity, kotlin.coroutines.Continuation<? super androidx.xr.compose.platform.SpaceRequestResult>);
+    method public static suspend Object? requestHomeSpace(receiver androidx.activity.ComponentActivity, kotlin.coroutines.Continuation<? super androidx.xr.compose.platform.SpaceRequestResult>);
   }
 
   public final class LocalCoreEntityKt {
@@ -357,11 +357,11 @@ package androidx.xr.compose.subspace {
   }
 
   @androidx.compose.foundation.layout.LayoutScopeMarker public interface SpatialBoxScope {
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment alignment);
   }
 
   @BytecodeOnly @kotlin.PublishedApi internal final class SpatialBoxScopeInstance implements androidx.xr.compose.subspace.SpatialBoxScope {
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment alignment);
   }
 
   public final class SpatialColumnKt {
@@ -371,16 +371,16 @@ package androidx.xr.compose.subspace {
   }
 
   @androidx.compose.foundation.layout.LayoutScopeMarker public interface SpatialColumnScope {
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Horizontal alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float weight, optional boolean fill);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Horizontal alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float weight, optional boolean fill);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! weight$default(androidx.xr.compose.subspace.SpatialColumnScope!, androidx.xr.compose.subspace.layout.SubspaceModifier!, float, boolean, int, Object!);
   }
 
   @BytecodeOnly @kotlin.PublishedApi internal final class SpatialColumnScopeInstance implements androidx.xr.compose.subspace.SpatialColumnScope {
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Horizontal alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(androidx.xr.compose.subspace.layout.SubspaceModifier, float weight, optional boolean fill);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Horizontal alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, float weight, optional boolean fill);
   }
 
   public final class SpatialCurvedRowDefaults {
@@ -490,16 +490,16 @@ package androidx.xr.compose.subspace {
   }
 
   @androidx.compose.foundation.layout.LayoutScopeMarker public interface SpatialRowScope {
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Vertical alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float weight, optional boolean fill);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Vertical alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float weight, optional boolean fill);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! weight$default(androidx.xr.compose.subspace.SpatialRowScope!, androidx.xr.compose.subspace.layout.SubspaceModifier!, float, boolean, int, Object!);
   }
 
   @BytecodeOnly @kotlin.PublishedApi internal final class SpatialRowScopeInstance implements androidx.xr.compose.subspace.SpatialRowScope {
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Vertical alignment);
-    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(androidx.xr.compose.subspace.layout.SubspaceModifier, float weight, optional boolean fill);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Depth alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier align(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.layout.SpatialAlignment.Vertical alignment);
+    method public androidx.xr.compose.subspace.layout.SubspaceModifier weight(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, float weight, optional boolean fill);
   }
 
   public final class SpatialSpacerKt {
@@ -655,11 +655,11 @@ package @SuppressCompatibility androidx.xr.compose.subspace.animation.follow {
 package androidx.xr.compose.subspace.draw {
 
   public final class AlphaKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier alpha(androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, to=1.0) float alpha);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier alpha(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, to=1.0) float alpha);
   }
 
   public final class ScaleKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier scale(androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float scale);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier scale(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float scale);
   }
 
   public abstract class SpatialFeatheringEffect {
@@ -677,7 +677,7 @@ package androidx.xr.compose.subspace.draw {
 package androidx.xr.compose.subspace.layout {
 
   public final class AspectRatioKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier aspectRatio(androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float ratio, optional boolean matchHeightConstraintsFirst);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier aspectRatio(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, @FloatRange(from=0.0, fromInclusive=false) float ratio, optional boolean matchHeightConstraintsFirst);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! aspectRatio$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, boolean, int, Object!);
   }
 
@@ -696,7 +696,7 @@ package androidx.xr.compose.subspace.layout {
   }
 
   public final class GravityAlignedKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier gravityAligned(androidx.xr.compose.subspace.layout.SubspaceModifier);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier gravityAligned(receiver androidx.xr.compose.subspace.layout.SubspaceModifier);
   }
 
   public interface InteractionPolicy {
@@ -712,11 +712,11 @@ package androidx.xr.compose.subspace.layout {
   }
 
   @SuppressCompatibility public final class LayoutModifierKt {
-    method @SuppressCompatibility @androidx.xr.compose.subspace.layout.ExperimentalSpatialLayoutModifierApi public static androidx.xr.compose.subspace.layout.SubspaceModifier layout(androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function3<? super androidx.xr.compose.subspace.layout.SubspaceMeasureScope,? super androidx.xr.compose.subspace.layout.SubspaceMeasurable,? super androidx.xr.compose.unit.VolumeConstraints,? extends androidx.xr.compose.subspace.layout.SubspaceMeasureResult> measure);
+    method @SuppressCompatibility @androidx.xr.compose.subspace.layout.ExperimentalSpatialLayoutModifierApi public static androidx.xr.compose.subspace.layout.SubspaceModifier layout(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function3<? super androidx.xr.compose.subspace.layout.SubspaceMeasureScope,? super androidx.xr.compose.subspace.layout.SubspaceMeasurable,? super androidx.xr.compose.unit.VolumeConstraints,? extends androidx.xr.compose.subspace.layout.SubspaceMeasureResult> measure);
   }
 
   public final class MovableKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier movable(androidx.xr.compose.subspace.layout.SubspaceModifier, optional boolean enabled, optional androidx.xr.compose.subspace.layout.MovePolicy movePolicy);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier movable(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional boolean enabled, optional androidx.xr.compose.subspace.layout.MovePolicy movePolicy);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! movable$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, boolean, androidx.xr.compose.subspace.layout.MovePolicy!, int, Object!);
   }
 
@@ -736,32 +736,32 @@ package androidx.xr.compose.subspace.layout {
   }
 
   public final class OffsetKt {
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier absoluteOffset(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp x, optional androidx.compose.ui.unit.Dp y, optional androidx.compose.ui.unit.Dp z);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier absoluteOffset(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp x, optional androidx.compose.ui.unit.Dp y, optional androidx.compose.ui.unit.Dp z);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier absoluteOffset-qQh39rQ(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! absoluteOffset-qQh39rQ$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier offset(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp x, optional androidx.compose.ui.unit.Dp y, optional androidx.compose.ui.unit.Dp z);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier offset(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp x, optional androidx.compose.ui.unit.Dp y, optional androidx.compose.ui.unit.Dp z);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier offset-qQh39rQ(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! offset-qQh39rQ$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, int, Object!);
   }
 
   public final class OnGloballyPositionedModifierKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier onGloballyPositioned(androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<? super androidx.xr.compose.subspace.layout.SubspaceLayoutCoordinates,kotlin.Unit> onGloballyPositioned);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier onGloballyPositioned(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<? super androidx.xr.compose.subspace.layout.SubspaceLayoutCoordinates,kotlin.Unit> onGloballyPositioned);
   }
 
   public final class OnSizeChangedKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier onSizeChanged(androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<? super androidx.xr.compose.unit.IntVolumeSize,kotlin.Unit> onSizeChanged);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier onSizeChanged(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<? super androidx.xr.compose.unit.IntVolumeSize,kotlin.Unit> onSizeChanged);
   }
 
   @BytecodeOnly @kotlin.PublishedApi internal interface OpaqueEntity {
   }
 
   public final class PaddingKt {
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier absolutePadding(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp left, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp right, optional androidx.compose.ui.unit.Dp bottom, optional androidx.compose.ui.unit.Dp front, optional androidx.compose.ui.unit.Dp back);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier absolutePadding(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp left, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp right, optional androidx.compose.ui.unit.Dp bottom, optional androidx.compose.ui.unit.Dp front, optional androidx.compose.ui.unit.Dp back);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier absolutePadding-0tawpAo(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! absolutePadding-0tawpAo$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp all);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp horizontal, optional androidx.compose.ui.unit.Dp vertical, optional androidx.compose.ui.unit.Dp depth);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp start, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp end, optional androidx.compose.ui.unit.Dp bottom, optional androidx.compose.ui.unit.Dp front, optional androidx.compose.ui.unit.Dp back);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp all);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp horizontal, optional androidx.compose.ui.unit.Dp vertical, optional androidx.compose.ui.unit.Dp depth);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp start, optional androidx.compose.ui.unit.Dp top, optional androidx.compose.ui.unit.Dp end, optional androidx.compose.ui.unit.Dp bottom, optional androidx.compose.ui.unit.Dp front, optional androidx.compose.ui.unit.Dp back);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding-0tawpAo(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! padding-0tawpAo$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, float, float, float, int, Object!);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier padding-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
@@ -838,11 +838,11 @@ package androidx.xr.compose.subspace.layout {
   }
 
   public final class PointerHoverIconKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier pointerHoverIcon(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.scenecore.SpatialPointerIcon icon);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier pointerHoverIcon(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.scenecore.SpatialPointerIcon icon);
   }
 
   public final class ResizableKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier resizable(androidx.xr.compose.subspace.layout.SubspaceModifier, optional boolean enabled, optional androidx.xr.compose.unit.DpVolumeSize minimumSize, optional androidx.xr.compose.unit.DpVolumeSize maximumSize, optional boolean maintainAspectRatio, optional androidx.xr.compose.subspace.layout.ResizePolicy resizePolicy);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier resizable(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional boolean enabled, optional androidx.xr.compose.unit.DpVolumeSize minimumSize, optional androidx.xr.compose.unit.DpVolumeSize maximumSize, optional boolean maintainAspectRatio, optional androidx.xr.compose.subspace.layout.ResizePolicy resizePolicy);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! resizable$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, boolean, androidx.xr.compose.unit.DpVolumeSize!, androidx.xr.compose.unit.DpVolumeSize!, boolean, androidx.xr.compose.subspace.layout.ResizePolicy!, int, Object!);
   }
 
@@ -859,74 +859,74 @@ package androidx.xr.compose.subspace.layout {
   }
 
   public final class RotateKt {
-    method @Deprecated public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(androidx.xr.compose.subspace.layout.SubspaceModifier);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.runtime.math.Quaternion quaternion);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.runtime.math.Vector3 axisAngle, float rotation);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(androidx.xr.compose.subspace.layout.SubspaceModifier, optional float pitch, optional float yaw, optional float roll);
+    method @Deprecated public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(receiver androidx.xr.compose.subspace.layout.SubspaceModifier);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.runtime.math.Quaternion quaternion);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.runtime.math.Vector3 axisAngle, float rotation);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier rotate(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional float pitch, optional float yaw, optional float roll);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! rotate$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, int, Object!);
   }
 
   @SuppressCompatibility public final class RotateToLookAtUserKt {
-    method @KotlinOnly @SuppressCompatibility @androidx.xr.compose.subspace.layout.ExperimentalRotateToLookAtUserApi public static androidx.xr.compose.subspace.layout.SubspaceModifier rotateToLookAtUser(androidx.xr.compose.subspace.layout.SubspaceModifier, optional boolean isYawUpdateEnabled, optional boolean isPitchUpdateEnabled, optional androidx.xr.compose.subspace.layout.PitchLimits pitchLimits);
+    method @KotlinOnly @SuppressCompatibility @androidx.xr.compose.subspace.layout.ExperimentalRotateToLookAtUserApi public static androidx.xr.compose.subspace.layout.SubspaceModifier rotateToLookAtUser(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional boolean isYawUpdateEnabled, optional boolean isPitchUpdateEnabled, optional androidx.xr.compose.subspace.layout.PitchLimits pitchLimits);
     method @BytecodeOnly @SuppressCompatibility @androidx.xr.compose.subspace.layout.ExperimentalRotateToLookAtUserApi public static androidx.xr.compose.subspace.layout.SubspaceModifier rotateToLookAtUser-lrs8xbY(androidx.xr.compose.subspace.layout.SubspaceModifier, boolean, boolean, long);
     method @BytecodeOnly @SuppressCompatibility @androidx.xr.compose.subspace.layout.ExperimentalRotateToLookAtUserApi public static androidx.xr.compose.subspace.layout.SubspaceModifier! rotateToLookAtUser-lrs8xbY$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, boolean, boolean, long, int, Object!);
   }
 
   public final class SizeKt {
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier depth(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp depth);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier depth(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp depth);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier depth-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier depthIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier depthIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier depthIn-VpY3zN4(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! depthIn-VpY3zN4$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, int, Object!);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxDepth(androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxDepth(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! fillMaxDepth$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, int, Object!);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxHeight(androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxHeight(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! fillMaxHeight$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, int, Object!);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxSize(androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxSize(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! fillMaxSize$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, int, Object!);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxWidth(androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier fillMaxWidth(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional @FloatRange(from=0.0, to=1.0) float fraction);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! fillMaxWidth$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier height(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp height);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier height(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp height);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier height-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier heightIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier heightIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier heightIn-VpY3zN4(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! heightIn-VpY3zN4$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredDepth(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp depth);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredDepth(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp depth);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredDepth-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredDepthIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredDepthIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredDepthIn-VpY3zN4(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! requiredDepthIn-VpY3zN4$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredHeight(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp height);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredHeight(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp height);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredHeight-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredHeightIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredHeightIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredHeightIn-VpY3zN4(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! requiredHeightIn-VpY3zN4$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp size);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp width, optional androidx.compose.ui.unit.Dp height, optional androidx.compose.ui.unit.Dp depth);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.unit.DpVolumeSize size);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp size);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp width, optional androidx.compose.ui.unit.Dp height, optional androidx.compose.ui.unit.Dp depth);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.unit.DpVolumeSize size);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSize-qQh39rQ(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! requiredSize-qQh39rQ$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSizeIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp minWidth, optional androidx.compose.ui.unit.Dp maxWidth, optional androidx.compose.ui.unit.Dp minHeight, optional androidx.compose.ui.unit.Dp maxHeight, optional androidx.compose.ui.unit.Dp minDepth, optional androidx.compose.ui.unit.Dp maxDepth);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSizeIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp minWidth, optional androidx.compose.ui.unit.Dp maxWidth, optional androidx.compose.ui.unit.Dp minHeight, optional androidx.compose.ui.unit.Dp maxHeight, optional androidx.compose.ui.unit.Dp minDepth, optional androidx.compose.ui.unit.Dp maxDepth);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredSizeIn-0tawpAo(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! requiredSizeIn-0tawpAo$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredWidth(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp width);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredWidth(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp width);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredWidth-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredWidthIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredWidthIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier requiredWidthIn-VpY3zN4(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! requiredWidthIn-VpY3zN4$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier size(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp size);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier size(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp width, optional androidx.compose.ui.unit.Dp height, optional androidx.compose.ui.unit.Dp depth);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier size(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.unit.DpVolumeSize size);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier size(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp size);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier size(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp width, optional androidx.compose.ui.unit.Dp height, optional androidx.compose.ui.unit.Dp depth);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier size(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.unit.DpVolumeSize size);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier size-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier size-qQh39rQ(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! size-qQh39rQ$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier sizeIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp minWidth, optional androidx.compose.ui.unit.Dp maxWidth, optional androidx.compose.ui.unit.Dp minHeight, optional androidx.compose.ui.unit.Dp maxHeight, optional androidx.compose.ui.unit.Dp minDepth, optional androidx.compose.ui.unit.Dp maxDepth);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier sizeIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp minWidth, optional androidx.compose.ui.unit.Dp maxWidth, optional androidx.compose.ui.unit.Dp minHeight, optional androidx.compose.ui.unit.Dp maxHeight, optional androidx.compose.ui.unit.Dp minDepth, optional androidx.compose.ui.unit.Dp maxDepth);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier sizeIn-0tawpAo(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float, float, float, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! sizeIn-0tawpAo$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, float, float, float, float, int, Object!);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier width(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp width);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier width(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.compose.ui.unit.Dp width);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier width-3ABfNKs(androidx.xr.compose.subspace.layout.SubspaceModifier, float);
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier widthIn(androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier widthIn(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, optional androidx.compose.ui.unit.Dp min, optional androidx.compose.ui.unit.Dp max);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier widthIn-VpY3zN4(androidx.xr.compose.subspace.layout.SubspaceModifier, float, float);
     method @BytecodeOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier! widthIn-VpY3zN4$default(androidx.xr.compose.subspace.layout.SubspaceModifier!, float, float, int, Object!);
   }
@@ -1077,13 +1077,13 @@ package androidx.xr.compose.subspace.layout {
   }
 
   @androidx.compose.runtime.Stable @kotlin.jvm.JvmDefaultWithCompatibility public static interface SpatialArrangement.Horizontal {
-    method public void arrange(androidx.compose.ui.unit.Density, int totalSize, int[] sizes, androidx.compose.ui.unit.LayoutDirection layoutDirection, int[] outPositions);
+    method public void arrange(receiver androidx.compose.ui.unit.Density, int totalSize, int[] sizes, androidx.compose.ui.unit.LayoutDirection layoutDirection, int[] outPositions);
     method @BytecodeOnly public default float getSpacing-D9Ej5fM();
     property public default androidx.compose.ui.unit.Dp spacing;
   }
 
   @androidx.compose.runtime.Stable @kotlin.jvm.JvmDefaultWithCompatibility public static interface SpatialArrangement.Vertical {
-    method public void arrange(androidx.compose.ui.unit.Density, int totalSize, int[] sizes, int[] outPositions);
+    method public void arrange(receiver androidx.compose.ui.unit.Density, int totalSize, int[] sizes, int[] outPositions);
     method @BytecodeOnly public default float getSpacing-D9Ej5fM();
     property public default androidx.compose.ui.unit.Dp spacing;
   }
@@ -1268,7 +1268,7 @@ package androidx.xr.compose.subspace.layout {
   }
 
   public fun interface SubspaceMeasurePolicy {
-    method public androidx.xr.compose.subspace.layout.SubspaceMeasureResult measure(androidx.xr.compose.subspace.layout.SubspaceMeasureScope, java.util.List<? extends androidx.xr.compose.subspace.layout.SubspaceMeasurable> measurables, androidx.xr.compose.unit.VolumeConstraints constraints);
+    method public androidx.xr.compose.subspace.layout.SubspaceMeasureResult measure(receiver androidx.xr.compose.subspace.layout.SubspaceMeasureScope, java.util.List<? extends androidx.xr.compose.subspace.layout.SubspaceMeasurable> measurables, androidx.xr.compose.unit.VolumeConstraints constraints);
   }
 
   public interface SubspaceMeasureResult {
@@ -1341,8 +1341,8 @@ package androidx.xr.compose.subspace.layout {
     ctor public SubspacePlaceable.SubspacePlacementScope();
     method @InaccessibleFromKotlin public androidx.xr.compose.subspace.layout.SubspaceLayoutCoordinates? getCoordinates();
     method @InaccessibleFromKotlin protected abstract androidx.compose.ui.unit.LayoutDirection getParentLayoutDirection();
-    method public final void place(androidx.xr.compose.subspace.layout.SubspacePlaceable, androidx.xr.runtime.math.Pose pose);
-    method public final void placeRelative(androidx.xr.compose.subspace.layout.SubspacePlaceable, androidx.xr.runtime.math.Pose pose);
+    method public final void place(receiver androidx.xr.compose.subspace.layout.SubspacePlaceable, androidx.xr.runtime.math.Pose pose);
+    method public final void placeRelative(receiver androidx.xr.compose.subspace.layout.SubspacePlaceable, androidx.xr.runtime.math.Pose pose);
     property public androidx.xr.compose.subspace.layout.SubspaceLayoutCoordinates? coordinates;
     property protected abstract androidx.compose.ui.unit.LayoutDirection parentLayoutDirection;
   }
@@ -1370,10 +1370,10 @@ package androidx.xr.compose.subspace.media {
   }
 
   public final class SpatializedAudioOutputKt {
-    method public static androidx.xr.compose.subspace.media.SpatializedAudioOutput asSpatializedAudioOutput(androidx.xr.scenecore.SoundEffectPoolComponent);
+    method public static androidx.xr.compose.subspace.media.SpatializedAudioOutput asSpatializedAudioOutput(receiver androidx.xr.scenecore.SoundEffectPoolComponent);
     method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.xr.compose.subspace.media.PointSourceExoplayerAudioOutput rememberPointSourceExoplayerAudioOutput(androidx.xr.scenecore.PointSourceParams params);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.xr.compose.subspace.media.PointSourceExoplayerAudioOutput rememberPointSourceExoplayerAudioOutput(androidx.xr.scenecore.PointSourceParams, androidx.compose.runtime.Composer?, int);
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier spatializedAudioOutput(androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.media.SpatializedAudioOutput spatializedAudioOutput);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier spatializedAudioOutput(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, androidx.xr.compose.subspace.media.SpatializedAudioOutput spatializedAudioOutput);
   }
 
   public abstract class SpatializedExoplayerAudioOutput extends androidx.xr.compose.subspace.media.SpatializedAudioOutput {
@@ -1418,7 +1418,7 @@ package androidx.xr.compose.subspace.node {
   }
 
   public final class CompositionLocalConsumerSubspaceModifierNodeKt {
-    method public static <T> T currentValueOf(androidx.xr.compose.subspace.node.CompositionLocalConsumerSubspaceModifierNode, androidx.compose.runtime.CompositionLocal<T> local);
+    method public static <T> T currentValueOf(receiver androidx.xr.compose.subspace.node.CompositionLocalConsumerSubspaceModifierNode, androidx.compose.runtime.CompositionLocal<T> local);
   }
 
   public interface SubspaceLayoutAwareModifierNode extends androidx.xr.compose.subspace.node.SubspaceMeasuredSizeAwareModifierNode {
@@ -1427,12 +1427,12 @@ package androidx.xr.compose.subspace.node {
   }
 
   public interface SubspaceLayoutModifierNode extends androidx.xr.compose.subspace.layout.DelegatableSubspaceNode {
-    method public androidx.xr.compose.subspace.layout.SubspaceMeasureResult measure(androidx.xr.compose.subspace.layout.SubspaceMeasureScope, androidx.xr.compose.subspace.layout.SubspaceMeasurable measurable, androidx.xr.compose.unit.VolumeConstraints constraints);
+    method public androidx.xr.compose.subspace.layout.SubspaceMeasureResult measure(receiver androidx.xr.compose.subspace.layout.SubspaceMeasureScope, androidx.xr.compose.subspace.layout.SubspaceMeasurable measurable, androidx.xr.compose.unit.VolumeConstraints constraints);
   }
 
   public final class SubspaceLayoutModifierNodeKt {
-    method public static void invalidateMeasurement(androidx.xr.compose.subspace.node.SubspaceLayoutModifierNode);
-    method public static void invalidatePlacement(androidx.xr.compose.subspace.node.SubspaceLayoutModifierNode);
+    method public static void invalidateMeasurement(receiver androidx.xr.compose.subspace.node.SubspaceLayoutModifierNode);
+    method public static void invalidatePlacement(receiver androidx.xr.compose.subspace.node.SubspaceLayoutModifierNode);
   }
 
   public interface SubspaceMeasuredSizeAwareModifierNode extends androidx.xr.compose.subspace.layout.DelegatableSubspaceNode {
@@ -1475,7 +1475,7 @@ package androidx.xr.compose.subspace.node {
   }
 
   public interface SubspaceSemanticsModifierNode {
-    method public void applySemantics(androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver);
+    method public void applySemantics(receiver androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver);
   }
 
 }
@@ -1483,8 +1483,8 @@ package androidx.xr.compose.subspace.node {
 package androidx.xr.compose.subspace.semantics {
 
   public final class SemanticsModifierKt {
-    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier semantics(androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver,kotlin.Unit> properties);
-    method @InaccessibleFromKotlin public static androidx.xr.compose.subspace.layout.SubspaceModifier semanticsSubspace(androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<? super androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver,kotlin.Unit> properties);
+    method @KotlinOnly public static androidx.xr.compose.subspace.layout.SubspaceModifier semantics(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver,kotlin.Unit> properties);
+    method @InaccessibleFromKotlin public static androidx.xr.compose.subspace.layout.SubspaceModifier semanticsSubspace(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, kotlin.jvm.functions.Function1<? super androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver,kotlin.Unit> properties);
   }
 
   public final class SubspaceSemanticsConfiguration implements java.lang.Iterable<java.util.Map.Entry<? extends androidx.compose.ui.semantics.SemanticsPropertyKey<? extends java.lang.Object?>,? extends java.lang.Object?>> kotlin.jvm.internal.markers.KMappedMarker androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver {
@@ -1503,16 +1503,16 @@ package androidx.xr.compose.subspace.semantics {
   }
 
   public final class SubspaceSemanticsPropertyReceiverKt {
-    method @InaccessibleFromKotlin public static String getContentDescription(androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver);
-    method @InaccessibleFromKotlin public static String getTestTag(androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver);
-    method @InaccessibleFromKotlin public static void setContentDescription(androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver, String);
-    method @InaccessibleFromKotlin public static void setTestTag(androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver, String);
+    method @InaccessibleFromKotlin public static String getContentDescription(receiver androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver);
+    method @InaccessibleFromKotlin public static String getTestTag(receiver androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver);
+    method @InaccessibleFromKotlin public static void setContentDescription(receiver androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver, String);
+    method @InaccessibleFromKotlin public static void setTestTag(receiver androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver, String);
     property public static String androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver.contentDescription;
     property public static String androidx.xr.compose.subspace.semantics.SubspaceSemanticsPropertyReceiver.testTag;
   }
 
   public final class TestTagKt {
-    method public static androidx.xr.compose.subspace.layout.SubspaceModifier testTag(androidx.xr.compose.subspace.layout.SubspaceModifier, String tag);
+    method public static androidx.xr.compose.subspace.layout.SubspaceModifier testTag(receiver androidx.xr.compose.subspace.layout.SubspaceModifier, String tag);
   }
 
 }
@@ -1623,11 +1623,11 @@ package androidx.xr.compose.unit {
   }
 
   public final class VolumeConstraintsKt {
-    method public static androidx.xr.compose.unit.VolumeConstraints constrain(androidx.xr.compose.unit.VolumeConstraints, androidx.xr.compose.unit.VolumeConstraints otherConstraints);
-    method public static int constrainDepth(androidx.xr.compose.unit.VolumeConstraints, int depth);
-    method public static int constrainHeight(androidx.xr.compose.unit.VolumeConstraints, int height);
-    method public static int constrainWidth(androidx.xr.compose.unit.VolumeConstraints, int width);
-    method public static androidx.xr.compose.unit.VolumeConstraints offset(androidx.xr.compose.unit.VolumeConstraints, optional int horizontal, optional int vertical, optional int depth);
+    method public static androidx.xr.compose.unit.VolumeConstraints constrain(receiver androidx.xr.compose.unit.VolumeConstraints, androidx.xr.compose.unit.VolumeConstraints otherConstraints);
+    method public static int constrainDepth(receiver androidx.xr.compose.unit.VolumeConstraints, int depth);
+    method public static int constrainHeight(receiver androidx.xr.compose.unit.VolumeConstraints, int height);
+    method public static int constrainWidth(receiver androidx.xr.compose.unit.VolumeConstraints, int width);
+    method public static androidx.xr.compose.unit.VolumeConstraints offset(receiver androidx.xr.compose.unit.VolumeConstraints, optional int horizontal, optional int vertical, optional int depth);
     method @BytecodeOnly public static androidx.xr.compose.unit.VolumeConstraints! offset$default(androidx.xr.compose.unit.VolumeConstraints!, int, int, int, int, Object!);
   }
 

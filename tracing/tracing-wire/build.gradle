@@ -102,4 +102,5 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS
     inceptionYear = "2024"
     description = "AndroidX Tracing Wire"
+    metalavaIncludeReceiverKeyword = true
 }

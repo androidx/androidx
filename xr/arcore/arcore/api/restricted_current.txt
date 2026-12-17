@@ -590,7 +590,7 @@ package androidx.xr.arcore {
   }
 
   public final class PerceptionStateExt {
-    method @InaccessibleFromKotlin public static androidx.xr.arcore.PerceptionState? getPerceptionState(androidx.xr.runtime.CoreState);
+    method @InaccessibleFromKotlin public static androidx.xr.arcore.PerceptionState? getPerceptionState(receiver androidx.xr.runtime.CoreState);
     property public static androidx.xr.arcore.PerceptionState? androidx.xr.runtime.CoreState.perceptionState;
   }
 

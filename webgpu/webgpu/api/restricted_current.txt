@@ -4093,9 +4093,9 @@ package androidx.webgpu {
 package androidx.webgpu.helper {
 
   public final class ExtensionsKt {
-    method public static androidx.webgpu.GPUColor toGPUColor(int);
-    method public static androidx.webgpu.GPUColor toGPUColor(long);
-    method @SuppressCompatibility @androidx.webgpu.ExperimentalWebGpuApi public static android.hardware.SyncFence? toSyncFence(androidx.webgpu.GPUSyncFence?);
+    method public static androidx.webgpu.GPUColor toGPUColor(receiver int);
+    method public static androidx.webgpu.GPUColor toGPUColor(receiver long);
+    method @SuppressCompatibility @androidx.webgpu.ExperimentalWebGpuApi public static android.hardware.SyncFence? toSyncFence(receiver androidx.webgpu.GPUSyncFence?);
   }
 
   public final class GPUAndroidHardwareBufferUtil {
@@ -4105,19 +4105,19 @@ package androidx.webgpu.helper {
   }
 
   public final class RoundingUtils {
-    method public static int roundDownToNearestMultipleOf(int, int boundary);
-    method public static long roundDownToNearestMultipleOf(long, int boundary);
-    method public static int roundUpToNearestMultipleOf(int, int boundary);
-    method public static long roundUpToNearestMultipleOf(long, int boundary);
+    method public static int roundDownToNearestMultipleOf(receiver int, int boundary);
+    method public static long roundDownToNearestMultipleOf(receiver long, int boundary);
+    method public static int roundUpToNearestMultipleOf(receiver int, int boundary);
+    method public static long roundUpToNearestMultipleOf(receiver long, int boundary);
   }
 
   public final class StreamsUtils {
-    method public static String asString(java.io.InputStream);
+    method public static String asString(receiver java.io.InputStream);
   }
 
   public final class TexturesUtils {
-    method public static suspend Object? createBitmap(androidx.webgpu.GPUTexture, androidx.webgpu.GPUDevice device, kotlin.coroutines.Continuation<? super android.graphics.Bitmap>);
-    method public static androidx.webgpu.GPUTexture createGpuTexture(android.graphics.Bitmap, androidx.webgpu.GPUDevice device);
+    method public static suspend Object? createBitmap(receiver androidx.webgpu.GPUTexture, androidx.webgpu.GPUDevice device, kotlin.coroutines.Continuation<? super android.graphics.Bitmap>);
+    method public static androidx.webgpu.GPUTexture createGpuTexture(receiver android.graphics.Bitmap, androidx.webgpu.GPUDevice device);
   }
 
   public final class Util {

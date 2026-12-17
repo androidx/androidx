@@ -72,4 +72,5 @@ androidx {
     enableRobolectric()
     addGoldenImageAssets()
     samples(project(":xr:glimmer:glimmer-remote:glimmer-remote-samples"))
+    metalavaIncludeReceiverKeyword = true
 }

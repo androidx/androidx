@@ -75,4 +75,5 @@ androidx {
     description = "Jetpack Compose Glimmer, the UI library for augmented Android XR experiences"
     addGoldenImageAssets()
     samples(project(":xr:glimmer:glimmer:glimmer-samples"))
+    metalavaIncludeReceiverKeyword = true
 }
