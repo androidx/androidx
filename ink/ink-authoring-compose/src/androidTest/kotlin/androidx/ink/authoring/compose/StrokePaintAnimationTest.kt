@@ -417,8 +417,7 @@ class StrokePaintAnimationTest {
                     val animationClock = StrokePaintAnimationClock { clockState.value }
 
                     // Advance by 5,000,000ms per frame over 2,000 frames (reaching 10,000,000,000ms
-                    // > 2^32)
-                    // so updates cross 32-bit word boundaries while staying well below
+                    // > 2^32) so updates cross 32-bit word boundaries while staying well below
                     // Long.MAX_VALUE nanos.
                     val stepMillis = 5_000_000L
                     val frameCount = 2_000

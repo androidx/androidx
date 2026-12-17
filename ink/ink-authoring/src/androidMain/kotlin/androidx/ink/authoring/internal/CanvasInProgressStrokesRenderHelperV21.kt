@@ -81,10 +81,8 @@ internal class CanvasInProgressStrokesRenderHelperV21<
                 try {
                     // Prefer View.getDrawingTime() so shape updates stay aligned with the current
                     // view-hierarchy frame's Choreographer timestamp. When the view is not attached
-                    // to a
-                    // window (or before its first traversal), getDrawingTime() returns 0, so fall
-                    // back to
-                    // the system clock rather than passing a 0 timestamp.
+                    // to a window (or before its first traversal), getDrawingTime() returns 0, so
+                    // fall back to the system clock rather than passing a 0 timestamp.
                     val drawingTimeMillis = drawingTime
                     val drawTimeNanos =
                         if (drawingTimeMillis > 0L) {
@@ -131,8 +129,7 @@ internal class CanvasInProgressStrokesRenderHelperV21<
 
     init {
         // Not checking that this is used for only pre-Q devices because InProgressStrokesView
-        // allows
-        // forcing this implementation as a fallback.
+        // allows forcing this implementation as a fallback.
         if (mainView.isAttachedToWindow) {
             addInnerToMainView()
         }
@@ -180,10 +177,8 @@ internal class CanvasInProgressStrokesRenderHelperV21<
         // The callback will ensure that the handoff data is drawn in HWUI in its next frame.
         callback.onStrokeCohortHandoffToHwui(cohort)
         // Ensure that the next innerView.onDraw, when it calls callback.onDraw, will not result in
-        // any
-        // calls to drawInModifiedRegion - which will ensure that innerView has no content on the
-        // next
-        // HWUI frame.
+        // any calls to drawInModifiedRegion - which will ensure that innerView has no content on
+        // the next HWUI frame.
         innerView.invalidate()
         // Because everything is synchronized to HWUI frames, there is no need to delay the next
         // cohort.

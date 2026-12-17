@@ -123,9 +123,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             require(value >= 0L) { "Debounce time must not be negative, received $value" }
             field = value
             // Don't force initialization to set this value, otherwise the properties that must be
-            // set
-            // before initialization would be harder to set. Hold onto it and pass it down to the
-            // InProgressStrokesManager when it gets initialized.
+            // set before initialization would be harder to set. Hold onto it and pass it down to
+            // the InProgressStrokesManager when it gets initialized.
             initializedState?.inProgressStrokesManager?.setHandoffDebounceDurationMs(value)
         }
 
@@ -197,9 +196,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             }
             field.set(value)
             // Don't force initialization to set this value, otherwise the properties that must be
-            // set
-            // before initialization would be harder to set. Hold onto it and pass it down to the
-            // InProgressStrokesManager when it gets initialized.
+            // set before initialization would be harder to set. Hold onto it and pass it down to
+            // the InProgressStrokesManager when it gets initialized.
             initializedState?.let { it.inProgressStrokesManager.motionEventToViewTransform = value }
         }
 
@@ -276,9 +274,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         set(value) {
             field = value
             // Don't force initialization to set this value, otherwise the properties that must be
-            // set
-            // before initialization would be harder to set. Hold onto it and pass it down to the
-            // InProgressStrokesManager when it gets initialized.
+            // set before initialization would be harder to set. Hold onto it and pass it down to
+            // the InProgressStrokesManager when it gets initialized.
             initializedState?.let { it.inProgressStrokesManager.inProgressStrokeCounter = value }
         }
 
@@ -305,7 +302,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         }
 
     // TODO(b/512471476): Simplify these functions to a `public var` when it's no longer
-    // experimental.
+    //   experimental.
     /**
      * Returns the [StrokePaintAnimationClock] that drives animations for completed shapes in this
      * view.
@@ -472,15 +469,13 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                     ::postOnAnimation,
                     ::post,
                     // When InProgressStrokesManager calls back to report a LatencyData, report it
-                    // in turn to
-                    // the client using the callback that they provided.
+                    // in turn to the client using the callback that they provided.
                     latencyDataCallback = { latencyDataCallback?.onLatencyData(it) },
                 )
                 .also {
                     it.addListener(inProgressStrokesManagerListener)
                     // While initializing the InProgressStrokesManager, pass along any properties
-                    // that had
-                    // been set pre-initialization.
+                    // that had been set pre-initialization.
                     it.inProgressStrokeCounter = inProgressShapeCounter
                     it.setHandoffDebounceDurationMs(handoffDebounceTimeMs)
                     // Assign callback before setting transforms, which can enqueue render-thread
@@ -506,17 +501,17 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
     /*
      * The finished strokes still being rendered by this view, with map iteration order in stroke
-     * z-order from back to front. This mirrors the contents of [finishedStrokesView.finishedStrokes],
-     * except that it maps to [CompletedShape] objects instead of to the wrapper [FinishedStroke]
-     * objects.
+     * z-order from back to front. This mirrors the contents of
+     * [finishedStrokesView.finishedStrokes], except that it maps to [CompletedShape] objects
+     * instead of to the wrapper [FinishedStroke] objects.
      */
     private val finishedStrokes = mutableMapOf<InProgressStrokeId, CompletedShapeT>()
 
     // The simplified version of the API assumes that there is only one stroke in progress with a
     // given (device ID, pointer ID) pair at a time (i.e. that each stroke in a gesture on a given
     // device is finished or cancelled before strokes in the next gesture on that device are
-    // started,
-    // and input for strokes from different gestures on the same device are not interleaved).
+    // started, and input for strokes from different gestures on the same device are not
+    // interleaved).
     private val deviceAndPointerIdToInProgressStrokeId = MutableLongObjectMap<InProgressStrokeId>()
 
     /**
@@ -651,10 +646,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             }
         // Compute the scaling factor that is being applied by the (stroke -> cm) transform. If the
         // transform is isotropic (which it should be, unless the client app is doing something
-        // weird),
-        // then the vertical and horizontal scaling factors will be the same, but just in case
-        // they're
-        // not, average them together.
+        // weird), then the vertical and horizontal scaling factors will be the same, but just in
+        // case they're not, average them together.
         val values = FloatArray(9)
         strokeToCmTransform.getValues(values)
         return 0.5f * (hypot(values[0], values[1]) + hypot(values[3], values[4]))
@@ -1095,8 +1088,7 @@ internal class FinishedShapesView<CompletedShapeT : Any>(
         mutableMapOf<InProgressStrokeId, FinishedStroke<CompletedShapeT>>()
 
     // Track attachment explicitly rather than relying on [isAttachedToWindow], which is still
-    // `true`
-    // during [onDetachedFromWindow].
+    // `true` during [onDetachedFromWindow].
     private var isAttached = false
 
     private var isListeningToAnimator = false
@@ -1176,8 +1168,7 @@ internal class FinishedShapesView<CompletedShapeT : Any>(
                 hasTimeVaryingStroke = true
             }
             // Copies finishedStroke.strokeToViewTransform and applies any world-to-view transform
-            // change
-            // since the shape started.
+            // change since the shape started.
             finishedStroke.fillStrokeToViewTransform(
                 worldToViewTransform,
                 scratchStrokeToViewTransform,
@@ -1193,10 +1184,8 @@ internal class FinishedShapesView<CompletedShapeT : Any>(
         }
         // `StrokePaintAnimator` invalidates on advancing frames via `animationListener`, and
         // `STOPPED_CLOCK` never advances. For other `StrokePaintAnimationClock` implementations
-        // (such
-        // as Compose's delegating clock), schedule the next animation frame while holding
-        // time-varying
-        // shapes.
+        // (such as Compose's delegating clock), schedule the next animation frame while holding
+        // time-varying shapes.
         if (hasTimeVaryingStroke) {
             postInvalidateOnAnimation()
         }

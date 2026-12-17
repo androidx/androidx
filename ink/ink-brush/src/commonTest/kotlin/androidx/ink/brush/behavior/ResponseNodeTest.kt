@@ -29,8 +29,7 @@ class ResponseNodeTest {
     fun responseNodeNativePointers_cleanedUpWhenOutOfScope() {
         // Companion class properties are initialized the first time the class is loaded and they're
         // cached, so that initialization needs to be outside the block where we assert all
-        // allocations
-        // are cleaned up.
+        // allocations are cleaned up.
         val easingFunction = EasingFunction.Predefined.EASE
         awaitNativePointerCleanupAfter {
             @Suppress("UNUSED_VARIABLE") val unused = ResponseNode(easingFunction, ConstantNode(0f))

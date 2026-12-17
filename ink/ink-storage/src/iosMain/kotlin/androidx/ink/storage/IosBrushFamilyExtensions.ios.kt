@@ -201,8 +201,7 @@ private fun UIImage.toUiImageWrappingCgImage(): UIImage? =
 
 private fun CIImage.toUiImageWrappingCgImage(): UIImage? {
     // If the CIImage was directly initialized from a CGImage, wrap the CGImage more directly so
-    // that
-    // calling UIImagePNGRepresentation on the result works.
+    // that calling UIImagePNGRepresentation on the result works.
     CGImage?.let {
         return UIImage(it)
     }

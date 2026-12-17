@@ -27,7 +27,6 @@ internal object NativePointerObserver {
 
     // Called with the raw native pointer value held by each [NativePointer] when it is cleaned up.
     // If a [NativePointer]'s `pointerAlloc` function throws an exception, this should be called
-    // with
-    // 0, since the cleanup is set up before the allocation is attempted.
+    // with 0, since the cleanup is set up before the allocation is attempted.
     @Volatile var onCleanup: ((Long) -> Unit)? = null
 }

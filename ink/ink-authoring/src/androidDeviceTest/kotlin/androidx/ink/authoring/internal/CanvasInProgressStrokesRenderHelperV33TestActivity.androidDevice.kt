@@ -158,8 +158,7 @@ class CanvasInProgressStrokesRenderHelperV33TestActivity : Activity() {
         internal inner class FakeScheduledExecutor(val threadId: ThreadId) :
             CanvasInProgressStrokesRenderHelperV33.ScheduledExecutor {
             // Platform drawAsync and SurfaceControl transaction-commit callbacks invoke execute()
-            // from
-            // background threads while the test pumps tasks on the UI thread.
+            // from background threads while the test pumps tasks on the UI thread.
             private val lock = Any()
             private val tasks = mutableListOf<Runnable>()
             /** Each element is a delayed runtime (in the [clock] time space) with its task. */

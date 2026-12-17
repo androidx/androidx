@@ -84,8 +84,7 @@ class InkInProgressShapeTest {
         shape.update(shapeDurationMillis = 700)
 
         // Since the animation progress changed since the last draw, the modified region should
-        // cover
-        // the entire stroke, not just the new part.
+        // cover the entire stroke, not just the new part.
         val updatedRegion = assertNotNull(shape.getUpdatedRegion())
         assertThat(updatedRegion.width).isWithin(0.5f).of((54f - 14f) + brushSize)
         assertThat(updatedRegion.height).isWithin(0.5f).of((93f - 23f) + brushSize)
@@ -94,9 +93,8 @@ class InkInProgressShapeTest {
     @Test
     fun getUpdatedRegion_withPaintAnimationThatDidNotProgress_shouldIncludeOnlyNewPartOfStroke() {
         // TODO: b/394129093 - Once the redraw bug is fixed, duplicate the above test without a
-        // progress
-        // update on the second add. Since the animation is still on the same progress, the modified
-        // region should cover just the new part.
+        //   progress update on the second add. Since the animation is still on the same progress,
+        //   the modified region should cover just the new part.
     }
 
     @OptIn(InkInternalOnlyApi::class)

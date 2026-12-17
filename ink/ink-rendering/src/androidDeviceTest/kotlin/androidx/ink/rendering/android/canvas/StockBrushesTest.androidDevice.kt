@@ -197,8 +197,7 @@ class StockBrushesTest(val brushName: String) {
                         // stack.removeLast() isn't available until API 35 (V).
                         val node = stack.removeAt(stack.lastIndex)
                         // If we reach a `ToolTypeFilterNode` that excludes `TOUCH` input, we can
-                        // ignore
-                        // everything beyond it in the node graph.
+                        // ignore everything beyond it in the node graph.
                         if (
                             node is ToolTypeFilterNode &&
                                 !node.enabledToolTypes.contains(InputToolType.TOUCH)
@@ -206,9 +205,8 @@ class StockBrushesTest(val brushName: String) {
                             continue
                         }
                         // If we reach a `SourceNode` without passing through a `ToolTypeFilterNode`
-                        // that
-                        // excludes `TOUCH` input, it shouldn't be using the `NORMALIZED_PRESSURE`
-                        // source.
+                        // that excludes `TOUCH` input, it shouldn't be using the
+                        // `NORMALIZED_PRESSURE` source.
                         if (node is SourceNode) {
                             assertNotEquals(node.source, Source.NORMALIZED_PRESSURE)
                         }

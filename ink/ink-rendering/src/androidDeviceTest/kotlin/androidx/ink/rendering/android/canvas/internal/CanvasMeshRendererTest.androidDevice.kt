@@ -299,8 +299,7 @@ class CanvasMeshRendererTest {
 
         // Move forward enough time that older meshes would be cleaned up, but not enough time to
         // actually trigger a cleanup. This confirms that cleanup isn't attempted on every draw
-        // call,
-        // which would significantly degrade performance.
+        // call, which would significantly degrade performance.
         clock.currentTimeMillis += 1999
         renderer.draw(
             canvas = canvas,

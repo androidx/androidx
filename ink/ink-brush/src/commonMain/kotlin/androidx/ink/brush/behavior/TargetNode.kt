@@ -202,10 +202,8 @@ private constructor(
                 Target(11, "PAINT_ANIMATION_PROGRESS_OFFSET")
 
             // The following are targets for tip color adjustments, including opacity. Renderers can
-            // apply
-            // them to the brush color when a stroke is drawn to contribute to the local color of
-            // each
-            // part of the stroke.
+            // apply them to the brush color when a stroke is drawn to contribute to the local color
+            // of each part of the stroke.
             /**
              * Shifts the hue of the base brush color, while maintaining the same level of perceived
              * lightness. A positive offset shifts around the hue wheel from red towards orange,

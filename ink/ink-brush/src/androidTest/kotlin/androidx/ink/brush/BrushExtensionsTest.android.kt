@@ -44,10 +44,8 @@ class BrushExtensionsTest {
         val brush = Brush.createWithColorLong(testFamily, testColorLong, 1f, 1f)
 
         // Note that expectedColor is not necessarily the same as testColor, because of precision
-        // loss
-        // when converting from testColor to testColorLong (which is necessary, because Brush stores
-        // the
-        // color internally as a ColorLong anyway).
+        // loss when converting from testColor to testColorLong (which is necessary, because Brush
+        // stores the color internally as a ColorLong anyway).
         val expectedColor = AndroidColor.valueOf(testColorLong)
         assertThat(brush.createAndroidColor()).isEqualTo(expectedColor)
     }

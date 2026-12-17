@@ -34,8 +34,7 @@ internal class FakeShapeWorkflow :
 
     override fun getShapeType(shapeSpec: FakeShapeSpec): Int {
         // Pretend there is some recycling benefit to treating these different parameter categories
-        // as
-        // different types of shapes.
+        // as different types of shapes.
         var shapeType = 0
         shapeType += if (shapeSpec.updatesAfterCompletion) 1 else 0
         shapeType += if (shapeSpec.completionAfterFinishDurationMillis > 0) 2 else 0

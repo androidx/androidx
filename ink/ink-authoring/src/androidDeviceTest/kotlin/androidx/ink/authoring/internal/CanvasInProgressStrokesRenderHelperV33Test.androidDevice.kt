@@ -152,8 +152,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         }
 
         // The draw request may be async outside of our code's control, so wait for it to finish,
-        // and
-        // run any render thread tasks that it enqueues.
+        // and run any render thread tasks that it enqueues.
         var ranAnyOnRenderThread = false
         for (i in 0 until 3) {
             onIdle()
@@ -195,8 +194,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
     @Test
     fun requestStrokeCohortHandoffToHwui_shouldExecuteCallbackHandoffAndPauseHandoffs() {
         // Handoffs are paused during initialization and unpaused when the viewport is initialized,
-        // to
-        // ensure that unpause happens if the preivous viewport was removed mid-handoff.
+        // to ensure that unpause happens if the preivous viewport was removed mid-handoff.
         verify(mockCallback).pauseStrokeCohortHandoffs()
         verify(mockCallback).resumeStrokeCohortHandoffs()
         clearInvocations(mockCallback)
@@ -206,10 +204,8 @@ class CanvasInProgressStrokesRenderHelperV33Test {
             val stroke = Stroke(brush, ImmutableStrokeInputBatch.EMPTY)
             val cohort = listOf(FinishedStroke(InProgressStrokeId(), stroke, Matrix()))
             // This kicks off the handoff process which goes back and forth between the render and
-            // UI
-            // threads. resumeStrokeCohortHandoffs() is called at the end when the inactive buffer
-            // is
-            // cleared and ready for the next handoff.
+            // UI threads. resumeStrokeCohortHandoffs() is called at the end when the inactive
+            // buffer is cleared and ready for the next handoff.
             activity.renderHelper.requestStrokeCohortHandoffToHwui(cohort)
             verify(mockCallback).pauseStrokeCohortHandoffs()
             verify(mockCallback).onStrokeCohortHandoffToHwui(cohort)
@@ -219,8 +215,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         }
 
         // The next draw happens outside of our fake threads, so we need to wait for the transaction
-        // to
-        // be committed, running any tasks enqueued on the fakes.
+        // to be committed, running any tasks enqueued on the fakes.
         awaitActivityCondition { activity ->
             // Not running the UI thread because handoff needs to be able to complete and
             // handoffs be unpaused while the UI thread is waiting during flush.
@@ -243,8 +238,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         }
 
         // Once again have to wait for the actual draw that does the clear, handoffs are unpaused in
-        // a
-        // callback after the draw finishes.
+        // a callback after the draw finishes.
         awaitActivityCondition { activity ->
             // Again, want to make sure this isn't dependent on doing anything on the UI thread, so
             // it can get all the way to `resumeStrokeCohortHandoffs` while the UI thread is
@@ -270,8 +264,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         verify(mockCallback, never()).pauseStrokeCohortHandoffs()
 
         // Re-attach the view, wait for the new viewport to finish initializing, and verify
-        // subsequent
-        // draws and handoffs still succeed.
+        // subsequent draws and handoffs still succeed.
         val awaitResumeLatch = CountDownLatch(1)
         withActivity { activity ->
             activity.renderHelper.countDownAfterHandoffsResumedTestLatch = awaitResumeLatch
@@ -324,8 +317,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         }
 
         // Wait for the hide transaction to commit and enqueue the delayed clear, without advancing
-        // the
-        // fake clock so onInactiveBufferHidden() has not run yet.
+        // the fake clock so onInactiveBufferHidden() has not run yet.
         awaitActivityCondition { activity ->
             activity.fakeThreads.runRenderThreadToIdle()
             activity.fakeThreads.renderThreadDelayedTaskCount() > 0
@@ -597,10 +589,8 @@ class CanvasInProgressStrokesRenderHelperV33Test {
                     }
                 }
                 // Yield briefly when both fake queues are empty instead of saturating the Android
-                // main
-                // thread Looper with tight synchronous onActivity() calls while waiting for
-                // surfaceChanged
-                // or SurfaceFlinger transaction commits.
+                // main thread Looper with tight synchronous onActivity() calls while waiting for
+                // surfaceChanged or SurfaceFlinger transaction commits.
                 if (!ranAny) {
                     SystemClock.sleep(IDLE_PUMP_SLEEP_MS)
                 }
@@ -611,10 +601,8 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         } finally {
             awaitingLatch.set(false)
             // shutdownNow() _could_ do more to stop the existing task (e.g. interrupt the thread),
-            // but
-            // it's not guaranteed to and doesn't seem to on at least some of the emulators this
-            // test is
-            // running on.
+            // but it's not guaranteed to and doesn't seem to on at least some of the emulators this
+            // test is running on.
             backgroundExecutor.shutdown()
             assertThat(
                     backgroundExecutor.awaitTermination(
@@ -641,12 +629,9 @@ class CanvasInProgressStrokesRenderHelperV33Test {
         activityScenarioRule.scenario.onActivity { activity ->
             activity.fakeThreads.runOnUiThread {
                 // Code run within onActivity can be considered to be on the UI thread for
-                // assertions. There
-                // is no equivalent of this for the render thread, since the render thread is only
-                // accessed
-                // by scheduling tasks on the render thread executors, while the UI thread is used
-                // by all
-                // many standard system callbacks.
+                // assertions. There is no equivalent of this for the render thread, since the
+                // render thread is only accessed by scheduling tasks on the render thread
+                // executors, while the UI thread is used by all many standard system callbacks.
                 block(activity)
             }
         }

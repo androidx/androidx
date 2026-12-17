@@ -101,8 +101,7 @@ private class StrokePaintAnimationStateImpl : State<Long> {
             withContext(Dispatchers.Main.immediate) {
                 if (wasPaused) {
                     // withFrameNanos suspends until the next frame is being prepared, providing the
-                    // timestamp
-                    // of that frame.
+                    // timestamp of that frame.
                     prevFrameTimeNanos = withFrameNanos { it }
                     wasPaused = false
                 }

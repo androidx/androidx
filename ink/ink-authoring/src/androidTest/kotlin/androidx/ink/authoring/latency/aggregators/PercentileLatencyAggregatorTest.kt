@@ -52,8 +52,7 @@ class PercentileLatencyAggregatorTest {
     // The test dispatcher uses an internal fake clock. Calls to `delay` in the test code or the
     // system under test will not actually cause the test to wait; instead they will react to the
     // passage of "virtual" time in the test dispatcher, and each test executes with no real delays
-    // at
-    // all.
+    // at all.
     private val testDispatcher = UnconfinedTestDispatcher()
     private val testScope = TestScope(testDispatcher)
 
@@ -177,8 +176,7 @@ class PercentileLatencyAggregatorTest {
         testScope.advanceTimeBy(10.seconds)
 
         // The last three inputs get included in the report for the second window. The first two
-        // were
-        // already accounted for so they don't get double-counted.
+        // were already accounted for so they don't get double-counted.
         assertThat(sampleCounts).containsExactly(2, 2, 3).inOrder()
         assertThat(medianLatencies).containsExactly(35L, 55L, 80L).inOrder()
     }
@@ -235,27 +233,22 @@ class PercentileLatencyAggregatorTest {
     fun percentileLatencyAggregator_allocatesMoreSamplesIfMaxSamplesPerSecondIsTooLow() =
         testScope.runTest {
             // This test verifies something beyond just the correct behavior of the external API.
-            // The
-            // contract of the aggregator type is that it performs as few allocations as possible
-            // after
-            // initialization.
+            // The contract of the aggregator type is that it performs as few allocations as
+            // possible after initialization.
             //
             // In particular, if there are more calls to `aggregate` per reporting window than
-            // expected,
-            // the aggregator has to allocate more latency intervals internally to avoid dropping
-            // samples.
+            // expected, the aggregator has to allocate more latency intervals internally to avoid
+            // dropping samples.
             //
             // As above, we store the reported values in lists so we can verify they're correct at
-            // the
-            // end, even when there are more inputs per window than the aggregator was set up to
+            // the end, even when there are more inputs per window than the aggregator was set up to
             // handle.
 
             val medianLatencies = mutableListOf<Long>()
             val sampleCounts = mutableListOf<Int>()
 
             // For a 1-second aggregation window and 30 samples/sec expected, the aggregator
-            // preallocates
-            // 1.5*30 = 45 samples.
+            // preallocates 1.5*30 = 45 samples.
             val aggregator =
                 PercentileLatencyAggregator.create(
                     window = 1.seconds,
@@ -282,10 +275,8 @@ class PercentileLatencyAggregatorTest {
 
                 delay(1.seconds)
                 // Do it again. This time, the newly-allocated samples should've been recycled into
-                // the
-                // sample pool, making the pool big enough to accommodate all these calls. So we
-                // should not
-                // allocate any more samples.
+                // the sample pool, making the pool big enough to accommodate all these calls. So we
+                // should not allocate any more samples.
                 for (i in 1..49) {
                     aggregator.aggregate(i.toLong(), (15 + 2 * i).toLong()) // Latency: 15+i
                 }
@@ -311,22 +302,16 @@ class PercentileLatencyAggregatorTest {
     fun percentileLatencyAggregator_allocatesMorePercentileListsIfReportLambdasTakeALongTime() =
         testScope.runTest {
             // This test verifies something beyond just the correct behavior of the external API.
-            // The
-            // contract of the aggregator type is that it performs as few allocations as possible
-            // after
-            // initialization.
+            // The contract of the aggregator type is that it performs as few allocations as
+            // possible after initialization.
             //
             // In particular, the aggregator preallocates a small set of fixed-length lists to pass
-            // to the
-            // client in each report lambda. If the report lambdas take too long to return, we may
-            // not be
-            // able to recycle each list in time for a new report to use it. If the aggregator runs
-            // out of
-            // preallocated lists, it allocates new ones as needed.
+            // to the client in each report lambda. If the report lambdas take too long to return,
+            // we may not be able to recycle each list in time for a new report to use it. If the
+            // aggregator runs out of preallocated lists, it allocates new ones as needed.
             //
             // As above, we store the reported values in lists so we can verify they're correct at
-            // the
-            // end, even when there are more inputs per window than the aggregator was set up to
+            // the end, even when there are more inputs per window than the aggregator was set up to
             // handle.
 
             val medianLatencies = mutableListOf<Long>()
@@ -343,8 +328,7 @@ class PercentileLatencyAggregatorTest {
                     medianLatencies.add(latencyPercentileNanos[0])
                     sampleCounts.add(sampleCount)
                     // Make the report callback take a really long time to finish. This will prevent
-                    // recycling
-                    // of the preallocated percentile lists.
+                    // recycling of the preallocated percentile lists.
                     delay(10.seconds)
                 }
 
@@ -399,8 +383,7 @@ class PercentileLatencyAggregatorTest {
                     medianLatencies.add(latencyPercentileNanos[0])
                     sampleCounts.add(sampleCount)
                     // In contrast to the above test, the report callback finishes pretty quickly.
-                    // This allows
-                    // percentile list recycling to keep up with demand.
+                    // This allows percentile list recycling to keep up with demand.
                     delay(1.5.seconds)
                 }
 
@@ -433,8 +416,7 @@ class PercentileLatencyAggregatorTest {
     fun percentileLatencyAggregator_canStartTwoAggregatorsInSameCoroutine() = testScope.runTest {
         // Start two aggregators and collect their reports in separate lists. We'll feed different
         // data to each of them. At the end we should see the expected reports on the different
-        // inputs
-        // they were given.
+        // inputs they were given.
 
         val medianLatencies1 = mutableListOf<Long>()
         val sampleCounts1 = mutableListOf<Int>()
@@ -472,8 +454,7 @@ class PercentileLatencyAggregatorTest {
             delay(0.5.seconds)
 
             // Send input in identical batches, each 1s apart. Each batch should result in a
-            // separate
-            // report.
+            // separate report.
             repeat(numBatches) {
                 for (i in 1..sampleCountPerBatch) {
                     aggregator1.aggregate(i.toLong(), (10 + 2 * i).toLong())
@@ -500,10 +481,8 @@ class PercentileLatencyAggregatorTest {
     fun percentileLatencyAggregator_canStopOneAggregatorWhileTheOtherContinues() =
         testScope.runTest {
             // Start two aggregators and collect their reports in separate lists. We'll feed data to
-            // both
-            // of them, as in the test above, but stop one of them halfway through. That one should
-            // not
-            // report any results after being stopped.
+            // both of them, as in the test above, but stop one of them halfway through. That one
+            // should not report any results after being stopped.
 
             val medianLatencies1 = mutableListOf<Long>()
             val sampleCounts1 = mutableListOf<Int>()
@@ -535,8 +514,7 @@ class PercentileLatencyAggregatorTest {
             val sampleCountPerBatch = 9
 
             // Feed input into the aggregators in a separate coroutine, so we can specify timing.
-            // This
-            // block is identical to that in the previous test
+            // This block is identical to that in the previous test
             // (canStartTwoAggregatorsInSameCoroutine).
             launch {
                 // 0.5s delay ensures that each batch falls right in the middle of a 1s aggregation
@@ -544,8 +522,7 @@ class PercentileLatencyAggregatorTest {
                 delay(0.5.seconds)
 
                 // Send input in identical batches, each 1s apart. Each batch should result in a
-                // separate
-                // report.
+                // separate report.
                 repeat(numBatches) {
                     for (i in 1..sampleCountPerBatch) {
                         aggregator1.aggregate(i.toLong(), (10 + 2 * i).toLong())
@@ -558,8 +535,7 @@ class PercentileLatencyAggregatorTest {
             }
 
             // Cancel aggregator1's job just before the third batch is to be reported, but after it
-            // has
-            // received inputs for that batch.
+            // has received inputs for that batch.
             testScope.advanceTimeBy(2.75.seconds)
             aggregator1.job().cancelAndJoin()
 
@@ -660,8 +636,8 @@ class PercentileLatencyAggregatorTest {
                     useAggregatorToComputePercentiles(
                         latencies = listOf(10, 23, 31, 33, 46, 61, 68, 75),
                         // These percentiles (divided by 100) don't have an exact finite binary
-                        // representation,
-                        // but they correspond exactly to indices of the list of input latencies.
+                        // representation, but they correspond exactly to indices of the list of
+                        // input latencies.
                         percentiles = listOf(2f / 7f * 100f, 5f / 7f * 100f),
                     )
                 )
@@ -727,14 +703,12 @@ class PercentileLatencyAggregatorTest {
                 .isEqualTo(listOf<Long>(80, 90))
 
             // In the interval from the 50th to the 100th percentile (80 to 90), the 60th, 70th,
-            // 80th, and
-            // 90th are spaced evenly at 1/5 of the overall interval (1/5 of 10 = 2).
+            // 80th, and 90th are spaced evenly at 1/5 of the overall interval (1/5 of 10 = 2).
             assertThat(useAggregatorToComputePercentiles(latencies, percentiles = listOf(70f, 80f)))
                 .isEqualTo(listOf<Long>(84, 86))
 
             // In the interval from the 70th to the 80th percentile (84 to 86), the 71st, 72nd,...
-            // 79th
-            // are spaced evenly at 1/10 of the overall interval (1/10 of 2 = 0.2).
+            // 79th are spaced evenly at 1/10 of the overall interval (1/10 of 2 = 0.2).
             assertThat(
                     useAggregatorToComputePercentiles(
                         latencies,
@@ -744,8 +718,8 @@ class PercentileLatencyAggregatorTest {
                 .isEqualTo(listOf<Long>(84, 85, 85))
 
             // In the interval from the 72nd to the 73rd percentile (84.4 to 84.6), the 72.1th,
-            // 72.2th,...
-            // 72.9th are spaced evenly at 1/10 of the overall interval (1/10 of 0.2 = 0.02).
+            // 72.2th,... 72.9th are spaced evenly at 1/10 of the overall interval (1/10 of 0.2 =
+            // 0.02).
             val actualPercentiles =
                 useAggregatorToComputePercentiles(
                     latencies,
@@ -753,8 +727,8 @@ class PercentileLatencyAggregatorTest {
                 )
             assertThat(actualPercentiles[0]).isEqualTo(84) // 84.48 rounds down.
             // With infinite precision, we can tell that the 72.5-th percentile should be exactly
-            // 84.5.
-            // But 0.725 doesn't have a finite binary expansion, so rounding may go either way.
+            // 84.5. But 0.725 doesn't have a finite binary expansion, so rounding may go either
+            // way.
             assertThat(actualPercentiles[1]).isAnyOf(84L, 85L)
             assertThat(actualPercentiles[2]).isEqualTo(85) // 84.52 rounds up.
         }
@@ -841,8 +815,7 @@ class PercentileLatencyAggregatorTest {
             aggregator.reportSynchronously()
 
             // Synchronous report completes immediately with a distinct list and leaves the
-            // suspended
-            // callback's list intact.
+            // suspended callback's list intact.
             assertThat(secondCallbackSampleCount).isEqualTo(5)
             assertThat(secondCallbackSnapshot).containsExactly(300L, 500L).inOrder()
             assertThat(secondCallbackList).isNotSameInstanceAs(firstCallbackList)
@@ -908,8 +881,7 @@ class PercentileLatencyAggregatorTest {
             ) { latencyPercentileNanos: List<Long>, sampleCount: Int ->
                 try {
                     // Record sampleCount before suspending so cancellation during delay() cannot
-                    // lose counts
-                    // already drained from intervalQueue.
+                    // lose counts already drained from intervalQueue.
                     totalReportedSamples.addAndGet(sampleCount)
                     totalReports.incrementAndGet()
                     check(sampleCount > 0) { "Expected positive sampleCount, got $sampleCount" }

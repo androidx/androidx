@@ -76,8 +76,7 @@ open class InProgressStrokesViewTestBase {
             activity.inProgressStrokesView.addFinishedStrokesListener(onStrokesFinishedListener)
         }
         // Wait for layout and SurfaceView creation without blocking the UI thread so
-        // surfaceChanged()
-        // can run before the initial render-thread sync.
+        // surfaceChanged() can run before the initial render-thread sync.
         awaitCondition({ "Expected InProgressStrokesView surface to be ready" }) {
             var ready = false
             activityScenarioRule.scenario.onActivity { activity ->
@@ -218,14 +217,11 @@ open class InProgressStrokesViewTestBase {
      */
     protected fun assertThatTakingScreenshotMatchesGolden(key: String) {
         // Wait for queued UI and render-thread actions before the first capture. sync() returns
-        // inside
-        // onDraw() once commands are recorded, so on API 33+ a second sync() waits past the async
-        // front-buffer render and SurfaceControl commit. The retry loop below still covers
-        // compositor
-        // presentation, async cohort handoffs to HWUI, API 29-32 front-buffer buffering, and API 28
-        // (where sync() is a no-op). Keep the timeout bounded because sync() blocks the UI thread
-        // if a
-        // cohort handoff is already awaiting onStrokeCohortHandoffToHwuiComplete().
+        // inside onDraw() once commands are recorded, so on API 33+ a second sync() waits past the
+        // async front-buffer render and SurfaceControl commit. The retry loop below still covers
+        // compositor presentation, async cohort handoffs to HWUI, API 29-32 front-buffer buffering,
+        // and API 28 (where sync() is a no-op). Keep the timeout bounded because sync() blocks the
+        // UI thread if a cohort handoff is already awaiting onStrokeCohortHandoffToHwuiComplete().
         onIdle()
         activityScenarioRule.scenario.onActivity { activity ->
             val syncDeadlineMs = SystemClock.uptimeMillis() + INITIAL_SYNC_TIMEOUT_MS

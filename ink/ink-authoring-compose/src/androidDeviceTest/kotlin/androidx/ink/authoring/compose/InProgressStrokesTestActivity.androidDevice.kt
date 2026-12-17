@@ -219,10 +219,9 @@ private fun Root(
                         var pointerIdToConsumeMoveEventsOf: PointerId? = null
                         do {
                             // The default PointerEventPass.Main would deliver events to this parent
-                            // after the
-                            // InProgressStrokes composable receives it. Listen to the initial pass
-                            // here to have a
-                            // chance to consume the events before they reach InProgressStrokes.
+                            // after the InProgressStrokes composable receives it. Listen to the
+                            // initial pass here to have a chance to consume the events before they
+                            // reach InProgressStrokes.
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             event.changes.fastForEach { change ->
                                 if (change.changedToDown()) {

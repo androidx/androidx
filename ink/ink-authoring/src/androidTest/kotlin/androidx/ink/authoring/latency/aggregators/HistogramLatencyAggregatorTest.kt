@@ -52,8 +52,7 @@ class HistogramLatencyAggregatorTest {
     // The test dispatcher uses an internal fake clock. Calls to `delay` in the test code or the
     // system under test will not actually cause the test to wait; instead they will react to the
     // passage of "virtual" time in the test dispatcher, and each test executes with no real delays
-    // at
-    // all.
+    // at all.
     private val testDispatcher = UnconfinedTestDispatcher()
     private val testScope = TestScope(testDispatcher)
 
@@ -246,8 +245,7 @@ class HistogramLatencyAggregatorTest {
     @Test
     fun histogramLatencyAggregator_countsCorrectlyInOneBucket() = testScope.runTest {
         // Set up a histogram aggregator with no boundaries, which reduces to just counting the
-        // number
-        // of `aggregate` calls.
+        // number of `aggregate` calls.
         val counts = mutableListOf<Int>()
         val aggregator =
             HistogramLatencyAggregator.create(
@@ -326,8 +324,7 @@ class HistogramLatencyAggregatorTest {
     @Test
     fun histogramLatencyAggregator_reportSynchronouslyReportsSynchronously() = testScope.runTest {
         // Set up a histogram aggregator with no boundaries, which reduces to just counting the
-        // number
-        // of `aggregate` calls.
+        // number of `aggregate` calls.
         val counts = mutableListOf<Int>()
         val aggregator =
             HistogramLatencyAggregator.create(
@@ -455,8 +452,7 @@ class HistogramLatencyAggregatorTest {
                 }
 
             // Feed input into the aggregators in a separate coroutine, so we can specify timing.
-            // The
-            // inputs in this test case are identical to the one above.
+            // The inputs in this test case are identical to the one above.
             launch {
                 delay(1.seconds)
 
@@ -541,24 +537,17 @@ class HistogramLatencyAggregatorTest {
     fun histogramLatencyAggregator_allocatesMoreHistogramsIfReportLambdasTakeALongTime() =
         testScope.runTest {
             // This test verifies something beyond just the correct behavior of the external API.
-            // The
-            // contract of the aggregator type is that it performs as few allocations as possible
-            // after
-            // initialization.
+            // The contract of the aggregator type is that it performs as few allocations as
+            // possible after initialization.
             //
             // In particular, the aggregator preallocates a small set of fixed-length lists to pass
-            // to the
-            // client in each report lambda. If the report lambdas take too long to return, we may
-            // not be
-            // able to recycle each list in time for a new report to use it. If the aggregator runs
-            // out of
-            // preallocated lists, it allocates new ones as needed.
+            // to the client in each report lambda. If the report lambdas take too long to return,
+            // we may not be able to recycle each list in time for a new report to use it. If the
+            // aggregator runs out of preallocated lists, it allocates new ones as needed.
             //
             // As above, we store the reported values in lists so we can verify they're correct at
-            // the
-            // end, even when there are more inputs per window than the aggregator was set up to
-            // handle.
-            // Set up a histogram aggregator with buckets (-inf, 50), [50, +inf).
+            // the end, even when there are more inputs per window than the aggregator was set up to
+            // handle. Set up a histogram aggregator with buckets (-inf, 50), [50, +inf).
             val countsUnder50 = mutableListOf<Int>()
             val counts50OrOver = mutableListOf<Int>()
             val aggregator =
@@ -570,8 +559,7 @@ class HistogramLatencyAggregatorTest {
                     countsUnder50.add(bucketCounts[0])
                     counts50OrOver.add(bucketCounts[1])
                     // Make the report callback take a really long time to finish. This will prevent
-                    // recycling
-                    // of the preallocated histogram lists.
+                    // recycling of the preallocated histogram lists.
                     delay(70.seconds)
                 }
 
@@ -584,17 +572,15 @@ class HistogramLatencyAggregatorTest {
             }
 
             // Let enough time pass for all the `aggregate` calls and all the report callbacks to
-            // finish.
-            // 255 seconds covers 25 full report windows. Only the first 15 had `aggregate` calls in
-            // them.
+            // finish. 255 seconds covers 25 full report windows. Only the first 15 had `aggregate`
+            // calls in them.
             testScope.advanceTimeBy(255.seconds)
 
             // Since we couldn't recycle histograms in time, we expect that new ones were allocated.
             assertThat(aggregator.numLateHistogramAllocations()).isGreaterThan(0)
 
             // The reported histograms should be correct, showing that the aggregator didn't drop
-            // data.
-            // The first 15 windows had `aggregate` calls, then 10 more empty windows.
+            // data. The first 15 windows had `aggregate` calls, then 10 more empty windows.
             assertThat(countsUnder50)
                 .containsExactlyElementsIn(List(15) { 1 } + List(10) { 0 })
                 .inOrder()
@@ -616,8 +602,7 @@ class HistogramLatencyAggregatorTest {
                     countsUnder50.add(bucketCounts[0])
                     counts50OrOver.add(bucketCounts[1])
                     // In contrast to the above test, the report callback finishes relatively
-                    // quickly. This
-                    // allows histogram list recycling to keep up with demand.
+                    // quickly. This allows histogram list recycling to keep up with demand.
                     delay(15.seconds)
                 }
 
@@ -630,17 +615,15 @@ class HistogramLatencyAggregatorTest {
             }
 
             // Let enough time pass for all the `aggregate` calls and all the report callbacks to
-            // finish.
-            // 255 seconds covers 25 full report windows. Only the first 15 had `aggregate` calls in
-            // them.
+            // finish. 255 seconds covers 25 full report windows. Only the first 15 had `aggregate`
+            // calls in them.
             testScope.advanceTimeBy(255.seconds)
 
             // We expect no new histograms were allocated.
             assertThat(aggregator.numLateHistogramAllocations()).isEqualTo(0)
 
             // The reported histograms should be correct, showing that the aggregator didn't drop
-            // data.
-            // The first 15 windows had `aggregate` calls, then 10 more empty windows.
+            // data. The first 15 windows had `aggregate` calls, then 10 more empty windows.
             assertThat(countsUnder50)
                 .containsExactlyElementsIn(List(15) { 1 } + List(10) { 0 })
                 .inOrder()
@@ -702,12 +685,10 @@ class HistogramLatencyAggregatorTest {
     @Test
     fun histogramLatencyAggregator_canRunInRealTimeWithoutDeadlockOrCrashing() {
         // Rather than using a fake clock, this test uses a real one and continually feeds input
-        // into
-        // the aggregator, to stress-test the synchronization of aggregation and reporting.
+        // into the aggregator, to stress-test the synchronization of aggregation and reporting.
 
         // Set up a histogram aggregator with buckets (-inf, 50), [50, +inf). Don't bother saving
-        // the
-        // reported histograms; just count reports.
+        // the reported histograms; just count reports.
         var numReports = 0
         val aggregator =
             HistogramLatencyAggregator.create(
@@ -781,8 +762,7 @@ class HistogramLatencyAggregatorTest {
             aggregator.reportSynchronously()
 
             // Synchronous report completes immediately with a distinct array and leaves the
-            // suspended
-            // callback's array untouched.
+            // suspended callback's array untouched.
             assertThat(secondCallbackSnapshot).containsExactly(0, 2).inOrder()
             assertThat(secondCallbackArray).isNotSameInstanceAs(firstCallbackArray)
             assertThat(firstCallbackArray?.toList()).containsExactly(2, 1).inOrder()

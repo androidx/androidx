@@ -43,20 +43,16 @@ public fun createPressureToSizeBehavior(): BrushBehavior =
             input =
                 DampingNode(
                     // Apply distance-based damping to the input pressure, so that sudden changes in
-                    // pressure
-                    // will not result in immediate changes to tip size. Instead, the input value to
-                    // the
-                    // `TargetNode` will fade towards the current value of the `SourceNode` over a
-                    // distance of
-                    // approximately 75% of the base brush diameter.
+                    // pressure will not result in immediate changes to tip size. Instead, the input
+                    // value to the `TargetNode` will fade towards the current value of the
+                    // `SourceNode` over a distance of approximately 75% of the base brush diameter.
                     dampOver = ProgressDomain.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE,
                     strength = 0.75f,
                     input =
                         SourceNode(
                             // This behavior is based on stylus pressure, with minimum (0) pressure
-                            // mapping to a
-                            // 50% size multiplier, and maximum (1) pressure mapping to a 150% size
-                            // multiplier.
+                            // mapping to a 50% size multiplier, and maximum (1) pressure mapping to
+                            // a 150% size multiplier.
                             source = Source.NORMALIZED_PRESSURE,
                             sourceValueRangeStart = 0.0f,
                             sourceValueRangeEnd = 1.0f,

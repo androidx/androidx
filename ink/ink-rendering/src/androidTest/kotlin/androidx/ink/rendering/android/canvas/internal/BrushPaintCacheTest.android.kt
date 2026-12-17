@@ -411,8 +411,7 @@ class BrushPaintCacheTest {
         output.eraseColor(Color.TRANSPARENT)
         canvas.drawRect(0f, 0f, 80f, 10f, updatedPaint)
         // At brushSize = 2f, x = 25 (pixel center 25.5) maps to texel 1.275, safely inside [0.5,
-        // 1.5]
-        // so bilinear filtering still yields exact Color.RED.
+        // 1.5] so bilinear filtering still yields exact Color.RED.
         assertEquals(Color.RED, output.getPixel(25, 5))
         assertEquals(Color.BLUE, output.getPixel(60, 5))
     }
@@ -642,11 +641,9 @@ class BrushPaintCacheTest {
             it.preScale(55555F, 7777777F)
 
             // getLocalMatrix indicates identity either by returning false or overwriting the result
-            // to
-            // the identity, but it has slightly different behavior on different API versions. The
-            // code
-            // under test doesn't use getLocalMatrix, we're just confirming that our call to
-            // setLocalMatrix matches what we expect.
+            // to the identity, but it has slightly different behavior on different API versions.
+            // The code under test doesn't use getLocalMatrix, we're just confirming that our call
+            // to setLocalMatrix matches what we expect.
             val result = paint.shader.getLocalMatrix(it)
             // Don't check it.isIdentity, that seems to be incorrect on earlier API levels.
             assertTrue(!result || it == Matrix())

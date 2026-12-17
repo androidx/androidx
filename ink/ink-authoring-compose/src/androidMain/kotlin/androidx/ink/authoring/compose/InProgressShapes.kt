@@ -283,8 +283,7 @@ internal fun <
 ) {
     val containingView = LocalView.current
     // Hold all mutable callbacks, view references, and scratch objects in a single @Stable holder
-    // so
-    // InProgressShapesViewHost can be skipped on recompositions (for example, when
+    // so InProgressShapesViewHost can be skipped on recompositions (for example, when
     // viewToWorldTransform updates on every frame of a pan/zoom/rotate gesture) without
     // re-evaluating Box modifiers, restarting pointerInput, or running AndroidView.update.
     val hostState = remember {
@@ -449,23 +448,18 @@ private fun <
                                         }
 
                                     // Compose doesn't expose its mapping from PointerInputChange.id
-                                    // to MotionEvent
-                                    // pointerId, so keep track of it ourselves. This relies on the
-                                    // fact that in a
-                                    // MotionEvent (and therefore a PointerEvent on Android), only
-                                    // one pointer can go
-                                    // down per event. If multiple changes transition to down in the
-                                    // same event (e.g.
-                                    // after a synthetic cancel while another pointer remained held
-                                    // down), do not map
-                                    // them as their pointer IDs are ambiguous.
+                                    // to MotionEvent pointerId, so keep track of it ourselves. This
+                                    // relies on the fact that in a MotionEvent (and therefore a
+                                    // PointerEvent on Android), only one pointer can go down per
+                                    // event. If multiple changes transition to down in the same
+                                    // event (e.g. after a synthetic cancel while another pointer
+                                    // remained held down), do not map them as their pointer IDs are
+                                    // ambiguous.
                                     var singleDownChange: PointerInputChange? = null
                                     // Use `run` so `return@run` breaks out of the loop
-                                    // (`return@fastForEach` only
-                                    // continues to the next element, which would re-assign
-                                    // `singleDownChange` on a
-                                    // 3rd
-                                    // down change).
+                                    // (`return@fastForEach` only continues to the next element,
+                                    // which would re-assign `singleDownChange` on a 3rd down
+                                    // change).
                                     run {
                                         event.changes.fastForEach { change ->
                                             if (change.changedToDownIgnoreConsumed()) {
@@ -493,11 +487,10 @@ private fun <
                                     event.obtainLocalMotionEvent(changeIdsToMotionEventPointerIds)
 
                                 // Remove any entries no longer present or no longer pressed. This
-                                // will include a
-                                // pointer currently going up, which is why this is done after
-                                // `obtainLocalMotionEvent`, but the below logic has the MotionEvent
-                                // pointer ID for
-                                // that pointer in the InProgressPointer object.
+                                // will include a pointer currently going up, which is why this is
+                                // done after `obtainLocalMotionEvent`, but the below logic has the
+                                // MotionEvent pointer ID for that pointer in the InProgressPointer
+                                // object.
                                 val changeIdToMotionEventPointerIdIter =
                                     changeIdsToMotionEventPointerIds.iterator()
                                 for (entry in changeIdToMotionEventPointerIdIter) {
@@ -579,8 +572,8 @@ private fun <
                                                 change.changedToUp() &&
                                                 localCoordinatesMotionEvent != null -> {
                                                 // Finish an in-progress shape when its pointer goes
-                                                // up (or cancel if its
-                                                // pointer ID is missing from the MotionEvent).
+                                                // up (or cancel if its pointer ID is missing from
+                                                // the MotionEvent).
                                                 inProgressPointers.remove(change.id)
                                                 if (
                                                     localCoordinatesMotionEvent.hasPointerId(
@@ -601,8 +594,8 @@ private fun <
                                                 change.positionChanged() &&
                                                 localCoordinatesMotionEvent != null -> {
                                                 // Update an in-progress shape when its pointer
-                                                // moves (or cancel if its
-                                                // pointer ID is missing from the MotionEvent).
+                                                // moves (or cancel if its pointer ID is missing
+                                                // from the MotionEvent).
                                                 if (
                                                     localCoordinatesMotionEvent.hasPointerId(
                                                         currentPointer.motionEventPointerId
@@ -654,26 +647,21 @@ private fun <
                     }
                 }
                 // Use MotionEvent/View interop APIs to configure ASAP delivery of input events.
-                // Don't add
-                // any real touch handling logic here, as the event processing of
-                // pointerInteropFilter
-                // relative to pointerInput is inconsistent in its order - for example by delivering
-                // down
-                // events in a different order to siblings than move events, causing ordered event
-                // consumption logic to be confusing and brittle.
+                // Don't add any real touch handling logic here, as the event processing of
+                // pointerInteropFilter relative to pointerInput is inconsistent in its order - for
+                // example by delivering down events in a different order to siblings than move
+                // events, causing ordered event consumption logic to be confusing and brittle.
                 .pointerInteropFilter {
                     // Even though this is its own separate touch listener, calling
-                    // requestUnbufferedDispatch
-                    // here makes all the touch listeners (most importantly, awaitPointerEvent
-                    // above) deliver
-                    // new input events more frequently than once per frame. This is required to
-                    // take full
-                    // advantage of low latency rendering.
+                    // requestUnbufferedDispatch here makes all the touch listeners (most
+                    // importantly, awaitPointerEvent above) deliver new input events more
+                    // frequently than once per frame. This is required to take full advantage of
+                    // low latency rendering.
+                    //
                     // TODO: b/373662249 - Use Compose API once it exists for unbuffered dispatch.
                     hostState.containingView.requestUnbufferedDispatch(it)
                     // It's only necessary to request unbuffered dispatch once per gesture, so
-                    // return false
-                    // here to not receive more events than necessary.
+                    // return false here to not receive more events than necessary.
                     false
                 }
     ) {
@@ -789,8 +777,7 @@ private fun PointerEvent.obtainLocalMotionEvent(
                 changeIdsToMotionEventPointerIds[it.id] == motionEventPointerId
             }
                 // This pointerId is not tracked in changes, so don't localize the position
-                // coordinates for
-                // this pointer.
+                // coordinates for this pointer.
                 ?: continue
         pointerCoords[pointerIndex].apply {
             x = change.position.x
@@ -817,11 +804,9 @@ private fun PointerEvent.obtainLocalMotionEvent(
         )
 
     // Check that every pointer has the same historical account and same timestamps. MotionEvent
-    // APIs
-    // require this, so this PointerEvent created from a MotionEvent should also have it, but
+    // APIs require this, so this PointerEvent created from a MotionEvent should also have it, but
     // PointerEvent APIs replicate some of this data and the APIs don't inherently guarantee that
-    // the
-    // historical counts and historical timestamps align.
+    // the historical counts and historical timestamps align.
     val mustMatch = changes[0]
     check(!changes.fastAny { it.historical.size != mustMatch.historical.size }) {
         "Some pointers have a different history count than the others."
@@ -852,10 +837,8 @@ private fun PointerEvent.obtainLocalMotionEvent(
             }
             pointerCoords[pointerIndex].apply {
                 // The PointerCoords already is full of data from nonLocalMotionEvent, including
-                // pressure,
-                // tilt, orientation, and barrel twist, so only the position needs to be updated to
-                // be in
-                // local coordinates.
+                // pressure, tilt, orientation, and barrel twist, so only the position needs to be
+                // updated to be in local coordinates.
                 x = historicalChange.position.x
                 y = historicalChange.position.y
             }

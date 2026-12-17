@@ -36,8 +36,7 @@ public fun createBrushCoatWithPaintFallback(): BrushCoat {
     val preferredPaint = BrushPaint(textureLayers = listOf(StampingTexture("translucent-gradient")))
     // However, some rendering contexts (such as older Android versions, or stroke meshes embedded
     // into PDFs) don't support stamping textures. As a fallback, we can use a color function to
-    // apply
-    // a flat translucency onto the stroke.
+    // apply a flat translucency onto the stroke.
     val fallbackPaint = BrushPaint(colorFunctions = listOf(ColorFunction.OpacityMultiplier(0.5f)))
     return BrushCoat(
         tip = BrushTip(particleGapDistanceScale = 1.0f),

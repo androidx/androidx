@@ -91,8 +91,7 @@ class StrokeTest {
         val brush = Brush(BrushFamily(listOf(coat, coat)), size = 10f, epsilon = 0.1f)
 
         // We should get an error, because the number of render groups doesn't match the number of
-        // brush
-        // coats.
+        // brush coats.
         assertFailsWith<IllegalArgumentException> { Stroke(brush, inputs, shape) }
     }
 

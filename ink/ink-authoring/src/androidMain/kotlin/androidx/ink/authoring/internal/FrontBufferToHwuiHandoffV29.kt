@@ -69,16 +69,13 @@ internal class FrontBufferToHwuiHandoffV29<CompletedShapeT : Any>(
     @UiThread
     private fun hideThenWaitThenShow() {
         // Translate the SurfaceView off screen so that it is no longer visible, synchronized with
-        // the
-        // next HWUI draw. This is done as a translation rather than changing the visibility to
-        // avoid
-        // SurfaceView destroying the underlying surface.
+        // the next HWUI draw. This is done as a translation rather than changing the visibility to
+        // avoid SurfaceView destroying the underlying surface.
         surfaceView.translationX = mainView.resources.displayMetrics.widthPixels * 2F
         surfaceView.translationY = mainView.resources.displayMetrics.heightPixels * 2F
         mainView.invalidate()
         // This translate won't take effect right away, so wait a bit before clearing the surface
-        // and
-        // bringing it back on screen.
+        // and bringing it back on screen.
         afterHandoffFrameCount = 0
         postOnAnimation(::onAnimation)
     }

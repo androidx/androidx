@@ -152,11 +152,9 @@ internal class InProgressStrokesManager<
             uiThreadState.isViewToWorldTransformSet = true
             // currentCohort retains Started, InputCompleted, and Finished (debouncing or awaiting
             // handoff) strokes, so any non-empty front buffer is redrawn immediately. Only defer
-            // syncing
-            // until the next stroke starts when the front buffer is empty (no non-canceled strokes
-            // and no
-            // queued actions), so transforming an empty canvas does not wake up front-buffered
-            // rendering.
+            // syncing until the next stroke starts when the front buffer is empty (no non-canceled
+            // strokes and no queued actions), so transforming an empty canvas does not wake up
+            // front-buffered rendering.
             val hasFrontBufferContent =
                 uiThreadState.currentCohort.values.any { it !is UiStrokeState.Canceled } ||
                     threadSharedState.actions.isNotEmpty()
@@ -503,16 +501,14 @@ internal class InProgressStrokesManager<
         val strokeId = InProgressStrokeId.create()
         // Anchor shape lifecycle timing strictly to `getSystemElapsedTimeNanos()` so clock skew or
         // synthetic MotionEvent timestamps (e.g., starting at 0L) cannot produce negative or
-        // inflated
-        // `shapeDurationMillis`, while keeping intra-stroke StrokeInput deltas relative to
+        // inflated `shapeDurationMillis`, while keeping intra-stroke StrokeInput deltas relative to
         // `event.eventTime`.
         val startSystemElapsedTimeMillis = receivedActionTimeNanos / 1_000_000L
         return startStrokeInternal(
             // This ignores any historical inputs included in this MotionEvent. ACTION_DOWN doesn't
             // have any, and if a user is passing ACTION_MOVE to startStroke, this assumes the
-            // stroke
-            // starts at (eventTime, x, y), ignoring any historical inputs between that and the
-            // previous MotionEvent.
+            // stroke starts at (eventTime, x, y), ignoring any historical inputs between that and
+            // the previous MotionEvent.
             input =
                 threadSharedState.strokeInputPool.obtainSingleValueForMotionEvent(
                     event,
@@ -569,8 +565,7 @@ internal class InProgressStrokesManager<
             inputsFromMotionEvents = false,
             // Although a MotionEvent isn't used to start the stroke, the inputToStrokeTransform is
             // still needed to transform the stroke coordinates into view coordinates for rendering,
-            // as
-            // motionEventToStrokeTransform is used for all rendering.
+            // as motionEventToStrokeTransform is used for all rendering.
             inputToStrokeTransform =
                 Matrix().apply {
                     // Compute (view -> stroke) = (stroke -> view)^-1
@@ -592,8 +587,7 @@ internal class InProgressStrokesManager<
         strokeId: InProgressStrokeId = InProgressStrokeId.create(),
         inputToStrokeTransform: Matrix = Matrix(),
         // TODO: b/364655356 - Add support for collecting LatencyData in the
-        // StrokeInput[Batch]-based
-        // API.
+        //   StrokeInput[Batch]-based API.
         latencyData: LatencyData? = null,
     ): InProgressStrokeId {
         if (!uiThreadState.viewToWorldTransformSyncedToRenderThread) {
@@ -712,9 +706,8 @@ internal class InProgressStrokesManager<
                     strokeStartTimeMillis = strokeState.startEventTimeMillis,
                     strokeUnitLengthCm = strokeState.strokeUnitLengthCm,
                     // TODO(b/555755656): See comment in `StrokeInputPool.kt`; remove this
-                    // barrel-twist-specific behavior once `device.getMotionRange` returns more
-                    // consistent
-                    // results for `AXIS_RZ`.
+                    //   barrel-twist-specific behavior once `device.getMotionRange` returns more
+                    //   consistent results for `AXIS_RZ`.
                     forceHasBarrelTwist = strokeState.hasBarrelTwist,
                     outBatch = realInputs,
                 )
@@ -734,12 +727,9 @@ internal class InProgressStrokesManager<
                 check(predictedInputLatencyDatas.isEmpty())
                 if (prediction != null && !realInputs.isEmpty()) {
                     // The real and predicted MotionEvents don't necessarily align pointers by their
-                    // index,
-                    // but rather their ID. And there isn't always necessarily a prediction for
-                    // every pointer.
-                    // So look up the pointer by ID, but don't include predicted inputs if no
-                    // prediction is
-                    // available.
+                    // index, but rather their ID. And there isn't always necessarily a prediction
+                    // for every pointer. So look up the pointer by ID, but don't include predicted
+                    // inputs if no prediction is available.
                     val predictionPointerIndex = prediction.findPointerIndex(pointerId)
                     if (predictionPointerIndex >= 0) {
                         threadSharedState.strokeInputPool.obtainAllHistoryForMotionEvent(
@@ -749,18 +739,13 @@ internal class InProgressStrokesManager<
                             strokeStartTimeMillis = strokeState.startEventTimeMillis,
                             strokeUnitLengthCm = strokeState.strokeUnitLengthCm,
                             // We can't necessarily rely on the predicted MotionEvent to have the
-                            // same InputDevice
-                            // metadata as real inputs, so use the real MotionEvent to determine
-                            // which of the
-                            // optional fields should be present or absent. Predicted MotionEvents
-                            // should have the
-                            // optional fields set according to the real MotionEvents used for
-                            // prediction, but
-                            // the presence or absence of the optional fields can't be determined
-                            // from the return
-                            // values themselves as the return value when absent (0) is within the
-                            // valid range for
-                            // pressure/tilt/orientation/twist.
+                            // same InputDevice metadata as real inputs, so use the real MotionEvent
+                            // to determine which of the optional fields should be present or
+                            // absent. Predicted MotionEvents should have the optional fields set
+                            // according to the real MotionEvents used for prediction, but the
+                            // presence or absence of the optional fields can't be determined from
+                            // the return values themselves as the return value when absent (0) is
+                            // within the valid range for pressure/tilt/orientation/twist.
                             forceHasPressure = realInputs.hasPressure(),
                             forceHasTilt = realInputs.hasTilt(),
                             forceHasOrientation = realInputs.hasOrientation(),
@@ -852,9 +837,8 @@ internal class InProgressStrokesManager<
                 strokeState.startEventTimeMillis,
                 strokeState.strokeUnitLengthCm,
                 // TODO(b/555755656): See comment in `StrokeInputPool.kt`; remove this
-                // barrel-twist-specific
-                // behavior once `device.getMotionRange` returns more consistent results for
-                // `AXIS_RZ`.
+                //   barrel-twist-specific behavior once `device.getMotionRange` returns more
+                //   consistent results for `AXIS_RZ`.
                 forceHasBarrelTwist = strokeState.hasBarrelTwist,
             ),
             strokeId,
@@ -1069,8 +1053,7 @@ internal class InProgressStrokesManager<
     @UiThread
     fun flush(timeout: Long, timeoutUnit: TimeUnit, cancelAllInProgress: Boolean): Boolean {
         // cancelStroke/finishStroke will modify uiThreadState.currentCohort, so make a copy to
-        // avoid
-        // a ConcurrentModificationException.
+        // avoid a ConcurrentModificationException.
         val unfinishedStrokes =
             uiThreadState.currentCohort.filterValues { it is UiStrokeState.Started }
         for (id in unfinishedStrokes.keys) {
@@ -1096,8 +1079,7 @@ internal class InProgressStrokesManager<
                     threadSharedState.currentlyHandlingActions.get())
         ) {
             // Barrel through starting to process the next cohort, even if it would have otherwise
-            // waited
-            // for HWUI handoff to complete, and queue a flush action to the render thread.
+            // waited for HWUI handoff to complete, and queue a flush action to the render thread.
             threadSharedState.newCohortStartAwaitingHandoff.set(false)
             val flushAction = FlushAction()
             queueActionToRenderThread(flushAction)
@@ -1112,8 +1094,7 @@ internal class InProgressStrokesManager<
         ) {
             // If the InProgressStrokesRenderHelper has ordered us to wait for it to prepare for new
             // handoffs (e.g. while clearing a newly inactive buffer in the background), wait the
-            // rest
-            // of the timeout (if any remains) for that to complete.
+            // rest of the timeout (if any remains) for that to complete.
             val timeElapsedNanos = getSystemElapsedTimeNanos() - startTimeNanos
             if (
                 !threadSharedState.allowHandoffs.awaitResume(
@@ -1127,13 +1108,11 @@ internal class InProgressStrokesManager<
         }
         // At this point, if we've successfully awaited the unpause, no one else can start another
         // handoff with us blocking the UI thread. If we timed out, we probably won't be able to
-        // finish
-        // the flush synchronously, but try in case a handoff is not needed or things complete just
-        // in time.
+        // finish the flush synchronously, but try in case a handoff is not needed or things
+        // complete just in time.
         uiThreadState.cohortHandoffAsap = true
         // It's unlikely that the result would be anything other than Finished, but it's possible
-        // with
-        // a short enough timeout.
+        // with a short enough timeout.
         return when (val result = claimStrokesToHandOff()) {
             is Finished<*> -> {
                 @Suppress("UNCHECKED_CAST")
@@ -1240,8 +1219,7 @@ internal class InProgressStrokesManager<
     ) {
         val systemElapsedTimeMillis = systemElapsedTimeNanos / 1_000_000L
         // Guard against non-monotonic timestamps across draws (e.g. a view-hierarchy frame
-        // timestamp
-        // slightly preceding a stroke's start time, or a non-monotonic clock step) so
+        // timestamp slightly preceding a stroke's start time, or a non-monotonic clock step) so
         // `InProgressShape.update` always receives non-negative, non-decreasing durations over the
         // course of a stroke.
         val shapeDurationMillis =
@@ -1314,20 +1292,16 @@ internal class InProgressStrokesManager<
             strokeState.status = RenderThreadStrokeState.Drying
         } else {
             // Compute the base stroke-to-view transform (before any viewToWorldTransform delta),
-            // using
-            // the same base motionEventToViewTransform as fillStrokeToViewTransform so strokes do
-            // not
-            // jump at handoff and still pair with startViewToWorldTransform when
-            // viewToWorldTransform is
-            // in use. FinishedStroke applies the latest world-to-view transform dynamically when
-            // drawing
-            // in FinishedShapesView so updates during handoff are reflected immediately.
+            // using the same base motionEventToViewTransform as fillStrokeToViewTransform so
+            // strokes do not jump at handoff and still pair with startViewToWorldTransform when
+            // viewToWorldTransform is in use. FinishedStroke applies the latest world-to-view
+            // transform dynamically when drawing in FinishedShapesView so updates during handoff
+            // are reflected immediately.
             val baseMotionEventToView = baseMotionEventToViewTransform(strokeState)
             if (!renderThreadState.isViewToWorldTransformSet) {
                 // Freeze the dried stroke's base transform so if viewToWorldTransform is first set
-                // before
-                // handoff completes, front-buffer redraws stay aligned with the FinishedStroke
-                // below.
+                // before handoff completes, front-buffer redraws stay aligned with the
+                // FinishedStroke below.
                 strokeState.startMotionEventToViewTransform.set(baseMotionEventToView)
             }
             renderThreadState.strokeToViewTransform.set(strokeState.strokeToMotionEventTransform)
@@ -1362,8 +1336,7 @@ internal class InProgressStrokesManager<
         }
         // InProgressShape contract specifies that `finishInput` is called between the last
         // `enqueueInputs` and before the subsequent `update`. The unified update loop in `onDraw`
-        // will
-        // call `updateShape` (with `forceCompletion` if set) and `maybeDryStroke`.
+        // will call `updateShape` (with `forceCompletion` if set) and `maybeDryStroke`.
         inProgressShape.finishInput()
         strokeState.status = RenderThreadStrokeState.Drying
         strokeState.forceCompletion = action.forceCompletion
@@ -1416,8 +1389,7 @@ internal class InProgressStrokesManager<
     private fun potentialEndOfStrokeCohort() {
         // This may be the end of the current cohort of strokes, but wait until all inputs have been
         // processed in a HWUI frame (in onAnimation) to ensure that any strokes that are present in
-        // the
-        // same frame are considered part of the same cohort.
+        // the same frame are considered part of the same cohort.
         postOnAnimation(threadSharedState.checkEndOfStrokeCohortOnce.setUp())
     }
 
@@ -1468,22 +1440,18 @@ internal class InProgressStrokesManager<
         assertOnRenderThread()
         check(renderThreadState.handledActions.isEmpty())
         // When handoffInProgress is true, we are in the middle of handing off the last stroke
-        // cohort
-        // and there's no point in continuing with draws until the call to
+        // cohort and there's no point in continuing with draws until the call to
         // onStrokeCohortHandoffToHwuiComplete.
         if (threadSharedState.newCohortStartAwaitingHandoff.get()) return
         threadSharedState.currentlyHandlingActions.set(true)
         var hasFlushAction = false
         // Process all available events in case any were added when the front buffer was not
-        // available
-        // (before onAttachedToWindow).
+        // available (before onAttachedToWindow).
         while (threadSharedState.actions.isNotEmpty()) {
             // Double-check because the handoff can start from the UI thread while we're in the
-            // middle
-            // of a draw. Handoff shouldn't happen while any strokes are in progress, but other
-            // actions
-            // could have already been queued. In that case, we really don't want to jump the gun on
-            // preparing to start the next cohort.
+            // middle of a draw. Handoff shouldn't happen while any strokes are in progress, but
+            // other actions could have already been queued. In that case, we really don't want to
+            // jump the gun on preparing to start the next cohort.
             if (
                 threadSharedState.actions.peek() is StartCohortAction &&
                     threadSharedState.newCohortStartAwaitingHandoff.get()
@@ -1503,10 +1471,8 @@ internal class InProgressStrokesManager<
             // calls.
             if (strokeState.inProgressShape.isCanceled()) continue
             // TODO(b/486162363) - This calls update every time. So it misses opportunities to check
-            // if
-            // an update is really necessary and not call update, but it also avoids doing duplicate
-            // work
-            // if update itself does that, which it arguably should.
+            //   if an update is really necessary and not call update, but it also avoids doing
+            //   duplicate work if update itself does that, which it arguably should.
             strokeState.updateShape(drawTimeNanos, forceCompletion = strokeState.forceCompletion)
             strokeState.forceCompletion = false
             if (strokeState.status is RenderThreadStrokeState.Drying) {
@@ -1515,8 +1481,7 @@ internal class InProgressStrokesManager<
         }
         if (hasFlushAction) {
             // Iterate by index for consistency with onDrawComplete, which does that to avoid
-            // allocating
-            // an Iterator.
+            // allocating an Iterator.
             for (i in renderThreadState.handledActions.indices) {
                 val action = renderThreadState.handledActions[i]
                 if (action is FlushAction) {
@@ -1537,29 +1502,21 @@ internal class InProgressStrokesManager<
                     fillStrokeToViewTransform(strokeStateToScissor)
                     renderThreadState.scratchRect.transform(renderThreadState.strokeToViewTransform)
                     // This call loops over all live strokes and draws each one, so overall (with
-                    // the outer
-                    // loop over all update regions) we do N^2 draws. This is necessary to handle
-                    // when two
-                    // live strokes intersect. Without the inner loop (i.e., if scissor+draw
-                    // happened for each
-                    // stroke in isolation), a live stroke A drawing over another live stroke B
-                    // would clear a
-                    // rectangle where B was previously drawn and only draw A in that space - but
-                    // that part of
-                    // B needs to be filled in again.
+                    // the outer loop over all update regions) we do N^2 draws. This is necessary to
+                    // handle when two live strokes intersect. Without the inner loop (i.e., if
+                    // scissor+draw happened for each stroke in isolation), a live stroke A drawing
+                    // over another live stroke B would clear a rectangle where B was previously
+                    // drawn and only draw A in that space - but that part of B needs to be filled
+                    // in again.
                     drawAllStrokesInModifiedRegion(renderThreadState.scratchRect)
                 }
             }
         } else {
             // When the contents of the previous draw call are not preserved for the next one, or
-            // when a
-            // full-view redraw is needed (e.g. after viewToWorldTransform changes), there is no
-            // need to
-            // do the N^2 operation of drawing every stroke into the modified region of every
-            // stroke.
-            // Instead, clear any pending per-stroke updated regions and draw every stroke once
-            // without
-            // clipping to modified regions.
+            // when a full-view redraw is needed (e.g. after viewToWorldTransform changes), there is
+            // no need to do the N^2 operation of drawing every stroke into the modified region of
+            // every stroke. Instead, clear any pending per-stroke updated regions and draw every
+            // stroke once without clipping to modified regions.
             if (renderThreadState.needsFullRedraw) {
                 for (strokeState in renderThreadState.toDrawStrokes.values) {
                     strokeState.inProgressShape.resetUpdatedRegion()
@@ -1578,9 +1535,8 @@ internal class InProgressStrokesManager<
             // renderThreadState.strokeStates still contains any canceled strokes so that the space
             // they occupied (as reported by InProgressShape.getUpdatedRegion after calling
             // [InProgressShape.cancel]) is cleared and redrawn with other non-canceled strokes.
-            // This
-            // conditional `continue` prevents canceled strokes from being drawn here. The canceled
-            // strokes will be removed from renderThreadState.strokeStates after drawing is
+            // This conditional `continue` prevents canceled strokes from being drawn here. The
+            // canceled strokes will be removed from renderThreadState.strokeStates after drawing is
             // finished.
             if (strokeStateToDraw.inProgressShape.isCanceled()) continue
             drawStrokeState(strokeStateToDraw)
@@ -1640,8 +1596,7 @@ internal class InProgressStrokesManager<
     override fun handOffAllLatencyData() {
         if (renderThreadState.latencyDatas.isEmpty()) return
         // Iterate by index instead of addAll (which calls elements.iterator()) to avoid allocating
-        // an
-        // iterator on every render frame.
+        // an iterator on every render frame.
         for (i in renderThreadState.latencyDatas.indices) {
             threadSharedState.finishedLatencyDatas.offer(renderThreadState.latencyDatas[i])
         }
@@ -1731,8 +1686,7 @@ internal class InProgressStrokesManager<
     @UiThread
     private fun handOffFinishedStrokes(finishedStrokes: List<FinishedStroke<CompletedShapeT>>) {
         // Test-only hook to allow blocking the render thread immediately after stroke cohort
-        // handoffs
-        // are paused.
+        // handoffs are paused.
         @SuppressLint("VisibleForTests")
         awaitAfterStartOfHandoffTestLatch?.apply {
             inProgressStrokesRenderHelper.executeOnRenderThread {
@@ -1761,13 +1715,13 @@ internal class InProgressStrokesManager<
         @UiThread
         fun pause() {
             // Only pause on the UI thread so we can't get paused again after awaiting unpause
-            // during
-            // flush. Since we might pause on initialization and resume might be preempted, make
-            // pausing
-            // idempotent.
+            // during flush. Since we might pause on initialization and resume might be preempted,
+            // make pausing idempotent.
             assertOnUiThread()
             // Would be slightly more efficient to use getAndUpdate:
-            // gate.getAndUpdate { it ?: CountDownLatch(1) }
+            //
+            //   gate.getAndUpdate { it ?: CountDownLatch(1) }
+            //
             // Because that only allocates if it needs to. Can't until our minSdk is 24 (currently
             // 23).
             gate.compareAndSet(null, CountDownLatch(1))
@@ -1791,8 +1745,7 @@ internal class InProgressStrokesManager<
         @UiThread
         fun awaitResume(timeout: Long, unit: TimeUnit): Boolean {
             // Only await unpause on the UI thread during flush because we can't be paused again
-            // while
-            // that completes synchronously.
+            // while that completes synchronously.
             assertOnUiThread()
             return gate.get()?.await(timeout, unit) ?: true
         }

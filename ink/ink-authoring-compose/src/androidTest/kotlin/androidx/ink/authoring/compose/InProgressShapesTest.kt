@@ -308,8 +308,8 @@ class InProgressShapesTest {
             activity.setContent {
                 NonExperimentalInProgressShapesHost(workflow = workflow) {
                     // InProgressShapes removes completed shapes right after this callback returns,
-                    // so draw
-                    // during the callback while FinishedShapesView still holds the completed shape.
+                    // so draw during the callback while FinishedShapesView still holds the
+                    // completed shape.
                     hostedView?.let { drawViewToBitmap(it) }
                     completedCohortCount.incrementAndGet()
                 }
@@ -508,8 +508,7 @@ class InProgressShapesTest {
         assertThat(hasUnfinishedBeforeRecomposition).isTrue()
 
         // Recompose with a new pointerEventToWorldTransform and verify the hosted view is reused
-        // and
-        // the active shape remains in progress.
+        // and the active shape remains in progress.
         val expectedUpdatedViewToWorld = Matrix().apply { setFrom(updatedViewToWorld) }
         val expectedUpdatedWorldToView =
             Matrix().also { assertThat(expectedUpdatedViewToWorld.invert(it)).isTrue() }

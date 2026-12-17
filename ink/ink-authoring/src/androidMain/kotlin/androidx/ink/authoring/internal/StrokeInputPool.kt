@@ -149,8 +149,7 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
             event,
             pointerIndex,
             // `historySize` is a special value for `historyIndex` indicating the non-historical
-            // input
-            // point in this event.
+            // input point in this event.
             event.historySize,
             motionEventToStrokeTransform,
             strokeStartTimeMillis,
@@ -205,8 +204,7 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
         outBatch: MutableStrokeInputBatch,
     ) {
         // This does not trim the capacity of the list, so if it was pre-allocated to a big enough
-        // size
-        // then adding to it would not require any allocations for resizing.
+        // size then adding to it would not require any allocations for resizing.
         outBatch.clear()
         // Include `historySize` in this loop to represent the non-historical input point in this
         // event.
@@ -223,10 +221,9 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
                     forceHasTilt,
                     forceHasOrientation,
                     // TODO(b/555755656): See comment in
-                    // `MotionEvent.getOptionalHistoricalStylusAxisValue`;
-                    // remove this barrel-twist-specific behavior once `device.getMotionRange`
-                    // returns more
-                    // consistent results for `AXIS_RZ`.
+                    //   `MotionEvent.getOptionalHistoricalStylusAxisValue`; remove this
+                    //   barrel-twist-specific behavior once `device.getMotionRange` returns more
+                    //   consistent results for `AXIS_RZ`.
                     forceHasBarrelTwist =
                         forceHasBarrelTwist
                             ?: if (outBatch.isEmpty()) null else outBatch.hasBarrelTwist(),

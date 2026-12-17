@@ -123,10 +123,8 @@ internal class CanvasPathRenderer(textureStore: TextureBitmapStore = TextureBitm
             canvas.drawPath(path, paint)
         } else {
             // Below API 28, the Path is in screen coordinates to avoid rendering issues. Make sure
-            // that
-            // the Paint and the Canvas both take this into account, as by default they expect the
-            // Path
-            // to be in stroke coordinates.
+            // that the Paint and the Canvas both take this into account, as by default they expect
+            // the Path to be in stroke coordinates.
             val paint =
                 paintCache.obtain(
                     brushPaint,

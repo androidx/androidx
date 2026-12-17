@@ -45,12 +45,10 @@ actual internal class DecompressedBytes(compressedBytesInputStream: InputStream)
                     gzipStream.read(byteArray, totalBytesRead, byteArray.size - totalBytesRead)
                 if (bytesRead == -1) {
                     // The last read is allowed to use the whole range `[offset, offset + length)`
-                    // for scratch
-                    // work (see documentation for [GZIPInputStream.read]), so the portion between
-                    // `size` and
-                    // the end of the array is undefined. Avoid the cost of a last copy to resize
-                    // down, but
-                    // zero-fill the remainder of the array to avoid surprising behavior.
+                    // for scratch work (see documentation for [GZIPInputStream.read]), so the
+                    // portion between `size` and the end of the array is undefined. Avoid the cost
+                    // of a last copy to resize down, but zero-fill the remainder of the array to
+                    // avoid surprising behavior.
                     Arrays.fill(byteArray, totalBytesRead, byteArray.size, 0)
                     break
                 }

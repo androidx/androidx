@@ -93,11 +93,9 @@ internal class InProgressStrokesManagerTest {
                 renderHelper,
                 FakeShapeWorkflow(),
                 // In production, the manager calls postOnAnimation/postToUiThread from the render
-                // thread to
-                // run callbacks on the UI thread. However, in these tests, the caller of these will
-                // be in
-                // the
-                // single test thread, and we will just run each callback synchronously.
+                // thread to run callbacks on the UI thread. However, in these tests, the caller of
+                // these will be in the single test thread, and we will just run each callback
+                // synchronously.
                 postOnAnimation = renderHelper::runSyncOnUiThread,
                 postToUiThread = renderHelper::runSyncOnUiThread,
                 latencyDataCallback = { data: LatencyData -> latencyDataRecorder.record(data) },
@@ -140,8 +138,7 @@ internal class InProgressStrokesManagerTest {
                     uiThreadRunnables.removeAt(0).run()
                 }
                 // Only run the onAnimationRunnables that are currently present, as a newly posted
-                // runnable
-                // would run at the next onAnimation.
+                // runnable would run at the next onAnimation.
                 if (onAnimationRunnables.isNotEmpty()) {
                     val onAnimation = onAnimationRunnables.toList()
                     onAnimationRunnables.clear()
@@ -154,11 +151,9 @@ internal class InProgressStrokesManagerTest {
                 renderHelper,
                 FakeShapeWorkflow(),
                 // In production, the manager calls postOnAnimation/postToUiThread from the render
-                // thread to
-                // run callbacks on the UI thread. However, in these tests, there is only a single
-                // test
-                // thread, so save the callbacks to run later to simulate the UI thread being
-                // scheduled.
+                // thread to run callbacks on the UI thread. However, in these tests, there is only
+                // a single test thread, so save the callbacks to run later to simulate the UI
+                // thread being scheduled.
                 postOnAnimation = { onAnimationRunnables.add(it) },
                 postToUiThread = { uiThreadRunnables.add(it) },
                 latencyDataCallback = { data: LatencyData -> latencyDataRecorder.record(data) },
@@ -232,9 +227,8 @@ internal class InProgressStrokesManagerTest {
         // We already checked the reported LatencyData in a previous test. The clock ticked once.
         latencyDataRecorder.recordedData.clear()
         // Reset the fake clock, since we only care about latency reports from here onward. The
-        // specific
-        // time doesn't matter; there are no checks for consistency between MotionEvents and the
-        // clock.
+        // specific time doesn't matter; there are no checks for consistency between MotionEvents
+        // and the clock.
         clock.timeNanos = 777_000_000L
 
         // Now move the pen at t=325ms and t=329ms.
@@ -302,9 +296,8 @@ internal class InProgressStrokesManagerTest {
         // We already checked the reported LatencyData in a previous test. The clock ticked once.
         latencyDataRecorder.recordedData.clear()
         // Reset the fake clock, since we only care about latency reports from here onward. The
-        // specific
-        // time doesn't matter; there are no checks for consistency between MotionEvents and the
-        // clock.
+        // specific time doesn't matter; there are no checks for consistency between MotionEvents
+        // and the clock.
         clock.timeNanos = 777_000_000L
 
         // Now move the pen at t=325ms and t=329ms. The two events got batched together.
@@ -318,10 +311,8 @@ internal class InProgressStrokesManagerTest {
             .containsExactlyElementsIn(
                 listOf(
                     // Since both MOVE events were sent in one call, they were processed together.
-                    // So there
-                    // was just one clock tick to get the draw call finish time, and one other for
-                    // the
-                    // estimated pixel presentation time.
+                    // So there was just one clock tick to get the draw call finish time, and one
+                    // other for the estimated pixel presentation time.
                     LatencyData().apply {
                         strokeId = inProgressStrokeId
                         strokeAction = LatencyData.StrokeAction.ADD
@@ -368,9 +359,8 @@ internal class InProgressStrokesManagerTest {
         // We already checked the reported LatencyData in a previous test.
         latencyDataRecorder.recordedData.clear()
         // Reset the fake clock, since we only care about latency reports from here onward. The
-        // specific
-        // time doesn't matter; there are no checks for consistency between MotionEvents and the
-        // clock.
+        // specific time doesn't matter; there are no checks for consistency between MotionEvents
+        // and the clock.
         clock.timeNanos = 777_000_000L
 
         // Now move the pen at t=325ms. The platform predicted events for t=329ms and t=333ms.
@@ -391,10 +381,8 @@ internal class InProgressStrokesManagerTest {
             .containsExactlyElementsIn(
                 listOf(
                     // Since all MOVE events (one real, two predicted) were sent in one call, they
-                    // were
-                    // processed together. So there was just one clock tick to get the draw call
-                    // finish time,
-                    // and one other for the estimated pixel presentation time.
+                    // were processed together. So there was just one clock tick to get the draw
+                    // call finish time, and one other for the estimated pixel presentation time.
                     LatencyData().apply {
                         strokeId = inProgressStrokeId
                         strokeAction = LatencyData.StrokeAction.ADD
@@ -452,14 +440,12 @@ internal class InProgressStrokesManagerTest {
         // We already checked the reported LatencyData in a previous test.
         latencyDataRecorder.recordedData.clear()
         // Reset the fake clock, since we only care about latency reports from here onward. The
-        // specific
-        // time doesn't matter; there are no checks for consistency between MotionEvents and the
-        // clock.
+        // specific time doesn't matter; there are no checks for consistency between MotionEvents
+        // and the clock.
         clock.timeNanos = 777_000_000L
 
         // Now move the pen at t=325ms and t=329ms. The two events got batched together. The
-        // platform
-        // also predicted events for t=333ms and t=327ms.
+        // platform also predicted events for t=333ms and t=327ms.
         val realMoveEvent = MotionEvent.obtain(321, 325, MotionEvent.ACTION_MOVE, 12f, 22f, 0)
         realMoveEvent.addBatch(329, 14f, 24f, 1f, 1f, 0)
         val predictedMoveEvent = MotionEvent.obtain(321, 333, MotionEvent.ACTION_MOVE, 16f, 26f, 0)
@@ -478,10 +464,8 @@ internal class InProgressStrokesManagerTest {
             .containsExactlyElementsIn(
                 listOf(
                     // Since all MOVE events (two real, two predicted) were sent in one call, they
-                    // were
-                    // processed together. So there were just two clock ticks to get the draw call
-                    // finish
-                    // time, and one other for the estimated pixel presentation time.
+                    // were processed together. So there were just two clock ticks to get the draw
+                    // call finish time, and one other for the estimated pixel presentation time.
                     LatencyData().apply {
                         strokeId = inProgressStrokeId
                         strokeAction = LatencyData.StrokeAction.ADD
@@ -551,14 +535,12 @@ internal class InProgressStrokesManagerTest {
         // We already checked the reported LatencyData in a previous test.
         latencyDataRecorder.recordedData.clear()
         // Reset the fake clock, since we only care about latency reports from here onward. The
-        // specific
-        // time doesn't matter; there are no checks for consistency between MotionEvents and the
-        // clock.
+        // specific time doesn't matter; there are no checks for consistency between MotionEvents
+        // and the clock.
         clock.timeNanos = 777_000_000L
 
         // Now move the pen. There are three real inputs: two in one batch and then another. There
-        // are
-        // also predicted inputs along with both batches of real inputs.
+        // are also predicted inputs along with both batches of real inputs.
         val realMoveEvent1 = MotionEvent.obtain(321, 325, MotionEvent.ACTION_MOVE, 12f, 22f, 0)
         realMoveEvent1.addBatch(329, 14f, 24f, 1f, 1f, 0)
         val predictedMoveEvent1 = MotionEvent.obtain(321, 333, MotionEvent.ACTION_MOVE, 16f, 26f, 0)
@@ -581,16 +563,14 @@ internal class InProgressStrokesManagerTest {
         )
 
         // Now we should have latency data for all the input events, even the old predictions that
-        // were
-        // superseded (in rendering) by the newest real input.
+        // were superseded (in rendering) by the newest real input.
         assertThat(latencyDataRecorder.recordedData)
             .comparingElementsUsing(latencyDataEqual)
             .containsExactlyElementsIn(
                 listOf(
                     // The first addToStroke (two real inputs and two predicted) led to two clock
-                    // ticks: one
-                    // for the draw call finish time and one for the estimated pixel presentation
-                    // time.
+                    // ticks: one for the draw call finish time and one for the estimated pixel
+                    // presentation time.
                     LatencyData().apply {
                         strokeId = inProgressStrokeId
                         strokeAction = LatencyData.StrokeAction.ADD
@@ -636,10 +616,8 @@ internal class InProgressStrokesManagerTest {
                         estimatedPixelPresentationTime = 777_000_004
                     },
                     // The second addToStroke (one real input and one predicted) led to two more
-                    // clock ticks.
-                    // The fact that the real input is the same as the last prediction doesn't
-                    // matter at all
-                    // for latency reporting.
+                    // clock ticks. The fact that the real input is the same as the last prediction
+                    // doesn't matter at all for latency reporting.
                     LatencyData().apply {
                         strokeId = inProgressStrokeId
                         strokeAction = LatencyData.StrokeAction.ADD
@@ -713,8 +691,7 @@ internal class InProgressStrokesManagerTest {
                         // The clock ticked once to get this time.
                         strokesViewGetsAction = 334_000_001
                         // Four more for this one (during finishStroke, onDraw,
-                        // claimStrokesToHandOff, and
-                        // setCustomLatencyDataField)
+                        // claimStrokesToHandOff, and setCustomLatencyDataField)
                         canvasFrontBufferStrokesRenderHelperData.finishesDrawCalls = 334_000_005
                         // And once more to get the estimated time.
                         estimatedPixelPresentationTime = 334_000_006
@@ -1274,8 +1251,7 @@ internal class InProgressStrokesManagerTest {
         runUiThreadToEndOfFrame()
 
         // Even though the second stroke finished before the first stroke, their original z-order
-        // should
-        // be maintained in the finished cohort.
+        // should be maintained in the finished cohort.
         assertThat(finishedStrokeIds).containsExactly(firstStrokeId, secondStrokeId).inOrder()
     }
 
@@ -1475,8 +1451,7 @@ internal class InProgressStrokesManagerTest {
         assertThat(finishedStrokes[0].stroke).isNotNull()
 
         // Given the above transforms, the stroke should be at (20, 40) in world space, and at (19,
-        // 37)
-        // in stroke space.
+        // 37) in stroke space.
         val stroke = checkNotNull(finishedStrokes[0].stroke)
         assertThat(stroke.get(0).x).isEqualTo(19f)
         assertThat(stroke.get(0).y).isEqualTo(37f)
@@ -1560,8 +1535,7 @@ internal class InProgressStrokesManagerTest {
         runUiThreadToEndOfFrame()
 
         // Finish inputs for the stroke. Because the stroke has a time-since behavior that hasn't
-        // yet
-        // completed, the stroke should not be dry yet.
+        // yet completed, the stroke should not be dry yet.
         val upEvent =
             MotionEvent.obtain(
                 downTime,
@@ -1577,8 +1551,7 @@ internal class InProgressStrokesManagerTest {
         assertThat(finishedStrokes).isEmpty()
 
         // The time-since behavior takes 250ms to complete, so after 150ms, it should still not be
-        // done
-        // yet.
+        // done yet.
         clock.advanceByMillis(150)
         renderHelper.runRenderThreadToIdle()
         runUiThreadToEndOfFrame()
@@ -1655,8 +1628,7 @@ internal class InProgressStrokesManagerTest {
         clock.advanceByMillis(1000)
 
         // Before the second stroke is canceled, there is still a stroke in progress, so the
-        // finished
-        // first stroke shouldn't be handed off yet.
+        // finished first stroke shouldn't be handed off yet.
         assertThat(finishedStrokeIds).isEmpty()
         manager.cancelStroke(secondStrokeId, event = null)
         renderHelper.runRenderThreadToIdle()
@@ -1720,8 +1692,8 @@ internal class InProgressStrokesManagerTest {
                 0f,
             )
         // Strokes made with this brush would normally take 10 seconds after the last input to
-        // finish,
-        // but flush accelerates that process to skip these kinds of behaviors right to their end.
+        // finish, but flush accelerates that process to skip these kinds of behaviors right to
+        // their end.
         val deferredCompletionShapeSpec = FakeShapeSpec(completionAfterFinishDurationMillis = 10000)
         val inProgressStrokeId2 =
             manager.startStroke(
@@ -1796,9 +1768,8 @@ internal class InProgressStrokesManagerTest {
 
         val event = MotionEvent.obtain(321, 321, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
         // Strokes made with this brush would normally take 10 seconds after the last input to
-        // finish,
-        // and this implementation says it can't complete synchronously, so flush won't bother to
-        // wait for it.
+        // finish, and this implementation says it can't complete synchronously, so flush won't
+        // bother to wait for it.
         val deferredCompletionShapeSpec = FakeShapeSpec(completionAfterFinishDurationMillis = 10000)
         @Suppress("UNUSED_VARIABLE")
         val inProgressStrokeId =
@@ -1835,9 +1806,8 @@ internal class InProgressStrokesManagerTest {
 
         val event = MotionEvent.obtain(321, 321, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
         // Strokes made with this brush would normally take 10 seconds after the last input to
-        // finish,
-        // and this implementation says it can't complete synchronously, so flush won't bother to
-        // wait for it.
+        // finish, and this implementation says it can't complete synchronously, so flush won't
+        // bother to wait for it.
         val deferredCompletionShapeSpec = FakeShapeSpec(completionAfterFinishDurationMillis = 10000)
         @Suppress("UNUSED_VARIABLE")
         val inProgressStrokeId =
@@ -1851,10 +1821,8 @@ internal class InProgressStrokesManagerTest {
             )
 
         // Canceled strokes don't block handoff even if the cancel hasn't been processed on the
-        // render
-        // thread yet, so flush can complete even without waiting for anything to happen on the
-        // render
-        // thread.
+        // render thread yet, so flush can complete even without waiting for anything to happen on
+        // the render thread.
         assertThat(manager.flush(1000, TimeUnit.MILLISECONDS, cancelAllInProgress = true)).isTrue()
         assertThat(finishedStrokes).isEmpty()
         assertThat(manager.hasUnfinishedStrokes()).isFalse()
@@ -1928,8 +1896,7 @@ internal class InProgressStrokesManagerTest {
 
         // These strokes aren't still in progress, they just haven't been handed off yet, so they
         // shouldn't be canceled. It does need to wait for handoffs to be unpaused to attempt
-        // another
-        // handoff, though.
+        // another handoff, though.
         val resumed = AtomicBoolean(false)
         renderHelper.executeOnRenderThread {
             assertThat(manager.countDownWhenFlushInProgressTestLatch?.await(1, TimeUnit.SECONDS))
@@ -2155,8 +2122,7 @@ internal class InProgressStrokesManagerTest {
 
         // Finish while clock is at 304ms, still behind downEvent.eventTime (313ms) and
         // upEvent.eventTime (317ms). With 0ms debounce, handoff completes immediately without
-        // waiting
-        // for the system clock to reach upEvent.eventTime.
+        // waiting for the system clock to reach upEvent.eventTime.
         clock.advanceByMillis(4L) // clock = 304ms
         val upEvent = MotionEvent.obtain(313L, 317L, MotionEvent.ACTION_UP, 20f, 30f, 0)
         manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
@@ -2285,9 +2251,8 @@ internal class InProgressStrokesManagerTest {
         assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(0L)
 
         // Advance system clock to 510ms, then start a second stroke whose MotionEvent.eventTime
-        // (480ms)
-        // precedes the first stroke's start time (e.g., from another input device or synthetic
-        // event).
+        // (480ms) precedes the first stroke's start time (e.g., from another input device or
+        // synthetic event).
         clock.advanceByMillis(10L) // clock = 510ms
         val downEvent2 = MotionEvent.obtain(480L, 480L, MotionEvent.ACTION_DOWN, 100f, 120f, 0)
         val strokeId2 =
@@ -2535,8 +2500,7 @@ internal class InProgressStrokesManagerTest {
         assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(0L)
 
         // Advance clock by 10ms (to 510ms), then start a second stroke whose initial
-        // elapsedTimeMillis
-        // (50ms) places its T=0 start time at 460ms < 500ms.
+        // elapsedTimeMillis (50ms) places its T=0 start time at 460ms < 500ms.
         clock.advanceByMillis(10L) // clock = 510ms
         val downInput2 =
             StrokeInput.create(
@@ -2755,8 +2719,7 @@ internal class InProgressStrokesManagerTest {
         runUiThreadToEndOfFrame()
 
         // Finish the StrokeInput stroke at 5_000_010ms, then finish the synthetic 0-based
-        // MotionEvent
-        // stroke at 5_000_025ms. Cohort debounce must run until 5_000_075ms.
+        // MotionEvent stroke at 5_000_025ms. Cohort debounce must run until 5_000_075ms.
         clock.advanceByMillis(10L) // clock = 5_000_010ms
         val upInput =
             StrokeInput.create(
@@ -3370,8 +3333,7 @@ internal class InProgressStrokesManagerTest {
 
         // A stationary pointer at (10, 20) in screen coordinates now maps to viewToWorld(10, 20) =
         // ((10 - 100) / 2, (20 - 50) / 2) = (-45, -15) in stroke coordinates. Prediction is
-        // remapped
-        // through the same transform: (12, 22) -> (-44, -14).
+        // remapped through the same transform: (12, 22) -> (-44, -14).
         clock.advanceByMillis(10L)
         val moveEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_MOVE, 10f, 20f, 0)
         val predictedEvent = MotionEvent.obtain(500L, 518L, MotionEvent.ACTION_MOVE, 12f, 22f, 0)

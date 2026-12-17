@@ -166,8 +166,7 @@ class InkShapeWorkflowTest {
         workflow.inProgressShapeRenderer.draw(canvas, shape, transform)
 
         // InkShapeWorkflow creates two CanvasStrokeRenderer instances: one for in-progress
-        // rendering
-        // and one for completed rendering.
+        // rendering and one for completed rendering.
         assertThat(createdRenderers).hasSize(2)
         assertThat(createdRenderers[0].inProgressDrawClockMillis)
             .containsExactly(150L, 350L)

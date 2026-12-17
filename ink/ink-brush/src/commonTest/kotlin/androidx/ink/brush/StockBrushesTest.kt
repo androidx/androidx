@@ -94,8 +94,7 @@ class StockBrushesTest {
             if (!textureLayers.isEmpty()) {
                 assertThat(
                         // The mini emoji trail uses a stamping texture, while the highlighter uses
-                        // a tiling
-                        // texture.
+                        // a tiling texture.
                         (textureLayers[0] as? BrushPaint.StampingTexture)?.clientTextureId
                             ?: (textureLayers[0] as? BrushPaint.TilingTexture)?.clientTextureId
                     )

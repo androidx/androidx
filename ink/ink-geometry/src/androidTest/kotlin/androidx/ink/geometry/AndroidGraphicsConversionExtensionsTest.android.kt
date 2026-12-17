@@ -54,8 +54,7 @@ class AndroidGraphicsConversionExtensionsTest {
         affineTransform.applyTransform(inputVec, outputVec)
 
         // Then, populate an android.graphics.Matrix from the affineTransform and perform the
-        // equivalent
-        // operation.
+        // equivalent operation.
         val matrix = Matrix()
         affineTransform.populateMatrix(matrix)
         val vecFloatArray = floatArrayOf(inputVec.x, inputVec.y)
@@ -81,8 +80,7 @@ class AndroidGraphicsConversionExtensionsTest {
         affineTransform.applyTransform(inputVec, outputVec)
 
         // Then, populate an android.graphics.Matrix from the affineTransform and perform the
-        // equivalent
-        // operation.
+        // equivalent operation.
         val matrix = affineTransform.toMatrix()
         val vecFloatArray = floatArrayOf(inputVec.x, inputVec.y)
         matrix.mapPoints(vecFloatArray)

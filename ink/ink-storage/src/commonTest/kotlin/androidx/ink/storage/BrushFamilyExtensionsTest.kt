@@ -486,8 +486,7 @@ class BrushFamilyExtensionsTest {
         val encoded = original.encode(textureIdToPngBytes::get)
 
         // Decode, adding a prefix to each texture ID and storing each bitmap under the new ID, as
-        // an
-        // app might do to avoid collisions with texture IDs that it already uses.
+        // an app might do to avoid collisions with texture IDs that it already uses.
         val textureStore = mutableMapOf<String, ByteArray?>()
         val addPrefix = OnDecodeTexturePngBytes { id: String, pngBytes: ByteArray? ->
             "renamed/$id".also { textureStore[it] = pngBytes }

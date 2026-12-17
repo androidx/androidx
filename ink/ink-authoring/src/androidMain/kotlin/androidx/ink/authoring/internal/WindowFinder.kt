@@ -52,13 +52,11 @@ internal object WindowFinder {
 
         // If the View is hosted inside a DialogFragment, or inside a Fragment whose wrapped Context
         // does not have the Activity as a direct ancestor, inspect the Fragment's dialog or
-        // activity
-        // window instead.
+        // activity window instead.
         val fragment =
             try {
                 // There is no version of this function that returns null when no Fragment is found
-                // for the
-                // view, it only throws in that case, so wrap it in a try-catch.
+                // for the view, it only throws in that case, so wrap it in a try-catch.
                 FragmentManager.findFragment<Fragment>(view)
             } catch (ex: IllegalStateException) {
                 // Normally it's a bad idea to catch a RuntimeException like this - do not imitate!

@@ -433,10 +433,10 @@ private constructor(
                 @JvmField public val SRC_IN: BlendMode = BlendMode(4, "SRC_IN")
 
                 /*
-                 * The following modes can't be used for the last TextureLayer, which defines the mode for
-                 * blending the combined texture with the (possibly adjusted per-vertex) brush color. That
-                 * blend mode needs the output Alpha to be a multiple of Alpha_dst so that per-vertex
-                 * adjustment for anti-aliasing is preserved correctly.
+                 * The following modes can't be used for the last TextureLayer, which defines the
+                 * mode for blending the combined texture with the (possibly adjusted per-vertex)
+                 * brush color. That blend mode needs the output Alpha to be a multiple of Alpha_dst
+                 * so that per-vertex adjustment for anti-aliasing is preserved correctly.
                  */
 
                 /**
@@ -602,8 +602,7 @@ private constructor(
         public val clientTextureId: String = TilingTextureNative.getClientTextureId(nativePointer)
 
         // Caching the native accessors here even for primitive fields because these are accessed
-        // mostly
-        // in Kotlin.
+        // mostly in Kotlin.
 
         /** The width of the texture, specified in `sizeUnit`s. */
         @FloatRange(from = 0.0, fromInclusive = false, toInclusive = false)
@@ -1013,9 +1012,8 @@ private constructor(
         public val clientTextureId: String = StampingTextureNative.getClientTextureId(nativePointer)
 
         // Caching the native accessors here even for primitive fields because these are accessed
-        // mostly
-        // Kotlin. Uses lazy to avoid the opt-in annotation not applying to Java callers (can't be
-        // applied to getters, and just applies to the backing field if there is one).
+        // mostly Kotlin. Uses lazy to avoid the opt-in annotation not applying to Java callers
+        // (can't be applied to getters, and just applies to the backing field if there is one).
 
         /**
          * The number of animation frames in this texture, or 1 for no animation. If greater than 1,
@@ -1378,8 +1376,7 @@ private constructor(
                 get() = ColorFunctionNative.getOpacityMultiplier(nativePointer)
 
             // This override is functionally equivalent to the base class implementation, but faster
-            // since
-            // it avoids converting between [ComposeColor] and the C++ `ink::Color` type.
+            // since it avoids converting between [ComposeColor] and the C++ `ink::Color` type.
             @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
             @InkInternalOnlyApi
             @Suppress("ValueClassUsageWithoutJvmName") // Internal-only API
@@ -1515,10 +1512,8 @@ private constructor(
 
             internal val internalColor: ComposeColor =
                 // Caching this because the native call is slow. Still doing the round-trip on
-                // construction
-                // to ensure this is exercised by tests and that deserialized color functions are
-                // consistent
-                // with newly constructed color functions.
+                // construction to ensure this is exercised by tests and that deserialized color
+                // functions are consistent with newly constructed color functions.
                 ComposeColor(ColorFunctionNative.computeReplaceColorLong(nativePointer).toULong())
 
             /** The color that will replace the input color, as a `@ColorLong`. */
@@ -1530,8 +1525,7 @@ private constructor(
                 @ColorInt get(): Int = internalColor.toArgb()
 
             // This override is functionally equivalent to the base class implementation, but faster
-            // since
-            // it avoids converting between [ComposeColor] and the C++ `ink::Color` type.
+            // since it avoids converting between [ComposeColor] and the C++ `ink::Color` type.
             @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
             @InkInternalOnlyApi
             @Suppress("ValueClassUsageWithoutJvmName") // Internal-only API

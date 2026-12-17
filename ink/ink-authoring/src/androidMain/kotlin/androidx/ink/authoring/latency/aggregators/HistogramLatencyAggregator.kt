@@ -248,14 +248,11 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
         @UiThread
         fun aggregate(startNanos: Long, endNanos: Long) {
             // Push each latency into the channel without blocking. Compute the latency outside the
-            // launch
-            // lambda so that startNanos and endNanos can be recycled as soon as this function
-            // returns,
-            // even if `send` gets delayed.
+            // launch lambda so that startNanos and endNanos can be recycled as soon as this
+            // function returns, even if `send` gets delayed.
             val latencyNanos = endNanos - startNanos
             // TODO: b/322501538 - This may cause two allocations on a high-frequency path; one for
-            // the
-            // new Job made by `launch`, and one for the lambda.
+            //   the new Job made by `launch`, and one for the lambda.
             (scope + supervisorJob).launch { latencyNanosChannel.send(latencyNanos) }
         }
 
@@ -295,11 +292,9 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
                 synchronized(histogramLock) {
                     val captured = currentHistogram
                     // If the pool is non-empty, the pool invariant guarantees that the array we get
-                    // has
-                    // length `numBuckets`. If it's empty, then the code constructs an array of that
-                    // length.
-                    // So either way, recycling this array into the pool later will maintain the
-                    // invariant.
+                    // has length `numBuckets`. If it's empty, then the code constructs an array of
+                    // that length. So either way, recycling this array into the pool later will
+                    // maintain the invariant.
                     currentHistogram =
                         histogramPool.removeFirstOrNull()
                             ?: IntArray(numBuckets).also {
@@ -323,12 +318,9 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
                 synchronized(histogramLock) { histogramPool.add(histogram) }
             } else {
                 // This should never happen, since we control all calls to this method. The
-                // `histogram`
-                // either came from the pool initially (in which case the invariant guarantees it's
-                // of the
-                // correct size) or it was newly allocated in `swapCurrentHistogram`, which
-                // guarantees its
-                // output is of the correct size.
+                // `histogram` either came from the pool initially (in which case the invariant
+                // guarantees it's of the correct size) or it was newly allocated in
+                // `swapCurrentHistogram`, which guarantees its output is of the correct size.
                 Log.e(
                     this::class.simpleName,
                     "Tried to recycle a histogram of size ${histogram.size} but expected $numBuckets. " +
@@ -338,30 +330,29 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
         }
 
         private fun getBucketIndex(latencyNanos: Long): Int {
-            // Bucket 0 is (-inf, inclusiveLowerBoundsNanos[0]).
-            // Bucket 1 is [inclusiveLowerBoundsNanos[0], inclusiveLowerBoundsNanos[1]).
-            // In general, for bucket i, its _exclusive_ upper bound is
-            // inclusiveLowerBoundsNanos[i].
+            // - Bucket 0 is (-inf, inclusiveLowerBoundsNanos[0]).
+            // - Bucket 1 is [inclusiveLowerBoundsNanos[0], inclusiveLowerBoundsNanos[1]).
+            // - In general, for bucket i, its _exclusive_ upper bound is
+            //   inclusiveLowerBoundsNanos[i].
+            //
             // Iterate by index instead of withIndex() to avoid allocating an Iterator and
-            // IndexedValue
-            // objects on every latency sample.
+            // IndexedValue objects on every latency sample.
             for (i in inclusiveLowerBoundsNanos.indices) {
                 if (latencyNanos < inclusiveLowerBoundsNanos[i]) {
                     return i
                 }
             }
             // Note that numBuckets = inclusiveLowerBoundsNanos.size + 1. So the index of the final
-            // bucket
-            // (for overflow) is numBuckets - 1, or equivalently, inclusiveLowerBoundsNanos.size.
+            // bucket (for overflow) is numBuckets - 1, or equivalently,
+            // inclusiveLowerBoundsNanos.size.
             return inclusiveLowerBoundsNanos.size
         }
 
         companion object {
             // The histogram pool only runs down if the client's reporting callback doesn't return
-            // before
-            // the next one is invoked. Normal uses of this aggregator should set very long
-            // reporting
-            // windows, so the pool should never run down, so the pool capacity can be small.
+            // before the next one is invoked. Normal uses of this aggregator should set very long
+            // reporting windows, so the pool should never run down, so the pool capacity can be
+            // small.
             private const val HISTOGRAM_POOL_INITIAL_CAPACITY: Int = 5
         }
     }
