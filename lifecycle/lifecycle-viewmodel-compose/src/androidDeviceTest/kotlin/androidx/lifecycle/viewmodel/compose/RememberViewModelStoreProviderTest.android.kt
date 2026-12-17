@@ -83,7 +83,9 @@ class RememberViewModelStoreProviderTest {
             // We use SideEffect to capture the instance across recompositions.
             // The provider must be stable; if it recreated on every recompose,
             // we would lose all stored ViewModels and their state.
-            SideEffect { triggerRecompose.toString() }
+            SideEffect {
+                val _ = triggerRecompose.toString()
+            }
 
             val p = rememberViewModelStoreProvider()
             if (triggerRecompose == 0) provider1 = p else provider2 = p

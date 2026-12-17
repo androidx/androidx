@@ -133,10 +133,10 @@ class GPUHardwareBufferTest {
     @After
     fun teardown() {
         if (::device.isInitialized) {
-            runCatching { device.destroy() }
+            val _ = runCatching { device.destroy() }
         }
         if (::webGpu.isInitialized) {
-            runCatching { webGpu.close() }
+            val _ = runCatching { webGpu.close() }
         }
     }
 
