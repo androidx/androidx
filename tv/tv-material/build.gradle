@@ -71,4 +71,5 @@ androidx {
     description = "build TV applications using controls that adhere to Material Design Language."
     samples(project(":tv:tv-material-samples"))
     addGoldenImageAssets()
+    metalavaIncludeReceiverKeyword = true
 }

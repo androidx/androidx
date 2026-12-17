@@ -1049,7 +1049,7 @@ package androidx.xr.scenecore {
   }
 
   public final class SessionExt {
-    method @InaccessibleFromKotlin public static androidx.xr.scenecore.Scene getScene(androidx.xr.runtime.Session);
+    method @InaccessibleFromKotlin public static androidx.xr.scenecore.Scene getScene(receiver androidx.xr.runtime.Session);
     property public static androidx.xr.scenecore.Scene androidx.xr.runtime.Session.scene;
   }
 

@@ -76,4 +76,5 @@ androidx {
     // TODO: b/379715750 - Remove this flag once the deprecated methods have been removed from the API.
     failOnDeprecationWarnings = false
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

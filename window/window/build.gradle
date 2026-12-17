@@ -109,4 +109,5 @@ androidx {
     failOnDeprecationWarnings = false
     samples(project(":window:window-samples"))
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

@@ -5,8 +5,8 @@ package androidx.tracing.wire {
   }
 
   public final class Files {
-    method public static java.io.File createPerfettoFile(java.io.File);
-    method public static java.io.File createPerfettoFile(java.io.File, optional String prefix);
+    method public static java.io.File createPerfettoFile(receiver java.io.File);
+    method public static java.io.File createPerfettoFile(receiver java.io.File, optional String prefix);
     method @BytecodeOnly public static java.io.File! createPerfettoFile$default(java.io.File!, String!, int, Object!);
   }
 
