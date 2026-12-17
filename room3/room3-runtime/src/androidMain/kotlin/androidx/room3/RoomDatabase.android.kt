@@ -1297,7 +1297,12 @@ public actual abstract class RoomDatabase actual constructor() {
                 // No driver, use default one for Android
                 driver = AndroidSQLiteDriver()
             }
-            val journalMode = journalMode.resolve(context) ?: JournalMode.WRITE_AHEAD_LOGGING
+            val journalMode =
+                if (name == null && journalMode == JournalMode.AUTOMATIC) {
+                    JournalMode.WRITE_AHEAD_LOGGING
+                } else {
+                    journalMode.resolve(context) ?: JournalMode.WRITE_AHEAD_LOGGING
+                }
             val autoCloseConfig =
                 if (autoCloseTimeout > 0) {
                     AutoCloserConfig(autoCloseTimeout, requireNotNull(autoCloseTimeUnit))
