@@ -41,4 +41,5 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2026"
     description = "Device-side action runners for Automated Backup and Restore testing."
+    enableRobolectric()
 }

@@ -132,6 +132,9 @@ public class BackupRestoreTestRunner : Instrumentation() {
 
     override fun onStart() {
         super.onStart()
+        // Wait for the main thread to become idle so Application.onCreate and any immediate
+        // startup work posted by it finish before dispatching the action.
+        waitForIdleSync()
         var shellFailure: RuntimeException? = null
         val results =
             runAction(
