@@ -204,37 +204,37 @@ package androidx.ink.brush {
     field public static final androidx.ink.brush.BrushPaint.ColorFunction.Companion Companion;
   }
 
-  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final class BrushPaint.ColorFunction.ChromaMultiplier extends androidx.ink.brush.BrushPaint.ColorFunction {
+  public static final class BrushPaint.ColorFunction.ChromaMultiplier extends androidx.ink.brush.BrushPaint.ColorFunction {
     ctor public BrushPaint.ColorFunction.ChromaMultiplier(@FloatRange(from=0.0) float multiplier);
     method @InaccessibleFromKotlin @FloatRange(from=0.0) public float getMultiplier();
     property @FloatRange(from=0.0) public float multiplier;
-    field @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final androidx.ink.brush.BrushPaint.ColorFunction.ChromaMultiplier.Companion Companion;
+    field public static final androidx.ink.brush.BrushPaint.ColorFunction.ChromaMultiplier.Companion Companion;
   }
 
-  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final class BrushPaint.ColorFunction.ChromaMultiplier.Companion {
+  public static final class BrushPaint.ColorFunction.ChromaMultiplier.Companion {
   }
 
   public static final class BrushPaint.ColorFunction.Companion {
   }
 
-  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final class BrushPaint.ColorFunction.HueOffset extends androidx.ink.brush.BrushPaint.ColorFunction {
+  public static final class BrushPaint.ColorFunction.HueOffset extends androidx.ink.brush.BrushPaint.ColorFunction {
     ctor public BrushPaint.ColorFunction.HueOffset(@androidx.ink.geometry.AngleDegreesFloat float offsetDegrees);
     method @InaccessibleFromKotlin @androidx.ink.geometry.AngleDegreesFloat public float getOffsetDegrees();
     property @androidx.ink.geometry.AngleDegreesFloat public float offsetDegrees;
-    field @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final androidx.ink.brush.BrushPaint.ColorFunction.HueOffset.Companion Companion;
+    field public static final androidx.ink.brush.BrushPaint.ColorFunction.HueOffset.Companion Companion;
   }
 
-  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final class BrushPaint.ColorFunction.HueOffset.Companion {
+  public static final class BrushPaint.ColorFunction.HueOffset.Companion {
   }
 
-  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final class BrushPaint.ColorFunction.LightnessOffset extends androidx.ink.brush.BrushPaint.ColorFunction {
+  public static final class BrushPaint.ColorFunction.LightnessOffset extends androidx.ink.brush.BrushPaint.ColorFunction {
     ctor public BrushPaint.ColorFunction.LightnessOffset(float offset);
     method @InaccessibleFromKotlin public float getOffset();
     property public float offset;
-    field @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final androidx.ink.brush.BrushPaint.ColorFunction.LightnessOffset.Companion Companion;
+    field public static final androidx.ink.brush.BrushPaint.ColorFunction.LightnessOffset.Companion Companion;
   }
 
-  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkCustomBrushApi public static final class BrushPaint.ColorFunction.LightnessOffset.Companion {
+  public static final class BrushPaint.ColorFunction.LightnessOffset.Companion {
   }
 
   public static final class BrushPaint.ColorFunction.OpacityMultiplier extends androidx.ink.brush.BrushPaint.ColorFunction {

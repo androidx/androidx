@@ -591,7 +591,6 @@ class BrushPaintTest {
 
     // endregion
 
-    @OptIn(ExperimentalInkCustomBrushApi::class)
     @Test
     fun calculateMinimumRequiredVersion_returnsExpectedValue() {
         assertThat(BrushPaint().calculateMinimumRequiredVersion()).isEqualTo(Version.V0)

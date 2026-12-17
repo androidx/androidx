@@ -665,6 +665,45 @@ final class androidx.ink.brush/BrushPaint { // androidx.ink.brush/BrushPaint|nul
         final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.ColorFunction.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun transformColorIntArgb(kotlin/Int): kotlin/Int // androidx.ink.brush/BrushPaint.ColorFunction.transformColorIntArgb|transformColorIntArgb(kotlin.Int){}[0]
 
+        final class ChromaMultiplier : androidx.ink.brush/BrushPaint.ColorFunction { // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier|null[0]
+            constructor <init>(kotlin/Float) // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier.<init>|<init>(kotlin.Float){}[0]
+
+            final val multiplier // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier.multiplier|{}multiplier[0]
+                final fun <get-multiplier>(): kotlin/Float // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier.multiplier.<get-multiplier>|<get-multiplier>(){}[0]
+
+            final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier.toString|toString(){}[0]
+
+            final object Companion // androidx.ink.brush/BrushPaint.ColorFunction.ChromaMultiplier.Companion|null[0]
+        }
+
+        final class HueOffset : androidx.ink.brush/BrushPaint.ColorFunction { // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset|null[0]
+            constructor <init>(kotlin/Float) // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset.<init>|<init>(kotlin.Float){}[0]
+
+            final val offsetDegrees // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset.offsetDegrees|{}offsetDegrees[0]
+                final fun <get-offsetDegrees>(): kotlin/Float // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset.offsetDegrees.<get-offsetDegrees>|<get-offsetDegrees>(){}[0]
+
+            final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset.toString|toString(){}[0]
+
+            final object Companion // androidx.ink.brush/BrushPaint.ColorFunction.HueOffset.Companion|null[0]
+        }
+
+        final class LightnessOffset : androidx.ink.brush/BrushPaint.ColorFunction { // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset|null[0]
+            constructor <init>(kotlin/Float) // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset.<init>|<init>(kotlin.Float){}[0]
+
+            final val offset // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset.offset|{}offset[0]
+                final fun <get-offset>(): kotlin/Float // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset.offset.<get-offset>|<get-offset>(){}[0]
+
+            final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset.toString|toString(){}[0]
+
+            final object Companion // androidx.ink.brush/BrushPaint.ColorFunction.LightnessOffset.Companion|null[0]
+        }
+
         final class OpacityMultiplier : androidx.ink.brush/BrushPaint.ColorFunction { // androidx.ink.brush/BrushPaint.ColorFunction.OpacityMultiplier|null[0]
             constructor <init>(kotlin/Float) // androidx.ink.brush/BrushPaint.ColorFunction.OpacityMultiplier.<init>|<init>(kotlin.Float){}[0]
 

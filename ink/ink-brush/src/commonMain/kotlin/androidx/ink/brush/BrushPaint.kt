@@ -44,11 +44,7 @@ import kotlin.jvm.JvmStatic
  * - The final combined texture (source) is blended with the (possibly adjusted per-vertex) brush
  *   color (destination) according to the blend mode of the last texture layer.
  */
-@OptIn(
-    InkInternalOnlyApi::class,
-    ExperimentalInkCustomBrushApi::class,
-    ExperimentalInkAnimationApi::class,
-)
+@OptIn(InkInternalOnlyApi::class, ExperimentalInkAnimationApi::class)
 public class BrushPaint
 private constructor(
     nativeAlloc: () -> Long,
@@ -1402,7 +1398,6 @@ private constructor(
          * A [ColorFunction] that shifts the color hue by a specified offset, while maintaining the
          * same level of perceived lightness.
          */
-        @ExperimentalInkCustomBrushApi
         public class HueOffset internal constructor(nativeAlloc: () -> Long) :
             ColorFunction(nativeAlloc) {
 
@@ -1432,11 +1427,10 @@ private constructor(
             override fun toString(): String = "ColorFunction.HueOffset($offsetDegrees)"
 
             // Declared to make extension functions available.
-            @ExperimentalInkCustomBrushApi public companion object
+            public companion object
         }
 
         /** A [ColorFunction] that scales the color chroma by a specified multiplier. */
-        @ExperimentalInkCustomBrushApi
         public class ChromaMultiplier internal constructor(nativeAlloc: () -> Long) :
             ColorFunction(nativeAlloc) {
 
@@ -1468,11 +1462,10 @@ private constructor(
             override fun toString(): String = "ColorFunction.ChromaMultiplier($multiplier)"
 
             // Declared to make extension functions available.
-            @ExperimentalInkCustomBrushApi public companion object
+            public companion object
         }
 
         /** A [ColorFunction] that shifts the color perceived lightness by a specified offset. */
-        @ExperimentalInkCustomBrushApi
         public class LightnessOffset internal constructor(nativeAlloc: () -> Long) :
             ColorFunction(nativeAlloc) {
 
@@ -1501,7 +1494,7 @@ private constructor(
             override fun toString(): String = "ColorFunction.LightnessOffset($offset)"
 
             // Declared to make extension functions available.
-            @ExperimentalInkCustomBrushApi public companion object
+            public companion object
         }
 
         /**
