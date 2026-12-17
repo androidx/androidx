@@ -160,6 +160,25 @@ public object CodecUtil {
     }
 
     /**
+     * Checks if a [MediaCodecInfo] is backed by the Codec 2.0 (`CCodec`) framework.
+     *
+     * Because the public [MediaCodecInfo] API does not expose the codec owner, this matches the
+     * canonical-name `"c2."` prefix fallback used by Android's `MediaCodec::GetCodecBase()`. On API
+     * 29+, [MediaCodecInfo.getCanonicalName] resolves codec aliases (e.g. an `"OMX.*"` alias backed
+     * by a `"c2.*"` component).
+     */
+    @JvmStatic
+    public fun isCodec2(codecInfo: MediaCodecInfo): Boolean {
+        val codecName =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Api29Impl.getCanonicalName(codecInfo)
+            } else {
+                codecInfo.name
+            }
+        return codecName.startsWith("c2.", ignoreCase = true)
+    }
+
+    /**
      * Checks if a [MediaCodecInfo] is hardware-accelerated.
      *
      * On Android 10+ (API 29+), this checks [MediaCodecInfo.isHardwareAccelerated]. Below API 29,
@@ -218,6 +237,9 @@ public object CodecUtil {
 
     @RequiresApi(29)
     private object Api29Impl {
+        @DoNotInline
+        fun getCanonicalName(codecInfo: MediaCodecInfo): String = codecInfo.canonicalName
+
         @DoNotInline
         fun isHardwareAccelerated(codecInfo: MediaCodecInfo): Boolean =
             codecInfo.isHardwareAccelerated

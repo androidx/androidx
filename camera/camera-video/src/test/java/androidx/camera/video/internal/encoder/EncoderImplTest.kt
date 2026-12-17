@@ -1316,6 +1316,135 @@ class EncoderImplTest {
 
     @Test
     @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun codec2VideoEncoder_stopCallsStopInsteadOfFlushAndSignalSourceStoppedResetsOnce() =
+        withVideoEncoder("c2.android.avc.encoder") { videoEncoder, videoCallback ->
+            startAndStopVideoEncoder(videoEncoder)
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(videoCallback.stopCount).isEqualTo(1)
+            assertThat(videoCallback.errors).isEmpty()
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.CONFIGURED)
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.flushCount).isEqualTo(0)
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(0)
+
+            videoEncoder.signalSourceStopped()
+            idle()
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(1)
+
+            videoEncoder.start()
+            idle()
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.startCount).isEqualTo(1)
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.STARTED)
+            assertThat(videoCallback.errors).isEmpty()
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun codec2VideoEncoder_releaseAfterStopWithoutSourceStopped_skipsRedundantStopAndStart() =
+        withVideoEncoder("c2.android.avc.encoder") { videoEncoder, videoCallback ->
+            startAndStopVideoEncoder(videoEncoder)
+            assertThat(videoCallback.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+
+            videoEncoder.release()
+            idle()
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.startCount).isEqualTo(0)
+            assertThat(videoEncoder.releasedFuture.isDone).isTrue()
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.RELEASED)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun codec2VideoEncoder_restartWithoutSourceStopped_resetsAndStarts() =
+        withVideoEncoder("c2.android.avc.encoder") { videoEncoder, videoCallback ->
+            startAndStopVideoEncoder(videoEncoder)
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.flushCount).isEqualTo(0)
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(0)
+
+            videoEncoder.start()
+            idle()
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.startCount).isEqualTo(1)
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.STARTED)
+            assertThat(videoCallback.errors).isEmpty()
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun codec2VideoEncoder_pendingStartDuringStop_stopsResetsAndStarts() =
+        withVideoEncoder("c2.android.avc.encoder") { videoEncoder, videoCallback ->
+            videoEncoder.start()
+            FaultInjectingShadowMediaCodec.resetCounts()
+            videoEncoder.stop()
+            videoEncoder.start()
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.PENDING_START)
+
+            idle(1_000L)
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(videoCallback.stopCount).isEqualTo(1)
+            assertThat(videoCallback.errors).isEmpty()
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.flushCount).isEqualTo(0)
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.startCount).isEqualTo(1)
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.STARTED)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun codec2VideoEncoder_stopIllegalStateException_notifiesStopAndResets() =
+        withVideoEncoder("c2.android.avc.encoder") { videoEncoder, videoCallback ->
+            videoEncoder.start()
+            FaultInjectingShadowMediaCodec.resetCounts()
+            FaultInjectingShadowMediaCodec.throwOnStop = true
+
+            videoEncoder.stop()
+            idle(1_000L)
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(videoCallback.stopCount).isEqualTo(1)
+            assertThat(videoCallback.errors).isEmpty()
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.flushCount).isEqualTo(0)
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(1)
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.CONFIGURED)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun nonCodec2VideoEncoder_stopFlushesAndSignalSourceStoppedStopsAndResets() =
+        withVideoEncoder("OMX.qcom.video.encoder.avc") { videoEncoder, videoCallback ->
+            startAndStopVideoEncoder(videoEncoder)
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(videoCallback.stopCount).isEqualTo(1)
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.CONFIGURED)
+            assertThat(FaultInjectingShadowMediaCodec.flushCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(0)
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(0)
+
+            videoEncoder.signalSourceStopped()
+            idle()
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(FaultInjectingShadowMediaCodec.stopCount).isEqualTo(1)
+            assertThat(FaultInjectingShadowMediaCodec.resetCount).isEqualTo(1)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
     fun cancelledAcquisitionCancelIllegalStateException_notifiesEncodeErrorDuringStopping() {
         val tasks = ArrayDeque<Runnable>()
         val queuedExecutor = Executor { tasks.addLast(it) }
@@ -1418,8 +1547,18 @@ class EncoderImplTest {
         idle()
     }
 
-    private fun withVideoEncoder(block: (EncoderImpl, FakeEncoderCallback) -> Unit) {
-        val videoEncoder = createVideoEncoder()
+    private fun startAndStopVideoEncoder(videoEncoder: EncoderImpl) {
+        videoEncoder.start()
+        FaultInjectingShadowMediaCodec.resetCounts()
+        videoEncoder.stop()
+        idle(1_000L)
+    }
+
+    private fun withVideoEncoder(
+        codecName: String = "fake.avc.encoder",
+        block: (EncoderImpl, FakeEncoderCallback) -> Unit,
+    ) {
+        val videoEncoder = createVideoEncoder(codecName)
         try {
             val videoCallback = FakeEncoderCallback()
             videoEncoder.setEncoderCallback(videoCallback, CameraXExecutors.directExecutor())
@@ -1431,11 +1570,11 @@ class EncoderImplTest {
         }
     }
 
-    private fun createVideoEncoder(): EncoderImpl {
+    private fun createVideoEncoder(codecName: String = "fake.avc.encoder"): EncoderImpl {
         ShadowMediaCodecList.reset()
         ShadowMediaCodecList.addCodec(
             MediaCodecInfoBuilder.newBuilder()
-                .setName("fake.avc.encoder")
+                .setName(codecName)
                 .setIsEncoder(true)
                 .setCapabilities(
                     MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
@@ -1483,10 +1622,21 @@ class EncoderImplTest {
             var throwOnSignalEndOfInputStream = false
             var throwOnRelease = false
             var startCount = 0
+            var stopCount = 0
+            var flushCount = 0
+            var resetCount = 0
             var releaseCount = 0
             var lastCreatedShadow: FaultInjectingShadowMediaCodec? = null
             var lastCreatedPersistentSurface: Surface? = null
             private var lastCreatedSurfaceTexture: SurfaceTexture? = null
+
+            fun resetCounts() {
+                startCount = 0
+                stopCount = 0
+                flushCount = 0
+                resetCount = 0
+                releaseCount = 0
+            }
 
             fun resetFlags() {
                 throwOnGetInputBuffer = false
@@ -1501,8 +1651,7 @@ class EncoderImplTest {
                 throwOnSetInputSurface = false
                 throwOnSignalEndOfInputStream = false
                 throwOnRelease = false
-                startCount = 0
-                releaseCount = 0
+                resetCounts()
                 lastCreatedShadow = null
                 lastCreatedPersistentSurface = null
                 lastCreatedSurfaceTexture?.release()
@@ -1613,6 +1762,7 @@ class EncoderImplTest {
 
         @Implementation
         public fun stop() {
+            stopCount++
             if (throwOnStop) {
                 throw IllegalStateException("Simulated stop IllegalStateException")
             }
@@ -1621,6 +1771,7 @@ class EncoderImplTest {
 
         @Implementation
         public override fun native_flush() {
+            flushCount++
             if (throwOnFlush) {
                 throw IllegalStateException("Simulated flush IllegalStateException")
             }
@@ -1629,6 +1780,7 @@ class EncoderImplTest {
 
         @Implementation
         public fun reset() {
+            resetCount++
             if (throwOnReset) {
                 throw IllegalStateException("Simulated reset IllegalStateException")
             }

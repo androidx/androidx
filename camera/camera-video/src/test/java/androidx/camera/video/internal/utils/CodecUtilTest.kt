@@ -38,6 +38,7 @@ import org.robolectric.annotation.internal.DoNotInstrument
 import org.robolectric.shadows.MediaCodecInfoBuilder
 import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowMediaCodecList
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
@@ -270,6 +271,50 @@ class CodecUtilTest {
             val codec = createCodecInfo(name = name)
             assertThat(CodecUtil.isHardwareAccelerated(codec, MIMETYPE_VIDEO_AVC)).isTrue()
         }
+    }
+
+    @Test
+    fun isCodec2_c2Prefix_returnsTrue() {
+        val c2Names =
+            listOf("c2.android.avc.encoder", "c2.qti.avc.encoder", "C2.vendor.hevc.encoder")
+        for (name in c2Names) {
+            val codec = createCodecInfo(name = name)
+            assertThat(CodecUtil.isCodec2(codec)).isTrue()
+        }
+    }
+
+    @Test
+    fun isCodec2_nonC2Prefix_returnsFalse() {
+        val nonC2Names =
+            listOf(
+                "OMX.qcom.video.encoder.avc",
+                "OMX.google.h264.encoder",
+                "omx.c2.encoder",
+                "c2",
+                "fake.avc.encoder",
+            )
+        for (name in nonC2Names) {
+            val codec = createCodecInfo(name = name)
+            assertThat(CodecUtil.isCodec2(codec)).isFalse()
+        }
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun isCodec2_api29Alias_usesCanonicalName() {
+        // MediaCodecInfoBuilder always sets canonicalName = name, so override mCanonicalName
+        // directly to test alias resolution.
+        val omxAliasToC2 = createCodecInfo(name = "OMX.google.h264.encoder")
+        ReflectionHelpers.setField(omxAliasToC2, "mCanonicalName", "c2.android.avc.encoder")
+        assertThat(omxAliasToC2.name).isEqualTo("OMX.google.h264.encoder")
+        assertThat(omxAliasToC2.canonicalName).isEqualTo("c2.android.avc.encoder")
+        assertThat(CodecUtil.isCodec2(omxAliasToC2)).isTrue()
+
+        val c2AliasToOmx = createCodecInfo(name = "c2.alias.avc.encoder")
+        ReflectionHelpers.setField(c2AliasToOmx, "mCanonicalName", "OMX.qcom.video.encoder.avc")
+        assertThat(c2AliasToOmx.name).isEqualTo("c2.alias.avc.encoder")
+        assertThat(c2AliasToOmx.canonicalName).isEqualTo("OMX.qcom.video.encoder.avc")
+        assertThat(CodecUtil.isCodec2(c2AliasToOmx)).isFalse()
     }
 
     private fun createCodecInfo(
