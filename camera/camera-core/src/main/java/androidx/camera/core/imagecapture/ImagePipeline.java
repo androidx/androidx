@@ -125,6 +125,21 @@ public class ImagePipeline {
             boolean isVirtualCamera,
             @Nullable PostviewSettings postviewSettings,
             @Nullable String physicalCameraId) {
+        this(useCaseConfig, cameraSurfaceSize, cameraCharacteristics, cameraEffect,
+                isVirtualCamera, postviewSettings, physicalCameraId,
+                androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    @MainThread
+    public ImagePipeline(
+            @NonNull ImageCaptureConfig useCaseConfig,
+            @NonNull Size cameraSurfaceSize,
+            @Nullable CameraCharacteristics cameraCharacteristics,
+            @Nullable CameraEffect cameraEffect,
+            boolean isVirtualCamera,
+            @Nullable PostviewSettings postviewSettings,
+            @Nullable String physicalCameraId,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         checkMainThread();
         mUseCaseConfig = useCaseConfig;
         mCaptureConfig = CaptureConfig.Builder.createFrom(useCaseConfig).build();
@@ -157,7 +172,8 @@ public class ImagePipeline {
                 outputFormats,
                 isVirtualCamera,
                 mUseCaseConfig.getImageReaderProxyProvider(),
-                postviewSettings);
+                postviewSettings,
+                colorSpace);
         ProcessingNode.In processingIn = mCaptureNode.transform(mPipelineIn);
         mProcessingNode.transform(processingIn);
     }
@@ -310,6 +326,14 @@ public class ImagePipeline {
     @VisibleForTesting
     public @Nullable PostviewSettings getPostviewSettings() {
         return mPipelineIn.getPostviewSettings();
+    }
+
+    /**
+     * Returns the session {@link androidx.camera.core.ColorSpace} the pipeline tags images with.
+     */
+    @VisibleForTesting
+    public androidx.camera.core.@NonNull ColorSpace getColorSpace() {
+        return mPipelineIn.getColorSpace();
     }
 
     private CameraRequest createCameraRequest(

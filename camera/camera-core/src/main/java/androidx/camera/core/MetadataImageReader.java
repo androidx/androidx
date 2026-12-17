@@ -113,6 +113,9 @@ public class MetadataImageReader implements ImageReaderProxy,
     @GuardedBy("mLock")
     private final List<ImageProxy> mAcquiredImageProxies = new ArrayList<>();
 
+    @GuardedBy("mLock")
+    private @NonNull ColorSpace mColorSpace = ColorSpace.UNSPECIFIED;
+
     /**
      * Create a {@link MetadataImageReader} with specific configurations.
      *
@@ -123,6 +126,21 @@ public class MetadataImageReader implements ImageReaderProxy,
      */
     public MetadataImageReader(int width, int height, int format, int maxImages) {
         this(createImageReaderProxy(width, height, format, maxImages));
+    }
+
+    /** Sets the stream {@link ColorSpace} to attach to produced {@link ImageInfo} instances. */
+    public void setColorSpace(@NonNull ColorSpace colorSpace) {
+        synchronized (mLock) {
+            mColorSpace = colorSpace;
+        }
+    }
+
+    /** Returns the stream {@link ColorSpace} attached to produced {@link ImageInfo} instances. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public @NonNull ColorSpace getColorSpace() {
+        synchronized (mLock) {
+            return mColorSpace;
+        }
     }
 
     /**
@@ -381,7 +399,7 @@ public class MetadataImageReader implements ImageReaderProxy,
 
             // Add the incoming CameraCaptureResult to pending list and do the matching logic.
             mPendingImageInfos.put(cameraCaptureResult.getTimestamp(),
-                    new CameraCaptureResultImageInfo(cameraCaptureResult));
+                    new CameraCaptureResultImageInfo(cameraCaptureResult, mColorSpace));
 
             matchImages();
         }

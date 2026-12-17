@@ -17,6 +17,7 @@ package androidx.camera.core.imagecapture;
 
 import static androidx.camera.core.ImageCapture.ERROR_FILE_IO;
 import static androidx.camera.core.impl.utils.TransformUtils.updateSensorToBufferTransform;
+import static androidx.camera.core.internal.utils.ImageUtil.ensureBitmapColorSpace;
 
 import static java.util.Objects.requireNonNull;
 
@@ -37,6 +38,15 @@ import java.io.IOException;
  * Processes a JPEG image and produces a cropped {@link Bitmap} output.
  */
 final class JpegBytes2CroppedBitmap implements Operation<Packet<byte[]>, Packet<Bitmap>> {
+    private final androidx.camera.core.@NonNull ColorSpace mSessionColorSpace;
+
+    JpegBytes2CroppedBitmap() {
+        this(androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    JpegBytes2CroppedBitmap(androidx.camera.core.@NonNull ColorSpace sessionColorSpace) {
+        mSessionColorSpace = sessionColorSpace;
+    }
 
     @Override
     public @NonNull Packet<Bitmap> apply(@NonNull Packet<byte[]> packet)
@@ -49,7 +59,8 @@ final class JpegBytes2CroppedBitmap implements Operation<Packet<byte[]>, Packet<
                 new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight()),
                 packet.getRotationDegrees(),
                 updateSensorToBufferTransform(packet.getSensorToBufferTransform(), cropRect),
-                packet.getCameraCaptureResult());
+                packet.getCameraCaptureResult(),
+                packet.getColorSpace());
     }
 
     @SuppressWarnings("deprecation")
@@ -62,6 +73,15 @@ final class JpegBytes2CroppedBitmap implements Operation<Packet<byte[]>, Packet<
         } catch (IOException e) {
             throw new ImageCaptureException(ERROR_FILE_IO, "Failed to decode JPEG.", e);
         }
-        return decoder.decodeRegion(cropRect, new BitmapFactory.Options());
+        Bitmap bitmap;
+        try {
+            bitmap = decoder.decodeRegion(cropRect, new BitmapFactory.Options());
+        } finally {
+            decoder.recycle();
+        }
+        if (bitmap != null) {
+            ensureBitmapColorSpace(bitmap, mSessionColorSpace);
+        }
+        return bitmap;
     }
 }

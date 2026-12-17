@@ -18,6 +18,7 @@ package androidx.camera.core.internal;
 
 import android.graphics.Matrix;
 
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.FlashState;
 import androidx.camera.core.ImageInfo;
 import androidx.camera.core.impl.CameraCaptureResult;
@@ -29,10 +30,22 @@ import org.jspecify.annotations.NonNull;
 /** An ImageInfo that is created by a {@link CameraCaptureResult}. */
 public final class CameraCaptureResultImageInfo implements ImageInfo {
     private final CameraCaptureResult mCameraCaptureResult;
+    private final @NonNull ColorSpace mColorSpace;
 
     /** Create an {@link ImageInfo} using data from {@link CameraCaptureResult}. */
     public CameraCaptureResultImageInfo(@NonNull CameraCaptureResult cameraCaptureResult) {
+        this(cameraCaptureResult, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Create an {@link ImageInfo} using data from {@link CameraCaptureResult} and
+     * {@link ColorSpace}.
+     */
+    public CameraCaptureResultImageInfo(
+            @NonNull CameraCaptureResult cameraCaptureResult,
+            @NonNull ColorSpace colorSpace) {
         mCameraCaptureResult = cameraCaptureResult;
+        mColorSpace = colorSpace;
     }
 
     @Override
@@ -59,6 +72,11 @@ public final class CameraCaptureResultImageInfo implements ImageInfo {
     @Override
     public int getFlashState() {
         return mCameraCaptureResult.getFlashState().toFlashState();
+    }
+
+    @Override
+    public @NonNull ColorSpace getColorSpace() {
+        return mColorSpace;
     }
 
     @Override

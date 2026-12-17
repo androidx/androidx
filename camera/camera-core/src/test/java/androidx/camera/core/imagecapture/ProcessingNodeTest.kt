@@ -23,6 +23,8 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureResult
 import android.os.Build
 import android.os.Looper.getMainLooper
+import android.util.Size
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.imagecapture.Utils.CAMERA_CAPTURE_RESULT
@@ -35,10 +37,13 @@ import androidx.camera.core.imagecapture.Utils.WIDTH
 import androidx.camera.core.imagecapture.Utils.createProcessingRequest
 import androidx.camera.core.imagecapture.Utils.createTakePictureRequest
 import androidx.camera.core.impl.CameraCaptureResult
+import androidx.camera.core.impl.TagBundle
+import androidx.camera.core.impl.utils.Exif
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.isSequentialExecutor
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.core.internal.CameraCaptureResultImageInfo
+import androidx.camera.core.processing.Packet
 import androidx.camera.testing.impl.TestImageUtil.createA24ProblematicJpegByteArray
 import androidx.camera.testing.impl.TestImageUtil.createJpegBytes
 import androidx.camera.testing.impl.TestImageUtil.createJpegFakeImageProxy
@@ -47,7 +52,11 @@ import androidx.camera.testing.impl.TestImageUtil.createJpegrFakeImageProxy
 import androidx.camera.testing.impl.TestImageUtil.createRawFakeImageProxy
 import androidx.camera.testing.impl.fakes.FakeImageInfo
 import androidx.camera.testing.impl.fakes.FakeImageProxy
+import androidx.camera.testing.impl.fakes.FakeImageReaderProxy
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -502,5 +511,142 @@ class ProcessingNodeTest {
 
         // Assert: can process the problematic A24 JPEG byte array successfully.
         assertThat(takePictureCallback.processFailure).isNull()
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    fun processWithDisplayP3_preservesDisplayP3OnCroppedBitmapAndInMemoryResult() {
+        val expectedP3 =
+            android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+        val jpegBytes = createJpegBytes(WIDTH, HEIGHT)
+        val exif = Exif.createFromInputStream(ByteArrayInputStream(jpegBytes))
+        val packet =
+            Packet.of(
+                jpegBytes,
+                exif,
+                JPEG,
+                Size(WIDTH, HEIGHT),
+                Rect(0, 0, WIDTH / 2, HEIGHT / 2),
+                0,
+                SENSOR_TO_BUFFER,
+                CAMERA_CAPTURE_RESULT,
+            )
+
+        // Transform ProcessingNode with DISPLAY_P3 and verify wired mJpegBytes2CroppedBitmap,
+        // postview mImage2Bitmap, and in-memory mJpegImage2Result.
+        node = ProcessingNode(mainThreadExecutor(), cameraCharacteristics)
+        processingNodeIn = ProcessingNode.In.of(JPEG, listOf(JPEG), ColorSpace.DISPLAY_P3)
+        node.transform(processingNodeIn)
+
+        val croppedPacket = requireNotNull(node.mJpegBytes2CroppedBitmap).apply(packet)
+        try {
+            assertThat(croppedPacket.data.colorSpace).isEqualTo(expectedP3)
+        } finally {
+            croppedPacket.data.recycle()
+        }
+
+        val postviewCallback = FakeTakePictureCallback()
+        val postviewRequest =
+            ProcessingRequest(
+                { listOf() },
+                createTakePictureRequest(
+                    OUTPUT_FILE_OPTIONS,
+                    null,
+                    Rect(0, 0, WIDTH, HEIGHT),
+                    SENSOR_TO_BUFFER,
+                    ROTATION_DEGREES,
+                    /*jpegQuality=*/ 100,
+                ),
+                postviewCallback,
+                Futures.immediateFuture(null),
+            )
+        val postviewImage = createJpegFakeImageProxy(jpegBytes)
+        assertThat(postviewImage.imageInfo.colorSpace).isEqualTo(ColorSpace.UNSPECIFIED)
+        processingNodeIn.postviewEdge.accept(
+            ProcessingNode.InputPacket.of(postviewRequest, postviewImage)
+        )
+        shadowOf(getMainLooper()).idle()
+
+        val postviewBitmap = requireNotNull(postviewCallback.onPostviewBitmapAvailable)
+        try {
+            assertThat(postviewBitmap.colorSpace).isEqualTo(expectedP3)
+        } finally {
+            postviewBitmap.recycle()
+        }
+
+        val callback = FakeTakePictureCallback()
+        val inMemoryRequest =
+            ProcessingRequest(
+                { listOf() },
+                createTakePictureRequest(
+                    /*outputFileOptions=*/ null,
+                    /*secondaryOutputFileOptions=*/ null,
+                    Rect(0, 0, WIDTH, HEIGHT),
+                    SENSOR_TO_BUFFER,
+                    ROTATION_DEGREES,
+                    /*jpegQuality=*/ 100,
+                ),
+                callback,
+                Futures.immediateFuture(null),
+            )
+        val jpegImage = createJpegFakeImageProxy(jpegBytes)
+        processingNodeIn.edge.accept(ProcessingNode.InputPacket.of(inMemoryRequest, jpegImage))
+        shadowOf(getMainLooper()).idle()
+
+        val result = requireNotNull(callback.inMemoryResult)
+        result.use { image ->
+            assertThat(image.imageInfo.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+        }
+    }
+
+    @Test
+    fun noMetadataImageReader_propagatesConfiguredColorSpace() {
+        val underlyingReader = FakeImageReaderProxy(2)
+        val noMetadataReader = NoMetadataImageReader(underlyingReader)
+        try {
+            noMetadataReader.setColorSpace(ColorSpace.DISPLAY_P3)
+            underlyingReader.triggerImageAvailable(TagBundle.emptyBundle(), 999L)
+
+            val acquired = requireNotNull(noMetadataReader.acquireNextImage())
+            acquired.use { image ->
+                assertThat(image.imageInfo.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+            }
+        } finally {
+            noMetadataReader.close()
+        }
+    }
+
+    @Test
+    fun rgbaImageProxy_preservesConfiguredColorSpace() {
+        val buffer = ByteBuffer.allocateDirect(8 * 8 * 4)
+        RgbaImageProxy(
+                buffer,
+                /* pixelStride= */ 4,
+                /* width= */ 8,
+                /* height= */ 8,
+                Rect(0, 0, 8, 8),
+                /* rotationDegrees= */ 0,
+                SENSOR_TO_BUFFER,
+                /* timestamp= */ 123L,
+                ColorSpace.DISPLAY_P3,
+            )
+            .use { proxy ->
+                assertThat(proxy.imageInfo.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+            }
+
+        RgbaImageProxy(
+                buffer,
+                /* pixelStride= */ 4,
+                /* width= */ 8,
+                /* height= */ 8,
+                Rect(0, 0, 8, 8),
+                /* rotationDegrees= */ 0,
+                SENSOR_TO_BUFFER,
+                /* timestamp= */ 123L,
+            )
+            .use { proxy ->
+                assertThat(proxy.imageInfo.colorSpace).isEqualTo(ColorSpace.UNSPECIFIED)
+            }
     }
 }

@@ -86,7 +86,8 @@ final class Image2JpegBytes implements Operation<Image2JpegBytes.In, Packet<byte
                 packet.getCropRect(),
                 packet.getRotationDegrees(),
                 packet.getSensorToBufferTransform(),
-                packet.getCameraCaptureResult());
+                packet.getCameraCaptureResult(),
+                packet.getColorSpace());
     }
 
     private Packet<byte[]> processYuvImage(Image2JpegBytes.@NonNull In input)
@@ -116,7 +117,8 @@ final class Image2JpegBytes implements Operation<Image2JpegBytes.In, Packet<byte
                 new Rect(0, 0, cropRect.width(), cropRect.height()),
                 packet.getRotationDegrees(),
                 updateSensorToBufferTransform(packet.getSensorToBufferTransform(), cropRect),
-                packet.getCameraCaptureResult());
+                packet.getCameraCaptureResult(),
+                packet.getColorSpace());
     }
 
     private static Exif extractExif(byte @NonNull [] jpegBytes) throws ImageCaptureException {

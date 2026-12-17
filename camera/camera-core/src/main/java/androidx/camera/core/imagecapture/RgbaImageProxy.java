@@ -31,13 +31,13 @@ import android.media.Image;
 
 import androidx.annotation.GuardedBy;
 import androidx.annotation.RestrictTo;
+import androidx.camera.common.ImagePlane;
 import androidx.camera.core.ExperimentalGetImage;
 import androidx.camera.core.ImageInfo;
 import androidx.camera.core.ImageProxy;
 import androidx.camera.core.impl.TagBundle;
 import androidx.camera.core.impl.utils.ExifData;
 import androidx.camera.core.processing.Packet;
-import androidx.camera.common.ImagePlane;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -78,10 +78,22 @@ public final class RgbaImageProxy implements ImageProxy {
      * <p>The wrapped {@link Bitmap} must be {@link Bitmap.Config#ARGB_8888}.
      */
     public RgbaImageProxy(@NonNull Packet<Bitmap> packet) {
+        this(packet, androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Constructs the object from a {@link Packet} and {@link androidx.camera.core.ColorSpace}.
+     *
+     * <p>The wrapped {@link Bitmap} must be {@link Bitmap.Config#ARGB_8888}.
+     */
+    public RgbaImageProxy(
+            @NonNull Packet<Bitmap> packet,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         this(packet.getData(),
                 packet.getCropRect(),
                 packet.getRotationDegrees(), packet.getSensorToBufferTransform(),
-                packet.getCameraCaptureResult().getTimestamp());
+                packet.getCameraCaptureResult().getTimestamp(),
+                colorSpace);
     }
 
     /**
@@ -91,6 +103,19 @@ public final class RgbaImageProxy implements ImageProxy {
      */
     public RgbaImageProxy(@NonNull Bitmap bitmap, @NonNull Rect cropRect, int rotationDegrees,
             @NonNull Matrix sensorToBuffer, long timestamp) {
+        this(bitmap, cropRect, rotationDegrees, sensorToBuffer, timestamp,
+                androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Constructs the object from a {@link Bitmap}, metadata, and
+     * {@link androidx.camera.core.ColorSpace}.
+     *
+     * <p>The {@link Bitmap} must be {@link Bitmap.Config#ARGB_8888}.
+     */
+    public RgbaImageProxy(@NonNull Bitmap bitmap, @NonNull Rect cropRect, int rotationDegrees,
+            @NonNull Matrix sensorToBuffer, long timestamp,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         this(createDirectByteBuffer(bitmap),
                 DEFAULT_RGBA_PIXEL_STRIDE,
                 bitmap.getWidth(),
@@ -98,7 +123,8 @@ public final class RgbaImageProxy implements ImageProxy {
                 cropRect,
                 rotationDegrees,
                 sensorToBuffer,
-                timestamp);
+                timestamp,
+                colorSpace);
     }
 
     /**
@@ -111,10 +137,22 @@ public final class RgbaImageProxy implements ImageProxy {
     public RgbaImageProxy(@NonNull ByteBuffer byteBuffer, int pixelStride,
             int width, int height, @NonNull Rect cropRect,
             int rotationDegrees, @NonNull Matrix sensorToBuffer, long timestamp) {
+        this(byteBuffer, pixelStride, width, height, cropRect, rotationDegrees, sensorToBuffer,
+                timestamp, androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Constructs the object from a {@link ByteBuffer}, metadata, and
+     * {@link androidx.camera.core.ColorSpace}.
+     */
+    public RgbaImageProxy(@NonNull ByteBuffer byteBuffer, int pixelStride,
+            int width, int height, @NonNull Rect cropRect,
+            int rotationDegrees, @NonNull Matrix sensorToBuffer, long timestamp,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         mWidth = width;
         mHeight = height;
         mCropRect = cropRect;
-        mImageInfo = createImageInfo(timestamp, rotationDegrees, sensorToBuffer);
+        mImageInfo = createImageInfo(timestamp, rotationDegrees, sensorToBuffer, colorSpace);
         byteBuffer.rewind();
         mPlaneProxy = new PlaneProxy[]{
                 createPlaneProxy(byteBuffer, width * pixelStride, pixelStride)
@@ -214,7 +252,8 @@ public final class RgbaImageProxy implements ImageProxy {
     public @NonNull Bitmap createBitmap() {
         synchronized (mLock) {
             checkNotClosed();
-            return createBitmapFromPlane(getImagePlanes(), getWidth(), getHeight());
+            return createBitmapFromPlane(
+                    getImagePlanes(), getWidth(), getHeight(), mImageInfo.getColorSpace());
         }
     }
 
@@ -250,7 +289,8 @@ public final class RgbaImageProxy implements ImageProxy {
     }
 
     private static ImageInfo createImageInfo(
-            long timestamp, int rotationDegrees, @NonNull Matrix sensorToBuffer) {
+            long timestamp, int rotationDegrees, @NonNull Matrix sensorToBuffer,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         return new ImageInfo() {
             @Override
             public @NonNull TagBundle getTagBundle() {
@@ -277,6 +317,11 @@ public final class RgbaImageProxy implements ImageProxy {
             public void populateExifData(ExifData.@NonNull Builder exifBuilder) {
                 throw new UnsupportedOperationException(
                         "Custom ImageProxy does not contain Exif data.");
+            }
+
+            @Override
+            public androidx.camera.core.@NonNull ColorSpace getColorSpace() {
+                return colorSpace;
             }
         };
     }

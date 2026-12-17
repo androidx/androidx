@@ -16,6 +16,8 @@
 
 package androidx.camera.core.imagecapture;
 
+import static androidx.camera.core.internal.utils.ImageUtil.isRawFormats;
+
 import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.ImageInfo;
 import androidx.camera.core.ImageProxy;
@@ -35,18 +37,37 @@ import org.jspecify.annotations.NonNull;
  * by upstream processors.
  */
 public class JpegImage2Result implements Operation<Packet<ImageProxy>, ImageProxy> {
+    private final androidx.camera.core.@NonNull ColorSpace mSessionColorSpace;
+
+    public JpegImage2Result() {
+        this(androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    public JpegImage2Result(androidx.camera.core.@NonNull ColorSpace sessionColorSpace) {
+        mSessionColorSpace = sessionColorSpace;
+    }
 
     @Override
     public @NonNull ImageProxy apply(@NonNull Packet<ImageProxy> input)
             throws ImageCaptureException {
         ImageProxy image = input.getData();
+        androidx.camera.core.ColorSpace resolvedColorSpace;
+        if (isRawFormats(image.getFormat())) {
+            resolvedColorSpace = androidx.camera.core.ColorSpace.UNSPECIFIED;
+        } else {
+            resolvedColorSpace = image.getImageInfo().getColorSpace();
+            if (androidx.camera.core.ColorSpace.UNSPECIFIED.equals(resolvedColorSpace)) {
+                resolvedColorSpace = mSessionColorSpace;
+            }
+        }
 
         ImageInfo imageInfo = ImmutableImageInfo.create(
                 image.getImageInfo().getTagBundle(),
                 image.getImageInfo().getTimestamp(),
                 input.getRotationDegrees(),
                 input.getSensorToBufferTransform(),
-                image.getImageInfo().getFlashState());
+                image.getImageInfo().getFlashState(),
+                resolvedColorSpace);
 
         final ImageProxy imageWithUpdatedInfo = new SettableImageProxy(image,
                 input.getSize(), imageInfo);

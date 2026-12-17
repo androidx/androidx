@@ -21,6 +21,7 @@ import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.util.Size
+import androidx.camera.core.ColorSpace
 import androidx.camera.testing.fakes.FakeCameraCaptureResult
 import androidx.camera.testing.impl.ExifUtil.createExif
 import androidx.camera.testing.impl.TestImageUtil.createJpegBytes
@@ -58,5 +59,26 @@ class PacketTest {
         // Assert.
         assertThat(bitmapPacket.size).isEqualTo(Size(100, 200))
         assertThat(bitmapPacket.format).isEqualTo(ImageFormat.FLEX_RGBA_8888)
+        assertThat(bitmapPacket.colorSpace).isEqualTo(ColorSpace.UNSPECIFIED)
+    }
+
+    @Test
+    fun createPacket_preservesExplicitColorSpace() {
+        val jpegBytes = createJpegBytes(40, 30)
+        val exif = createExif(jpegBytes)
+        val packet =
+            Packet.of(
+                jpegBytes,
+                exif,
+                ImageFormat.JPEG,
+                Size(40, 30),
+                Rect(0, 0, 40, 30),
+                0,
+                Matrix(),
+                FakeCameraCaptureResult(),
+                ColorSpace.SRGB,
+            )
+
+        assertThat(packet.colorSpace).isEqualTo(ColorSpace.SRGB)
     }
 }

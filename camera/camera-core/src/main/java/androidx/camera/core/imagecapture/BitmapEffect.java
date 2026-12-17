@@ -42,32 +42,50 @@ import org.jspecify.annotations.NonNull;
 public class BitmapEffect implements Operation<Packet<Bitmap>, Packet<Bitmap>> {
 
     private final InternalImageProcessor mProcessor;
+    private final androidx.camera.core.@NonNull ColorSpace mSessionColorSpace;
 
     BitmapEffect(InternalImageProcessor imageProcessor) {
+        this(imageProcessor, androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    BitmapEffect(
+            InternalImageProcessor imageProcessor,
+            androidx.camera.core.@NonNull ColorSpace sessionColorSpace) {
         mProcessor = imageProcessor;
+        mSessionColorSpace = sessionColorSpace;
     }
 
     @Override
     public @NonNull Packet<Bitmap> apply(@NonNull Packet<Bitmap> packet)
             throws ImageCaptureException {
+        androidx.camera.core.ColorSpace inColorSpace = packet.getColorSpace();
+        if (androidx.camera.core.ColorSpace.UNSPECIFIED.equals(inColorSpace)) {
+            inColorSpace = mSessionColorSpace;
+        }
         // Process the frame.
         ImageProcessor.Response response = mProcessor.safeProcess(new ImageProcessorRequest(
-                new RgbaImageProxy(packet),
+                new RgbaImageProxy(packet, inColorSpace),
                 PixelFormat.RGBA_8888));
 
         // Restored it back to a Bitmap packet.
-        ImageProxy imageOut = response.getOutputImage();
+        ImageProxy imageOut = requireNonNull(response.getOutputImage());
+        androidx.camera.core.ColorSpace outColorSpace = imageOut.getImageInfo().getColorSpace();
+        if (androidx.camera.core.ColorSpace.UNSPECIFIED.equals(outColorSpace)) {
+            outColorSpace = mSessionColorSpace;
+        }
         Bitmap bitmapOut = createBitmapFromPlane(
-                requireNonNull(imageOut).getImagePlanes(),
+                imageOut.getImagePlanes(),
                 imageOut.getWidth(),
-                imageOut.getHeight());
+                imageOut.getHeight(),
+                outColorSpace);
         return Packet.of(
                 bitmapOut,
                 requireNonNull(packet.getExif()),
                 packet.getCropRect(),
                 packet.getRotationDegrees(),
                 packet.getSensorToBufferTransform(),
-                packet.getCameraCaptureResult()
+                packet.getCameraCaptureResult(),
+                outColorSpace
         );
     }
 }

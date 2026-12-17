@@ -38,12 +38,24 @@ public abstract class ImmutableImageInfo implements ImageInfo {
     public static @NonNull ImageInfo create(@NonNull TagBundle tag, long timestamp,
             int rotationDegrees, @NonNull Matrix sensorToBufferTransformMatrix,
             @FlashState.FlashState int flashState) {
+        return create(tag, timestamp, rotationDegrees, sensorToBufferTransformMatrix, flashState,
+                ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Creates an instance of {@link ImmutableImageInfo} with a {@link ColorSpace}.
+     */
+    public static @NonNull ImageInfo create(@NonNull TagBundle tag, long timestamp,
+            int rotationDegrees, @NonNull Matrix sensorToBufferTransformMatrix,
+            @FlashState.FlashState int flashState,
+            @NonNull ColorSpace colorSpace) {
         return new AutoValue_ImmutableImageInfo(
                 tag,
                 timestamp,
                 rotationDegrees,
                 sensorToBufferTransformMatrix,
-                flashState);
+                flashState,
+                colorSpace);
     }
 
     @Override
@@ -60,6 +72,9 @@ public abstract class ImmutableImageInfo implements ImageInfo {
 
     @Override
     public abstract @FlashState.FlashState int getFlashState();
+
+    @Override
+    public abstract @NonNull ColorSpace getColorSpace();
 
     @Override
     public void populateExifData(ExifData.@NonNull Builder exifBuilder) {

@@ -17,6 +17,7 @@
 package androidx.camera.core.imagecapture
 
 import android.graphics.Bitmap
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.imagecapture.Utils.CAMERA_CAPTURE_RESULT
 import androidx.camera.core.imagecapture.Utils.CROP_RECT
 import androidx.camera.core.imagecapture.Utils.HEIGHT
@@ -28,6 +29,7 @@ import androidx.camera.core.processing.Packet
 import androidx.camera.testing.impl.ExifUtil
 import androidx.camera.testing.impl.TestImageUtil
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.google.common.truth.Truth.assertThat
 import java.nio.ByteBuffer
@@ -126,6 +128,37 @@ class RgbaImageProxyDeviceTest {
         assertThat(hasException { image.setCropRect(CROP_RECT) }).isTrue()
         assertThat(hasException { image.format }).isTrue()
         assertThat(hasException { image.createBitmap() }).isTrue()
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun createBitmap_tagsBitmapWithConfiguredDisplayP3ColorSpace() {
+        val bitmap = TestImageUtil.createBitmap(WIDTH, HEIGHT)
+        var image: RgbaImageProxy? = null
+        var restoredBitmap: Bitmap? = null
+        try {
+            image =
+                RgbaImageProxy(
+                    Packet.of(
+                        bitmap,
+                        ExifUtil.createExif(TestImageUtil.createJpegBytes(WIDTH, HEIGHT)),
+                        CROP_RECT,
+                        ROTATION_DEGREES,
+                        SENSOR_TO_BUFFER,
+                        CAMERA_CAPTURE_RESULT,
+                    ),
+                    ColorSpace.DISPLAY_P3,
+                )
+            restoredBitmap = image.createBitmap()
+            assertThat(restoredBitmap.colorSpace)
+                .isEqualTo(
+                    android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+                )
+        } finally {
+            image?.close()
+            restoredBitmap?.recycle()
+            bitmap.recycle()
+        }
     }
 
     private fun hasException(runnable: Runnable): Boolean {

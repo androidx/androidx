@@ -16,12 +16,16 @@
 
 package androidx.camera.core.imagecapture
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Color.BLUE
 import android.graphics.Color.YELLOW
 import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.os.Build
 import android.util.Size
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.imagecapture.Utils.CAMERA_CAPTURE_RESULT
 import androidx.camera.core.imagecapture.Utils.HEIGHT
 import androidx.camera.core.imagecapture.Utils.WIDTH
@@ -30,8 +34,10 @@ import androidx.camera.testing.impl.ExifUtil.createExif
 import androidx.camera.testing.impl.TestImageUtil.createJpegBytes
 import androidx.camera.testing.impl.TestImageUtil.getAverageDiff
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.google.common.truth.Truth.assertThat
+import java.io.ByteArrayOutputStream
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -79,5 +85,42 @@ class JpegBytes2CroppedBitmapDeviceTest {
         val points = floatArrayOf(WIDTH.toFloat(), HEIGHT.toFloat())
         output.sensorToBufferTransform.mapPoints(points)
         assertThat(points).usingTolerance(1E-4).containsExactly(0, 240)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    @Test
+    fun processWithDisplayP3_relabelsUntaggedJpegWithoutConversion() {
+        val expectedP3 =
+            android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+        val sourceRed = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        sourceRed.eraseColor(Color.RED)
+        val jpegBytes =
+            ByteArrayOutputStream().use { stream ->
+                sourceRed.compress(Bitmap.CompressFormat.JPEG, 100, stream)
+                sourceRed.recycle()
+                stream.toByteArray()
+            }
+        val input =
+            Packet.of(
+                jpegBytes,
+                createExif(jpegBytes),
+                ImageFormat.JPEG,
+                Size(WIDTH, HEIGHT),
+                Rect(0, 0, WIDTH / 2, HEIGHT / 2),
+                0,
+                Matrix(),
+                CAMERA_CAPTURE_RESULT,
+            )
+
+        val output = JpegBytes2CroppedBitmap(ColorSpace.DISPLAY_P3).apply(input)
+        try {
+            assertThat(output.data.colorSpace).isEqualTo(expectedP3)
+            val pixel = output.data.getPixel(WIDTH / 4, HEIGHT / 4)
+            assertThat(Color.red(pixel)).isAtLeast(245)
+            assertThat(Color.green(pixel)).isAtMost(10)
+            assertThat(Color.blue(pixel)).isAtMost(10)
+        } finally {
+            output.data.recycle()
+        }
     }
 }

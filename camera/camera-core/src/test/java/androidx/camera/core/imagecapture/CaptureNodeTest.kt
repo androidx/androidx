@@ -26,6 +26,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.ImageReaderProxyProvider
+import androidx.camera.core.MetadataImageReader
 import androidx.camera.core.imagecapture.Utils.createCaptureBundle
 import androidx.camera.core.impl.TagBundle
 import androidx.camera.core.impl.utils.futures.Futures
@@ -428,5 +429,176 @@ class CaptureNodeTest {
         imagePropagated[0].close()
         assertThat(captureNode.capacity).isEqualTo(2)
         assertThat(imageReaderProxy.isClosed).isTrue()
+    }
+
+    @Test
+    fun displayP3CaptureNode_tagsJpegAndPostview_skipsRaw() {
+        val captureBundle = createCaptureBundle(intArrayOf(1))
+        val tagBundle = TagBundle.create(Pair(captureBundle.hashCode().toString(), 1))
+
+        // 1. JPEG + postview with DISPLAY_P3 tags both the captured image and postview image.
+        val jpegNode = CaptureNode()
+        val jpegReader = FakeImageReaderProxy(2)
+        val postviewReader = FakeImageReaderProxy(2)
+        var jpegReaderAssigned = false
+        val jpegInput =
+            CaptureNode.In.of(
+                Size(10, 10),
+                JPEG,
+                listOf(JPEG),
+                /* isVirtualCamera= */ true,
+                { _, _, _, _, _ ->
+                    if (!jpegReaderAssigned) {
+                        jpegReaderAssigned = true
+                        jpegReader
+                    } else {
+                        postviewReader
+                    }
+                },
+                PostviewSettings.create(Size(10, 10), JPEG),
+                androidx.camera.core.ColorSpace.DISPLAY_P3,
+            )
+        val jpegOutput = jpegNode.transform(jpegInput)
+        val jpegCaptured = mutableListOf<ImageProxy>()
+        val postviewImages = mutableListOf<ImageProxy>()
+        jpegOutput.edge.setListener { jpegCaptured.add(it.imageProxy) }
+        jpegOutput.postviewEdge.setListener { postviewImages.add(it.imageProxy) }
+
+        try {
+            assertThat(jpegOutput.colorSpace).isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+            val request =
+                FakeProcessingRequest(
+                    captureBundle,
+                    FakeTakePictureCallback(),
+                    Futures.immediateFuture(null),
+                )
+            jpegInput.requestEdge.accept(request)
+            postviewReader.triggerImageAvailableSync(tagBundle)
+            jpegReader.triggerImageAvailableSync(tagBundle)
+
+            assertThat(jpegCaptured).hasSize(1)
+            assertThat(jpegCaptured[0].imageInfo.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+            assertThat(postviewImages).hasSize(1)
+            assertThat(postviewImages[0].imageInfo.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        } finally {
+            jpegCaptured.forEach { it.close() }
+            postviewImages.forEach { it.close() }
+            jpegNode.release()
+            shadowOf(getMainLooper()).idle()
+        }
+
+        // 2. RAW_SENSOR with DISPLAY_P3 keeps ColorSpace.UNSPECIFIED (skips RAW tagging).
+        val rawNode = CaptureNode()
+        val rawReader = FakeImageReaderProxy(2)
+        val rawInput =
+            CaptureNode.In.of(
+                Size(10, 10),
+                RAW_SENSOR,
+                listOf(RAW_SENSOR),
+                /* isVirtualCamera= */ true,
+                { _, _, _, _, _ -> rawReader },
+                null,
+                androidx.camera.core.ColorSpace.DISPLAY_P3,
+            )
+        val rawOutput = rawNode.transform(rawInput)
+        val rawCaptured = mutableListOf<ImageProxy>()
+        rawOutput.edge.setListener { rawCaptured.add(it.imageProxy) }
+
+        try {
+            val request =
+                FakeProcessingRequest(
+                    captureBundle,
+                    FakeTakePictureCallback(),
+                    Futures.immediateFuture(null),
+                )
+            rawInput.requestEdge.accept(request)
+            rawReader.triggerImageAvailableSync(tagBundle)
+
+            assertThat(rawCaptured).hasSize(1)
+            assertThat(rawCaptured[0].imageInfo.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
+        } finally {
+            rawCaptured.forEach { it.close() }
+            rawNode.release()
+            shadowOf(getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun displayP3CaptureNode_realCamera_configuresMetadataImageReadersAndSkipsRaw() {
+        // (a) Single-stream JPEG with DISPLAY_P3 configures MetadataImageReader and output.
+        val jpegNode = CaptureNode()
+        val jpegInput =
+            CaptureNode.In.of(
+                Size(10, 10),
+                JPEG,
+                listOf(JPEG),
+                /* isVirtualCamera= */ false,
+                /* imageReaderProxyProvider= */ null,
+                null,
+                androidx.camera.core.ColorSpace.DISPLAY_P3,
+            )
+        try {
+            val jpegOutput = jpegNode.transform(jpegInput)
+            val jpegReader =
+                jpegNode.safeCloseImageReaderProxy.imageReaderProxy as MetadataImageReader
+            assertThat(jpegReader.colorSpace).isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+            assertThat(jpegOutput.colorSpace).isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        } finally {
+            jpegNode.release()
+            shadowOf(getMainLooper()).idle()
+        }
+
+        // (b) Single-stream RAW_SENSOR keeps MetadataImageReader color space UNSPECIFIED.
+        val rawNode = CaptureNode()
+        val rawInput =
+            CaptureNode.In.of(
+                Size(10, 10),
+                RAW_SENSOR,
+                listOf(RAW_SENSOR),
+                /* isVirtualCamera= */ false,
+                /* imageReaderProxyProvider= */ null,
+                null,
+                androidx.camera.core.ColorSpace.DISPLAY_P3,
+            )
+        try {
+            rawNode.transform(rawInput)
+            val rawReader =
+                rawNode.safeCloseImageReaderProxy.imageReaderProxy as MetadataImageReader
+            assertThat(rawReader.colorSpace).isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
+        } finally {
+            rawNode.release()
+            shadowOf(getMainLooper()).idle()
+        }
+
+        // (c) Simultaneous RAW_SENSOR + JPEG keeps primary UNSPECIFIED and tags secondary P3.
+        val simultaneousNode = CaptureNode()
+        val simultaneousInput =
+            CaptureNode.In.of(
+                Size(10, 10),
+                RAW_SENSOR,
+                listOf(RAW_SENSOR, JPEG),
+                /* isVirtualCamera= */ false,
+                /* imageReaderProxyProvider= */ null,
+                null,
+                androidx.camera.core.ColorSpace.DISPLAY_P3,
+            )
+        try {
+            simultaneousNode.transform(simultaneousInput)
+            val primaryReader =
+                simultaneousNode.safeCloseImageReaderProxy.imageReaderProxy as MetadataImageReader
+            val secondaryReader =
+                requireNotNull(simultaneousNode.mSecondarySafeCloseImageReaderProxy)
+                    .imageReaderProxy as MetadataImageReader
+            assertThat(primaryReader.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
+            assertThat(secondaryReader.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        } finally {
+            simultaneousNode.release()
+            shadowOf(getMainLooper()).idle()
+        }
     }
 }

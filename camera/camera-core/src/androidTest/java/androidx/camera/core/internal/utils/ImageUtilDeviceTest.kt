@@ -18,10 +18,13 @@ package androidx.camera.core.internal.utils
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Build
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.FlashState
 import androidx.camera.core.ImageProcessingUtil
 import androidx.camera.core.ImageProxy
@@ -263,6 +266,44 @@ class ImageUtilDeviceTest {
         assertThat(bitmap.hasGainmap()).isTrue()
         val gainmapContents = bitmap.gainmap!!.gainmapContents
         verifyBitmapContents(gainmapContents, CROP_WIDTH, CROP_HEIGHT, CROP_WIDTH * CROP_HEIGHT * 4)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    @Test
+    fun createBitmapFromJpegImage_withDisplayP3_relabelsUntaggedJpegWithoutConversion() {
+        val expectedP3 =
+            android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+        val sourceRed = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        sourceRed.eraseColor(Color.RED)
+        val jpegBytes =
+            ByteArrayOutputStream().use { stream ->
+                sourceRed.compress(Bitmap.CompressFormat.JPEG, 100, stream)
+                sourceRed.recycle()
+                stream.toByteArray()
+            }
+        val fakeJpeg =
+            TestImageUtil.createJpegFakeImageProxy(
+                ImmutableImageInfo.create(
+                    TagBundle.emptyBundle(),
+                    0L,
+                    0,
+                    Matrix(),
+                    FlashState.UNKNOWN,
+                    ColorSpace.DISPLAY_P3,
+                ),
+                jpegBytes,
+            )
+
+        val decoded = ImageUtil.createBitmapFromImageProxy(fakeJpeg)
+        try {
+            assertThat(decoded.colorSpace).isEqualTo(expectedP3)
+            val pixel = decoded.getPixel(8, 8)
+            assertThat(Color.red(pixel)).isAtLeast(245)
+            assertThat(Color.green(pixel)).isAtMost(10)
+            assertThat(Color.blue(pixel)).isAtMost(10)
+        } finally {
+            decoded.recycle()
+        }
     }
 
     private fun verifyBitmapContents(

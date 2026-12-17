@@ -23,7 +23,9 @@ import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.ImageCapture.OutputFileOptions
+import androidx.camera.core.ImageProcessor
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.imagecapture.Utils.CAMERA_CAPTURE_RESULT
 import androidx.camera.core.imagecapture.Utils.CROP_RECT
@@ -37,6 +39,7 @@ import androidx.camera.core.imagecapture.Utils.WIDTH
 import androidx.camera.core.imagecapture.Utils.createTakePictureRequest
 import androidx.camera.core.impl.Quirks
 import androidx.camera.core.impl.utils.Exif
+import androidx.camera.core.impl.utils.executor.CameraXExecutors.directExecutor
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.core.internal.CameraCaptureResultImageInfo
@@ -55,6 +58,7 @@ import androidx.camera.testing.impl.TestImageUtil.createJpegrBytes
 import androidx.camera.testing.impl.TestImageUtil.createJpegrFakeImageProxy
 import androidx.camera.testing.impl.TestImageUtil.createYuvFakeImageProxy
 import androidx.camera.testing.impl.TestImageUtil.getAverageDiff
+import androidx.camera.testing.impl.fakes.FakeImageEffect
 import androidx.camera.testing.impl.fakes.GrayscaleImageEffect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -531,5 +535,128 @@ class ProcessingNodeDeviceTest {
 
         assertThat(getAverageDiff(createJpegBytes(WIDTH, HEIGHT), restoredJpeg))
             .isAtMost(avgDiffTolerance)
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun applyBitmapEffectWithDisplayP3_propagatesColorSpaceToEffectAndOutput() = runBlocking {
+        val effect = GrayscaleImageEffect()
+        val node = ProcessingNode(mainThreadExecutor(), null, InternalImageProcessor(effect))
+        val nodeIn =
+            ProcessingNode.In.of(ImageFormat.JPEG, listOf(ImageFormat.JPEG), ColorSpace.DISPLAY_P3)
+        val imageIn =
+            createJpegFakeImageProxy(
+                CameraCaptureResultImageInfo(CAMERA_CAPTURE_RESULT),
+                createJpegBytes(WIDTH, HEIGHT),
+            )
+        var imageOut: ImageProxy? = null
+        var outputBitmap: Bitmap? = null
+        try {
+            node.transform(nodeIn)
+            val takePictureCallback = FakeTakePictureCallback()
+            val processingRequest =
+                ProcessingRequest(
+                    { listOf() },
+                    createTakePictureRequest(
+                        /*outputFileOptions=*/ null,
+                        /*secondaryOutputFileOptions=*/ null,
+                        CROP_RECT,
+                        SENSOR_TO_BUFFER,
+                        /*rotationDegrees=*/ 0,
+                        /*jpegQuality=*/ 100,
+                    ),
+                    takePictureCallback,
+                    Futures.immediateFuture(null),
+                )
+            val input = ProcessingNode.InputPacket.of(processingRequest, imageIn)
+            nodeIn.edge.accept(input)
+
+            imageOut = takePictureCallback.getInMemoryResult()
+            assertThat(requireNotNull(effect.inputImage).imageInfo.colorSpace)
+                .isEqualTo(ColorSpace.DISPLAY_P3)
+            assertThat(imageOut.imageInfo.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+            outputBitmap = imageOut.toBitmap()
+            assertThat(outputBitmap.colorSpace)
+                .isEqualTo(
+                    android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+                )
+        } finally {
+            outputBitmap?.recycle()
+            imageOut?.close()
+            effect.inputImage?.close()
+            node.release()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun applyBitmapEffectWithDisplayP3_preservesExplicitSrgbOutputColorSpace() = runBlocking {
+        val processorOutBitmap = createBitmap(WIDTH, HEIGHT)
+        var processorInputImage: ImageProxy? = null
+        var processorOutputImage: RgbaImageProxy? = null
+        var imageOut: ImageProxy? = null
+        var outputBitmap: Bitmap? = null
+        val processor = ImageProcessor { request ->
+            processorInputImage = request.inputImage
+            val proxy =
+                RgbaImageProxy(
+                    processorOutBitmap,
+                    request.inputImage.cropRect,
+                    request.inputImage.imageInfo.rotationDegrees,
+                    request.inputImage.imageInfo.sensorToBufferTransformMatrix,
+                    request.inputImage.imageInfo.timestamp,
+                    ColorSpace.SRGB,
+                )
+            processorOutputImage = proxy
+            ImageProcessor.Response { proxy }
+        }
+        val node =
+            ProcessingNode(
+                mainThreadExecutor(),
+                null,
+                InternalImageProcessor(FakeImageEffect(directExecutor(), processor)),
+            )
+        val nodeIn =
+            ProcessingNode.In.of(ImageFormat.JPEG, listOf(ImageFormat.JPEG), ColorSpace.DISPLAY_P3)
+        val imageIn =
+            createJpegFakeImageProxy(
+                CameraCaptureResultImageInfo(CAMERA_CAPTURE_RESULT),
+                createJpegBytes(WIDTH, HEIGHT),
+            )
+        try {
+            node.transform(nodeIn)
+            val takePictureCallback = FakeTakePictureCallback()
+            val processingRequest =
+                ProcessingRequest(
+                    { listOf() },
+                    createTakePictureRequest(
+                        /*outputFileOptions=*/ null,
+                        /*secondaryOutputFileOptions=*/ null,
+                        CROP_RECT,
+                        SENSOR_TO_BUFFER,
+                        /*rotationDegrees=*/ 0,
+                        /*jpegQuality=*/ 100,
+                    ),
+                    takePictureCallback,
+                    Futures.immediateFuture(null),
+                )
+            val input = ProcessingNode.InputPacket.of(processingRequest, imageIn)
+            nodeIn.edge.accept(input)
+
+            imageOut = takePictureCallback.getInMemoryResult()
+            assertThat(requireNotNull(processorInputImage).imageInfo.colorSpace)
+                .isEqualTo(ColorSpace.DISPLAY_P3)
+            assertThat(imageOut.imageInfo.colorSpace).isEqualTo(ColorSpace.SRGB)
+            outputBitmap = imageOut.toBitmap()
+            assertThat(outputBitmap.colorSpace)
+                .isEqualTo(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+        } finally {
+            outputBitmap?.recycle()
+            imageOut?.close()
+            processorOutputImage?.close()
+            processorInputImage?.close()
+            processorOutBitmap.recycle()
+            node.release()
+        }
     }
 }
