@@ -55,7 +55,8 @@ import org.junit.runners.model.Statement
  * A JUnit [TestRule] that ensures a stable, focused foreground environment for UI-heavy tests.
  *
  * This rule automates the "clean room" setup required for Activity and Fragment tests:
- * 1. **Device Preparation**: Wakes the screen, dismisses the keyguard, and enables "stay on."
+ * 1. **Device Preparation**: Wakes the screen, dismisses the keyguard, enables "stay on," and
+ *    dismisses foreign system ANR/crash dialogs.
  * 2. **Orientation Lock**: Freezes the default display in natural orientation
  *    (`Surface.ROTATION_0`) and awaits display-rotation settlement while [ForegroundTestActivity]
  *    holds foreground focus to prevent delayed mid-test Activity recreations.
@@ -89,7 +90,8 @@ import org.junit.runners.model.Statement
  *
  * ### Call Sequence Diagram
  * 1. **Rule Setup**: [preTestCheck] runs (Kotlin suspend or Java Runnable).
- * 2. **Device Prep**: Screen wakes -> Keyguard dismissed -> Navigates Home.
+ * 2. **Device Prep**: Screen wakes -> Keyguard dismissed -> Navigates Home -> Foreign ANR/crash
+ *    dialogs dismissed.
  * 3. **Focus & Orientation Lock**: Launches [ForegroundTestActivity] to verify foreground focus is
  *    obtainable, locks natural orientation (`Surface.ROTATION_0`), and awaits rotation settlement
  *    before finishing it (avoiding fixed-orientation Home launcher stalls).
@@ -473,7 +475,6 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
 
     public companion object {
         private const val TAG = "RequireForegroundRule"
-        private const val MH_TAG = "MH"
         private const val UI_STABILIZATION_TIMEOUT_MS: Long = 3000
         private const val INITIAL_WINDOW_FOCUS_TIMEOUT_MS: Long = 5000
         private const val RETRY_WINDOW_FOCUS_TIMEOUT_MS: Long = 20000
@@ -499,17 +500,6 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
         private const val XIAOMI_OP_BACKGROUND_START_ACTIVITY = 10021
         private const val INSTRUMENTATION_ACTIVITY_INVOKER_PREFIX =
             "androidx.test.core.app.InstrumentationActivityInvoker$"
-        private val SAFE_PACKAGE_NAME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
-        private val SYSTEM_ALLOWED_FOREGROUND_PACKAGES =
-            setOf(
-                "android",
-                "com.android.systemui",
-                "com.android.settings",
-                "com.android.packageinstaller",
-                "com.google.android.packageinstaller",
-            )
-        private val NEVER_FORCE_STOP_PACKAGES =
-            setOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending")
 
         /** The display foreground of the device is occupied that cannot execute UI related test. */
         public class ForegroundOccupiedError
@@ -853,7 +843,7 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
 
             // Throw AssumptionViolatedException to skip the test if not in the CameraX lab
             // environment. The loggable tag will be set when running the CameraX daily testing.
-            assumeTrue(Log.isLoggable(MH_TAG, Log.DEBUG))
+            assumeTrue(ForegroundPackagePolicy.isLabEnvironment())
             throw ForegroundOccupiedError("CameraX_fail_to_start_foreground, model: ${Build.MODEL}")
         }
 
@@ -993,7 +983,7 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                         )
                     } catch (_: IOException) {}
                 }
-                if (Log.isLoggable(MH_TAG, Log.DEBUG)) {
+                if (ForegroundPackagePolicy.isLabEnvironment()) {
                     try {
                         device.executeShellCommand(
                             ADB_SHELL_FORCE_STOP_MIUI_GLOBAL_PACKAGE_INSTALLER
@@ -1005,7 +995,7 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
             // ColorOS/OxygenOS/Realme UI pre-installed HeyTap App Market can launch unsolicited
             // exported activities (e.g. com.heytap.market/.activity.TranslateActivity) mid-test
             // and steal window focus from the test Activity. Force-stop it in lab environments.
-            if (isOplusDevice() && Log.isLoggable(MH_TAG, Log.DEBUG)) {
+            if (isOplusDevice() && ForegroundPackagePolicy.isLabEnvironment()) {
                 try {
                     device.executeShellCommand(ADB_SHELL_FORCE_STOP_HEYTAP_MARKET)
                 } catch (_: IOException) {}
@@ -1049,6 +1039,43 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                     }
                 } catch (_: IOException) {}
             }
+
+            dismissForeignSystemErrorDialogs(
+                device = device,
+                protectedPackages =
+                    setOf(
+                        instrumentation.context.packageName,
+                        instrumentation.targetContext.packageName,
+                    ),
+            )
+        }
+
+        /**
+         * Dismisses pre-existing non-cancelable system ANR/crash dialogs belonging to unrelated
+         * background apps so they do not hold window focus above test or benchmark Activities.
+         *
+         * In MobileHarness lab environments (`Log.isLoggable("MH", Log.DEBUG)`), clicks
+         * `android:id/aerr_close` when safe and falls back to `am force-stop <pkg>` when dialog
+         * buttons are unavailable, clicking fails or does not clear window focus, a protected error
+         * dialog coexists in the window dump, or window state cannot be confirmed. Outside the lab,
+         * clicks `android:id/aerr_wait` for ANR dialogs (to avoid killing a user's live app) and
+         * `android:id/aerr_close` for crash dialogs, and never runs `am force-stop`. Unidentified
+         * dialogs and dialogs from core system, GMS, test-runner, `androidx.camera.*`, and
+         * caller-specified [protectedPackages] are left intact; protected dialogs are logged as a
+         * warning.
+         *
+         * @param device The [UiDevice] used to inspect window focus and dismiss dialogs.
+         * @param protectedPackages Additional package names (exact or dot-separated subpackages)
+         *   whose error dialogs must not be dismissed, such as the target package under test or
+         *   benchmark.
+         */
+        @JvmStatic
+        @JvmOverloads
+        public fun dismissForeignSystemErrorDialogs(
+            device: UiDevice,
+            protectedPackages: Set<String> = emptySet(),
+        ) {
+            SystemErrorDialogDismisser.dismiss(device, protectedPackages)
         }
 
         internal suspend fun getUiDevice(instrumentation: Instrumentation): UiDevice {
@@ -1096,7 +1123,7 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                 testPackage = instrumentation.context.packageName,
                 targetPackage = instrumentation.targetContext.packageName,
                 launcherPackage = launcherPackage,
-                isLabEnvironment = Log.isLoggable(MH_TAG, Log.DEBUG),
+                isLabEnvironment = ForegroundPackagePolicy.isLabEnvironment(),
                 onForceStopPackage = { pkg -> device.executeShellCommand("am force-stop $pkg") },
             )
         }
@@ -1131,8 +1158,8 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
             )
             if (
                 isLabEnvironment &&
-                    isSafePackageName(occupierPkg) &&
-                    occupierPkg !in NEVER_FORCE_STOP_PACKAGES
+                    ForegroundPackagePolicy.isSafePackageName(occupierPkg) &&
+                    occupierPkg !in ForegroundPackagePolicy.NEVER_FORCE_STOP_PACKAGES
             ) {
                 try {
                     onForceStopPackage(occupierPkg)
@@ -1169,7 +1196,7 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                 currentPackage == testPackage ||
                     currentPackage == targetPackage ||
                     currentPackage == launcherPackage ||
-                    currentPackage in SYSTEM_ALLOWED_FOREGROUND_PACKAGES
+                    currentPackage in ForegroundPackagePolicy.SYSTEM_ALLOWED_FOREGROUND_PACKAGES
             ) {
                 return false
             }
@@ -1189,9 +1216,6 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
             }
             return true
         }
-
-        internal fun isSafePackageName(packageName: String): Boolean =
-            SAFE_PACKAGE_NAME_REGEX.matches(packageName)
 
         internal fun isOplusDevice(
             manufacturer: String = Build.MANUFACTURER,
