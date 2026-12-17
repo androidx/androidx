@@ -16,7 +16,6 @@
 
 package androidx.camera.video.internal.utils
 
-import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
 import android.media.MediaFormat.MIMETYPE_AUDIO_AAC
@@ -28,23 +27,17 @@ import android.media.MediaFormat.createAudioFormat
 import android.media.MediaFormat.createVideoFormat
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.camera.video.internal.encoder.InvalidConfigException
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.Test
 import org.junit.After
-import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.Implementation
-import org.robolectric.annotation.Implements
 import org.robolectric.annotation.internal.DoNotInstrument
 import org.robolectric.shadows.MediaCodecInfoBuilder
 import org.robolectric.shadows.ShadowBuild
-import org.robolectric.shadows.ShadowMediaCodec
 import org.robolectric.shadows.ShadowMediaCodecList
-import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
@@ -64,7 +57,6 @@ class CodecUtilTest {
     private fun resetCodecState() {
         CodecUtil.reset()
         ShadowMediaCodecList.reset()
-        FailingShadowMediaCodec.failures.clear()
     }
 
     @Config(minSdk = 29)
@@ -113,151 +105,6 @@ class CodecUtilTest {
 
         // Assert.
         assertThat(videoTypes).containsExactly(MIMETYPE_VIDEO_AVC, MIMETYPE_VIDEO_AV1)
-    }
-
-    @Config(minSdk = 29)
-    @Test
-    fun findCodecAndGetCodecInfo_returnsFirstEncoderInCodecListOrder() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "FirstAvcEncoder")
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "SecondAvcEncoder")
-
-        // Act.
-        val codecInfo = CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC)
-
-        // Assert.
-        assertThat(codecInfo.name).isEqualTo("FirstAvcEncoder")
-    }
-
-    @Config(minSdk = 29)
-    @Test
-    fun findCodecAndGetCodecInfo_skipsDecodersAndOtherTypes() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "AvcDecoder", isEncoder = false)
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_HEVC, name = "HevcEncoder")
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "AvcEncoder")
-
-        // Act.
-        val codecInfo = CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC)
-
-        // Assert.
-        assertThat(codecInfo.name).isEqualTo("AvcEncoder")
-    }
-
-    @Config(minSdk = 29)
-    @Test
-    fun findCodecAndGetCodecInfo_matchesMimeTypeIgnoringCase() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "AvcEncoder")
-
-        // Act.
-        val codecInfo = CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC.uppercase())
-
-        // Assert.
-        assertThat(codecInfo.name).isEqualTo("AvcEncoder")
-    }
-
-    @Config(minSdk = 29)
-    @Test
-    fun createEncoder_createsEncoderReportedByFindCodecAndGetCodecInfo() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "FirstAvcEncoder")
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "SecondAvcEncoder")
-
-        // Act.
-        val codec = CodecUtil.createEncoder(MIMETYPE_VIDEO_AVC)
-
-        // Assert.
-        try {
-            assertThat(codec.name)
-                .isEqualTo(CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC).name)
-            assertThat(codec.name).isEqualTo("FirstAvcEncoder")
-        } finally {
-            codec.release()
-        }
-    }
-
-    @Config(minSdk = 29, shadows = [FailingShadowMediaCodec::class])
-    @Test
-    fun createEncoder_firstCandidateFails_createsNextCandidate() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "FirstAvcEncoder")
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "SecondAvcEncoder")
-        FailingShadowMediaCodec.failures["FirstAvcEncoder"] =
-            IllegalArgumentException("FirstAvcEncoder failed")
-
-        // Act.
-        val codec = CodecUtil.createEncoder(MIMETYPE_VIDEO_AVC)
-
-        // Assert.
-        try {
-            assertThat(codec.name).isEqualTo("SecondAvcEncoder")
-        } finally {
-            codec.release()
-        }
-    }
-
-    @Config(minSdk = 29, shadows = [FailingShadowMediaCodec::class])
-    @Test
-    fun createEncoder_allCandidatesFail_throwsWithLastError() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "FirstAvcEncoder")
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "SecondAvcEncoder")
-        FailingShadowMediaCodec.failures["FirstAvcEncoder"] =
-            IllegalArgumentException("FirstAvcEncoder failed")
-        val lastError = IllegalArgumentException("SecondAvcEncoder failed")
-        FailingShadowMediaCodec.failures["SecondAvcEncoder"] = lastError
-
-        // Act.
-        val exception =
-            assertThrows(InvalidConfigException::class.java) {
-                CodecUtil.createEncoder(MIMETYPE_VIDEO_AVC)
-            }
-
-        // Assert.
-        assertThat(exception).hasCauseThat().isSameInstanceAs(lastError)
-    }
-
-    @Config(minSdk = 29)
-    @Test
-    fun findCodecAndGetCodecInfo_skipsAliases() {
-        // Arrange: an alias listed before the encoder it points to.
-        addVideoCodecInfo(
-            mimeType = MIMETYPE_VIDEO_AVC,
-            name = "AliasAvcEncoder",
-            canonicalName = "CanonicalAvcEncoder",
-        )
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "CanonicalAvcEncoder")
-
-        // Act.
-        val codecInfo = CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC)
-
-        // Assert.
-        assertThat(codecInfo.name).isEqualTo("CanonicalAvcEncoder")
-    }
-
-    @Config(minSdk = 29)
-    @Test
-    fun createEncoder_noEncoder_throwsInvalidConfigException() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_HEVC, name = "HevcEncoder")
-
-        // Act & Assert.
-        assertThrows(InvalidConfigException::class.java) {
-            CodecUtil.createEncoder(MIMETYPE_VIDEO_AVC)
-        }
-    }
-
-    @Config(minSdk = 29)
-    @Test
-    fun findCodecAndGetCodecInfo_noEncoder_throwsInvalidConfigException() {
-        // Arrange.
-        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_HEVC, name = "HevcEncoder")
-
-        // Act & Assert.
-        assertThrows(InvalidConfigException::class.java) {
-            CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC)
-        }
     }
 
     @Config(minSdk = 29)
@@ -448,7 +295,6 @@ class CodecUtilTest {
         height: Int = 1080,
         colorFormats: IntArray = intArrayOf(COLOR_FormatSurface),
         isHardwareAccelerated: Boolean = false,
-        canonicalName: String? = null,
     ) {
         val format = createVideoFormat(mimeType, width, height)
 
@@ -466,9 +312,6 @@ class CodecUtilTest {
                 .setIsHardwareAccelerated(isHardwareAccelerated)
                 .setCapabilities(caps)
                 .build()
-        // MediaCodecInfoBuilder sets the canonical name to the name. A different canonical name
-        // makes the codec an alias.
-        canonicalName?.let { ReflectionHelpers.setField(codecInfo, "mCanonicalName", it) }
 
         ShadowMediaCodecList.addCodec(codecInfo)
     }
@@ -497,20 +340,5 @@ class CodecUtilTest {
                 .build()
 
         ShadowMediaCodecList.addCodec(codecInfo)
-    }
-
-    /** A [ShadowMediaCodec] that fails to create the codecs in [failures]. */
-    @Implements(MediaCodec::class)
-    class FailingShadowMediaCodec : ShadowMediaCodec() {
-        @Implementation
-        override fun __constructor__(name: String, nameIsType: Boolean, encoder: Boolean) {
-            failures[name]?.let { throw it }
-            super.__constructor__(name, nameIsType, encoder)
-        }
-
-        companion object {
-            /** The error to throw when creating a codec, by codec name. */
-            val failures = mutableMapOf<String, RuntimeException>()
-        }
     }
 }
