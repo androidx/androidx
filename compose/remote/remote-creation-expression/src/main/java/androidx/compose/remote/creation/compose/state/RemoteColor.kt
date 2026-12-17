@@ -178,7 +178,7 @@ public sealed interface RemoteColor : RemoteValue<Int> {
         /**
          * Creates a named [RemoteColor] with an initial value.
          *
-         * Named remote colors can be set via AndroidRemoteContext.setNamedColor.
+         * Named remote colors can be set via `AndroidRemoteContext.setNamedColor`.
          *
          * @param name A unique name to identify this state within its [domain].
          * @param defaultValue The initial ARGB integer value for the named remote color.

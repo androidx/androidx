@@ -37,12 +37,12 @@ import java.util.Set;
  *   <li>api level for the operations - the operation profiles used (i.e., this plus the api level
  *       defines the set of valid operations)
  *   <li>a platform services implementation
- *   <li>a RemoteComposeWriter instance
+ *   <li>a {@link RemoteComposeWriter} instance
  * </ul>
  *
- * A subclass of RemoteComposeWriter can be provided by the profile, allowing additional validation
- * (e.g. validating parameters for a specific functionality) Additional features will likely be
- * represented via Profile in the future (set of valid host actions, etc.)
+ * A subclass of {@link RemoteComposeWriter} can be provided by the profile, allowing additional
+ * validation (e.g. validating parameters for a specific functionality) Additional features will
+ * likely be represented via Profile in the future (set of valid host actions, etc.)
  */
 public class Profile {
     int mApiLevel;

@@ -250,7 +250,7 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
         /**
          * Creates a named [RemoteFloat] with an initial value. This allows referring to a float by
          * a symbolic name in the remote document. Named remote floats can be set via
-         * AndroidRemoteContext.setNamedFloat.
+         * `AndroidRemoteContext.setNamedFloat`.
          *
          * @param name The name of the remote float.
          * @param defaultValue The initial value of the remote float.
@@ -277,7 +277,7 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
         /**
          * Creates a named [RemoteFloat] with an initial [defaultValue]. This allows referring to a
          * float by a symbolic name in the remote document. Named remote floats can be set via
-         * AndroidRemoteContext.setNamedFloat.
+         * `AndroidRemoteContext.setNamedFloat`.
          *
          * @param name A unique name to identify this state within its [domain].
          * @param defaultValue The initial [RemoteFloat] value or expression of the named float.

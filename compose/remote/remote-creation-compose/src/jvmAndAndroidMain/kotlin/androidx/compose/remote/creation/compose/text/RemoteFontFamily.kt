@@ -21,7 +21,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
 /**
- * A sealed class that represents the concept of a FontFamily in Remote Compose.
+ * A sealed class that represents the concept of a `FontFamily` in Remote Compose.
  *
  * @property name The name used by the player to resolve the font (e.g., "serif").
  */

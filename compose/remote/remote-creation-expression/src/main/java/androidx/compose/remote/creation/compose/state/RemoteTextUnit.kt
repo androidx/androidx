@@ -29,7 +29,7 @@ public enum class RemoteTextUnitType {
 }
 
 /**
- * Represents a TextUnit value backed by a [RemoteFloat].
+ * Represents a `TextUnit` value backed by a [RemoteFloat].
  *
  * Comparing [RemoteTextUnit] values with `==` checks structural equality (matching constant values
  * or expression DAGs); see [RemoteValue].
