@@ -755,4 +755,113 @@ class ValidatorFieldEmitterTest {
             assertThat(ex.message).contains(expectedToken)
         }
     }
+
+    @Test
+    fun emitField_rejectsNonScalarMetadataOnAllScalarWireTypes() {
+        val scalarTypes =
+            listOf(
+                "byte" to null,
+                "boolean" to null,
+                "short" to null,
+                "long" to null,
+                "long" to "longEncodedId",
+                "float" to null,
+                "float_or_id" to null,
+                "int" to null,
+                "color" to null,
+                "int_id" to null,
+            )
+
+        for ((wireType, encoding) in scalarTypes) {
+            val expectedType = encoding ?: wireType
+            val badFields =
+                listOf(
+                    field(
+                        "f",
+                        wireType,
+                        encoding = encoding,
+                        validation = SchemaFieldValidation(nestedContent = "PATH"),
+                    ) to "nestedContent",
+                    field(
+                        "f",
+                        wireType,
+                        encoding = encoding,
+                        validation = SchemaFieldValidation(signedLength = true),
+                    ) to "signedLength",
+                    field(
+                        "f",
+                        wireType,
+                        encoding = encoding,
+                        validation = SchemaFieldValidation(minimumCount = 0),
+                    ) to "minimumCount",
+                    field(
+                        "f",
+                        wireType,
+                        encoding = encoding,
+                        validation = SchemaFieldValidation(minimumLength = 0),
+                    ) to "minimumLength",
+                    field("f", wireType, encoding = encoding, minLength = 1) to "minLength",
+                    field(
+                        "f",
+                        wireType,
+                        encoding = encoding,
+                        validation = SchemaFieldValidation(tooShortNote = "short"),
+                    ) to "tooShortNote",
+                    field("f", wireType, encoding = encoding, lengthType = "ushort") to
+                        "lengthType",
+                    field("f", wireType, encoding = encoding, countFrom = "len") to "countFrom",
+                )
+            for ((badField, expectedMeta) in badFields) {
+                val ex =
+                    assertThrows(IllegalStateException::class.java) {
+                        emitSingle(badField, priorFields = listOf(field("len")))
+                    }
+                assertThat(ex.message).contains("$expectedType field 'f'")
+                assertThat(ex.message).contains(expectedMeta)
+            }
+        }
+    }
+
+    @Test
+    fun emitField_structArrayRejectsMinimumLengthMinLengthAndTooShortNote() {
+        val entryStruct =
+            SchemaStruct(name = "Entry", description = "", fields = listOf(field("id", "int")))
+        val cases =
+            listOf(
+                field(
+                    name = "entries",
+                    type = "Entry[]",
+                    validation = SchemaFieldValidation(minimumLength = 2),
+                ),
+                field(name = "entries", type = "Entry[]", minLength = 2),
+                field(
+                    name = "entries",
+                    type = "Entry[]",
+                    validation = SchemaFieldValidation(tooShortNote = "short"),
+                ),
+            )
+        for (badField in cases) {
+            val ex =
+                assertThrows(IllegalStateException::class.java) {
+                    emitSingle(badField, structs = mapOf("Entry" to entryStruct))
+                }
+            assertThat(ex.message).contains("Struct array field 'entries'")
+            assertThat(ex.message).contains("minimumLength, minLength, or tooShortNote")
+        }
+    }
+
+    @Test
+    fun emitField_rejectsPassingSkipLengthFieldDirectly() {
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                emitSingle(
+                    field(name = "skipLen", type = "int"),
+                    skipLengthField = "skipLen",
+                    skipPayloadField = "payload",
+                )
+            }
+        assertThat(ex.message).contains("skipLen")
+        assertThat(ex.message).contains("payload")
+        assertThat(ex.message).contains("must not be emitted separately")
+    }
 }
