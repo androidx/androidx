@@ -102,7 +102,7 @@ package androidx.wear.input {
   }
 
   public final class WearableRemoteInputExtenderKt {
-    method public static android.app.RemoteInput.Builder wearableExtender(android.app.RemoteInput.Builder, kotlin.jvm.functions.Function1<? super androidx.wear.input.WearableRemoteInputExtender,kotlin.Unit> block);
+    method public static android.app.RemoteInput.Builder wearableExtender(receiver android.app.RemoteInput.Builder, kotlin.jvm.functions.Function1<? super androidx.wear.input.WearableRemoteInputExtender,kotlin.Unit> block);
   }
 
 }

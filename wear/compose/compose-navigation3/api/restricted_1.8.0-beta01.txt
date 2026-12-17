@@ -6,7 +6,7 @@ package androidx.wear.compose.navigation3 {
     ctor public SwipeDismissableSceneStrategy();
     ctor public SwipeDismissableSceneStrategy(optional boolean isUserSwipeEnabled);
     ctor @BytecodeOnly public SwipeDismissableSceneStrategy(boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    method public androidx.navigation3.scene.Scene<T>? calculateScene(androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
+    method public androidx.navigation3.scene.Scene<T>? calculateScene(receiver androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
     method @InaccessibleFromKotlin public boolean isUserSwipeEnabled();
     property public boolean isUserSwipeEnabled;
   }
