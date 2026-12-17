@@ -96,7 +96,7 @@ class ModalBottomSheetScreenshotTest {
         Box(Modifier.fillMaxSize(), propagateMinConstraints = true) {
             BottomSheetImpl(
                 modifier = Modifier.testTag(testTag),
-                predictiveBackProgress = progress,
+                predictiveBackProgress = { progress },
                 state = rememberBottomSheetState(initialValue = SheetValue.Expanded),
             ) {
                 Text(
