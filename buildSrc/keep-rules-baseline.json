@@ -1,11 +1,4 @@
 {
-  ":benchmark:benchmark-junit4": {
-    "baselineUnusedPackageWideKeepRules": [
-      "-keepclasseswithmembers class androidx.test.** { *; }",
-      "-keepclasseswithmembers class junit.** { *; }",
-      "-keepclasseswithmembers class org.junit.** { *; }"
-    ]
-  },
   ":car:app:app": {
     "overrideMaxKeepRatio": 0.46
   },
