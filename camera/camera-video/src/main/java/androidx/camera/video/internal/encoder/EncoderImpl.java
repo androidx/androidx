@@ -424,6 +424,7 @@ public class EncoderImpl implements Encoder {
             switch (mState) {
                 case CONFIGURED:
                     mLastDataStopTimestamp = null;
+                    mSourceStoppedSignalled = false;
 
                     Logger.d(mTag, "Start on " + DebugUtils.readableUs(startTriggerTimeUs));
                     try {
@@ -775,14 +776,7 @@ public class EncoderImpl implements Encoder {
         return mReleasedFuture;
     }
 
-    /**
-     * Sends a hint to the encoder that the source has stopped producing data.
-     *
-     * <p>This will allow the encoder to reset when it is stopped and no more input data is
-     * incoming. This can optimize the time needed to start the next session with
-     * {@link #start()} and can regenerate a {@link Surface} on devices that don't support
-     * persistent input surfaces.
-     */
+    @Override
     public void signalSourceStopped() {
         Logger.d(mTag, "signalSourceStopped");
         mEncoderExecutor.execute(() -> {

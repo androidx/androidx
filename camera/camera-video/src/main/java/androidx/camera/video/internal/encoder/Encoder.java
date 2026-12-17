@@ -172,6 +172,16 @@ public interface Encoder {
      */
     void requestKeyFrame();
 
+    /**
+     * Sends a hint to the encoder that the input source has stopped producing data.
+     *
+     * <p>For surface-input encoders, this allows an in-progress stop to stop and reset the codec
+     * directly instead of deferring reset, or resets a stopped encoder whose reset was deferred,
+     * reducing start latency for the next session.
+     */
+    default void signalSourceStopped() {
+    }
+
     /** The encoder's input. */
     interface EncoderInput {
     }

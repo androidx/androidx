@@ -129,7 +129,6 @@ import androidx.camera.video.internal.encoder.EncodeException;
 import androidx.camera.video.internal.encoder.EncodedData;
 import androidx.camera.video.internal.encoder.Encoder;
 import androidx.camera.video.internal.encoder.EncoderCallback;
-import androidx.camera.video.internal.encoder.EncoderImpl;
 import androidx.camera.video.internal.encoder.InvalidConfigException;
 import androidx.camera.video.internal.encoder.OutputConfig;
 import androidx.camera.video.internal.encoder.SystemTimeProvider;
@@ -424,7 +423,6 @@ public final class Recorder implements VideoOutput {
                     + "data was received.");
     private static final int PENDING = 1;
     private static final int NOT_PENDING = 0;
-    private static final long SOURCE_NON_STREAMING_TIMEOUT_MS = 1000L;
     // The audio data is expected to be less than 1 kB, the value of the cache size is used to limit
     // the memory used within an acceptable range.
     private static final int AUDIO_CACHE_SIZE = 60;
@@ -597,8 +595,7 @@ public final class Recorder implements VideoOutput {
     boolean mIsAudioSourceSilenced = false;
     @SuppressWarnings("WeakerAccess") /* synthetic accessor */
     SourceState mSourceState = SourceState.INACTIVE;
-    @SuppressWarnings("WeakerAccess") /* synthetic accessor */
-    ScheduledFuture<?> mSourceNonStreamingTimeout = null;
+    private @Nullable Encoder mVideoEncoderPendingSourceStop = null;
     // The Recorder has to be reset first before being configured again.
     private boolean mNeedsResetBeforeNextStart = false;
     private boolean mRetainRecordingOnReconfiguring = false;
@@ -1509,10 +1506,7 @@ public final class Recorder implements VideoOutput {
             }
         } else if (newState == SourceState.ACTIVE_NON_STREAMING) {
             // We are expecting the source to transition to NON_STREAMING state.
-            if (mSourceNonStreamingTimeout != null && mSourceNonStreamingTimeout.cancel(false)
-                    && mVideoEncoder != null) {
-                notifyEncoderSourceStopped(mVideoEncoder);
-            }
+            signalPendingSourceStop();
         }
     }
 
@@ -1807,10 +1801,8 @@ public final class Recorder implements VideoOutput {
                         if (result == null) {
                             return;
                         }
-                        if (mSourceNonStreamingTimeout != null
-                                && mSourceNonStreamingTimeout.cancel(false)
-                                && mVideoEncoder != null && mVideoEncoder == result) {
-                            notifyEncoderSourceStopped(mVideoEncoder);
+                        if (mVideoEncoderPendingSourceStop == result) {
+                            signalPendingSourceStop();
                         }
 
                         mVideoEncoderSessionToRelease = videoEncoderSession;
@@ -2304,6 +2296,7 @@ public final class Recorder implements VideoOutput {
             mAudioSource.start(recordingToStart.isMuted());
             mAudioEncoder.start(startTimeUs);
         }
+        mVideoEncoderPendingSourceStop = null;
         mVideoEncoder.start(startTimeUs);
 
         mInProgressRecording.updateVideoRecordEvent(VideoRecordEvent.start(
@@ -2326,8 +2319,9 @@ public final class Recorder implements VideoOutput {
         mVideoEncodingFuture = CallbackToFutureAdapter.getFuture(
                 completer -> {
                     mVideoEncoderCompleter = completer;
-                    mInProgressVideoEncoder = mVideoEncoder;
-                    mVideoEncoder.setEncoderCallback(new EncoderCallback() {
+                    Encoder videoEncoder = mVideoEncoder;
+                    mInProgressVideoEncoder = videoEncoder;
+                    videoEncoder.setEncoderCallback(new EncoderCallback() {
                         @ExecutedBy("mSequentialExecutor")
                         @Override
                         public void onEncodeStart() {
@@ -2346,6 +2340,9 @@ public final class Recorder implements VideoOutput {
                         @ExecutedBy("mSequentialExecutor")
                         @Override
                         public void onEncodeError(@NonNull EncodeException e) {
+                            if (mVideoEncoderPendingSourceStop == videoEncoder) {
+                                mVideoEncoderPendingSourceStop = null;
+                            }
                             if (mVideoEncoderCompleter == completer) {
                                 mVideoEncoderCompleter = null;
                             }
@@ -2874,26 +2871,17 @@ public final class Recorder implements VideoOutput {
             // stopInternal() runs. Stopping that encoder never completes the video encoding future.
             if (mVideoEncoder != null && mVideoEncoder == mInProgressVideoEncoder) {
                 if (mSourceState != SourceState.ACTIVE_NON_STREAMING) {
-                    // As b/197047288, if the source is still ACTIVE, we will wait for the source
-                    // to become non-streaming before notifying the encoder the source has stopped.
-                    // Similarly, if the source is already INACTIVE, we won't know that the source
-                    // has stopped until the surface request callback, so we'll wait for that.
-                    // In both cases, we set a timeout to ensure the source is always signalled
-                    // on devices that require it and to act as a flag that we need to signal the
-                    // source stopped.
-                    mSourceNonStreamingTimeout = scheduleTask(() ->
-                        Logger.d(TAG, "The source didn't become non-streaming "
-                                + "before timeout. Waited " + SOURCE_NON_STREAMING_TIMEOUT_MS
-                                + "ms"),
-                            mSequentialExecutor, SOURCE_NON_STREAMING_TIMEOUT_MS,
-                            TimeUnit.MILLISECONDS);
+                    // As b/197047288, if the source is still ACTIVE_STREAMING (or CONFIGURING),
+                    // wait for ACTIVE_NON_STREAMING before notifying the encoder that the source
+                    // has stopped. Similarly, if the source is already INACTIVE, wait for the
+                    // surface request completion (ready-to-release) callback instead.
+                    mVideoEncoderPendingSourceStop = mVideoEncoder;
                 } else {
                     // Source is already non-streaming. Signal source is stopped right away.
-                    notifyEncoderSourceStopped(mVideoEncoder);
+                    mVideoEncoder.signalSourceStopped();
                 }
 
-                // Stop the encoder. This will tell the encoder to stop encoding new data. We'll
-                // notify the encoder when the source has actually stopped in the FutureCallback.
+                // Stop the encoder. This will tell the encoder to stop encoding new data.
                 // If the recording is explicitly stopped by the user, pass the stop timestamp to
                 // the encoder so that the encoding can be stop as close as to the actual stop time.
                 mVideoEncoder.stop(explicitlyStopTime);
@@ -2954,10 +2942,12 @@ public final class Recorder implements VideoOutput {
         }
     }
 
-    @SuppressWarnings("WeakerAccess") /* synthetic accessor */
-    static void notifyEncoderSourceStopped(@NonNull Encoder encoder) {
-        if (encoder instanceof EncoderImpl) {
-            ((EncoderImpl) encoder).signalSourceStopped();
+    @ExecutedBy("mSequentialExecutor")
+    private void signalPendingSourceStop() {
+        if (mVideoEncoderPendingSourceStop != null) {
+            Encoder encoder = mVideoEncoderPendingSourceStop;
+            mVideoEncoderPendingSourceStop = null;
+            encoder.signalSourceStopped();
         }
     }
 
@@ -3003,6 +2993,9 @@ public final class Recorder implements VideoOutput {
             }
             mVideoEncoderSessionToRelease.terminateNow();
             mVideoEncoderSessionToRelease = null;
+            if (mVideoEncoderPendingSourceStop == mVideoEncoder) {
+                mVideoEncoderPendingSourceStop = null;
+            }
             mVideoEncoder = null;
             mVideoOutputConfig = null;
             setLatestSurface(null);
