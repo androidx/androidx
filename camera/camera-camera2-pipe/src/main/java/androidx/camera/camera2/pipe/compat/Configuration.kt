@@ -309,18 +309,8 @@ internal class AndroidOutputConfiguration(
             return when (this) {
                 OutputType.SURFACE_TEXTURE -> SurfaceTexture::class.java
                 OutputType.SURFACE_VIEW -> SurfaceHolder::class.java
-                OutputType.MEDIA_CODEC -> {
-                    check(Build.VERSION.SDK_INT >= 35) {
-                        "OutputType.MEDIA_CODEC requires API 35 or higher."
-                    }
-                    MediaCodec::class.java
-                }
-                OutputType.MEDIA_RECORDER -> {
-                    check(Build.VERSION.SDK_INT >= 35) {
-                        "OutputType.MEDIA_RECORDER requires API 35 or higher."
-                    }
-                    MediaRecorder::class.java
-                }
+                OutputType.MEDIA_CODEC -> MediaCodec::class.java
+                OutputType.MEDIA_RECORDER -> MediaRecorder::class.java
                 else -> throw IllegalStateException("Unsupported OutputType: $this")
             }
         }

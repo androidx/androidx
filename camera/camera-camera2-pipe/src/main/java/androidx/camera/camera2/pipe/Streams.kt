@@ -234,7 +234,6 @@ public interface OutputStream {
                         useReadoutTimestamp,
                     )
                 } else {
-                    check(outputType == OutputType.SURFACE)
                     SimpleOutputConfig(
                         size,
                         format,
