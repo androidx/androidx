@@ -619,6 +619,88 @@ class FrameDistributorTest {
     }
 
     @Test
+    fun onFailedAfterStart_newerFrameFailsWhileOlderInFlight_olderFrameMetadataStillCompletes() {
+        val request1 = Request(streams = streams)
+        val request2 = Request(streams = streams)
+        val requestMetadata1 =
+            FakeRequestMetadata.from(request1, imageSimulator.streamToSurfaceMap, repeating = false)
+        val requestMetadata2 =
+            FakeRequestMetadata.from(request2, imageSimulator.streamToSurfaceMap, repeating = false)
+        val frameNumber1 = CameraFrameNumber(420)
+        val frameNumber2 = CameraFrameNumber(421)
+        val timestamp1 = CameraTimestamp(1000L)
+        val timestamp2 = CameraTimestamp(2000L)
+
+        frameDistributor.onStarted(requestMetadata1, frameNumber1, timestamp1)
+        frameDistributor.onStarted(requestMetadata2, frameNumber2, timestamp2)
+        val frame1 = fakeFrameBuffer.frames[0]
+        val frame2 = fakeFrameBuffer.frames[1]
+
+        frameDistributor.onFailed(
+            requestMetadata2,
+            frameNumber2,
+            FakeRequestFailure(requestMetadata2, frameNumber2, wasImageCaptured = true),
+        )
+
+        assertThat(frame2.frameInfoStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frame2.getFrameInfo()).isNull()
+        assertThat(frame2.imageStatus(stream1Id)).isEqualTo(OutputStatus.PENDING)
+        assertThat(frame1.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+
+        val frameInfo1 =
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameNumber1),
+                requestMetadata = requestMetadata1,
+            )
+        frameDistributor.onComplete(requestMetadata1, frameNumber1, frameInfo1)
+
+        assertThat(frame1.frameInfoStatus).isEqualTo(OutputStatus.AVAILABLE)
+        assertThat(frame1.getFrameInfo()).isEqualTo(frameInfo1)
+    }
+
+    @Test
+    fun onFailedAfterStartWithImageLoss_newerFrameFailsWhileOlderInFlight_olderFrameCompletes() {
+        val request1 = Request(streams = streams)
+        val request2 = Request(streams = streams)
+        val requestMetadata1 =
+            FakeRequestMetadata.from(request1, imageSimulator.streamToSurfaceMap, repeating = false)
+        val requestMetadata2 =
+            FakeRequestMetadata.from(request2, imageSimulator.streamToSurfaceMap, repeating = false)
+        val frameNumber1 = CameraFrameNumber(420)
+        val frameNumber2 = CameraFrameNumber(421)
+        val timestamp1 = CameraTimestamp(1000L)
+        val timestamp2 = CameraTimestamp(2000L)
+
+        frameDistributor.onStarted(requestMetadata1, frameNumber1, timestamp1)
+        frameDistributor.onStarted(requestMetadata2, frameNumber2, timestamp2)
+        val frame1 = fakeFrameBuffer.frames[0]
+        val frame2 = fakeFrameBuffer.frames[1]
+
+        frameDistributor.onFailed(
+            requestMetadata2,
+            frameNumber2,
+            FakeRequestFailure(requestMetadata2, frameNumber2, wasImageCaptured = false),
+        )
+
+        assertThat(frame2.frameInfoStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frame2.imageStatus(stream1Id)).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frame1.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+        assertThat(frame1.imageStatus(stream1Id)).isEqualTo(OutputStatus.PENDING)
+
+        val frameInfo1 =
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameNumber1),
+                requestMetadata = requestMetadata1,
+            )
+        frameDistributor.onComplete(requestMetadata1, frameNumber1, frameInfo1)
+        imageSimulator.simulateImage(stream1Id, timestamp1.value)
+
+        assertThat(frame1.frameInfoStatus).isEqualTo(OutputStatus.AVAILABLE)
+        assertThat(frame1.getFrameInfo()).isEqualTo(frameInfo1)
+        assertThat(frame1.isImageAvailable(stream1Id)).isTrue()
+    }
+
+    @Test
     fun selectTimestampMatcher_cameraRealtimeOutputMonotonic_fuzzyEqual() {
         // output monotonic time
         val imageSourceConfig =
