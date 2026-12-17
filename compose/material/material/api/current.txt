@@ -156,7 +156,7 @@ package androidx.compose.material {
     method @KotlinOnly @Deprecated @androidx.compose.runtime.Composable public static void BottomNavigation(optional androidx.compose.ui.Modifier modifier, optional androidx.compose.ui.graphics.Color backgroundColor, optional androidx.compose.ui.graphics.Color contentColor, optional androidx.compose.ui.unit.Dp elevation, kotlin.jvm.functions.Function1<androidx.compose.foundation.layout.RowScope,kotlin.Unit> content);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable public static void BottomNavigation-PEIptTM(androidx.compose.ui.Modifier?, long, long, float, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.RowScope!,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable public static void BottomNavigation-_UMDTes(androidx.compose.foundation.layout.WindowInsets, androidx.compose.ui.Modifier?, long, long, float, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.RowScope!,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
-    method @KotlinOnly @Deprecated @androidx.compose.runtime.Composable public static void BottomNavigationItem(androidx.compose.foundation.layout.RowScope, boolean selected, kotlin.jvm.functions.Function0<kotlin.Unit> onClick, kotlin.jvm.functions.Function0<kotlin.Unit> icon, optional androidx.compose.ui.Modifier modifier, optional boolean enabled, optional kotlin.jvm.functions.Function0<kotlin.Unit>? label, optional boolean alwaysShowLabel, optional androidx.compose.foundation.interaction.MutableInteractionSource? interactionSource, optional androidx.compose.ui.graphics.Color selectedContentColor, optional androidx.compose.ui.graphics.Color unselectedContentColor);
+    method @KotlinOnly @Deprecated @androidx.compose.runtime.Composable public static void BottomNavigationItem(receiver androidx.compose.foundation.layout.RowScope, boolean selected, kotlin.jvm.functions.Function0<kotlin.Unit> onClick, kotlin.jvm.functions.Function0<kotlin.Unit> icon, optional androidx.compose.ui.Modifier modifier, optional boolean enabled, optional kotlin.jvm.functions.Function0<kotlin.Unit>? label, optional boolean alwaysShowLabel, optional androidx.compose.foundation.interaction.MutableInteractionSource? interactionSource, optional androidx.compose.ui.graphics.Color selectedContentColor, optional androidx.compose.ui.graphics.Color unselectedContentColor);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable public static void BottomNavigationItem-jY6E1Zs(androidx.compose.foundation.layout.RowScope, boolean, kotlin.jvm.functions.Function0<kotlin.Unit!>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, androidx.compose.ui.Modifier?, boolean, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>?, boolean, androidx.compose.foundation.interaction.MutableInteractionSource?, long, long, androidx.compose.runtime.Composer?, int, int, int);
   }
 
@@ -376,7 +376,7 @@ package androidx.compose.material {
   }
 
   public final class ColorsKt {
-    method @KotlinOnly @Deprecated public static androidx.compose.ui.graphics.Color contentColorFor(androidx.compose.material.Colors, androidx.compose.ui.graphics.Color backgroundColor);
+    method @KotlinOnly @Deprecated public static androidx.compose.ui.graphics.Color contentColorFor(receiver androidx.compose.material.Colors, androidx.compose.ui.graphics.Color backgroundColor);
     method @KotlinOnly @Deprecated @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static androidx.compose.ui.graphics.Color contentColorFor(androidx.compose.ui.graphics.Color backgroundColor);
     method @BytecodeOnly @Deprecated public static long contentColorFor-4WTKRHQ(androidx.compose.material.Colors, long);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static long contentColorFor-ek8zF_U(long, androidx.compose.runtime.Composer?, int);
@@ -518,7 +518,7 @@ package androidx.compose.material {
     ctor @Deprecated public ExposedDropdownMenuBoxScope();
     method @KotlinOnly @Deprecated @androidx.compose.runtime.Composable public final void ExposedDropdownMenu(boolean expanded, kotlin.jvm.functions.Function0<kotlin.Unit> onDismissRequest, optional androidx.compose.ui.Modifier modifier, optional androidx.compose.foundation.ScrollState scrollState, kotlin.jvm.functions.Function1<androidx.compose.foundation.layout.ColumnScope,kotlin.Unit> content);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable public final void ExposedDropdownMenu(boolean, kotlin.jvm.functions.Function0<kotlin.Unit!>, androidx.compose.ui.Modifier?, androidx.compose.foundation.ScrollState?, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.ColumnScope!,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
-    method @Deprecated public abstract androidx.compose.ui.Modifier exposedDropdownSize(androidx.compose.ui.Modifier, optional boolean matchTextFieldWidth);
+    method @Deprecated public abstract androidx.compose.ui.Modifier exposedDropdownSize(receiver androidx.compose.ui.Modifier, optional boolean matchTextFieldWidth);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.Modifier! exposedDropdownSize$default(androidx.compose.material.ExposedDropdownMenuBoxScope!, androidx.compose.ui.Modifier!, boolean, int, Object!);
   }
 
@@ -555,7 +555,7 @@ package androidx.compose.material {
   @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi @androidx.compose.runtime.Immutable public final class FixedThreshold implements androidx.compose.material.ThresholdConfig {
     ctor @KotlinOnly @Deprecated public FixedThreshold(androidx.compose.ui.unit.Dp offset);
     ctor @BytecodeOnly @Deprecated public FixedThreshold(float, kotlin.jvm.internal.DefaultConstructorMarker!);
-    method @Deprecated public float computeThreshold(androidx.compose.ui.unit.Density, float fromValue, float toValue);
+    method @Deprecated public float computeThreshold(receiver androidx.compose.ui.unit.Density, float fromValue, float toValue);
     method @KotlinOnly @Deprecated public androidx.compose.material.FixedThreshold copy(optional androidx.compose.ui.unit.Dp offset);
     method @BytecodeOnly @Deprecated public androidx.compose.material.FixedThreshold copy-0680j_4(float);
     method @BytecodeOnly @Deprecated public static androidx.compose.material.FixedThreshold! copy-0680j_4$default(androidx.compose.material.FixedThreshold!, float, int, Object!);
@@ -582,7 +582,7 @@ package androidx.compose.material {
 
   @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi @androidx.compose.runtime.Immutable public final class FractionalThreshold implements androidx.compose.material.ThresholdConfig {
     ctor @Deprecated public FractionalThreshold(float fraction);
-    method @Deprecated public float computeThreshold(androidx.compose.ui.unit.Density, float fromValue, float toValue);
+    method @Deprecated public float computeThreshold(receiver androidx.compose.ui.unit.Density, float fromValue, float toValue);
     method @Deprecated public androidx.compose.material.FractionalThreshold copy(optional float fraction);
     method @BytecodeOnly @Deprecated public static androidx.compose.material.FractionalThreshold! copy$default(androidx.compose.material.FractionalThreshold!, float, int, Object!);
   }
@@ -606,7 +606,7 @@ package androidx.compose.material {
   public final class InteractiveComponentSizeKt {
     method @InaccessibleFromKotlin @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalMinimumInteractiveComponentEnforcement();
     method @InaccessibleFromKotlin @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalMinimumTouchTargetEnforcement();
-    method @Deprecated public static androidx.compose.ui.Modifier minimumInteractiveComponentSize(androidx.compose.ui.Modifier);
+    method @Deprecated public static androidx.compose.ui.Modifier minimumInteractiveComponentSize(receiver androidx.compose.ui.Modifier);
     property @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> LocalMinimumInteractiveComponentEnforcement;
     property @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> LocalMinimumTouchTargetEnforcement;
   }
@@ -972,7 +972,7 @@ package androidx.compose.material {
   @SuppressCompatibility public final class SwipeableKt {
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi @androidx.compose.runtime.Composable public static <T> androidx.compose.material.SwipeableState<T> rememberSwipeableState(T, androidx.compose.animation.core.AnimationSpec<java.lang.Float!>?, kotlin.jvm.functions.Function1<? super T,java.lang.Boolean!>?, androidx.compose.runtime.Composer?, int, int);
     method @KotlinOnly @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi @androidx.compose.runtime.Composable public static <T> androidx.compose.material.SwipeableState<T> rememberSwipeableState(T initialValue, optional androidx.compose.animation.core.AnimationSpec<java.lang.Float> animationSpec, optional kotlin.jvm.functions.Function1<T,java.lang.Boolean> confirmStateChange);
-    method @KotlinOnly @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static <T> androidx.compose.ui.Modifier swipeable(androidx.compose.ui.Modifier, androidx.compose.material.SwipeableState<T> state, java.util.Map<java.lang.Float,T> anchors, androidx.compose.foundation.gestures.Orientation orientation, optional boolean enabled, optional boolean reverseDirection, optional androidx.compose.foundation.interaction.MutableInteractionSource? interactionSource, optional kotlin.jvm.functions.Function2<T,T,androidx.compose.material.ThresholdConfig> thresholds, optional androidx.compose.material.ResistanceConfig? resistance, optional androidx.compose.ui.unit.Dp velocityThreshold);
+    method @KotlinOnly @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static <T> androidx.compose.ui.Modifier swipeable(receiver androidx.compose.ui.Modifier, androidx.compose.material.SwipeableState<T> state, java.util.Map<java.lang.Float,T> anchors, androidx.compose.foundation.gestures.Orientation orientation, optional boolean enabled, optional boolean reverseDirection, optional androidx.compose.foundation.interaction.MutableInteractionSource? interactionSource, optional kotlin.jvm.functions.Function2<T,T,androidx.compose.material.ThresholdConfig> thresholds, optional androidx.compose.material.ResistanceConfig? resistance, optional androidx.compose.ui.unit.Dp velocityThreshold);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static <T> androidx.compose.ui.Modifier swipeable-pPrIpRY(androidx.compose.ui.Modifier, androidx.compose.material.SwipeableState<T>, java.util.Map<java.lang.Float!,? extends T>, androidx.compose.foundation.gestures.Orientation, boolean, boolean, androidx.compose.foundation.interaction.MutableInteractionSource?, kotlin.jvm.functions.Function2<? super T,? super T,? extends androidx.compose.material.ThresholdConfig!>, androidx.compose.material.ResistanceConfig?, float);
     method @BytecodeOnly @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier! swipeable-pPrIpRY$default(androidx.compose.ui.Modifier!, androidx.compose.material.SwipeableState!, java.util.Map!, androidx.compose.foundation.gestures.Orientation!, boolean, boolean, androidx.compose.foundation.interaction.MutableInteractionSource!, kotlin.jvm.functions.Function2!, androidx.compose.material.ResistanceConfig!, float, int, Object!);
   }
@@ -1050,7 +1050,7 @@ package androidx.compose.material {
     method @BytecodeOnly @Deprecated public float getDividerThickness-D9Ej5fM();
     method @BytecodeOnly @Deprecated public float getIndicatorHeight-D9Ej5fM();
     method @BytecodeOnly @Deprecated public float getScrollableTabRowPadding-D9Ej5fM();
-    method @Deprecated public androidx.compose.ui.Modifier tabIndicatorOffset(androidx.compose.ui.Modifier, androidx.compose.material.TabPosition currentTabPosition);
+    method @Deprecated public androidx.compose.ui.Modifier tabIndicatorOffset(receiver androidx.compose.ui.Modifier, androidx.compose.material.TabPosition currentTabPosition);
     property @Deprecated public static float DividerOpacity;
     property @Deprecated public androidx.compose.ui.unit.Dp DividerThickness;
     property @Deprecated public androidx.compose.ui.unit.Dp IndicatorHeight;
@@ -1107,7 +1107,7 @@ package androidx.compose.material {
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public androidx.compose.ui.graphics.Shape getOutlinedTextFieldShape(androidx.compose.runtime.Composer?, int);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public androidx.compose.ui.graphics.Shape getTextFieldShape(androidx.compose.runtime.Composer?, int);
     method @BytecodeOnly @Deprecated public float getUnfocusedBorderThickness-D9Ej5fM();
-    method @KotlinOnly @Deprecated public androidx.compose.ui.Modifier indicatorLine(androidx.compose.ui.Modifier, boolean enabled, boolean isError, androidx.compose.foundation.interaction.InteractionSource interactionSource, androidx.compose.material.TextFieldColors colors, optional androidx.compose.ui.unit.Dp focusedIndicatorLineThickness, optional androidx.compose.ui.unit.Dp unfocusedIndicatorLineThickness);
+    method @KotlinOnly @Deprecated public androidx.compose.ui.Modifier indicatorLine(receiver androidx.compose.ui.Modifier, boolean enabled, boolean isError, androidx.compose.foundation.interaction.InteractionSource interactionSource, androidx.compose.material.TextFieldColors colors, optional androidx.compose.ui.unit.Dp focusedIndicatorLineThickness, optional androidx.compose.ui.unit.Dp unfocusedIndicatorLineThickness);
     method @BytecodeOnly @Deprecated public androidx.compose.ui.Modifier indicatorLine-gv0btCI(androidx.compose.ui.Modifier, boolean, boolean, androidx.compose.foundation.interaction.InteractionSource, androidx.compose.material.TextFieldColors, float, float);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.Modifier! indicatorLine-gv0btCI$default(androidx.compose.material.TextFieldDefaults!, androidx.compose.ui.Modifier!, boolean, boolean, androidx.compose.foundation.interaction.InteractionSource!, androidx.compose.material.TextFieldColors!, float, float, int, Object!);
     method @KotlinOnly @Deprecated @androidx.compose.runtime.Composable public androidx.compose.material.TextFieldColors outlinedTextFieldColors(optional androidx.compose.ui.graphics.Color textColor, optional androidx.compose.ui.graphics.Color disabledTextColor, optional androidx.compose.ui.graphics.Color backgroundColor, optional androidx.compose.ui.graphics.Color cursorColor, optional androidx.compose.ui.graphics.Color errorCursorColor, optional androidx.compose.ui.graphics.Color focusedBorderColor, optional androidx.compose.ui.graphics.Color unfocusedBorderColor, optional androidx.compose.ui.graphics.Color disabledBorderColor, optional androidx.compose.ui.graphics.Color errorBorderColor, optional androidx.compose.ui.graphics.Color leadingIconColor, optional androidx.compose.ui.graphics.Color disabledLeadingIconColor, optional androidx.compose.ui.graphics.Color errorLeadingIconColor, optional androidx.compose.ui.graphics.Color trailingIconColor, optional androidx.compose.ui.graphics.Color disabledTrailingIconColor, optional androidx.compose.ui.graphics.Color errorTrailingIconColor, optional androidx.compose.ui.graphics.Color focusedLabelColor, optional androidx.compose.ui.graphics.Color unfocusedLabelColor, optional androidx.compose.ui.graphics.Color disabledLabelColor, optional androidx.compose.ui.graphics.Color errorLabelColor, optional androidx.compose.ui.graphics.Color placeholderColor, optional androidx.compose.ui.graphics.Color disabledPlaceholderColor);
@@ -1163,7 +1163,7 @@ package androidx.compose.material {
   }
 
   @Deprecated @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi @androidx.compose.runtime.Stable public interface ThresholdConfig {
-    method @Deprecated public float computeThreshold(androidx.compose.ui.unit.Density, float fromValue, float toValue);
+    method @Deprecated public float computeThreshold(receiver androidx.compose.ui.unit.Density, float fromValue, float toValue);
   }
 
   @Deprecated @androidx.compose.runtime.Immutable public final class Typography {
@@ -1217,13 +1217,13 @@ package @SuppressCompatibility androidx.compose.material.pullrefresh {
   }
 
   @SuppressCompatibility public final class PullRefreshIndicatorTransformKt {
-    method @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier pullRefreshIndicatorTransform(androidx.compose.ui.Modifier, androidx.compose.material.pullrefresh.PullRefreshState state, optional boolean scale);
+    method @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier pullRefreshIndicatorTransform(receiver androidx.compose.ui.Modifier, androidx.compose.material.pullrefresh.PullRefreshState state, optional boolean scale);
     method @BytecodeOnly @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier! pullRefreshIndicatorTransform$default(androidx.compose.ui.Modifier!, androidx.compose.material.pullrefresh.PullRefreshState!, boolean, int, Object!);
   }
 
   @SuppressCompatibility public final class PullRefreshKt {
-    method @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier pullRefresh(androidx.compose.ui.Modifier, androidx.compose.material.pullrefresh.PullRefreshState state, optional boolean enabled);
-    method @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier pullRefresh(androidx.compose.ui.Modifier, kotlin.jvm.functions.Function1<? super java.lang.Float,java.lang.Float> onPull, kotlin.jvm.functions.Function2<? super java.lang.Float,? super kotlin.coroutines.Continuation<? super java.lang.Float>,? extends java.lang.Object?> onRelease, optional boolean enabled);
+    method @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier pullRefresh(receiver androidx.compose.ui.Modifier, androidx.compose.material.pullrefresh.PullRefreshState state, optional boolean enabled);
+    method @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier pullRefresh(receiver androidx.compose.ui.Modifier, kotlin.jvm.functions.Function1<? super java.lang.Float,java.lang.Float> onPull, kotlin.jvm.functions.Function2<? super java.lang.Float,? super kotlin.coroutines.Continuation<? super java.lang.Float>,? extends java.lang.Object?> onRelease, optional boolean enabled);
     method @BytecodeOnly @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier! pullRefresh$default(androidx.compose.ui.Modifier!, androidx.compose.material.pullrefresh.PullRefreshState!, boolean, int, Object!);
     method @BytecodeOnly @SuppressCompatibility @androidx.compose.material.ExperimentalMaterialApi public static androidx.compose.ui.Modifier! pullRefresh$default(androidx.compose.ui.Modifier!, kotlin.jvm.functions.Function1!, kotlin.jvm.functions.Function2!, boolean, int, Object!);
   }

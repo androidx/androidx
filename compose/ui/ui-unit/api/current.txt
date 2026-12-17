@@ -63,17 +63,17 @@ package androidx.compose.ui.unit {
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Constraints Constraints(optional int minWidth, optional int maxWidth, optional int minHeight, optional int maxHeight);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long Constraints(int, int, int, int);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long Constraints$default(int, int, int, int, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.unit.Constraints constrain(androidx.compose.ui.unit.Constraints, androidx.compose.ui.unit.Constraints otherConstraints);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntSize constrain(androidx.compose.ui.unit.Constraints, androidx.compose.ui.unit.IntSize size);
+    method @KotlinOnly public static androidx.compose.ui.unit.Constraints constrain(receiver androidx.compose.ui.unit.Constraints, androidx.compose.ui.unit.Constraints otherConstraints);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntSize constrain(receiver androidx.compose.ui.unit.Constraints, androidx.compose.ui.unit.IntSize size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long constrain-4WqzIAM(long, long);
     method @BytecodeOnly public static long constrain-N9IONVI(long, long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static int constrainHeight(androidx.compose.ui.unit.Constraints, int height);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static int constrainHeight(receiver androidx.compose.ui.unit.Constraints, int height);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static int constrainHeight-K40F9xA(long, int);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static int constrainWidth(androidx.compose.ui.unit.Constraints, int width);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static int constrainWidth(receiver androidx.compose.ui.unit.Constraints, int width);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static int constrainWidth-K40F9xA(long, int);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static boolean isSatisfiedBy(androidx.compose.ui.unit.Constraints, androidx.compose.ui.unit.IntSize size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static boolean isSatisfiedBy(receiver androidx.compose.ui.unit.Constraints, androidx.compose.ui.unit.IntSize size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static boolean isSatisfiedBy-4WqzIAM(long, long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Constraints offset(androidx.compose.ui.unit.Constraints, optional int horizontal, optional int vertical);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Constraints offset(receiver androidx.compose.ui.unit.Constraints, optional int horizontal, optional int vertical);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long offset-NN6Ew-U(long, int, int);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long offset-NN6Ew-U$default(long, int, int, int, Object!);
     field @BytecodeOnly @kotlin.PublishedApi internal static final long MaxDimensionsAndFocusMask = -8589934589L; // 0xfffffffe00000003L
@@ -81,25 +81,25 @@ package androidx.compose.ui.unit {
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmDefaultWithCompatibility public interface Density extends androidx.compose.ui.unit.FontScaling {
     method @InaccessibleFromKotlin public float getDensity();
-    method @KotlinOnly @androidx.compose.runtime.Stable public default int roundToPx(androidx.compose.ui.unit.Dp);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default int roundToPx(androidx.compose.ui.unit.TextUnit);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default int roundToPx(receiver androidx.compose.ui.unit.Dp);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default int roundToPx(receiver androidx.compose.ui.unit.TextUnit);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default int roundToPx--R2X_6o(long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default int roundToPx-0680j_4(float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.Dp toDp(float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.Dp toDp(int);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.Dp toDp(receiver float);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.Dp toDp(receiver int);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default float toDp-u2uoSUM(float);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default float toDp-u2uoSUM(int);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.DpSize toDpSize(androidx.compose.ui.geometry.Size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.DpSize toDpSize(receiver androidx.compose.ui.geometry.Size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default long toDpSize-k-rfVVM(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default float toPx(androidx.compose.ui.unit.Dp);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default float toPx(androidx.compose.ui.unit.TextUnit);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default float toPx(receiver androidx.compose.ui.unit.Dp);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default float toPx(receiver androidx.compose.ui.unit.TextUnit);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default float toPx--R2X_6o(long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default float toPx-0680j_4(float);
-    method @androidx.compose.runtime.Stable public default androidx.compose.ui.geometry.Rect toRect(androidx.compose.ui.unit.DpRect);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.geometry.Size toSize(androidx.compose.ui.unit.DpSize);
+    method @androidx.compose.runtime.Stable public default androidx.compose.ui.geometry.Rect toRect(receiver androidx.compose.ui.unit.DpRect);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.geometry.Size toSize(receiver androidx.compose.ui.unit.DpSize);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default long toSize-XkaWNTQ(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.TextUnit toSp(float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.TextUnit toSp(int);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.TextUnit toSp(receiver float);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.TextUnit toSp(receiver int);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default long toSp-kPz2Gy4(float);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default long toSp-kPz2Gy4(int);
     property @androidx.compose.runtime.Stable public abstract float density;
@@ -153,11 +153,11 @@ package androidx.compose.ui.unit {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long DpOffset-YgX7TsA(float, float);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.DpSize DpSize(androidx.compose.ui.unit.Dp width, androidx.compose.ui.unit.Dp height);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long DpSize-YgX7TsA(float, float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.Dp coerceAtLeast(androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp minimumValue);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.Dp coerceAtLeast(receiver androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp minimumValue);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float coerceAtLeast-YgX7TsA(float, float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.Dp coerceAtMost(androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp maximumValue);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.Dp coerceAtMost(receiver androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp maximumValue);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float coerceAtMost-YgX7TsA(float, float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.Dp coerceIn(androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp minimumValue, androidx.compose.ui.unit.Dp maximumValue);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.Dp coerceIn(receiver androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp minimumValue, androidx.compose.ui.unit.Dp maximumValue);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float coerceIn-2z7ARbQ(float, float, float);
     method @BytecodeOnly public static long getCenter-EaSLcWc(long);
     method @BytecodeOnly public static float getDp(double);
@@ -183,17 +183,17 @@ package androidx.compose.ui.unit {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float max-YgX7TsA(float, float);
     method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.Dp min(androidx.compose.ui.unit.Dp a, androidx.compose.ui.unit.Dp b);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float min-YgX7TsA(float, float);
-    method @KotlinOnly public static inline androidx.compose.ui.unit.Dp takeOrElse(androidx.compose.ui.unit.Dp, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.Dp> block);
-    method @KotlinOnly public static inline androidx.compose.ui.unit.DpOffset takeOrElse(androidx.compose.ui.unit.DpOffset, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.DpOffset> block);
-    method @KotlinOnly public static inline androidx.compose.ui.unit.DpSize takeOrElse(androidx.compose.ui.unit.DpSize, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.DpSize> block);
+    method @KotlinOnly public static inline androidx.compose.ui.unit.Dp takeOrElse(receiver androidx.compose.ui.unit.Dp, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.Dp> block);
+    method @KotlinOnly public static inline androidx.compose.ui.unit.DpOffset takeOrElse(receiver androidx.compose.ui.unit.DpOffset, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.DpOffset> block);
+    method @KotlinOnly public static inline androidx.compose.ui.unit.DpSize takeOrElse(receiver androidx.compose.ui.unit.DpSize, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.DpSize> block);
     method @BytecodeOnly public static float takeOrElse-D5KLDUw(float, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.Dp!>);
     method @BytecodeOnly public static long takeOrElse-gVKV90s(long, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.DpOffset!>);
     method @BytecodeOnly public static long takeOrElse-itqla9I(long, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.DpSize!>);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.Dp times(double, androidx.compose.ui.unit.Dp other);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.Dp times(float, androidx.compose.ui.unit.Dp other);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.DpSize times(float, androidx.compose.ui.unit.DpSize size);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.Dp times(int, androidx.compose.ui.unit.Dp other);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.DpSize times(int, androidx.compose.ui.unit.DpSize size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.Dp times(receiver double, androidx.compose.ui.unit.Dp other);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.Dp times(receiver float, androidx.compose.ui.unit.Dp other);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.DpSize times(receiver float, androidx.compose.ui.unit.DpSize size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.Dp times(receiver int, androidx.compose.ui.unit.Dp other);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.DpSize times(receiver int, androidx.compose.ui.unit.DpSize size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float times-3ABfNKs(double, float);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float times-3ABfNKs(float, float);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float times-3ABfNKs(int, float);
@@ -314,9 +314,9 @@ package androidx.compose.ui.unit {
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmDefaultWithCompatibility public interface FontScaling {
     method @InaccessibleFromKotlin public float getFontScale();
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.Dp toDp(androidx.compose.ui.unit.TextUnit);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.Dp toDp(receiver androidx.compose.ui.unit.TextUnit);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default float toDp-GaN1DYA(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.TextUnit toSp(androidx.compose.ui.unit.Dp);
+    method @KotlinOnly @androidx.compose.runtime.Stable public default androidx.compose.ui.unit.TextUnit toSp(receiver androidx.compose.ui.unit.Dp);
     method @BytecodeOnly @androidx.compose.runtime.Stable public default long toSp-0xMU5do(float);
     property @androidx.compose.runtime.Stable public abstract float fontScale;
   }
@@ -366,17 +366,17 @@ package androidx.compose.ui.unit {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long IntOffset(int, int);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntOffset lerp(androidx.compose.ui.unit.IntOffset start, androidx.compose.ui.unit.IntOffset stop, float fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long lerp-81ZRxRo(long, long, float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset minus(androidx.compose.ui.geometry.Offset, androidx.compose.ui.unit.IntOffset offset);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset minus(androidx.compose.ui.unit.IntOffset, androidx.compose.ui.geometry.Offset offset);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset minus(receiver androidx.compose.ui.geometry.Offset, androidx.compose.ui.unit.IntOffset offset);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset minus(receiver androidx.compose.ui.unit.IntOffset, androidx.compose.ui.geometry.Offset offset);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long minus-Nv-tHpc(long, long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long minus-oCl6YwE(long, long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset plus(androidx.compose.ui.geometry.Offset, androidx.compose.ui.unit.IntOffset offset);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset plus(androidx.compose.ui.unit.IntOffset, androidx.compose.ui.geometry.Offset offset);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset plus(receiver androidx.compose.ui.geometry.Offset, androidx.compose.ui.unit.IntOffset offset);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static operator androidx.compose.ui.geometry.Offset plus(receiver androidx.compose.ui.unit.IntOffset, androidx.compose.ui.geometry.Offset offset);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long plus-Nv-tHpc(long, long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long plus-oCl6YwE(long, long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntOffset round(androidx.compose.ui.geometry.Offset);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntOffset round(receiver androidx.compose.ui.geometry.Offset);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long round-k-4lQ0M(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.geometry.Offset toOffset(androidx.compose.ui.unit.IntOffset);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.geometry.Offset toOffset(receiver androidx.compose.ui.unit.IntOffset);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long toOffset--gyyYBs(long);
   }
 
@@ -451,8 +451,8 @@ package androidx.compose.ui.unit {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect IntRect-VbeCjmY(long, long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect IntRect-ar5cAso(long, int);
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect lerp(androidx.compose.ui.unit.IntRect start, androidx.compose.ui.unit.IntRect stop, float fraction);
-    method @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect roundToIntRect(androidx.compose.ui.geometry.Rect);
-    method @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Rect toRect(androidx.compose.ui.unit.IntRect);
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect roundToIntRect(receiver androidx.compose.ui.geometry.Rect);
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Rect toRect(receiver androidx.compose.ui.unit.IntRect);
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class IntSize {
@@ -486,15 +486,15 @@ package androidx.compose.ui.unit {
     method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.ui.unit.IntSize IntSize(int width, int height);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long IntSize(int, int);
     method @BytecodeOnly public static long getCenter-ozmzZPI(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntSize roundToIntSize(androidx.compose.ui.geometry.Size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntSize roundToIntSize(receiver androidx.compose.ui.geometry.Size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long roundToIntSize-uvyYCjk(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.IntSize times(int, androidx.compose.ui.unit.IntSize size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.IntSize times(receiver int, androidx.compose.ui.unit.IntSize size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long times-O0kMr_c(int, long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect toIntRect(androidx.compose.ui.unit.IntSize);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect toIntRect(receiver androidx.compose.ui.unit.IntSize);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntRect toIntRect-ozmzZPI(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntSize toIntSize(androidx.compose.ui.geometry.Size);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntSize toIntSize(receiver androidx.compose.ui.geometry.Size);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long toIntSize-uvyYCjk(long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Size toSize(androidx.compose.ui.unit.IntSize);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.geometry.Size toSize(receiver androidx.compose.ui.unit.IntSize);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long toSize-ozmzZPI(long);
     property @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.IntOffset androidx.compose.ui.unit.IntSize.center;
   }
@@ -557,11 +557,11 @@ package androidx.compose.ui.unit {
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.TextUnit lerp(androidx.compose.ui.unit.TextUnit start, androidx.compose.ui.unit.TextUnit stop, float fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long lerp-C3pnCVY(long, long, float);
     method @BytecodeOnly @kotlin.PublishedApi internal static long pack(long, float);
-    method @KotlinOnly public static inline androidx.compose.ui.unit.TextUnit takeOrElse(androidx.compose.ui.unit.TextUnit, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.TextUnit> block);
+    method @KotlinOnly public static inline androidx.compose.ui.unit.TextUnit takeOrElse(receiver androidx.compose.ui.unit.TextUnit, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.TextUnit> block);
     method @BytecodeOnly public static long takeOrElse-eAf_CNQ(long, kotlin.jvm.functions.Function0<androidx.compose.ui.unit.TextUnit!>);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.TextUnit times(double, androidx.compose.ui.unit.TextUnit other);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.TextUnit times(float, androidx.compose.ui.unit.TextUnit other);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.TextUnit times(int, androidx.compose.ui.unit.TextUnit other);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.TextUnit times(receiver double, androidx.compose.ui.unit.TextUnit other);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.TextUnit times(receiver float, androidx.compose.ui.unit.TextUnit other);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline operator androidx.compose.ui.unit.TextUnit times(receiver int, androidx.compose.ui.unit.TextUnit other);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long times-mpE4wyQ(double, long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long times-mpE4wyQ(float, long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long times-mpE4wyQ(int, long);

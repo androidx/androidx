@@ -71,4 +71,5 @@ androidx {
     inceptionYear = "2025"
     description = "Compose Material Design Adaptive Library"
     addGoldenImageAssets()
+    metalavaIncludeReceiverKeyword = true
 }

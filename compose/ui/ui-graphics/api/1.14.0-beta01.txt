@@ -3,7 +3,7 @@
 package androidx.compose.ui.graphics {
 
   public final class AndroidBlendMode_androidKt {
-    method @KotlinOnly public static boolean isSupported(androidx.compose.ui.graphics.BlendMode);
+    method @KotlinOnly public static boolean isSupported(receiver androidx.compose.ui.graphics.BlendMode);
     method @BytecodeOnly public static boolean isSupported-s9anfk8(int);
   }
 
@@ -44,31 +44,31 @@ package androidx.compose.ui.graphics {
     method public void scale(float sx, optional float sy);
     method @BytecodeOnly @kotlin.PublishedApi internal void setInternalCanvas(android.graphics.Canvas);
     method public void skew(float sx, float sy);
-    method @KotlinOnly public android.graphics.Region.Op toRegionOp(androidx.compose.ui.graphics.ClipOp);
+    method @KotlinOnly public android.graphics.Region.Op toRegionOp(receiver androidx.compose.ui.graphics.ClipOp);
     method @BytecodeOnly public android.graphics.Region.Op toRegionOp--7u2Bmg(int);
     method public void translate(float dx, float dy);
   }
 
   public final class AndroidCanvas_androidKt {
     method public static androidx.compose.ui.graphics.Canvas Canvas(android.graphics.Canvas c);
-    method @InaccessibleFromKotlin public static android.graphics.Canvas getNativeCanvas(androidx.compose.ui.graphics.Canvas);
+    method @InaccessibleFromKotlin public static android.graphics.Canvas getNativeCanvas(receiver androidx.compose.ui.graphics.Canvas);
     property public static android.graphics.Canvas androidx.compose.ui.graphics.Canvas.nativeCanvas;
   }
 
   public final class AndroidColorFilter_androidKt {
-    method public static android.graphics.ColorFilter asAndroidColorFilter(androidx.compose.ui.graphics.ColorFilter);
-    method public static androidx.compose.ui.graphics.ColorFilter asComposeColorFilter(android.graphics.ColorFilter);
+    method public static android.graphics.ColorFilter asAndroidColorFilter(receiver androidx.compose.ui.graphics.ColorFilter);
+    method public static androidx.compose.ui.graphics.ColorFilter asComposeColorFilter(receiver android.graphics.ColorFilter);
   }
 
   public final class AndroidColorSpace_androidKt {
-    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static android.graphics.ColorSpace toAndroidColorSpace(androidx.compose.ui.graphics.colorspace.ColorSpace);
-    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static androidx.compose.ui.graphics.colorspace.ColorSpace toComposeColorSpace(android.graphics.ColorSpace);
+    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static android.graphics.ColorSpace toAndroidColorSpace(receiver androidx.compose.ui.graphics.colorspace.ColorSpace);
+    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static androidx.compose.ui.graphics.colorspace.ColorSpace toComposeColorSpace(receiver android.graphics.ColorSpace);
   }
 
   public final class AndroidColor_androidKt {
-    method @KotlinOnly public static androidx.compose.ui.graphics.Color fromColorLong(androidx.compose.ui.graphics.Color.Companion, @ColorLong long colorLong);
+    method @KotlinOnly public static androidx.compose.ui.graphics.Color fromColorLong(receiver androidx.compose.ui.graphics.Color.Companion, @ColorLong long colorLong);
     method @BytecodeOnly public static long fromColorLong(androidx.compose.ui.graphics.Color.Companion, long);
-    method @KotlinOnly @ColorLong public static long toColorLong(androidx.compose.ui.graphics.Color);
+    method @KotlinOnly @ColorLong public static long toColorLong(receiver androidx.compose.ui.graphics.Color);
     method @BytecodeOnly public static long toColorLong-8_81llA(long);
   }
 
@@ -76,17 +76,17 @@ package androidx.compose.ui.graphics {
     method public static androidx.compose.ui.graphics.GraphicsContext GraphicsContext(android.view.ViewGroup layerContainer);
     method @BytecodeOnly @kotlin.PublishedApi internal static void endDrawPass(Object, boolean);
     method @BytecodeOnly @kotlin.PublishedApi internal static Object? startDrawPass(androidx.compose.ui.graphics.GraphicsContext, android.graphics.Canvas);
-    method public static inline void withDrawPass(androidx.compose.ui.graphics.GraphicsContext, android.graphics.Canvas canvas, kotlin.jvm.functions.Function0<kotlin.Unit> block);
+    method public static inline void withDrawPass(receiver androidx.compose.ui.graphics.GraphicsContext, android.graphics.Canvas canvas, kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
   public final class AndroidImageBitmap_androidKt {
-    method public static android.graphics.Bitmap asAndroidBitmap(androidx.compose.ui.graphics.ImageBitmap);
-    method public static androidx.compose.ui.graphics.ImageBitmap asImageBitmap(android.graphics.Bitmap);
+    method public static android.graphics.Bitmap asAndroidBitmap(receiver androidx.compose.ui.graphics.ImageBitmap);
+    method public static androidx.compose.ui.graphics.ImageBitmap asImageBitmap(receiver android.graphics.Bitmap);
   }
 
   public final class AndroidMatrixConversions_androidKt {
-    method @KotlinOnly public static void setFrom(android.graphics.Matrix, androidx.compose.ui.graphics.Matrix matrix);
-    method @KotlinOnly public static void setFrom(androidx.compose.ui.graphics.Matrix, android.graphics.Matrix matrix);
+    method @KotlinOnly public static void setFrom(receiver android.graphics.Matrix, androidx.compose.ui.graphics.Matrix matrix);
+    method @KotlinOnly public static void setFrom(receiver androidx.compose.ui.graphics.Matrix, android.graphics.Matrix matrix);
     method @BytecodeOnly public static void setFrom-EL8BTi8(android.graphics.Matrix, float[]);
     method @BytecodeOnly public static void setFrom-tU-YjHk(float[], android.graphics.Matrix);
   }
@@ -137,8 +137,8 @@ package androidx.compose.ui.graphics {
 
   public final class AndroidPaint_androidKt {
     method public static androidx.compose.ui.graphics.Paint Paint();
-    method public static androidx.compose.ui.graphics.Paint asComposePaint(android.graphics.Paint);
-    method @InaccessibleFromKotlin public static android.graphics.Paint getNativePaint(androidx.compose.ui.graphics.Paint);
+    method public static androidx.compose.ui.graphics.Paint asComposePaint(receiver android.graphics.Paint);
+    method @InaccessibleFromKotlin public static android.graphics.Paint getNativePaint(receiver androidx.compose.ui.graphics.Paint);
     property public static android.graphics.Paint androidx.compose.ui.graphics.Paint.nativePaint;
   }
 
@@ -184,8 +184,8 @@ package androidx.compose.ui.graphics {
   }
 
   public final class AndroidPathEffect_androidKt {
-    method public static android.graphics.PathEffect asAndroidPathEffect(androidx.compose.ui.graphics.PathEffect);
-    method public static androidx.compose.ui.graphics.PathEffect toComposePathEffect(android.graphics.PathEffect);
+    method public static android.graphics.PathEffect asAndroidPathEffect(receiver androidx.compose.ui.graphics.PathEffect);
+    method public static androidx.compose.ui.graphics.PathEffect toComposePathEffect(receiver android.graphics.PathEffect);
   }
 
   public final class AndroidPathIterator_androidKt {
@@ -210,25 +210,25 @@ package androidx.compose.ui.graphics {
 
   public final class AndroidPath_androidKt {
     method public static androidx.compose.ui.graphics.Path Path();
-    method public static inline android.graphics.Path asAndroidPath(androidx.compose.ui.graphics.Path);
-    method public static androidx.compose.ui.graphics.Path asComposePath(android.graphics.Path);
+    method public static inline android.graphics.Path asAndroidPath(receiver androidx.compose.ui.graphics.Path);
+    method public static androidx.compose.ui.graphics.Path asComposePath(receiver android.graphics.Path);
   }
 
   public final class AndroidRenderEffect_androidKt {
-    method public static androidx.compose.ui.graphics.RenderEffect asComposeRenderEffect(android.graphics.RenderEffect);
+    method public static androidx.compose.ui.graphics.RenderEffect asComposeRenderEffect(receiver android.graphics.RenderEffect);
   }
 
   public final class AndroidTileMode_androidKt {
-    method @KotlinOnly public static boolean isSupported(androidx.compose.ui.graphics.TileMode);
+    method @KotlinOnly public static boolean isSupported(receiver androidx.compose.ui.graphics.TileMode);
     method @BytecodeOnly public static boolean isSupported-0vamqd0(int);
-    method @KotlinOnly public static android.graphics.Shader.TileMode toAndroidTileMode(androidx.compose.ui.graphics.TileMode);
+    method @KotlinOnly public static android.graphics.Shader.TileMode toAndroidTileMode(receiver androidx.compose.ui.graphics.TileMode);
     method @BytecodeOnly public static android.graphics.Shader.TileMode toAndroidTileMode-0vamqd0(int);
-    method @KotlinOnly public static androidx.compose.ui.graphics.TileMode toComposeTileMode(android.graphics.Shader.TileMode);
+    method @KotlinOnly public static androidx.compose.ui.graphics.TileMode toComposeTileMode(receiver android.graphics.Shader.TileMode);
     method @BytecodeOnly public static int toComposeTileMode(android.graphics.Shader.TileMode);
   }
 
   public final class AndroidVertexMode_androidKt {
-    method @KotlinOnly public static android.graphics.Canvas.VertexMode toAndroidVertexMode(androidx.compose.ui.graphics.VertexMode);
+    method @KotlinOnly public static android.graphics.Canvas.VertexMode toAndroidVertexMode(receiver androidx.compose.ui.graphics.VertexMode);
     method @BytecodeOnly public static android.graphics.Canvas.VertexMode toAndroidVertexMode-JOOmi9M(int);
   }
 
@@ -419,13 +419,13 @@ package androidx.compose.ui.graphics {
 
   public final class CanvasKt {
     method public static androidx.compose.ui.graphics.Canvas Canvas(androidx.compose.ui.graphics.ImageBitmap image);
-    method public static void rotate(androidx.compose.ui.graphics.Canvas, float degrees, float pivotX, float pivotY);
-    method public static void rotateRad(androidx.compose.ui.graphics.Canvas, float radians, optional float pivotX, optional float pivotY);
+    method public static void rotate(receiver androidx.compose.ui.graphics.Canvas, float degrees, float pivotX, float pivotY);
+    method public static void rotateRad(receiver androidx.compose.ui.graphics.Canvas, float radians, optional float pivotX, optional float pivotY);
     method @BytecodeOnly public static void rotateRad$default(androidx.compose.ui.graphics.Canvas!, float, float, float, int, Object!);
-    method public static void scale(androidx.compose.ui.graphics.Canvas, float sx, optional float sy, float pivotX, float pivotY);
+    method public static void scale(receiver androidx.compose.ui.graphics.Canvas, float sx, optional float sy, float pivotX, float pivotY);
     method @BytecodeOnly public static void scale$default(androidx.compose.ui.graphics.Canvas!, float, float, float, float, int, Object!);
-    method public static inline void withSave(androidx.compose.ui.graphics.Canvas, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method public static inline void withSaveLayer(androidx.compose.ui.graphics.Canvas, androidx.compose.ui.geometry.Rect bounds, androidx.compose.ui.graphics.Paint paint, kotlin.jvm.functions.Function0<kotlin.Unit> block);
+    method public static inline void withSave(receiver androidx.compose.ui.graphics.Canvas, kotlin.jvm.functions.Function0<kotlin.Unit> block);
+    method public static inline void withSaveLayer(receiver androidx.compose.ui.graphics.Canvas, androidx.compose.ui.geometry.Rect bounds, androidx.compose.ui.graphics.Paint paint, kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class ClipOp {
@@ -536,17 +536,17 @@ package androidx.compose.ui.graphics {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long Color(long);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long Color$default(float, float, float, float, androidx.compose.ui.graphics.colorspace.ColorSpace!, int, Object!);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long Color$default(int, int, int, int, int, Object!);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.graphics.Color compositeOver(androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color background);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.graphics.Color compositeOver(receiver androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color background);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long compositeOver--OWjLjI(long, long);
     method @BytecodeOnly public static boolean isSpecified-8_81llA(long);
     method @BytecodeOnly public static boolean isUnspecified-8_81llA(long);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.graphics.Color lerp(androidx.compose.ui.graphics.Color start, androidx.compose.ui.graphics.Color stop, @FloatRange(from=0.0, to=1.0) float fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long lerp-jxsXWHM(long, long, @FloatRange(from=0.0, to=1.0) float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static float luminance(androidx.compose.ui.graphics.Color);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static float luminance(receiver androidx.compose.ui.graphics.Color);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float luminance-8_81llA(long);
-    method @KotlinOnly public static inline androidx.compose.ui.graphics.Color takeOrElse(androidx.compose.ui.graphics.Color, kotlin.jvm.functions.Function0<androidx.compose.ui.graphics.Color> block);
+    method @KotlinOnly public static inline androidx.compose.ui.graphics.Color takeOrElse(receiver androidx.compose.ui.graphics.Color, kotlin.jvm.functions.Function0<androidx.compose.ui.graphics.Color> block);
     method @BytecodeOnly public static long takeOrElse-DxMtmZc(long, kotlin.jvm.functions.Function0<androidx.compose.ui.graphics.Color!>);
-    method @KotlinOnly @ColorInt @androidx.compose.runtime.Stable public static int toArgb(androidx.compose.ui.graphics.Color);
+    method @KotlinOnly @ColorInt @androidx.compose.runtime.Stable public static int toArgb(receiver androidx.compose.ui.graphics.Color);
     method @BytecodeOnly @ColorInt @androidx.compose.runtime.Stable public static int toArgb-8_81llA(long);
     property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.ui.graphics.Color.isSpecified;
     property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.ui.graphics.Color.isUnspecified;
@@ -678,8 +678,8 @@ package androidx.compose.ui.graphics {
     method @KotlinOnly public static androidx.compose.ui.graphics.ImageBitmap ImageBitmap(int width, int height, optional androidx.compose.ui.graphics.ImageBitmapConfig config, optional boolean hasAlpha, optional androidx.compose.ui.graphics.colorspace.ColorSpace colorSpace);
     method @BytecodeOnly public static androidx.compose.ui.graphics.ImageBitmap ImageBitmap-x__-hDU(int, int, int, boolean, androidx.compose.ui.graphics.colorspace.ColorSpace);
     method @BytecodeOnly public static androidx.compose.ui.graphics.ImageBitmap! ImageBitmap-x__-hDU$default(int, int, int, boolean, androidx.compose.ui.graphics.colorspace.ColorSpace!, int, Object!);
-    method public static androidx.compose.ui.graphics.ImageBitmap decodeToImageBitmap(byte[]);
-    method public static androidx.compose.ui.graphics.PixelMap toPixelMap(androidx.compose.ui.graphics.ImageBitmap, optional int startX, optional int startY, optional int width, optional int height, optional int[] buffer, optional int bufferOffset, optional int stride);
+    method public static androidx.compose.ui.graphics.ImageBitmap decodeToImageBitmap(receiver byte[]);
+    method public static androidx.compose.ui.graphics.PixelMap toPixelMap(receiver androidx.compose.ui.graphics.ImageBitmap, optional int startX, optional int startY, optional int width, optional int height, optional int[] buffer, optional int bufferOffset, optional int stride);
     method @BytecodeOnly public static androidx.compose.ui.graphics.PixelMap! toPixelMap$default(androidx.compose.ui.graphics.ImageBitmap!, int, int, int, int, int[]!, int, int, int, Object!);
   }
 
@@ -807,7 +807,7 @@ package androidx.compose.ui.graphics {
   }
 
   public final class MatrixKt {
-    method @KotlinOnly public static boolean isIdentity(androidx.compose.ui.graphics.Matrix);
+    method @KotlinOnly public static boolean isIdentity(receiver androidx.compose.ui.graphics.Matrix);
     method @BytecodeOnly public static boolean isIdentity-58bKbWc(float[]);
   }
 
@@ -815,7 +815,7 @@ package androidx.compose.ui.graphics {
     ctor @BytecodeOnly @androidx.compose.runtime.annotation.RememberInComposition public MeshGradientPainter(int, int, boolean, kotlin.jvm.functions.Function1!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @androidx.compose.runtime.annotation.RememberInComposition public MeshGradientPainter(@IntRange(from=1L) int rows, @IntRange(from=1L) int columns, optional boolean hasBicubicColor, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.MeshGradientScope,kotlin.Unit> block);
     method @BytecodeOnly public long getIntrinsicSize-NH-jbRc();
-    method protected void onDraw(androidx.compose.ui.graphics.drawscope.DrawScope);
+    method protected void onDraw(receiver androidx.compose.ui.graphics.drawscope.DrawScope);
     property public androidx.compose.ui.geometry.Size intrinsicSize;
   }
 
@@ -865,10 +865,10 @@ package androidx.compose.ui.graphics {
   }
 
   public final class OutlineKt {
-    method public static void addOutline(androidx.compose.ui.graphics.Path, androidx.compose.ui.graphics.Outline outline);
-    method public static void drawOutline(androidx.compose.ui.graphics.Canvas, androidx.compose.ui.graphics.Outline outline, androidx.compose.ui.graphics.Paint paint);
-    method @KotlinOnly public static void drawOutline(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Outline outline, androidx.compose.ui.graphics.Brush brush, optional @FloatRange(from=0.0, to=1.0) float alpha, optional androidx.compose.ui.graphics.drawscope.DrawStyle style, optional androidx.compose.ui.graphics.ColorFilter? colorFilter, optional androidx.compose.ui.graphics.BlendMode blendMode);
-    method @KotlinOnly public static void drawOutline(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Outline outline, androidx.compose.ui.graphics.Color color, optional @FloatRange(from=0.0, to=1.0) float alpha, optional androidx.compose.ui.graphics.drawscope.DrawStyle style, optional androidx.compose.ui.graphics.ColorFilter? colorFilter, optional androidx.compose.ui.graphics.BlendMode blendMode);
+    method public static void addOutline(receiver androidx.compose.ui.graphics.Path, androidx.compose.ui.graphics.Outline outline);
+    method public static void drawOutline(receiver androidx.compose.ui.graphics.Canvas, androidx.compose.ui.graphics.Outline outline, androidx.compose.ui.graphics.Paint paint);
+    method @KotlinOnly public static void drawOutline(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Outline outline, androidx.compose.ui.graphics.Brush brush, optional @FloatRange(from=0.0, to=1.0) float alpha, optional androidx.compose.ui.graphics.drawscope.DrawStyle style, optional androidx.compose.ui.graphics.ColorFilter? colorFilter, optional androidx.compose.ui.graphics.BlendMode blendMode);
+    method @KotlinOnly public static void drawOutline(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Outline outline, androidx.compose.ui.graphics.Color color, optional @FloatRange(from=0.0, to=1.0) float alpha, optional androidx.compose.ui.graphics.drawscope.DrawStyle style, optional androidx.compose.ui.graphics.ColorFilter? colorFilter, optional androidx.compose.ui.graphics.BlendMode blendMode);
     method @BytecodeOnly public static void drawOutline-hn5TExg(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Outline, androidx.compose.ui.graphics.Brush, @FloatRange(from=0.0, to=1.0) float, androidx.compose.ui.graphics.drawscope.DrawStyle, androidx.compose.ui.graphics.ColorFilter?, int);
     method @BytecodeOnly public static void drawOutline-hn5TExg$default(androidx.compose.ui.graphics.drawscope.DrawScope!, androidx.compose.ui.graphics.Outline!, androidx.compose.ui.graphics.Brush!, float, androidx.compose.ui.graphics.drawscope.DrawStyle!, androidx.compose.ui.graphics.ColorFilter!, int, int, Object!);
     method @BytecodeOnly public static void drawOutline-wDX37Ww(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Outline, long, @FloatRange(from=0.0, to=1.0) float, androidx.compose.ui.graphics.drawscope.DrawStyle, androidx.compose.ui.graphics.ColorFilter?, int);
@@ -1028,10 +1028,10 @@ package androidx.compose.ui.graphics {
   }
 
   public final class PathGeometryKt {
-    method public static androidx.compose.ui.graphics.Path.Direction computeDirection(androidx.compose.ui.graphics.Path);
-    method public static java.util.List<androidx.compose.ui.graphics.Path> divide(androidx.compose.ui.graphics.Path, optional java.util.List<androidx.compose.ui.graphics.Path> contours);
+    method public static androidx.compose.ui.graphics.Path.Direction computeDirection(receiver androidx.compose.ui.graphics.Path);
+    method public static java.util.List<androidx.compose.ui.graphics.Path> divide(receiver androidx.compose.ui.graphics.Path, optional java.util.List<androidx.compose.ui.graphics.Path> contours);
     method @BytecodeOnly public static java.util.List! divide$default(androidx.compose.ui.graphics.Path!, java.util.List!, int, Object!);
-    method public static androidx.compose.ui.graphics.Path reverse(androidx.compose.ui.graphics.Path, optional androidx.compose.ui.graphics.Path destination);
+    method public static androidx.compose.ui.graphics.Path reverse(receiver androidx.compose.ui.graphics.Path, optional androidx.compose.ui.graphics.Path destination);
     method @BytecodeOnly public static androidx.compose.ui.graphics.Path! reverse$default(androidx.compose.ui.graphics.Path!, androidx.compose.ui.graphics.Path!, int, Object!);
   }
 
@@ -1068,7 +1068,7 @@ package androidx.compose.ui.graphics {
   }
 
   public final class PathKt {
-    method public static androidx.compose.ui.graphics.Path copy(androidx.compose.ui.graphics.Path);
+    method public static androidx.compose.ui.graphics.Path copy(receiver androidx.compose.ui.graphics.Path);
   }
 
   @kotlin.jvm.JvmDefaultWithCompatibility public interface PathMeasure {
@@ -1143,8 +1143,8 @@ package androidx.compose.ui.graphics {
   }
 
   public final class PathSvgKt {
-    method public static void addSvg(androidx.compose.ui.graphics.Path, String pathData);
-    method public static String toSvg(androidx.compose.ui.graphics.Path, optional boolean asDocument);
+    method public static void addSvg(receiver androidx.compose.ui.graphics.Path, String pathData);
+    method public static String toSvg(receiver androidx.compose.ui.graphics.Path, optional boolean asDocument);
     method @BytecodeOnly public static String! toSvg$default(androidx.compose.ui.graphics.Path!, boolean, int, Object!);
   }
 
@@ -1188,12 +1188,12 @@ package androidx.compose.ui.graphics {
   }
 
   public final class RectHelper_androidKt {
-    method @Deprecated public static android.graphics.Rect toAndroidRect(androidx.compose.ui.geometry.Rect);
-    method public static android.graphics.Rect toAndroidRect(androidx.compose.ui.unit.IntRect);
-    method public static android.graphics.RectF toAndroidRectF(androidx.compose.ui.geometry.Rect);
-    method public static androidx.compose.ui.unit.IntRect toComposeIntRect(android.graphics.Rect);
-    method public static androidx.compose.ui.geometry.Rect toComposeRect(android.graphics.Rect);
-    method public static androidx.compose.ui.geometry.Rect toComposeRect(android.graphics.RectF);
+    method @Deprecated public static android.graphics.Rect toAndroidRect(receiver androidx.compose.ui.geometry.Rect);
+    method public static android.graphics.Rect toAndroidRect(receiver androidx.compose.ui.unit.IntRect);
+    method public static android.graphics.RectF toAndroidRectF(receiver androidx.compose.ui.geometry.Rect);
+    method public static androidx.compose.ui.unit.IntRect toComposeIntRect(receiver android.graphics.Rect);
+    method public static androidx.compose.ui.geometry.Rect toComposeRect(receiver android.graphics.Rect);
+    method public static androidx.compose.ui.geometry.Rect toComposeRect(receiver android.graphics.RectF);
   }
 
   public final class RectangleShapeKt {
@@ -1527,10 +1527,10 @@ package androidx.compose.ui.graphics.colorspace {
   }
 
   public final class ColorSpaceKt {
-    method public static androidx.compose.ui.graphics.colorspace.ColorSpace adapt(androidx.compose.ui.graphics.colorspace.ColorSpace, androidx.compose.ui.graphics.colorspace.WhitePoint whitePoint);
-    method public static androidx.compose.ui.graphics.colorspace.ColorSpace adapt(androidx.compose.ui.graphics.colorspace.ColorSpace, androidx.compose.ui.graphics.colorspace.WhitePoint whitePoint, optional androidx.compose.ui.graphics.colorspace.Adaptation adaptation);
+    method public static androidx.compose.ui.graphics.colorspace.ColorSpace adapt(receiver androidx.compose.ui.graphics.colorspace.ColorSpace, androidx.compose.ui.graphics.colorspace.WhitePoint whitePoint);
+    method public static androidx.compose.ui.graphics.colorspace.ColorSpace adapt(receiver androidx.compose.ui.graphics.colorspace.ColorSpace, androidx.compose.ui.graphics.colorspace.WhitePoint whitePoint, optional androidx.compose.ui.graphics.colorspace.Adaptation adaptation);
     method @BytecodeOnly public static androidx.compose.ui.graphics.colorspace.ColorSpace! adapt$default(androidx.compose.ui.graphics.colorspace.ColorSpace!, androidx.compose.ui.graphics.colorspace.WhitePoint!, androidx.compose.ui.graphics.colorspace.Adaptation!, int, Object!);
-    method @KotlinOnly public static androidx.compose.ui.graphics.colorspace.Connector connect(androidx.compose.ui.graphics.colorspace.ColorSpace, optional androidx.compose.ui.graphics.colorspace.ColorSpace destination, optional androidx.compose.ui.graphics.colorspace.RenderIntent intent);
+    method @KotlinOnly public static androidx.compose.ui.graphics.colorspace.Connector connect(receiver androidx.compose.ui.graphics.colorspace.ColorSpace, optional androidx.compose.ui.graphics.colorspace.ColorSpace destination, optional androidx.compose.ui.graphics.colorspace.RenderIntent intent);
     method @BytecodeOnly public static androidx.compose.ui.graphics.colorspace.Connector connect-YBCOT_4(androidx.compose.ui.graphics.colorspace.ColorSpace, androidx.compose.ui.graphics.colorspace.ColorSpace, int);
     method @BytecodeOnly public static androidx.compose.ui.graphics.colorspace.Connector! connect-YBCOT_4$default(androidx.compose.ui.graphics.colorspace.ColorSpace!, androidx.compose.ui.graphics.colorspace.ColorSpace!, int, int, Object!);
   }
@@ -1869,7 +1869,7 @@ package androidx.compose.ui.graphics.drawscope {
     method @InaccessibleFromKotlin public androidx.compose.ui.graphics.drawscope.DrawContext getDrawContext();
     method @InaccessibleFromKotlin public androidx.compose.ui.unit.LayoutDirection getLayoutDirection();
     method @BytecodeOnly public default long getSize-NH-jbRc();
-    method @KotlinOnly public default void record(androidx.compose.ui.graphics.layer.GraphicsLayer, optional androidx.compose.ui.unit.IntSize size, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public default void record(receiver androidx.compose.ui.graphics.layer.GraphicsLayer, optional androidx.compose.ui.unit.IntSize size, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public default void record-JVtK1S4(androidx.compose.ui.graphics.layer.GraphicsLayer, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void record-JVtK1S4$default(androidx.compose.ui.graphics.drawscope.DrawScope!, androidx.compose.ui.graphics.layer.GraphicsLayer!, long, kotlin.jvm.functions.Function1!, int, Object!);
     property public default androidx.compose.ui.geometry.Offset center;
@@ -1887,36 +1887,36 @@ package androidx.compose.ui.graphics.drawscope {
   }
 
   public final class DrawScopeKt {
-    method @KotlinOnly public static inline void clipPath(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Path path, optional androidx.compose.ui.graphics.ClipOp clipOp, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public static inline void clipPath(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Path path, optional androidx.compose.ui.graphics.ClipOp clipOp, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void clipPath-KD09W0M(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.Path, int, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void clipPath-KD09W0M$default(androidx.compose.ui.graphics.drawscope.DrawScope!, androidx.compose.ui.graphics.Path!, int, kotlin.jvm.functions.Function1!, int, Object!);
-    method @KotlinOnly public static inline void clipRect(androidx.compose.ui.graphics.drawscope.DrawScope, optional float left, optional float top, optional float right, optional float bottom, optional androidx.compose.ui.graphics.ClipOp clipOp, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public static inline void clipRect(receiver androidx.compose.ui.graphics.drawscope.DrawScope, optional float left, optional float top, optional float right, optional float bottom, optional androidx.compose.ui.graphics.ClipOp clipOp, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void clipRect-rOu3jXo(androidx.compose.ui.graphics.drawscope.DrawScope, float, float, float, float, int, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void clipRect-rOu3jXo$default(androidx.compose.ui.graphics.drawscope.DrawScope!, float, float, float, float, int, kotlin.jvm.functions.Function1!, int, Object!);
-    method @KotlinOnly public static inline void draw(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.unit.Density density, androidx.compose.ui.unit.LayoutDirection layoutDirection, androidx.compose.ui.graphics.Canvas canvas, androidx.compose.ui.geometry.Size size, optional androidx.compose.ui.graphics.layer.GraphicsLayer? graphicsLayer, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public static inline void draw(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.unit.Density density, androidx.compose.ui.unit.LayoutDirection layoutDirection, androidx.compose.ui.graphics.Canvas canvas, androidx.compose.ui.geometry.Size size, optional androidx.compose.ui.graphics.layer.GraphicsLayer? graphicsLayer, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly @Deprecated public static void draw-GRGpd60(androidx.compose.ui.graphics.drawscope.DrawScope!, androidx.compose.ui.unit.Density!, androidx.compose.ui.unit.LayoutDirection!, androidx.compose.ui.graphics.Canvas!, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>!);
     method @BytecodeOnly public static void draw-ymL40Pk(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.unit.Density, androidx.compose.ui.unit.LayoutDirection, androidx.compose.ui.graphics.Canvas, long, androidx.compose.ui.graphics.layer.GraphicsLayer?, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void draw-ymL40Pk$default(androidx.compose.ui.graphics.drawscope.DrawScope!, androidx.compose.ui.unit.Density!, androidx.compose.ui.unit.LayoutDirection!, androidx.compose.ui.graphics.Canvas!, long, androidx.compose.ui.graphics.layer.GraphicsLayer!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static inline void drawIntoCanvas(androidx.compose.ui.graphics.drawscope.DrawScope, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.Canvas,kotlin.Unit> block);
-    method public static inline void inset(androidx.compose.ui.graphics.drawscope.DrawScope, float left, float top, float right, float bottom, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
-    method public static inline void inset(androidx.compose.ui.graphics.drawscope.DrawScope, optional float horizontal, optional float vertical, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
-    method public static inline void inset(androidx.compose.ui.graphics.drawscope.DrawScope, float inset, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method public static inline void drawIntoCanvas(receiver androidx.compose.ui.graphics.drawscope.DrawScope, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.Canvas,kotlin.Unit> block);
+    method public static inline void inset(receiver androidx.compose.ui.graphics.drawscope.DrawScope, float left, float top, float right, float bottom, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method public static inline void inset(receiver androidx.compose.ui.graphics.drawscope.DrawScope, optional float horizontal, optional float vertical, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method public static inline void inset(receiver androidx.compose.ui.graphics.drawscope.DrawScope, float inset, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void inset$default(androidx.compose.ui.graphics.drawscope.DrawScope!, float, float, kotlin.jvm.functions.Function1!, int, Object!);
-    method @KotlinOnly public static inline void rotate(androidx.compose.ui.graphics.drawscope.DrawScope, float degrees, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public static inline void rotate(receiver androidx.compose.ui.graphics.drawscope.DrawScope, float degrees, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void rotate-Rg1IO4c(androidx.compose.ui.graphics.drawscope.DrawScope, float, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void rotate-Rg1IO4c$default(androidx.compose.ui.graphics.drawscope.DrawScope!, float, long, kotlin.jvm.functions.Function1!, int, Object!);
-    method @KotlinOnly public static inline void rotateRad(androidx.compose.ui.graphics.drawscope.DrawScope, float radians, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public static inline void rotateRad(receiver androidx.compose.ui.graphics.drawscope.DrawScope, float radians, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void rotateRad-Rg1IO4c(androidx.compose.ui.graphics.drawscope.DrawScope, float, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void rotateRad-Rg1IO4c$default(androidx.compose.ui.graphics.drawscope.DrawScope!, float, long, kotlin.jvm.functions.Function1!, int, Object!);
-    method @KotlinOnly public static inline void scale(androidx.compose.ui.graphics.drawscope.DrawScope, float scale, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
-    method @KotlinOnly public static inline void scale(androidx.compose.ui.graphics.drawscope.DrawScope, float scaleX, float scaleY, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public static inline void scale(receiver androidx.compose.ui.graphics.drawscope.DrawScope, float scale, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method @KotlinOnly public static inline void scale(receiver androidx.compose.ui.graphics.drawscope.DrawScope, float scaleX, float scaleY, optional androidx.compose.ui.geometry.Offset pivot, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void scale-Fgt4K4Q(androidx.compose.ui.graphics.drawscope.DrawScope, float, float, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void scale-Fgt4K4Q$default(androidx.compose.ui.graphics.drawscope.DrawScope!, float, float, long, kotlin.jvm.functions.Function1!, int, Object!);
     method @BytecodeOnly public static void scale-Rg1IO4c(androidx.compose.ui.graphics.drawscope.DrawScope, float, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @BytecodeOnly public static void scale-Rg1IO4c$default(androidx.compose.ui.graphics.drawscope.DrawScope!, float, long, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static inline void translate(androidx.compose.ui.graphics.drawscope.DrawScope, optional float left, optional float top, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
+    method public static inline void translate(receiver androidx.compose.ui.graphics.drawscope.DrawScope, optional float left, optional float top, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void translate$default(androidx.compose.ui.graphics.drawscope.DrawScope!, float, float, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static inline void withTransform(androidx.compose.ui.graphics.drawscope.DrawScope, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawTransform,kotlin.Unit> transformBlock, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> drawBlock);
+    method public static inline void withTransform(receiver androidx.compose.ui.graphics.drawscope.DrawScope, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawTransform,kotlin.Unit> transformBlock, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> drawBlock);
   }
 
   @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @kotlin.DslMarker public @interface DrawScopeMarker {
@@ -1950,13 +1950,13 @@ package androidx.compose.ui.graphics.drawscope {
   }
 
   public final class DrawTransformKt {
-    method public static inline void inset(androidx.compose.ui.graphics.drawscope.DrawTransform, float inset);
-    method public static inline void inset(androidx.compose.ui.graphics.drawscope.DrawTransform, optional float horizontal, optional float vertical);
+    method public static inline void inset(receiver androidx.compose.ui.graphics.drawscope.DrawTransform, float inset);
+    method public static inline void inset(receiver androidx.compose.ui.graphics.drawscope.DrawTransform, optional float horizontal, optional float vertical);
     method @BytecodeOnly public static void inset$default(androidx.compose.ui.graphics.drawscope.DrawTransform!, float, float, int, Object!);
-    method @KotlinOnly public static inline void rotateRad(androidx.compose.ui.graphics.drawscope.DrawTransform, float radians, optional androidx.compose.ui.geometry.Offset pivot);
+    method @KotlinOnly public static inline void rotateRad(receiver androidx.compose.ui.graphics.drawscope.DrawTransform, float radians, optional androidx.compose.ui.geometry.Offset pivot);
     method @BytecodeOnly public static void rotateRad-0AR0LA0(androidx.compose.ui.graphics.drawscope.DrawTransform, float, long);
     method @BytecodeOnly public static void rotateRad-0AR0LA0$default(androidx.compose.ui.graphics.drawscope.DrawTransform!, float, long, int, Object!);
-    method @KotlinOnly public static inline void scale(androidx.compose.ui.graphics.drawscope.DrawTransform, float scale, optional androidx.compose.ui.geometry.Offset pivot);
+    method @KotlinOnly public static inline void scale(receiver androidx.compose.ui.graphics.drawscope.DrawTransform, float scale, optional androidx.compose.ui.geometry.Offset pivot);
     method @BytecodeOnly public static void scale-0AR0LA0(androidx.compose.ui.graphics.drawscope.DrawTransform, float, long);
     method @BytecodeOnly public static void scale-0AR0LA0$default(androidx.compose.ui.graphics.drawscope.DrawTransform!, float, long, int, Object!);
   }
@@ -2102,8 +2102,8 @@ package androidx.compose.ui.graphics.layer {
   }
 
   public final class GraphicsLayerKt {
-    method public static void drawLayer(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.layer.GraphicsLayer graphicsLayer);
-    method public static void setOutline(androidx.compose.ui.graphics.layer.GraphicsLayer, androidx.compose.ui.graphics.Outline outline);
+    method public static void drawLayer(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.graphics.layer.GraphicsLayer graphicsLayer);
+    method public static void setOutline(receiver androidx.compose.ui.graphics.layer.GraphicsLayer, androidx.compose.ui.graphics.Outline outline);
     property public static float DefaultCameraDistance;
     field public static final float DefaultCameraDistance = 8.0f;
   }
@@ -2117,7 +2117,7 @@ package androidx.compose.ui.graphics.painter {
     ctor @BytecodeOnly public BitmapPainter(androidx.compose.ui.graphics.ImageBitmap!, long, long, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @BytecodeOnly public BitmapPainter(androidx.compose.ui.graphics.ImageBitmap!, long, long, kotlin.jvm.internal.DefaultConstructorMarker!);
     method @BytecodeOnly public long getIntrinsicSize-NH-jbRc();
-    method protected void onDraw(androidx.compose.ui.graphics.drawscope.DrawScope);
+    method protected void onDraw(receiver androidx.compose.ui.graphics.drawscope.DrawScope);
     property public androidx.compose.ui.geometry.Size intrinsicSize;
   }
 
@@ -2131,7 +2131,7 @@ package androidx.compose.ui.graphics.painter {
     ctor public BrushPainter(androidx.compose.ui.graphics.Brush brush);
     method @InaccessibleFromKotlin public androidx.compose.ui.graphics.Brush getBrush();
     method @BytecodeOnly public long getIntrinsicSize-NH-jbRc();
-    method protected void onDraw(androidx.compose.ui.graphics.drawscope.DrawScope);
+    method protected void onDraw(receiver androidx.compose.ui.graphics.drawscope.DrawScope);
     property public androidx.compose.ui.graphics.Brush brush;
     property public androidx.compose.ui.geometry.Size intrinsicSize;
   }
@@ -2141,7 +2141,7 @@ package androidx.compose.ui.graphics.painter {
     ctor @BytecodeOnly public ColorPainter(long, kotlin.jvm.internal.DefaultConstructorMarker!);
     method @BytecodeOnly public long getColor-0d7_KjU();
     method @BytecodeOnly public long getIntrinsicSize-NH-jbRc();
-    method protected void onDraw(androidx.compose.ui.graphics.drawscope.DrawScope);
+    method protected void onDraw(receiver androidx.compose.ui.graphics.drawscope.DrawScope);
     property public androidx.compose.ui.graphics.Color color;
     property public androidx.compose.ui.geometry.Size intrinsicSize;
   }
@@ -2151,11 +2151,11 @@ package androidx.compose.ui.graphics.painter {
     method protected boolean applyAlpha(float alpha);
     method protected boolean applyColorFilter(androidx.compose.ui.graphics.ColorFilter? colorFilter);
     method protected boolean applyLayoutDirection(androidx.compose.ui.unit.LayoutDirection layoutDirection);
-    method @KotlinOnly public final void draw(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.geometry.Size size, optional float alpha, optional androidx.compose.ui.graphics.ColorFilter? colorFilter);
+    method @KotlinOnly public final void draw(receiver androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.ui.geometry.Size size, optional float alpha, optional androidx.compose.ui.graphics.ColorFilter? colorFilter);
     method @BytecodeOnly public final void draw-x_KDEd0(androidx.compose.ui.graphics.drawscope.DrawScope, long, float, androidx.compose.ui.graphics.ColorFilter?);
     method @BytecodeOnly public static void draw-x_KDEd0$default(androidx.compose.ui.graphics.painter.Painter!, androidx.compose.ui.graphics.drawscope.DrawScope!, long, float, androidx.compose.ui.graphics.ColorFilter!, int, Object!);
     method @BytecodeOnly public abstract long getIntrinsicSize-NH-jbRc();
-    method protected abstract void onDraw(androidx.compose.ui.graphics.drawscope.DrawScope);
+    method protected abstract void onDraw(receiver androidx.compose.ui.graphics.drawscope.DrawScope);
     property public abstract androidx.compose.ui.geometry.Size intrinsicSize;
   }
 
@@ -2170,14 +2170,14 @@ package androidx.compose.ui.graphics.shadow {
   public final class DropShadowPainter extends androidx.compose.ui.graphics.painter.Painter {
     ctor public DropShadowPainter(androidx.compose.ui.graphics.Shape shape, androidx.compose.ui.graphics.shadow.Shadow shadow);
     method @BytecodeOnly public long getIntrinsicSize-NH-jbRc();
-    method protected void onDraw(androidx.compose.ui.graphics.drawscope.DrawScope);
+    method protected void onDraw(receiver androidx.compose.ui.graphics.drawscope.DrawScope);
     property public androidx.compose.ui.geometry.Size intrinsicSize;
   }
 
   public final class InnerShadowPainter extends androidx.compose.ui.graphics.painter.Painter {
     ctor public InnerShadowPainter(androidx.compose.ui.graphics.Shape shape, androidx.compose.ui.graphics.shadow.Shadow shadow);
     method @BytecodeOnly public long getIntrinsicSize-NH-jbRc();
-    method protected void onDraw(androidx.compose.ui.graphics.drawscope.DrawScope);
+    method protected void onDraw(receiver androidx.compose.ui.graphics.drawscope.DrawScope);
     property public androidx.compose.ui.geometry.Size intrinsicSize;
   }
 
@@ -2549,7 +2549,7 @@ package androidx.compose.ui.graphics.vector {
   }
 
   public final class PathParserKt {
-    method public static androidx.compose.ui.graphics.Path toPath(java.util.List<? extends androidx.compose.ui.graphics.vector.PathNode>, optional androidx.compose.ui.graphics.Path target);
+    method public static androidx.compose.ui.graphics.Path toPath(receiver java.util.List<? extends androidx.compose.ui.graphics.vector.PathNode>, optional androidx.compose.ui.graphics.Path target);
     method @BytecodeOnly public static androidx.compose.ui.graphics.Path! toPath$default(java.util.List!, androidx.compose.ui.graphics.Path!, int, Object!);
   }
 

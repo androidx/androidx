@@ -68,5 +68,6 @@ androidx {
     inceptionYear = "2025"
     description = "Compose testing library for accessibility checks in integration with JUnit4"
     samples(project(":compose:ui:ui-test-junit4-accessibility:ui-test-junit4-accessibility-samples"))
+    metalavaIncludeReceiverKeyword = true
 
 }

@@ -26,7 +26,7 @@ package androidx.compose.ui.text.googlefonts {
     method @BytecodeOnly public static androidx.compose.ui.text.font.Font! Font-MuC2MFs$default(androidx.compose.ui.text.googlefonts.GoogleFont!, androidx.compose.ui.text.googlefonts.GoogleFont.Provider!, androidx.compose.ui.text.font.FontWeight!, int, androidx.compose.ui.text.font.FontVariation.Settings!, int, Object!);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.text.font.Font! Font-wCLgNak(androidx.compose.ui.text.googlefonts.GoogleFont!, androidx.compose.ui.text.googlefonts.GoogleFont.Provider!, androidx.compose.ui.text.font.FontWeight!, int);
     method @BytecodeOnly @Deprecated public static androidx.compose.ui.text.font.Font! Font-wCLgNak$default(androidx.compose.ui.text.googlefonts.GoogleFont!, androidx.compose.ui.text.googlefonts.GoogleFont.Provider!, androidx.compose.ui.text.font.FontWeight!, int, int, Object!);
-    method @WorkerThread public static boolean isAvailableOnDevice(androidx.compose.ui.text.googlefonts.GoogleFont.Provider, android.content.Context context);
+    method @WorkerThread public static boolean isAvailableOnDevice(receiver androidx.compose.ui.text.googlefonts.GoogleFont.Provider, android.content.Context context);
   }
 
   public final class XmlLoaderKt {
