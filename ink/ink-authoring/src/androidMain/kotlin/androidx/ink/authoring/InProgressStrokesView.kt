@@ -632,12 +632,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * there are any strokes to hand off and it is possible for the implementation to complete that
      * within the provided timeout while waiting on the UI thread. In normal operation, prefer to
      * call [finishStroke] or [cancelStroke] for each of your in progress strokes and wait for the
-     * callback to [InProgressStrokesFinishedListener.onStrokesFinished], possibly accelerated by
-     * [requestHandoff] if handoff debouncing is enabled. This function is for situations where an
-     * immediate shutdown is necessary, such as [android.app.Activity.onPause]. This must be called
-     * on the UI thread, and will block it for up to [timeout] [timeoutUnit]s. Note that if this is
-     * called when the app is still visible on screen, then the visual behavior is undefined - the
-     * stroke content may flicker.
+     * callback to [InProgressStrokesFinishedListener.onStrokesFinished]. This function is for
+     * situations where an immediate shutdown is necessary, such as [android.app.Activity.onPause].
+     * This must be called on the UI thread, and will block it for up to [timeout] [timeoutUnit]s.
+     * Note that if this is called when the app is still visible on screen, then the visual behavior
+     * is undefined - the stroke content may flicker.
      *
      * @param cancelAllInProgress If `true`, treat any unfinished strokes as if you called
      *   [cancelStroke] with their [InProgressStrokeId], so they will not be visible and not
@@ -652,7 +651,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *   to return `true`. Note that all strokes will be canceled or finished regardless of the
      *   return value.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkHandoffApi
     @JvmOverloads
     public fun flush(
@@ -670,8 +668,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *
      * In some ways this is similar to [flush], which is intended for production use in certain
      * circumstances.
+     *
+     * @param timeout The maximum time that will be spent waiting before returning. If this is not
+     *   positive, then this will not wait at all.
+     * @param timeoutUnit The [TimeUnit] for [timeout].
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkHandoffApi
     @VisibleForTesting
     public fun sync(timeout: Long, timeoutUnit: TimeUnit) {
