@@ -17,7 +17,7 @@
 package androidx.camera.core;
 
 /**
- * ImageAnalysisCapabilities is used to query {@link ImageAnalysis} use case capabilities on the
+ * {@link ImageAnalysisCapabilities} is used to query {@link ImageAnalysis} use case capabilities on the
  * device.
  */
 public interface ImageAnalysisCapabilities {

@@ -39,11 +39,11 @@ public interface CameraFilter {
     /**
      * Filters a list of {@link CameraInfo}s and returns those matching the requirements.
      *
-     * <p>If the output list contains CameraInfos not in the input list, when used by a
+     * <p>If the output list contains {@link CameraInfo}s not in the input list, when used by a
      * {@link androidx.camera.core.CameraSelector} then it will result in an
-     * IllegalArgumentException thrown when calling bindToLifecycle.
+     * {@link IllegalArgumentException} thrown when calling {@code bindToLifecycle}.
      *
-     * <p>The CameraInfo that has lower index in the list has higher priority. When used by
+     * <p>The {@link CameraInfo} that has lower index in the list has higher priority. When used by
      * {@link androidx.camera.core.CameraSelector.Builder#addCameraFilter(CameraFilter)}, the
      * available cameras will be filtered by all {@link CameraFilter}s by the order they were
      * added. The first camera in the result will be selected if there are multiple cameras left.

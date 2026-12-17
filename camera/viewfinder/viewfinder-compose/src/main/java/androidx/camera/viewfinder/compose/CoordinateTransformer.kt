@@ -37,12 +37,12 @@ public interface CoordinateTransformer {
     public fun Offset.transform(): Offset = transformMatrix.map(this)
 }
 
-/** CoordinateTransformer where the transformMatrix is mutable. */
+/** [CoordinateTransformer] where the `transformMatrix` is mutable. */
 public interface MutableCoordinateTransformer : CoordinateTransformer {
     override var transformMatrix: Matrix
 }
 
-/** Creates a [MutableCoordinateTransformer] with the given matrix as the transformMatrix. */
+/** Creates a [MutableCoordinateTransformer] with the given matrix as the `transformMatrix`. */
 public fun MutableCoordinateTransformer(matrix: Matrix = Matrix()): MutableCoordinateTransformer =
     MutableCoordinateTransformerImpl(matrix)
 
@@ -51,7 +51,7 @@ private class MutableCoordinateTransformerImpl(initialMatrix: Matrix) :
     override var transformMatrix: Matrix by mutableStateOf(initialMatrix)
 }
 
-/** [CoordinateTransformer] where the transformMatrix is the identity matrix. */
+/** [CoordinateTransformer] where the `transformMatrix` is the identity matrix. */
 public object IdentityCoordinateTransformer : CoordinateTransformer {
     override val transformMatrix: Matrix = Matrix()
 

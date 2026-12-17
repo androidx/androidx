@@ -39,9 +39,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>This factory is suitable for apps that already have coordinates converted into surface
  * oriented coordinates. It is also useful for apps that want to focus on something detected in
- * {@link ImageAnalysis}. Apps can pass the {@link ImageAnalysis} instance for useCaseForSurface
+ * {@link ImageAnalysis}. Apps can pass the {@link ImageAnalysis} instance for {@code useCaseForSurface}
  * argument and CameraX will then adjust the final sensor coordinates by aspect ratio of
- * ImageAnalysis.
+ * {@link ImageAnalysis}.
  *
  * @see MeteringPoint
  */

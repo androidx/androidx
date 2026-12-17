@@ -43,8 +43,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * QualitySelector defines a desired quality setting that can be used to configure components
- * with quality setting requirements such as creating a
+ * {@link QualitySelector} defines a desired quality setting that can be used to configure
+ * components with quality setting requirements such as creating a
  * {@link Recorder.Builder#setQualitySelector(QualitySelector) Recorder}.
  *
  * <p>There are pre-defined quality constants that are universally used for video, such as
@@ -54,7 +54,7 @@ import java.util.Set;
  * {@link #isQualitySupported(CameraInfo, Quality)} can be used to check whether a quality is
  * supported on the device or not and {@link #getResolution(CameraInfo, Quality)} can be used to get
  * the actual resolution defined in the device. Aside from checking the qualities one by one,
- * QualitySelector provides a more convenient way to select a quality. The typical usage of
+ * {@link QualitySelector} provides a more convenient way to select a quality. The typical usage of
  * selecting a single desired quality is:
  * <pre>{@code
  *   QualitySelector qualitySelector = QualitySelector.from(Quality.FHD);
@@ -67,8 +67,8 @@ import java.util.Set;
  * }</pre>
  * The recommended way is giving a guaranteed supported quality such as {@link Quality#LOWEST} or
  * {@link Quality#HIGHEST} in the end of the desired quality list, which ensures the
- * QualitySelector can always choose a supported quality. Another way to ensure a quality will be
- * selected when none of the desired qualities are supported is to use
+ * {@link QualitySelector} can always choose a supported quality. Another way to ensure a quality
+ * will be selected when none of the desired qualities are supported is to use
  * {@link #fromOrderedList(List, FallbackStrategy)} with an open-ended fallback strategy such as
  * a fallback strategy from {@link FallbackStrategy#lowerQualityOrHigherThan(Quality)}:
  * <pre>{@code
@@ -77,8 +77,8 @@ import java.util.Set;
  *           FallbackStrategy.lowerQualityOrHigherThan(Quality.FHD)
  *   );
  * }</pre>
- * If UHD and FHD are not supported on the device, QualitySelector will select the quality that
- * is closest to and lower than FHD. If no lower quality is supported, the quality that is
+ * If UHD and FHD are not supported on the device, {@link QualitySelector} will select the quality
+ * that is closest to and lower than FHD. If no lower quality is supported, the quality that is
  * closest to and higher than FHD will be selected.
  */
 public final class QualitySelector {
@@ -188,12 +188,12 @@ public final class QualitySelector {
     }
 
     /**
-     * Gets an instance of QualitySelector with a desired quality.
+     * Gets an instance of {@link QualitySelector} with a desired quality.
      *
      * @param quality the quality. Possible values include {@link Quality#LOWEST},
      * {@link Quality#HIGHEST}, {@link Quality#SD}, {@link Quality#HD}, {@link Quality#FHD},
      * {@link Quality#QHD}, or {@link Quality#UHD}.
-     * @return the QualitySelector instance.
+     * @return the {@link QualitySelector} instance.
      * @throws NullPointerException if {@code quality} is {@code null}.
      * @throws IllegalArgumentException if {@code quality} is not one of the possible values.
      */
@@ -202,7 +202,7 @@ public final class QualitySelector {
     }
 
     /**
-     * Gets an instance of QualitySelector with a desired quality and a fallback strategy.
+     * Gets an instance of {@link QualitySelector} with a desired quality and a fallback strategy.
      *
      * <p>If the quality is not supported, the fallback strategy will be applied. The fallback
      * strategy can be created by {@link FallbackStrategy} API such as
@@ -213,7 +213,7 @@ public final class QualitySelector {
      * {@link Quality#QHD}, or {@link Quality#UHD}.
      * @param fallbackStrategy the fallback strategy that will be applied when the device does
      *                         not support {@code quality}.
-     * @return the QualitySelector instance.
+     * @return the {@link QualitySelector} instance.
      * @throws NullPointerException if {@code quality} is {@code null} or {@code fallbackStrategy}
      * is {@code null}.
      * @throws IllegalArgumentException if {@code quality} is not one of the possible values.
@@ -227,14 +227,14 @@ public final class QualitySelector {
     }
 
     /**
-     * Gets an instance of QualitySelector with ordered desired qualities.
+     * Gets an instance of {@link QualitySelector} with ordered desired qualities.
      *
      * <p>The final quality will be selected according to the order in the quality list.
      *
      * @param qualities the quality list. Possible values include {@link Quality#LOWEST},
      * {@link Quality#HIGHEST}, {@link Quality#SD}, {@link Quality#HD}, {@link Quality#FHD},
      * {@link Quality#QHD}, or {@link Quality#UHD}.
-     * @return the QualitySelector instance.
+     * @return the {@link QualitySelector} instance.
      * @throws NullPointerException if {@code qualities} is {@code null}.
      * @throws IllegalArgumentException if {@code qualities} is empty or contains a quality that is
      * not one of the possible values, including a {@code null} value.
@@ -244,7 +244,8 @@ public final class QualitySelector {
     }
 
     /**
-     * Gets an instance of QualitySelector with ordered desired qualities and a fallback strategy.
+     * Gets an instance of {@link QualitySelector} with ordered desired qualities and a fallback
+     * strategy.
      *
      * <p>The final quality will be selected according to the order in the quality list.
      * If no quality is supported, the fallback strategy will be applied. The fallback

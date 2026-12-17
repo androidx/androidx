@@ -98,8 +98,8 @@ public class MeteringPoint {
     }
 
     /**
-     * Size of the MeteringPoint width and height (ranging from 0 to 1). It is the percentage of
-     * the sensor width/height (or crop region width/height if crop region is set).
+     * Size of the {@link MeteringPoint} width and height (ranging from 0 to 1). It is the
+     * percentage of the sensor width/height (or crop region width/height if crop region is set).
      *
      * <p>Crop region is set when zoom is set in {@link CameraControl} and it is the region
      * inside the sensor active array and it defines the output region of the sensor.  See

@@ -42,57 +42,57 @@ import java.lang.annotation.RetentionPolicy;
  *     <th>New State</th>
  * </tr>
  * <tr>
- *     <td rowspan="2">CLOSED</td>
+ *     <td rowspan="2">{@code CLOSED}</td>
  *     <td>Received signal to open camera, and camera unavailable</td>
- *     <td>PENDING_OPEN</td>
+ *     <td>{@code PENDING_OPEN}</td>
  * </tr>
  * <tr>
  *     <td>Received signal to open camera, and camera available</td>
- *     <td>OPENING</td>
+ *     <td>{@code OPENING}</td>
  * </tr>
  * <tr>
- *     <td>PENDING_OPEN</td>
+ *     <td>{@code PENDING_OPEN}</td>
  *     <td>Received signal that camera is available</td>
- *     <td>OPENING</td>
+ *     <td>{@code OPENING}</td>
  * </tr>
  * <tr>
- *     <td rowspan="5">OPENING</td>
+ *     <td rowspan="5">{@code OPENING}</td>
  *     <td>Camera opened successfully</td>
- *     <td>OPEN</td>
+ *     <td>{@code OPEN}</td>
  * </tr>
  * <tr>
  *     <td>Camera encountered recoverable error while opening</td>
- *     <td>OPENING(Error)</td>
+ *     <td>{@code OPENING(Error)}</td>
  * </tr>
  * <tr>
  *     <td>Camera encountered critical error while opening</td>
- *     <td>CLOSING(Error)</td>
+ *     <td>{@code CLOSING(Error)}</td>
  * </tr>
  * <tr>
  *     <td>Camera opening failed prematurely</td>
- *     <td>CLOSED(Error)</td>
+ *     <td>{@code CLOSED(Error)}</td>
  * </tr>
  * <tr>
  *     <td>Reached max limit of camera (re)open attempts</td>
- *     <td>PENDING_OPEN</td>
+ *     <td>{@code PENDING_OPEN}</td>
  * </tr>
  * <tr>
- *     <td rowspan="3">OPEN</td>
+ *     <td rowspan="3">{@code OPEN}</td>
  *     <td>Camera encountered recoverable error</td>
- *     <td>OPENING(Error)</td>
+ *     <td>{@code OPENING(Error)}</td>
  * </tr>
  * <tr>
  *     <td>Camera encountered critical error</td>
- *     <td>CLOSING(Error)</td>
+ *     <td>{@code CLOSING(Error)}</td>
  * </tr>
  * <tr>
  *     <td>Received signal to close camera</td>
- *     <td>CLOSING</td>
+ *     <td>{@code CLOSING}</td>
  * </tr>
  * <tr>
- *     <td>CLOSING</td>
+ *     <td>{@code CLOSING}</td>
  *     <td>Camera closed</td>
- *     <td>CLOSED</td>
+ *     <td>{@code CLOSED}</td>
  * </tr>
  * </table>
  *

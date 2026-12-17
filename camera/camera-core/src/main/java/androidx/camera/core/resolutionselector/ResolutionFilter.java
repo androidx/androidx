@@ -33,7 +33,7 @@ import java.util.List;
  * order by implementing the resolution filter interface. The preferred order is the order in
  * which the resolutions should be tried first.
  *
- * <p>Applications can create a {@link ResolutionSelector} with a proper ResolutionFilter to
+ * <p>Applications can create a {@link ResolutionSelector} with a proper {@link ResolutionFilter} to
  * choose the preferred resolution.
  */
 public interface ResolutionFilter {
@@ -45,7 +45,7 @@ public interface ResolutionFilter {
      * 1920x1080, even though a 16:9 aspect ratio size is 1920x1080. Therefore, the input
      * supported sizes list also contains these aspect ratio sizes when applications specify
      * an {@link AspectRatioStrategy} with {@link AspectRatio#RATIO_16_9} and then also specify a
-     * ResolutionFilter to apply their own selection logic.
+     * {@link ResolutionFilter} to apply their own selection logic.
      *
      * @param supportedSizes  the supported output sizes which have been filtered and sorted
      *                        according to the other resolution selector settings.

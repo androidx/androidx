@@ -218,8 +218,8 @@ public interface CameraInfo {
     /**
      * Returns a {@link LiveData} of {@link ZoomState}.
      *
-     * <p>The LiveData will be updated whenever the set zoom state has been changed. This can
-     * occur when the application updates the zoom via {@link CameraControl#setZoomRatio(float)}
+     * <p>The {@link LiveData} will be updated whenever the set zoom state has been changed. This
+     * can occur when the application updates the zoom via {@link CameraControl#setZoomRatio(float)}
      * or {@link CameraControl#setLinearZoom(float)}. When a valid zoom value is set through those
      * methods, the {@link ZoomState} value in this {@link LiveData} is updated without waiting for
      * the asynchronous camera operation to complete. The zoom state can also change anytime a
@@ -409,7 +409,7 @@ public interface CameraInfo {
      * combination of use cases. If attempting to run the device using an unsupported range, there
      * may be stability issues or the device may quietly choose another frame rate operating range.
      * The returned set does not have any ordering guarantees. To get the guaranteed supported
-     * frame rate ranges under UseCase combination constraints, use
+     * frame rate ranges under {@link UseCase} combination constraints, use
      * {@link #getSupportedFrameRateRanges(SessionConfig)}.
      *
      * @return The set of FPS ranges supported by the device's AE algorithm
@@ -741,7 +741,7 @@ public interface CameraInfo {
      * {@link androidx.camera.extensions.ExtensionSessionConfig}, to verify if those specific
      * configurations are supported.
      *
-     * <p> This API can be used before calling `bindToLifecycle` API to know if binding a
+     * <p>This API can be used before calling {@code bindToLifecycle} API to know if binding a
      * {@link SessionConfig} with some given combination of feature groups will work or not.
      *
      * <p> The following pseudo-code shows an example of how to use this API:

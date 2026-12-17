@@ -109,7 +109,7 @@ import java.util.concurrent.Executor;
 /**
  * A use case providing CPU accessible images for an app to perform image analysis on.
  *
- * <p>ImageAnalysis acquires images from the camera via an {@link ImageReader}. Each image
+ * <p>{@link ImageAnalysis} acquires images from the camera via an {@link ImageReader}. Each image
  * is provided to an {@link ImageAnalysis.Analyzer} function which can be implemented by application
  * code, where it can access image data for application analysis via an {@link ImageProxy}.
  *
@@ -268,8 +268,8 @@ public final class ImageAnalysis extends UseCase {
     private static final boolean DEFAULT_OUTPUT_IMAGE_ROTATION_ENABLED = false;
 
     /**
-     * Returns {@link ImageAnalysisCapabilities} to query ImageAnalysis capability of the given
-     * {@link CameraInfo}.
+     * Returns {@link ImageAnalysisCapabilities} to query {@link ImageAnalysis} capability of the
+     * given {@link CameraInfo}.
      *
      * @param cameraInfo the {@link CameraInfo} to query.
      * @return {@link ImageAnalysisCapabilities}
@@ -660,7 +660,7 @@ public final class ImageAnalysis extends UseCase {
      * Sets the target rotation.
      *
      * <p>This adjust the {@link ImageInfo#getRotationDegrees()} of the {@link ImageProxy} passed
-     * to {@link Analyzer#analyze(ImageProxy)}. The rotation value of ImageInfo will be the
+     * to {@link Analyzer#analyze(ImageProxy)}. The rotation value of {@link ImageInfo} will be the
      * rotation, which if applied to the output image, will make the image match target rotation
      * specified here.
      *
@@ -934,7 +934,7 @@ public final class ImageAnalysis extends UseCase {
     /**
      * Returns the resolution selector setting.
      *
-     * <p>This setting is set when constructing an ImageAnalysis using
+     * <p>This setting is set when constructing an {@link ImageAnalysis} using
      * {@link Builder#setResolutionSelector(ResolutionSelector)}.
      */
     public @Nullable ResolutionSelector getResolutionSelector() {
@@ -1114,15 +1114,15 @@ public final class ImageAnalysis extends UseCase {
          * return an empty array.
          *
          * <p>The provided image is typically in the orientation of the sensor, meaning CameraX
-         * does not perform an internal rotation of the data.  The rotationDegrees parameter allows
-         * the analysis to understand the image orientation when processing or to apply a rotation.
-         * For example, if the
+         * does not perform an internal rotation of the data. The {@code rotationDegrees} parameter
+         * allows the analysis to understand the image orientation when processing or to apply a
+         * rotation. For example, if the
          * {@linkplain ImageAnalysis#setTargetRotation(int) target rotation}) is natural
-         * orientation, rotationDegrees would be the rotation which would align the buffer
+         * orientation, {@code rotationDegrees} would be the rotation which would align the buffer
          * data ordering to natural orientation.
          *
          * <p>Timestamps are in nanoseconds and monotonic and can be compared to timestamps from
-         * images produced from UseCases bound to the same camera instance.  More detail is
+         * images produced from {@link UseCase}s bound to the same camera instance.  More detail is
          * available depending on the implementation.  For example with CameraX using a
          * {@link androidx.camera.camera2} implementation additional detail can be found in
          * {@link android.hardware.camera2.CameraDevice} documentation.
@@ -1228,8 +1228,9 @@ public final class ImageAnalysis extends UseCase {
      * example, laying over a bounding box on top of the detected face.
      *
      * <p>Note this option will only work with an artifact that displays the camera feed in UI.
-     * Generally, this is used by higher-level libraries such as the CameraController API that
-     * incorporates a viewfinder UI. It will not be effective when used with camera-core directly.
+     * Generally, this is used by higher-level libraries such as the {@code CameraController} API
+     * that incorporates a viewfinder UI. It will not be effective when used with camera-core
+     * directly.
      *
      * @see ImageAnalysis.Analyzer
      */

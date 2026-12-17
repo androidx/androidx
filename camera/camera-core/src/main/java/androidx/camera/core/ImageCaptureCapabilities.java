@@ -23,12 +23,12 @@ import org.jspecify.annotations.NonNull;
 import java.util.Set;
 
 /**
- * ImageCaptureCapabilities is used to query {@link ImageCapture} use case capabilities on the
+ * {@link ImageCaptureCapabilities} is used to query {@link ImageCapture} use case capabilities on the
  * device.
  */
 public interface ImageCaptureCapabilities {
     /**
-     * Returns if the takePicture() call in {@link ImageCapture} is capable of outputting
+     * Returns if the {@code takePicture()} call in {@link ImageCapture} is capable of outputting
      * postview images.
      *
      * <p>A postview image is a low-quality image that's produced earlier during image capture
@@ -41,7 +41,7 @@ public interface ImageCaptureCapabilities {
     boolean isPostviewSupported();
 
     /**
-     * Returns if the takePicture() call in {@link ImageCapture} is capable of notifying the
+     * Returns if the {@code takePicture()} call in {@link ImageCapture} is capable of notifying the
      * {@link ImageCapture.OnImageSavedCallback#onCaptureProcessProgressed(int)} or
      * {@link ImageCapture.OnImageCapturedCallback#onCaptureProcessProgressed(int)} callback to
      * the apps.

@@ -65,7 +65,7 @@ public final class RotationProvider {
             new HashMap<>();
 
     /**
-     * Creates a new RotationProvider.
+     * Creates a new {@link RotationProvider}.
      */
     public RotationProvider(@NonNull Context context) {
         this(context, false);

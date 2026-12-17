@@ -33,7 +33,7 @@ import org.jspecify.annotations.NonNull;
  * rotating applied, they can simply use view width and height to create the
  * {@link DisplayOrientedMeteringPointFactory} and then pass {@link View} (x, y) to create a
  * {@link MeteringPoint}. This factory will convert the (x, y) into the sensor (x, y) based on
- * display rotation and lensFacing.
+ * display rotation and {@code lensFacing}.
  *
  * <p>If camera preview is scaled, cropped or rotated in the {@link View}, it is applications'
  * duty to transform the coordinates properly so that the width and height of this

@@ -158,14 +158,13 @@ import java.util.concurrent.TimeUnit;
  *     capture as needed.
  *     </li>
  *     <li><b>Use {@link #setSessionConfig(SessionConfig, CameraSelector)}</b>: This approach is
- *     for apps where the methods exposed from the CameraController can't fulfill their
- *     requirements. Apps can use this to configure the UseCases via SessionConfig and then they
- *     can access those methods via the UseCases directly. If apps need to access many advanced
- *     methods from UseCases that are not exposed from the CameraController, it is recommended to
- *     directly use UseCases, PreviewView and setViewPort to do the implementation. When using
- *     this approach, a {@link Preview} use case is mandatory.
- *     </li>
- * </ol>
+ *     for apps where the methods exposed from the {@link CameraController} can't fulfill their
+ *     requirements. Apps can use this to configure the {@link UseCase}s via {@link SessionConfig}
+ *     and then they can access those methods via the {@link UseCase}s directly. If apps need to
+ *     access many advanced methods from {@link UseCase}s that are not exposed from the
+ *     {@link CameraController}, it is recommended to directly use {@link UseCase}s,
+ *     {@link PreviewView} and {@code setViewPort} to do the implementation.
+ *     When using this approach, a {@link Preview} use case is mandatory. </li> </ol>
  *
  * <p><b>Note on default camera selection and fallback:</b> By default, {@link CameraController}
  * prefers {@link CameraSelector#DEFAULT_BACK_CAMERA}. When using the default selector or
@@ -621,11 +620,12 @@ public abstract class CameraController {
     }
 
     /**
-     * Sets the {@link SessionConfig} with the {@link CameraSelector} for the CameraController.
+     * Sets the {@link SessionConfig} with the {@link CameraSelector} for the
+     * {@link CameraController}.
      *
-     * <p>When a {@link SessionConfig} is provided, CameraController will connect to the
+     * <p>When a {@link SessionConfig} is provided, {@link CameraController} will connect to the
      * {@link UseCase}s in the session config. This is useful for accessing the methods that are
-     * not exposed from the CameraController directly.
+     * not exposed from the {@link CameraController} directly.
      *
      * <p>The following code sample shows how to create a {@link SessionConfig} with a
      * {@link Preview} and an {@link ImageCapture} use case and set it to the controller.
@@ -680,19 +680,19 @@ public abstract class CameraController {
      *
      * <p>The {@link ViewPort} in the given {@link SessionConfig} will be overwritten by the
      * value according to layout of the associated {@link PreviewView}. This is to maintain the
-     * WYSIWYG design purpose of CameraController.
+     * WYSIWYG design purpose of {@link CameraController}.
      *
      * <p>For {@link SessionConfig} with advanced settings that might only be supported on specific
      * camera devices, it is recommended to check whether it can be supported via
      * {@link CameraInfo#isSessionConfigSupported(SessionConfig)} before setting to the
-     * CameraController.
+     * {@link CameraController}.
      *
      * <p>{@link HighSpeedVideoSessionConfig} is not supported because it is not compatible with
-     * {@link ViewPort}, which is always enabled by CameraController.
+     * {@link ViewPort}, which is always enabled by {@link CameraController}.
      *
-     * <p>CameraController will override the autoRotationEnabled setting in the provided
-     * SessionConfig to match its current state. See {@link #setAutoRotationEnabled(boolean)} for
-     * more information.
+     * <p>{@link CameraController} will override the {@code autoRotationEnabled} setting in the
+     * provided {@link SessionConfig} to match its current state. See {@link
+     * #setAutoRotationEnabled(boolean)} for more information.
      *
      * <p>Unlike {@link #setCameraSelector(CameraSelector)}, this method does <b>not</b> fall back
      * to another camera if the provided {@code cameraSelector} is unavailable on the device. If
@@ -1378,7 +1378,7 @@ public abstract class CameraController {
      * <p>CameraX uses this value as a hint to select the resolution for captured images. The actual
      * output may differ from the requested value due to device constraints. When set to
      * {@code null}, CameraX will use the default config of {@link ImageCapture}. The default
-     * resolution strategy for ImageCapture is
+     * resolution strategy for {@link ImageCapture} is
      * {@link ResolutionStrategy#HIGHEST_AVAILABLE_STRATEGY}, which will select the largest
      * available resolution to use.
      *
@@ -1405,7 +1405,7 @@ public abstract class CameraController {
      * Returns the {@link ResolutionSelector} for {@link ImageCapture}.
      *
      * <p>This method returns the value set by
-     * {@link #setImageCaptureResolutionSelector} (ResolutionSelector)}. It returns {@code null} if
+     * {@link #setImageCaptureResolutionSelector(ResolutionSelector)}. It returns {@code null} if
      * the value has not been set.
      */
     @MainThread
@@ -1718,10 +1718,10 @@ public abstract class CameraController {
     /**
      * Sets the {@link ResolutionSelector} for {@link ImageAnalysis}.
      *
-     * <p>CameraX uses this value as a hint to select the resolution for images. The actual
-     * output may differ from the requested value due to device constraints. When set to
-     * {@code null}, CameraX will use the default config of {@link ImageAnalysis}. ImageAnalysis has
-     * a default {@link ResolutionStrategy} with bound size as 640x480 and fallback rule of
+     * <p>CameraX uses this value as a hint to select the resolution for images. The actual output
+     * may differ from the requested value due to device constraints. When set to {@code null},
+     * CameraX will use the default config of {@link ImageAnalysis}. {@link ImageAnalysis} has a
+     * default {@link ResolutionStrategy} with bound size as 640x480 and fallback rule of
      * {@link ResolutionStrategy#FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER}.
      *
      * <p>Changing the value will reconfigure the camera which will cause additional latency. To
@@ -2010,7 +2010,7 @@ public abstract class CameraController {
     }
 
     /**
-     * Takes a video to MediaStore.
+     * Takes a video to {@link android.provider.MediaStore}.
      *
      * <p>Only a single recording can be active at a time, so if {@link #isRecording()} is
      * {@code true}, this will throw an {@link IllegalStateException}.
@@ -2526,8 +2526,9 @@ public abstract class CameraController {
      * {@link CameraInfo#isSessionConfigSupported(SessionConfig)} before switching the camera
      * selector. It is also recommended to use
      * {@link #setSessionConfig(SessionConfig, CameraSelector)} to switch camera with
-     * SessionConfig in one function call, in case the camera resolved by the new CameraSelector
-     * can't support current SessionConfig and then make the camera switching operation failed.
+     * {@link SessionConfig} in one function call, in case the camera resolved by the new
+     * {@link CameraSelector} can't support current {@link SessionConfig} and then make the camera
+     * switching operation failed.
      *
      * @throws IllegalStateException If the resolved camera does not support the enabled use cases.
      * @see CameraSelector
@@ -2877,52 +2878,52 @@ public abstract class CameraController {
      *     <th>New State</th>
      * </tr>
      * <tr>
-     *     <td>TAP_TO_FOCUS_NOT_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_NOT_STARTED}</td>
      *     <td>User taps on {@link PreviewView}</td>
-     *     <td>TAP_TO_FOCUS_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_STARTED}</td>
      * </tr>
      * <tr>
-     *     <td>TAP_TO_FOCUS_FOCUSED</td>
+     *     <td>{@link #TAP_TO_FOCUS_FOCUSED}</td>
      *     <td>User taps on {@link PreviewView}</td>
-     *     <td>TAP_TO_FOCUS_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_STARTED}</td>
      * </tr>
      * <tr>
-     *     <td>TAP_TO_FOCUS_NOT_FOCUSED</td>
+     *     <td>{@link #TAP_TO_FOCUS_NOT_FOCUSED}</td>
      *     <td>User taps on {@link PreviewView}</td>
-     *     <td>TAP_TO_FOCUS_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_STARTED}</td>
      * </tr>
      * <tr>
-     *     <td>TAP_TO_FOCUS_FAILED</td>
+     *     <td>{@link #TAP_TO_FOCUS_FAILED}</td>
      *     <td>User taps on {@link PreviewView}</td>
-     *     <td>TAP_TO_FOCUS_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_STARTED}</td>
      * </tr>
      * <tr>
-     *     <td rowspan="3">TAP_TO_FOCUS_STARTED</td>
+     *     <td rowspan="3">{@link #TAP_TO_FOCUS_STARTED}</td>
      *     <td>Focusing succeeded</td>
-     *     <td>TAP_TO_FOCUS_FOCUSED</td>
+     *     <td>{@link #TAP_TO_FOCUS_FOCUSED}</td>
      * </tr>
      * <tr>
      *     <td>Focusing failed due to lighting and/or camera distance</td>
-     *     <td>TAP_TO_FOCUS_NOT_FOCUSED</td>
+     *     <td>{@link #TAP_TO_FOCUS_NOT_FOCUSED}</td>
      * </tr>
      * <tr>
      *     <td>Focusing failed due to device constraints</td>
-     *     <td>TAP_TO_FOCUS_FAILED</td>
+     *     <td>{@link #TAP_TO_FOCUS_FAILED}</td>
      * </tr>
      * <tr>
-     *     <td>TAP_TO_FOCUS_FOCUSED</td>
+     *     <td>{@link #TAP_TO_FOCUS_FOCUSED}</td>
      *     <td>Auto-cancel duration elapses</td>
-     *     <td>TAP_TO_FOCUS_NOT_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_NOT_STARTED}</td>
      * </tr>
      * <tr>
-     *     <td>TAP_TO_FOCUS_NOT_FOCUSED</td>
+     *     <td>{@link #TAP_TO_FOCUS_NOT_FOCUSED}</td>
      *     <td>Auto-cancel duration elapses</td>
-     *     <td>TAP_TO_FOCUS_NOT_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_NOT_STARTED}</td>
      * </tr>
      * <tr>
-     *     <td>TAP_TO_FOCUS_FAILED</td>
+     *     <td>{@link #TAP_TO_FOCUS_FAILED}</td>
      *     <td>Auto-cancel duration elapses</td>
-     *     <td>TAP_TO_FOCUS_NOT_STARTED</td>
+     *     <td>{@link #TAP_TO_FOCUS_NOT_STARTED}</td>
      * </tr>
      * </table>
      *
@@ -2963,10 +2964,10 @@ public abstract class CameraController {
     /**
      * Returns a {@link LiveData} of {@link ZoomState}.
      *
-     * <p>The LiveData will be updated whenever the set zoom state has been changed. This can
-     * occur when the application updates the zoom via {@link #setZoomRatio(float)}
-     * or {@link #setLinearZoom(float)}. The zoom state can also change anytime a
-     * camera starts up, for example when {@link #setCameraSelector} is called.
+     * <p>The {@link LiveData} will be updated whenever the set zoom state has been changed. This
+     * can occur when the application updates the zoom via {@link #setZoomRatio(float)} or
+     * {@link #setLinearZoom(float)}. The zoom state can also change anytime a camera starts up,
+     * for example when {@link #setCameraSelector} is called.
      *
      * @see CameraInfo#getZoomState()
      */
@@ -2979,11 +2980,11 @@ public abstract class CameraController {
     /**
      * Gets the {@link CameraInfo} of the currently attached camera.
      *
-     * <p>For info available directly through CameraController as well as {@link CameraInfo}, it's
-     * recommended to use the ones with CameraController, e.g. {@link #getTorchState()} v.s.
-     * {@link CameraInfo#getTorchState()}. {@link CameraInfo} is a lower-layer API and may require
-     * more steps to achieve the same effect, and will not maintain values when switching between
-     * cameras.
+     * <p>For info available directly through {@link CameraController} as well as
+     * {@link CameraInfo}, it's recommended to use the ones with {@link CameraController}, e.g.
+     * {@link #getTorchState()} vs. {@link CameraInfo#getTorchState()}. {@link CameraInfo} is a
+     * lower-layer API and may require more steps to achieve the same effect, and will not maintain
+     * values when switching between cameras.
      *
      * @return The {@link CameraInfo} of the current camera. Returns {@code null} if camera is not
      * ready.
@@ -2998,11 +2999,11 @@ public abstract class CameraController {
     /**
      * Gets the {@link CameraControl} of the currently attached camera.
      *
-     * <p>For controls available directly through CameraController as well as
-     * {@link CameraControl}, it's recommended to use the ones with CameraController, e.g.
-     * {@link #setLinearZoom(float)} v.s. {@link CameraControl#setLinearZoom(float)}.
-     * CameraControl is a lower-layer API and may require more steps to achieve the same effect,
-     * and will not maintain control values when switching between cameras.
+     * <p>For controls available directly through {@link CameraController} as well as
+     * {@link CameraControl}, it's recommended to use the ones with {@link CameraController}, e.g.
+     * {@link #setLinearZoom(float)} vs. {@link CameraControl#setLinearZoom(float)}.
+     * {@link CameraControl} is a lower-layer API and may require more steps to achieve the same
+     * effect, and will not maintain control values when switching between cameras.
      *
      * @return The {@link CameraControl} of the current camera. Returns {@code null} if camera is
      * not ready.
@@ -3043,10 +3044,10 @@ public abstract class CameraController {
     /**
      * Sets current zoom by a linear zoom value ranging from 0f to 1.0f.
      *
-     * <p>LinearZoom 0f represents the minimum zoom while linearZoom 1.0f represents the maximum
-     * zoom. The advantage of linearZoom is that it ensures the field of view (FOV) varies
-     * linearly with the linearZoom value, for use with slider UI elements (while
-     * {@link #setZoomRatio(float)} works well for pinch-zoom gestures).
+     * <p>{@code linearZoom} 0f represents the minimum zoom while {@code linearZoom} 1.0f
+     * represents the maximum zoom. The advantage of {@code linearZoom} is that it ensures the
+     * field of view (FOV) varies linearly with the {@code linearZoom} value, for use with slider
+     * UI elements (while {@link #setZoomRatio(float)} works well for pinch-zoom gestures).
      *
      * <p>If the value is set before the camera is ready, {@link CameraController} waits for the
      * camera to be ready and then sets the linear zoom.

@@ -137,8 +137,8 @@ public class Camera2Interop private constructor() {
         }
 
         /**
-         * Creates a [UseCaseCamera2Configurator] to modify Preview, ImageAnalysis, and VideoCapture
-         * builders.
+         * Creates a [UseCaseCamera2Configurator] to modify [androidx.camera.core.Preview],
+         * [androidx.camera.core.ImageAnalysis], and [androidx.camera.video.VideoCapture] builders.
          *
          * Use this with [androidx.camera.core.UseCase.InteropConfigurable.setInterop] in Java to
          * apply Camera2 options. The [UseCaseCamera2Interop] target allows configuring options such
@@ -164,7 +164,8 @@ public class Camera2Interop private constructor() {
         }
 
         /**
-         * Creates an [ImageCaptureCamera2Configurator] to modify ImageCapture builders.
+         * Creates an [ImageCaptureCamera2Configurator] to modify
+         * [androidx.camera.core.ImageCapture] builders.
          *
          * Use this with [androidx.camera.core.ImageCapture.Builder.setInterop] in Java to apply
          * Camera2 options. The [ImageCaptureCamera2Interop] target allows configuring options such

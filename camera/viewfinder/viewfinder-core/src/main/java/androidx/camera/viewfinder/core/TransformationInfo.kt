@@ -33,9 +33,9 @@ public object TransformationMode {
      * The consumer is responsible for applying the transformation matrix associated with the
      * buffers to make the frames appear correctly relative to the display.
      *
-     * For example, when receiving buffers directly from a camera source via a SurfaceTexture, the
-     * viewfinder must apply the texture's transform matrix (which typically encodes
-     * sensor-to-display rotation).
+     * For example, when receiving buffers directly from a camera source via a
+     * [android.graphics.SurfaceTexture], the viewfinder must apply the texture's transform matrix
+     * (which typically encodes sensor-to-display rotation).
      *
      * Note: Different [ImplementationMode]s (such as [ImplementationMode.EXTERNAL] vs.
      * [ImplementationMode.EMBEDDED]) may apply this matrix differently due to their underlying
@@ -132,7 +132,7 @@ constructor(
     public val isSourceMirroredVertically: Boolean = false,
 
     /**
-     * Left offset of the cropRect in pixels.
+     * Left offset of the `cropRect` in pixels.
      *
      * The offset is in the coordinates of the original surface, before rotation or mirroring.
      *
@@ -141,7 +141,7 @@ constructor(
     public val cropRectLeft: Float = CROP_NONE,
 
     /**
-     * Top offset of the cropRect in pixels
+     * Top offset of the `cropRect` in pixels
      *
      * The offset is in the coordinates of the original surface, before rotation or mirroring.
      *
@@ -150,7 +150,7 @@ constructor(
     public val cropRectTop: Float = CROP_NONE,
 
     /**
-     * Right offset of the cropRect in pixels
+     * Right offset of the `cropRect` in pixels
      *
      * The offset is in the coordinates of the original surface, before rotation or mirroring.
      *
@@ -160,7 +160,7 @@ constructor(
     public val cropRectRight: Float = CROP_NONE,
 
     /**
-     * Bottom offset of the cropRect in pixels
+     * Bottom offset of the `cropRect` in pixels
      *
      * The offset is in the coordinates of the original surface, before rotation or mirroring.
      *

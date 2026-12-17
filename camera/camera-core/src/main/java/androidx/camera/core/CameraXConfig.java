@@ -45,10 +45,10 @@ import java.util.concurrent.Executor;
 /**
  * A configuration for adding implementation and user-specific behavior to CameraX.
  *
- * <p>CameraXConfig provides customizable options for camera provider instances that persist for
- * the lifetime of the provider.
+ * <p>{@link CameraXConfig} provides customizable options for camera provider instances that
+ * persist for the lifetime of the provider.
  *
- * <p>An implementation of CameraXConfig can be provided by subclassing the
+ * <p>An implementation of {@link CameraXConfig} can be provided by subclassing the
  * {@link Application} object and implementing {@link CameraXConfig.Provider}. Alternatively,
  * other methods configuration exist such as
  * {@link androidx.camera.lifecycle.ProcessCameraProvider#configureInstance(CameraXConfig)}.
@@ -56,7 +56,7 @@ import java.util.concurrent.Executor;
  * Examples} of how this is used can be found in the {@link androidx.camera.lifecycle} package.
  *
  * <p>Applications can create and use {@linkplain androidx.camera.camera2.Camera2Config the
- * implementation} of CameraXConfig provided in {@link androidx.camera.camera2}.
+ * implementation} of {@link CameraXConfig} provided in {@link androidx.camera.camera2}.
  *
  * @see androidx.camera.lifecycle.ProcessCameraProvider#configureInstance(CameraXConfig)
  * @see CameraXConfig.Builder
@@ -228,11 +228,11 @@ public final class CameraXConfig implements TargetConfig<CameraX> {
     }
 
     /**
-     * Retrieves the {@link RetryPolicy} for the CameraProvider initialization. This policy
-     * determines whether to retry the CameraProvider initialization if it fails.
+     * Retrieves the {@link RetryPolicy} for the {@link CameraProvider} initialization. This policy
+     * determines whether to retry the {@link CameraProvider} initialization if it fails.
      *
-     * @return The {@link RetryPolicy} to be used for the CameraProvider initialization. If not
-     * explicitly set, it defaults to {@link RetryPolicy#DEFAULT}.
+     * @return The {@link RetryPolicy} to be used for the {@link CameraProvider} initialization. If
+     *   not explicitly set, it defaults to {@link RetryPolicy#DEFAULT}.
      *
      * @see Builder#setCameraProviderInitRetryPolicy(RetryPolicy)
      */
@@ -429,9 +429,9 @@ public final class CameraXConfig implements TargetConfig<CameraX> {
          * Sets a {@link CameraSelector} to determine the available cameras, thus defining which
          * cameras can be used in the application.
          *
-         * <p>Only cameras selected by this CameraSelector can be used in the application. If the
-         * application binds use cases with a CameraSelector that selects an unavailable camera,
-         * an {@link IllegalArgumentException} will be thrown.
+         * <p>Only cameras selected by this {@link CameraSelector} can be used in the application.
+         * If the application binds use cases with a {@link CameraSelector} that selects an
+         * unavailable camera, an {@link IllegalArgumentException} will be thrown.
          *
          * <p>This configuration can help CameraX optimize the latency of CameraX initialization.
          * The tasks CameraX initialization performs include enumerating cameras, querying
@@ -453,10 +453,10 @@ public final class CameraXConfig implements TargetConfig<CameraX> {
          * Sets the camera open retry maximum timeout in milliseconds. This is only needed when
          * users don't want to retry camera opening for a long time.
          *
-         * <p>When {@link androidx.lifecycle.LifecycleOwner} is in ON_RESUME state, CameraX will
-         * actively retry opening the camera periodically to resume, until there is
-         * non-recoverable errors happening and then move to pending open state waiting for the
-         * next camera available after timeout.
+         * <p>When {@link androidx.lifecycle.LifecycleOwner} is in {@code ON_RESUME} state, CameraX
+         * will actively retry opening the camera periodically to resume, until there is
+         * non-recoverable errors happening and then move to pending open state waiting for the next
+         * camera available after timeout.
          *
          * <p>When in active resuming mode, it will periodically retry opening the
          * camera regardless of the camera availability.
@@ -480,12 +480,12 @@ public final class CameraXConfig implements TargetConfig<CameraX> {
         }
 
         /**
-         * Sets the {@link RetryPolicy} for the CameraProvider initialization. This policy
-         * determines whether to retry the CameraProvider initialization if it fails.
+         * Sets the {@link RetryPolicy} for the {@link CameraProvider} initialization. This policy
+         * determines whether to retry the {@link CameraProvider} initialization if it fails.
          *
          * <p>If not set, a default retry policy {@link RetryPolicy#DEFAULT} will be applied.
          *
-         * @param retryPolicy The {@link RetryPolicy} to use for retrying the CameraProvider
+         * @param retryPolicy The {@link RetryPolicy} to use for retrying the {@link CameraProvider}
          *                    initialization.
          * @return this builder.
          */

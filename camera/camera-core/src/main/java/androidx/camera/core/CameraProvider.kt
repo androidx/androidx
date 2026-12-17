@@ -132,7 +132,7 @@ public interface CameraProvider {
      * `bindToLifecycle` with the specified [CameraSelector] and [SessionConfig].
      *
      * This method is used for the case when the input [SessionConfig] can affect the camera
-     * selection or the information provided by the obtained CameraInfo object. For example, the
+     * selection or the information provided by the obtained [CameraInfo] object. For example, the
      * `androidx.camera.extensions.ExtensionSessionConfig`.
      *
      * @param cameraSelector the [CameraSelector] to use for selecting the camera to receive

@@ -32,7 +32,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.concurrent.Executor;
 
 /**
- * VideoRecordEvent is used to report video recording events and status.
+ * {@link VideoRecordEvent} is used to report video recording events and status.
  *
  * <p>Upon starting a recording by {@link PendingRecording#start(Executor, Consumer)}, recording
  * events will start to be sent to the listener passed to
@@ -75,7 +75,7 @@ import java.util.concurrent.Executor;
  *
  * }</pre>
  *
- * <p>If using Kotlin, the VideoRecordEvent class can be treated similar to a {@code sealed
+ * <p>If using Kotlin, the {@link VideoRecordEvent} class can be treated similar to a {@code sealed
  * class}. In Kotlin, it is recommended to use a {@code when} expression rather than an {@code
  * if}-{@code else if} chain as in the above example.
  *

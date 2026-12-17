@@ -25,7 +25,7 @@ import java.nio.ByteOrder
 /**
  * Processes raw PCM audio buffers in the video recording pipeline before encoding.
  *
- * Use an AudioProcessor to transform, filter, or modify audio data (such as applying gain, noise
+ * Use an [AudioProcessor] to transform, filter, or modify audio data (such as applying gain, noise
  * suppression, or audio effects). To inspect audio without modifying it (such as for waveform
  * rendering, volume metering, or ML audio classification), extend [PassthroughAudioProcessor]
  * instead.

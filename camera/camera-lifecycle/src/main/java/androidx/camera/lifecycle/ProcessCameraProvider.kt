@@ -102,8 +102,8 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
      *
      * If a use case in the argument list is not bound, then it is simply ignored.
      *
-     * After unbinding a UseCase, the UseCase can be bound to another [Lifecycle] however listeners
-     * and settings should be reset by the application.
+     * After unbinding a [UseCase], the [UseCase] can be bound to another [Lifecycle] however
+     * listeners and settings should be reset by the application.
      *
      * @param useCases The collection of use cases to remove.
      * @throws IllegalStateException If not called on main thread.
@@ -153,12 +153,12 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
      * The state of the lifecycle will determine when the cameras are open, started, stopped and
      * closed. When started, the use cases receive camera data.
      *
-     * Binding to a lifecycleOwner in state currently in [Lifecycle.State.STARTED] or greater will
+     * Binding to a [LifecycleOwner] in state currently in [Lifecycle.State.STARTED] or greater will
      * also initialize and start data capture. If the camera was already running this may cause a
      * new initialization to occur temporarily stopping data from the camera before restarting it.
      *
-     * Multiple use cases can be bound via adding them all to a single bindToLifecycle call, or by
-     * using multiple bindToLifecycle calls. Using a single call that includes all the use cases
+     * Multiple use cases can be bound via adding them all to a single [bindToLifecycle] call, or by
+     * using multiple [bindToLifecycle] calls. Using a single call that includes all the use cases
      * helps to set up a camera session correctly for all uses cases, such as by allowing
      * determination of resolutions depending on all the use cases bound being bound. If the use
      * cases are bound separately, it will find the supported resolution with the priority depending
@@ -169,9 +169,9 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
      * [android.hardware.camera2.CameraDevice.createCaptureSession].
      *
      * Currently up to 3 use cases may be bound to a [Lifecycle] at any time. Exceeding capability
-     * of target camera device will throw an IllegalArgumentException.
+     * of target camera device will throw an [IllegalArgumentException].
      *
-     * A UseCase should only be bound to a single lifecycle and camera selector a time. Attempting
+     * A [UseCase] should only be bound to a single lifecycle and camera selector a time. Attempting
      * to bind a use case to a lifecycle when it is already bound to another lifecycle is an error,
      * and the use case binding will not change. Attempting to bind the same use case to multiple
      * camera selectors is also an error and will not change the binding.
@@ -180,16 +180,16 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
      * resolve to distinct cameras is an error, resulting in an exception.
      *
      * The [Camera] returned is determined by the given camera selector, plus other internal
-     * requirements, possibly from use case configurations. The camera returned from bindToLifecycle
-     * may differ from the camera determined solely by a camera selector. If the camera selector
-     * can't resolve a valid camera under the requirements, an IllegalArgumentException will be
-     * thrown.
+     * requirements, possibly from use case configurations. The camera returned from
+     * [bindToLifecycle] may differ from the camera determined solely by a camera selector. If the
+     * camera selector can't resolve a valid camera under the requirements, an
+     * [IllegalArgumentException] will be thrown.
      *
      * Only [UseCase] bound to latest active [Lifecycle] can keep alive. [UseCase] bound to other
      * [Lifecycle] will be stopped.
      *
-     * @param lifecycleOwner The lifecycleOwner which controls the lifecycle transitions of the use
-     *   cases.
+     * @param lifecycleOwner The [LifecycleOwner] which controls the lifecycle transitions of the
+     *   use cases.
      * @param cameraSelector The camera selector which determines the camera to use for set of use
      *   cases.
      * @param useCases The use cases to bind to a lifecycle.
@@ -246,7 +246,7 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
      * data and the parameters of [SessionConfig] are used for configuring the camera including
      * common field of view, effects and the session parameters.
      *
-     * Binding to a lifecycleOwner in state currently in [Lifecycle.State.STARTED] or greater will
+     * Binding to a [LifecycleOwner] in state currently in [Lifecycle.State.STARTED] or greater will
      * also initialize and start data capture. If the camera was already running this may cause a
      * new initialization to occur temporarily stopping data from the camera before restarting it.
      *
@@ -265,10 +265,10 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
      * Violating these restrictions will result in an [IllegalStateException].
      *
      * The [Camera] returned is determined by the given camera selector, plus other internal
-     * requirements, possibly from use case configurations. The camera returned from bindToLifecycle
-     * may differ from the camera determined solely by a camera selector. If the camera selector
-     * can't resolve a valid camera under the requirements, an IllegalArgumentException will be
-     * thrown.
+     * requirements, possibly from use case configurations. The camera returned from
+     * [bindToLifecycle] may differ from the camera determined solely by a camera selector. If the
+     * camera selector can't resolve a valid camera under the requirements, an
+     * [IllegalArgumentException] will be thrown.
      *
      * The following code example shows various aspects of binding a session config.
      *
@@ -326,10 +326,10 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
      *    [androidx.camera.core.CompositionSettings] for more details. The composition settings can
      *    also be updated dynamically by invoking
      *    [androidx.camera.core.ConcurrentCamera.setCompositionSettings]. The composition mode only
-     *    supports preview and video capture. ImageCapture is currently not supported.
+     *    supports preview and video capture. [ImageCapture] is currently not supported.
      *    [androidx.camera.core.CameraEffect] can be applied on the composited stream. However, the
-     *    mirrorMode of VideoCapture will be ignored. This means the recorded video will have the
-     *    same mirrorMode as the preview.
+     *    `mirrorMode` of `VideoCapture` will be ignored. This means the recorded video will have
+     *    the same `mirrorMode` as the preview.
      *
      * @param singleCameraConfigs Input list of [SingleCameraConfig]s.
      * @return Output [ConcurrentCamera] instance.
@@ -393,10 +393,10 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
     }
 
     /**
-     * Allows shutting down this ProcessCameraProvider instance so a new instance can be retrieved
+     * Allows shutting down this [ProcessCameraProvider] instance so a new instance can be retrieved
      * by [getInstance].
      *
-     * Once shutdownAsync is invoked, a new instance can be retrieved with [getInstance].
+     * Once [shutdownAsync] is invoked, a new instance can be retrieved with [getInstance].
      *
      * This method should be used for testing purposes only. Along with [configureInstance], this
      * allows the process camera provider to be used in test suites which may need to initialize
@@ -422,7 +422,7 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
         private val sAppInstance = ProcessCameraProvider(LifecycleCameraProviderImpl())
 
         /**
-         * Retrieves the ProcessCameraProvider associated with the current process.
+         * Retrieves the [ProcessCameraProvider] associated with the current process.
          *
          * The instance returned here can be used to bind use cases to any [LifecycleOwner] with
          * [bindToLifecycle].
@@ -446,7 +446,7 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
          * not been configured via [configureInstance] a default configuration will be used.
          *
          * @param context The application context.
-         * @return A future which will contain the ProcessCameraProvider. Cancellation of this
+         * @return A future which will contain the [ProcessCameraProvider]. Cancellation of this
          *   future is a no-op. This future may fail with an [InitializationException] and
          *   associated cause that can be retrieved by [Throwable.cause]. The cause will be a
          *   [androidx.camera.core.CameraUnavailableException] if it fails to access any camera
@@ -467,7 +467,7 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
         }
 
         /**
-         * Perform one-time configuration of the ProcessCameraProvider singleton with the given
+         * Perform one-time configuration of the [ProcessCameraProvider] singleton with the given
          * [CameraXConfig].
          *
          * This method allows configuration of the camera provider via [CameraXConfig]. All
@@ -483,7 +483,7 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
          * retrieved with [getInstance]. [CameraXConfig.Provider] implemented in [Application] will
          * be ignored.
          *
-         * Configuration can only occur once. Once the ProcessCameraProvider has been configured
+         * Configuration can only occur once. Once the [ProcessCameraProvider] has been configured
          * with `configureInstance()` or [getInstance], this method will throw an
          * [IllegalStateException]. Because configuration can only occur once, **usage of this
          * method from library code is not recommended** as the application owner should ultimately

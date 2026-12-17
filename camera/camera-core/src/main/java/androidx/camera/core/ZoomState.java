@@ -37,9 +37,10 @@ public interface ZoomState {
     float getMinZoomRatio();
 
     /**
-     * Returns the linearZoom which is in range [0..1].
+     * Returns the {@code linearZoom} which is in range [0..1].
      *
-     * <p>LinearZoom 0 represents the minimum zoom while linearZoom 1.0 represents the maximum zoom.
+     * <p>{@code linearZoom} 0 represents the minimum zoom while {@code linearZoom} 1.0 represents
+     * the maximum zoom.
      */
     float getLinearZoom();
 

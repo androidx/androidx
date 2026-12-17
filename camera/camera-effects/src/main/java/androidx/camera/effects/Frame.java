@@ -108,10 +108,11 @@ public abstract class Frame {
      * Returns the rotation degrees of the frame.
      *
      * <p>This is a clockwise rotation in degrees that needs to be applied to the frame. The
-     * rotation will be determined by camera sensor orientation and UseCase configuration
-     * such as {@link Preview#setTargetRotation}. The app must draw the overlay according to the
-     * rotation degrees to ensure it is displayed correctly to the end users. For example, to
-     * overlay a text, make sure the text's orientation is aligned with the rotation degrees.
+     * rotation will be determined by camera sensor orientation and
+     * {@link androidx.camera.core.UseCase} configuration such as {@link Preview#setTargetRotation}.
+     * The app must draw the overlay according to the rotation degrees to ensure it is displayed
+     * correctly to the end users. For example, to overlay a text, make sure the text's orientation
+     * is aligned with the rotation degrees.
      *
      * <p>The rotation is applied after the cropping but before the mirroring. The order of the
      * operations is as follows: 1) cropping, 2) rotating and 3) mirroring.

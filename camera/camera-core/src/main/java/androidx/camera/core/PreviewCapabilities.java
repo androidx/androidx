@@ -19,7 +19,7 @@ package androidx.camera.core;
 import android.hardware.camera2.CaptureRequest;
 
 /**
- * PreviewCapabilities is used to query {@link Preview} use case capabilities on the device.
+ * {@link PreviewCapabilities} is used to query {@link Preview} use case capabilities on the device.
  */
 public interface PreviewCapabilities {
 

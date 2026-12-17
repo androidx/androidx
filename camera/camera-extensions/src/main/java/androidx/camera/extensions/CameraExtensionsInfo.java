@@ -26,14 +26,14 @@ import org.jspecify.annotations.Nullable;
  * and results for supported camera extensions.
  *
  * <p>Applications can leverage the {@link ExtensionsManager#getCameraExtensionsInfo(CameraInfo)}
- * method to acquire a CameraExtensionsInfo object for observing extension-specific settings and
- * results.
+ * method to acquire a {@link CameraExtensionsInfo} object for observing extension-specific settings
+ * and results.
  */
 public interface CameraExtensionsInfo {
 
     /**
      * Returns whether extension strength is supported for the extensions-enabled camera that is
-     * associated with the CameraExtensionsInfo.
+     * associated with the {@link CameraExtensionsInfo}.
      *
      * <p>When extension strength is supported, applications can change the strength setting via
      * {@link CameraExtensionsControl#setExtensionStrength(int)} and observe the strength value
@@ -47,7 +47,7 @@ public interface CameraExtensionsInfo {
 
     /**
      * Returns a {@link LiveData} which observes the extension strength changes for the
-     * extensions-enabled camera that is associated with the CameraExtensionsInfo.
+     * extensions-enabled camera that is associated with the {@link CameraExtensionsInfo}.
      *
      * <p>This is only available when {@link #isExtensionStrengthAvailable()} returns {@code true
      * }. When this is supported, the extension strength value will range from 0 to 100 and will
@@ -63,7 +63,7 @@ public interface CameraExtensionsInfo {
 
     /**
      * Returns whether reporting the currently active extension mode is supported for the
-     * extensions-enabled camera that is associated with the CameraExtensionsInfo.
+     * extensions-enabled camera that is associated with the {@link CameraExtensionsInfo}.
      *
      * <p>When current extension mode is supported, applications can observe the current extension
      * value changes via the {@link LiveData} object returned by {@link #getCurrentExtensionMode()}.
@@ -77,7 +77,7 @@ public interface CameraExtensionsInfo {
 
     /**
      * Returns a {@link LiveData} which observes the extension mode changes for the
-     * extensions-enabled camera that is associated with the CameraExtensionsInfo.
+     * extensions-enabled camera that is associated with the {@link CameraExtensionsInfo}.
      *
      * <p>This is only available when {@link #isCurrentExtensionModeAvailable()} returns {@code
      * true}. When this is supported, the initial value will be equal to the extension mode the

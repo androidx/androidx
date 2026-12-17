@@ -45,13 +45,13 @@ import java.lang.annotation.RetentionPolicy;
  * <p>For the first step, all supported resolution output sizes are added to the candidate
  * resolution list as the starting point.
  *
- * <p>ResolutionSelector provides the following function for applications to adjust the candidate
- * resolution settings.
+ * <p>{@link ResolutionSelector} provides the following function for applications to adjust the
+ * candidate resolution settings.
  * <ul>
  *     <li> {@link Builder#setAllowedResolutionMode(int)}
  * </ul>
  *
- * <p>For the second step, ResolutionSelector provides the following three functions for
+ * <p>For the second step, {@link ResolutionSelector} provides the following three functions for
  * applications to determine which resolution should be selected with higher priority.
  * <ul>
  *     <li> {@link Builder#setAspectRatioStrategy(AspectRatioStrategy)}
@@ -74,14 +74,14 @@ import java.lang.annotation.RetentionPolicy;
  * Applications can check which resolution is finally selected by using the {@link UseCase}'s
  * {@code getResolutionInfo()} function.
  *
- * <p>Note that a ResolutionSelector with more restricted settings may result in that no
+ * <p>Note that a {@link ResolutionSelector} with more restricted settings may result in that no
  * resolution can be selected to use. Applications will receive {@link IllegalArgumentException}
- * when binding the {@link UseCase}s with such kind of ResolutionSelector. Applications can
+ * when binding the {@link UseCase}s with such kind of {@link ResolutionSelector}. Applications can
  * specify the {@link AspectRatioStrategy} and {@link ResolutionStrategy} with proper fallback
  * rules to avoid the {@link IllegalArgumentException} or try-catch it and show a proper message
  * to the end users.
  *
- * <p>When creating a ResolutionSelector instance, the
+ * <p>When creating a {@link ResolutionSelector} instance, the
  * {@link AspectRatioStrategy#RATIO_4_3_FALLBACK_AUTO_STRATEGY} will be the default
  * {@link AspectRatioStrategy} if it is not set.
  * {@link ResolutionSelector#PREFER_CAPTURE_RATE_OVER_HIGHER_RESOLUTION} is the default allowed
@@ -147,7 +147,7 @@ public final class ResolutionSelector {
     /**
      * Returns the specified {@link AspectRatioStrategy}, or
      * {@link AspectRatioStrategy#RATIO_4_3_FALLBACK_AUTO_STRATEGY} if none is specified when
-     * creating the ResolutionSelector.
+     * creating the {@link ResolutionSelector}.
      */
     public @NonNull AspectRatioStrategy getAspectRatioStrategy() {
         return mAspectRatioStrategy;

@@ -445,7 +445,7 @@ public final class CameraSelector {
          * specific camera based on customized criteria like Camera2 characteristics.
          *
          * <p>Multiple filters can be added. All filters will be applied by the order they were
-         * added when the CameraSelector is used, and the first camera output from the
+         * added when the {@link CameraSelector} is used, and the first camera output from the
          * filters will be selected.
          *
          * @param cameraFilter The {@link CameraFilter} for selecting cameras with.
@@ -484,8 +484,8 @@ public final class CameraSelector {
          * See <a href="https://developer.android.com/media/camera/camera2/multi-camera">Multi-camera API</a>
          *
          * <p>If we want to open one physical camera, for example ultra wide, we just need to set
-         * physical camera id in CameraSelector and bind to lifecycle. All CameraX features will
-         * work normally when only a single physical camera is used.
+         * physical camera id in {@link CameraSelector} and bind to lifecycle. All CameraX features
+         * will work normally when only a single physical camera is used.
          *
          * <p>If we want to open multiple physical cameras, we need to have multiple
          * {@link CameraSelector}s and set physical camera id on each, then bind to lifecycle with

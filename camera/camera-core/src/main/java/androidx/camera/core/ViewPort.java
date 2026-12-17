@@ -115,12 +115,12 @@ public final class ViewPort {
      * Generate the max possible crop rect ignoring the aspect ratio. For {@link ImageAnalysis}
      * and {@link ImageCapture}, the output will be an image defined by the crop rect.
      *
-     * <p> For {@link Preview}, further calculation is needed to to fit the crop rect into the
-     * viewfinder. Code sample below is a simplified version assuming {@link Surface}
-     * orientation is the same as the camera sensor orientation, the viewfinder is a
-     * {@link SurfaceView} and the viewfinder's pixel width/height is the same as the size
-     * request by CameraX in {@link SurfaceRequest#getResolution()}. For more complicated
-     * scenarios, please check out the source code of PreviewView in androidx.camera.view artifact.
+     * <p>For {@link Preview}, further calculation is needed to to fit the crop rect into the
+     * viewfinder. Code sample below is a simplified version assuming {@link Surface} orientation is
+     * the same as the camera sensor orientation, the viewfinder is a {@link SurfaceView} and the
+     * viewfinder's pixel width/height is the same as the size request by CameraX in
+     * {@link SurfaceRequest#getResolution()}. For more complicated scenarios, please check out the
+     * source code of {@code PreviewView} in androidx.camera.view artifact.
      *
      * <p> First, calculate the transformation to fit the crop rect in the center of the viewfinder:
      *

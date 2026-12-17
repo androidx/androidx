@@ -37,7 +37,7 @@ import java.util.concurrent.Executor
 /**
  * Scope for CameraX DSL builders that supports applying interoperability options.
  *
- * Implemented by CameraX UseCase Kotlin DSL scope classes (such as [PreviewScope],
+ * Implemented by CameraX [UseCase] Kotlin DSL scope classes (such as [PreviewScope],
  * [ImageAnalysisScope], and [androidx.camera.video.VideoCaptureScope]) to expose their underlying
  * builder for interop extension functions like `camera2Interop { ... }`.
  *
@@ -345,7 +345,7 @@ internal constructor(
     private var _screenFlash: ImageCapture.ScreenFlash? = null
 
     /**
-     * Sets or gets the ScreenFlash implementation for this use case.
+     * Sets or gets the [ImageCapture.ScreenFlash] implementation for this use case.
      *
      * Note: Setting this property to `null` is a no-op on the underlying [ImageCapture.Builder]
      * because [ImageCapture.Builder.setScreenFlash] requires a non-null [ImageCapture.ScreenFlash].

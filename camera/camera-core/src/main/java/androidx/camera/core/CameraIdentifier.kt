@@ -59,7 +59,7 @@ import androidx.core.util.Preconditions
  * }
  * ```
  *
- * **Obtaining CameraInfo from an Identifier**
+ * **Obtaining [CameraInfo] from an Identifier**
  *
  * To get the [CameraInfo] for a specific `CameraIdentifier`, you must use a [CameraSelector] to
  * query the [CameraProvider]. This ensures that the camera is currently available.

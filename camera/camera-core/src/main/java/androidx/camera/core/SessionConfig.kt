@@ -41,7 +41,7 @@ import java.util.concurrent.Executor
 /**
  * Represents the configuration for establishing and managing a camera session within CameraX.
  *
- * When used with `camera-lifecycle`, this SessionConfig is expected to be used for starting a
+ * When used with `camera-lifecycle`, this [SessionConfig] is expected to be used for starting a
  * camera session (e.g. by being bound to the [androidx.lifecycle.LifecycleOwner] via
  * `androidx.camera.lifecycle.ProcessCameraProvider.bindToLifecycle` API which allows the lifecycle
  * events to start and stop the camera session with this given configuration).
@@ -237,7 +237,7 @@ constructor(
         validateFeatureGroups()
     }
 
-    /** Creates the SessionConfig from use cases only. */
+    /** Creates the [SessionConfig] from use cases only. */
     public constructor(vararg useCases: UseCase) : this(useCases.toList())
 
     private fun validateFrameRate() {
@@ -602,7 +602,7 @@ constructor(
          * Sets whether to use auto rotation.
          *
          * When enabled, CameraX will monitor the device motion sensor and set the target rotation
-         * for ImageCapture, VideoCapture and ImageAnalysis.
+         * for [ImageCapture], `VideoCapture` and [ImageAnalysis].
          */
         public fun setAutoRotationEnabled(autoRotationEnabled: Boolean): Builder {
             this.isAutoRotationEnabled = autoRotationEnabled

@@ -32,7 +32,7 @@ import androidx.concurrent.futures.await
 import com.google.common.util.concurrent.ListenableFuture
 
 /**
- * Applies Camera2 options to a UseCase builder.
+ * Applies Camera2 options to a [UseCase] builder.
  *
  * Configures Camera2 options on builders implementing [UseCase.InteropConfigurable] (such as
  * [androidx.camera.core.Preview.Builder], [androidx.camera.core.ImageAnalysis.Builder], or
@@ -122,7 +122,7 @@ public inline fun ImageCapture.Builder.camera2Interop(
 /**
  * Applies Camera2 options inside an [InteropConfigurableScope] DSL block.
  *
- * Configures Camera2 options on the underlying UseCase builder within Kotlin DSL blocks such as
+ * Configures Camera2 options on the underlying [UseCase] builder within Kotlin DSL blocks such as
  * `preview { ... }`, `imageAnalysis { ... }`, or `videoCapture { ... }`. For `imageCapture { ...
  * }`, use the dedicated [ImageCaptureScope.camera2Interop] extension function.
  *

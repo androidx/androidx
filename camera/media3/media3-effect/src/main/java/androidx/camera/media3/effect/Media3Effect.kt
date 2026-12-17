@@ -25,7 +25,7 @@ import androidx.media3.common.Effect
 import java.util.concurrent.Executor
 
 /**
- * A CameraEffect that applies media3 [Effect] to the CameraX pipeline
+ * A [CameraEffect] that applies media3 [Effect] to the CameraX pipeline
  *
  * This class is an adapter between the CameraX [CameraEffect] API and the media3 [Effect] API. It
  * allows the media3 [Effect] to be applied to the CameraX pipeline on the fly without restarting
