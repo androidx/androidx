@@ -1,26 +1,4 @@
 {
   "projectPath": ":room3:room3-runtime",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.arch.core:core-testing"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-truth"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

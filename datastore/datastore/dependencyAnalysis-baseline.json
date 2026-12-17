@@ -1,26 +1,4 @@
 {
   "projectPath": ":datastore:datastore",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":datastore:datastore-core-okio"
-      },
-      "fromConfiguration": "commonTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-datastore"
-      },
-      "fromConfiguration": "commonTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":kruth:kruth"
-      },
-      "fromConfiguration": "commonTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

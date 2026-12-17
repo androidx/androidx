@@ -100,37 +100,20 @@ abstract class ReportDependencyAnalysisAdviceTask : AbstractPostProcessingTask()
     }
 
     private fun getIncrementalAdvice(missingDependencyAdvice: List<DependencyAdvice>): String {
-        // Skip the reporting of modify dependencies for now, so that advice is easier to follow.
         val unused = mutableSetOf<String>()
         val transitive = mutableSetOf<String>()
         val advice = StringBuilder()
 
         missingDependencyAdvice.forEach {
-            // Don't fail CI if test source set has misconfigured dependencies
-            if (it.fromConfiguration?.contains("test", ignoreCase = true) == true) {
-                return@forEach
-            }
-            if (it.toConfiguration?.contains("test", ignoreCase = true) == true) {
-                return@forEach
-            }
-
-            val isCompileOnly =
-                it.toConfiguration?.endsWith("compileOnly", ignoreCase = true) == true
-            val isTransitiveDependencyAdvice =
-                it.fromConfiguration == null && it.toConfiguration != null && !isCompileOnly
-            val isUnusedDependencyAdvice =
-                it.fromConfiguration != null && it.toConfiguration == null
-
             val identifier =
                 if (it.coordinates.type == "project") {
                     "project(${it.coordinates.identifier})"
                 } else {
                     "'${it.coordinates.identifier}'"
                 }
-            if (isTransitiveDependencyAdvice) {
+            if (it.fromConfiguration == null && it.toConfiguration != null) {
                 transitive.add("${it.toConfiguration}($identifier)")
-            }
-            if (isUnusedDependencyAdvice) {
+            } else if (it.fromConfiguration != null && it.toConfiguration == null) {
                 unused.add("${it.fromConfiguration}($identifier)")
             }
         }
@@ -278,23 +261,40 @@ internal data class Coordinates(
     val identifier: String,
 )
 
+/** Returns true when CI checks and baselines this advice entry. */
+private fun DependencyAdvice.isTrackedByCi(): Boolean {
+    // Skip test configurations; CI checks production source sets only.
+    if (fromConfiguration?.contains("test", ignoreCase = true) == true) return false
+    if (toConfiguration?.contains("test", ignoreCase = true) == true) return false
+
+    val isUnused = fromConfiguration != null && toConfiguration == null
+    val isIgnoredTarget =
+        toConfiguration?.endsWith("compileOnly", ignoreCase = true) == true ||
+            toConfiguration?.endsWith("runtimeOnly", ignoreCase = true) == true
+    val isTransitive = fromConfiguration == null && toConfiguration != null && !isIgnoredTarget
+    return isUnused || isTransitive
+}
+
 /** Convert advice reported by DAGP into format suitable for storing in baselines. */
 internal fun ProjectAdvice.toAndroidxProjectAdvice(): AndroidxProjectAdvice {
     return AndroidxProjectAdvice(
         projectPath = projectPath,
         dependencyAdvice =
-            dependencyAdvice.map {
-                val type =
-                    if (it.coordinates is ProjectCoordinates) {
-                        "project"
-                    } else {
-                        "module"
-                    }
-                DependencyAdvice(
-                    coordinates = Coordinates(type = type, identifier = it.coordinates.identifier),
-                    fromConfiguration = it.fromConfiguration,
-                    toConfiguration = it.toConfiguration,
-                )
-            },
+            dependencyAdvice
+                .map {
+                    val type =
+                        if (it.coordinates is ProjectCoordinates) {
+                            "project"
+                        } else {
+                            "module"
+                        }
+                    DependencyAdvice(
+                        coordinates =
+                            Coordinates(type = type, identifier = it.coordinates.identifier),
+                        fromConfiguration = it.fromConfiguration,
+                        toConfiguration = it.toConfiguration,
+                    )
+                }
+                .filter { it.isTrackedByCi() },
     )
 }

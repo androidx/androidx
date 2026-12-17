@@ -4,23 +4,9 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.fragment:fragment-testing"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.lifecycle:lifecycle-runtime"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-navigation"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

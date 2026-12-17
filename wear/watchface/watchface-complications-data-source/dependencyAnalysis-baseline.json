@@ -1,12 +1,4 @@
 {
   "projectPath": ":wear:watchface:watchface-complications-data-source",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "wear-sdk.jar"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

@@ -6,28 +6,7 @@
         "type": "project",
         "identifier": ":datastore:datastore"
       },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":datastore:datastore"
-      },
       "fromConfiguration": "api"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-truth"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-truth"
-      },
-      "fromConfiguration": "testImplementation"
     }
   ]
 }

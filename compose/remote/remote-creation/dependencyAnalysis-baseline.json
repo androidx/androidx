@@ -4,51 +4,9 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.compose.ui:ui-test-junit4"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.ext:junit"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "org.jspecify:jspecify"
       },
       "fromConfiguration": "commonMainApi"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":compose:remote:remote-core-testutils"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":compose:remote:remote-player-view"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
     }
   ]
 }

@@ -7,13 +7,6 @@
         "identifier": "androidx.annotation:annotation"
       },
       "fromConfiguration": "commonMainApi"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-      },
-      "fromConfiguration": "commonTestImplementation"
     }
   ]
 }

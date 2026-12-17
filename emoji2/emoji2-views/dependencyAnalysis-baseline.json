@@ -7,20 +7,6 @@
         "identifier": "androidx.collection:collection"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-runtime"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

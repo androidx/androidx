@@ -14,20 +14,6 @@
         "identifier": "androidx.concurrent:concurrent-futures"
       },
       "fromConfiguration": "api"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-truth"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-truth"
-      },
-      "fromConfiguration": "testImplementation"
     }
   ]
 }
