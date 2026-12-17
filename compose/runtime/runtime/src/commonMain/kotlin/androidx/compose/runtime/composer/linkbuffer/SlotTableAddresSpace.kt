@@ -211,7 +211,7 @@ internal class SlotTableAddressSpace(
 
     private fun freeGroup(address: GroupAddress) {
         val groups = groups
-        if (address + SLOT_TABLE_GROUP_SIZE > groups.size) {
+        if (address < 0 || address > groups.size - SLOT_TABLE_GROUP_SIZE) {
             // This early return ensures the code generator that an ArrayIndexOutOfBoundsException
             // is impossible and prevents ART from inserting instructions to throw this exception.
             // The was determined to be the best code generation for this function using DEX2OAT.
@@ -231,7 +231,7 @@ internal class SlotTableAddressSpace(
         groups.groupSlotRange(address, NULL_ADDRESS)
         var child = groups.groupChild(address)
         while (child != NULL_ADDRESS) {
-            if (child + SLOT_TABLE_GROUP_SIZE > groups.size) {
+            if (child < 0 || child > groups.size - SLOT_TABLE_GROUP_SIZE) {
                 // An assertion for the code generator as above
                 return
             }

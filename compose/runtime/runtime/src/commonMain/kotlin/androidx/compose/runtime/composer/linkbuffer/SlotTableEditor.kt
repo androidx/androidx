@@ -136,7 +136,7 @@ internal class SlotTableEditor(val table: SlotTable) {
         }
         parent = current
         val groups = addressSpace.groups
-        if (current + SLOT_TABLE_GROUP_SIZE > groups.size) return
+        if (current < 0 || current > groups.size - SLOT_TABLE_GROUP_SIZE) return
         this.current = groups.groupChild(current)
         previousSibling = NULL_ADDRESS
     }
@@ -150,7 +150,7 @@ internal class SlotTableEditor(val table: SlotTable) {
         val parent = parent
         debugRuntimeCheck(parent >= 0) { "No group is started. Cannot end group." }
         val groups = addressSpace.groups
-        if (parent + SLOT_TABLE_GROUP_SIZE > groups.size) return
+        if (parent < 0 || parent > groups.size - SLOT_TABLE_GROUP_SIZE) return
 
         // Adjust the group pointers
         val newCurrent = groups.groupNext(parent)
