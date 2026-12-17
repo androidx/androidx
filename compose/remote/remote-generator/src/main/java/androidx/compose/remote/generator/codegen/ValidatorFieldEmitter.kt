@@ -18,6 +18,7 @@ package androidx.compose.remote.generator.codegen
 
 import androidx.compose.remote.generator.OperationSchema
 import androidx.compose.remote.generator.SchemaField
+import androidx.compose.remote.generator.SchemaFieldValidation
 import androidx.compose.remote.generator.VALID_READER_ID_CALLS
 import androidx.compose.remote.generator.codegen.KotlinValidatorTablesGenerator.Companion.formatValueDomain
 import androidx.compose.remote.generator.codegen.KotlinValidatorTablesGenerator.Companion.hexLiteral
@@ -79,6 +80,11 @@ internal class ValidatorFieldEmitter(
     ) {
         check((skipLengthField == null) == (skipPayloadField == null)) {
             "skipLengthField and skipPayloadField must both be null or both be non-null"
+        }
+        check(skipLengthField == null || field.name != skipLengthField) {
+            "Field '${field.name}' is the conditionalSkip length field '$skipLengthField', which " +
+                "is consumed by skipPayloadField '$skipPayloadField' and must not be emitted " +
+                "separately"
         }
         val v = field.validation
         val priorBitIndex = conditionCompiler.buildBitIndex(priorScalarFields)
@@ -158,6 +164,10 @@ internal class ValidatorFieldEmitter(
             val minimumCount = v?.minimumCount ?: 0
             check(minimumCount == 0) {
                 "Struct array field '${field.name}' does not support minimumCount ($minimumCount)"
+            }
+            check(v?.minimumLength == null && field.minLength == null && v?.tooShortNote == null) {
+                "Struct array field '${field.name}' does not support minimumLength, minLength, " +
+                    "or tooShortNote"
             }
             val structIdUses =
                 fieldHelpers.resolveFieldIdUses(field, v, allScalarFields, allBitIndex)
@@ -411,6 +421,20 @@ internal class ValidatorFieldEmitter(
         }
 
         // 7. Scalars
+        val scalarWireTypeName =
+            when (effectiveType) {
+                "byte",
+                "boolean",
+                "short",
+                "float",
+                "float_or_id",
+                "int",
+                "color",
+                "int_id" -> effectiveType
+                "long" -> if (field.encoding == "longEncodedId") "longEncodedId" else "long"
+                else -> error("Unsupported scalar field type '$effectiveType' on '${field.name}'")
+            }
+        requireNoUnsupportedNonScalarMetadata(field, v, scalarWireTypeName)
         val idUses = fieldHelpers.resolveFieldIdUses(field, v, allScalarFields, allBitIndex)
         val domainExpr = v?.domain?.let { formatValueDomain(it) }
         val reqExpr = v?.requiredValues?.let { formatValueDomain(it) }
@@ -582,6 +606,33 @@ internal class ValidatorFieldEmitter(
             addStatement("%L(%S)", fnName, fieldName)
         } else {
             addStatement("%L(%S, %L)", fnName, fieldName, namedArgs.joinToString(", "))
+        }
+    }
+
+    /**
+     * Fails generation when a scalar field carries array/string/bytes-only length/count metadata.
+     */
+    private fun requireNoUnsupportedNonScalarMetadata(
+        field: SchemaField,
+        v: SchemaFieldValidation?,
+        wireTypeName: String,
+    ) {
+        val unsupported = buildList {
+            if (
+                v?.nestedContent != null || fieldHelpers.resolveNestedContentExpr(field, v) != null
+            ) {
+                add("nestedContent")
+            }
+            if (v?.signedLength == true) add("signedLength")
+            if (v?.minimumCount != null) add("minimumCount")
+            if (v?.minimumLength != null) add("minimumLength")
+            if (field.minLength != null) add("minLength")
+            if (v?.tooShortNote != null) add("tooShortNote")
+            if (field.lengthType != null) add("lengthType")
+            if (field.countFrom != null) add("countFrom")
+        }
+        check(unsupported.isEmpty()) {
+            "$wireTypeName field '${field.name}' does not support ${unsupported.joinToString(", ")}"
         }
     }
 
