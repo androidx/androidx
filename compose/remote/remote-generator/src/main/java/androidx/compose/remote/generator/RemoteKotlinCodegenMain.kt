@@ -37,7 +37,9 @@ internal object RemoteKotlinCodegenMain {
             }
         }
         val resolvedTarget =
-            requireNotNull(target) { "Missing --target=protocol|document|writer argument" }
+            requireNotNull(target) {
+                "Missing --target=protocol|document|writer|validator-tables argument"
+            }
         val resolvedOutput =
             requireNotNull(outputDirPath) { "Missing --output-dir=<path> argument" }
 
@@ -54,21 +56,19 @@ internal object RemoteKotlinCodegenMain {
 
         val schema = JsonSchemaParser.parseString(schemaText)
         val kotlinGenerator = KotlinGenerator(schema)
-        val pkgDir =
-            Paths.get(resolvedOutput)
-                .toAbsolutePath()
-                .normalize()
-                .resolve("androidx/compose/remote/document")
-        Files.createDirectories(pkgDir)
+        val outputRoot = Paths.get(resolvedOutput).toAbsolutePath().normalize()
+        val pkgDir = outputRoot.resolve("androidx/compose/remote/document")
 
         when (resolvedTarget) {
             "protocol" -> {
+                Files.createDirectories(pkgDir)
                 Files.writeString(
                     pkgDir.resolve("RemoteProtocol.kt"),
                     kotlinGenerator.generateProtocolConstants(),
                 )
             }
             "document" -> {
+                Files.createDirectories(pkgDir)
                 Files.writeString(
                     pkgDir.resolve("RemoteProtocol.kt"),
                     kotlinGenerator.generateProtocolConstants(),
@@ -79,6 +79,7 @@ internal object RemoteKotlinCodegenMain {
                 )
             }
             "writer" -> {
+                Files.createDirectories(pkgDir)
                 Files.writeString(
                     pkgDir.resolve("RemoteOperationsWriter.kt"),
                     kotlinGenerator.generateWriterNodes(),
@@ -88,9 +89,28 @@ internal object RemoteKotlinCodegenMain {
                     kotlinGenerator.generateOperationSink(),
                 )
             }
+            "validator-tables" -> {
+                val internalPkgDir =
+                    outputRoot.resolve("androidx/compose/remote/transform/validation/internal")
+                val wirePkgDir = internalPkgDir.resolve("validator/wire")
+                Files.createDirectories(wirePkgDir)
+                Files.writeString(
+                    internalPkgDir.resolve("GeneratedOpCodes.kt"),
+                    kotlinGenerator.generateValidatorOpCodes(),
+                )
+                Files.writeString(
+                    wirePkgDir.resolve("GeneratedHeaderTags.kt"),
+                    kotlinGenerator.generateValidatorHeaderTags(),
+                )
+                Files.writeString(
+                    wirePkgDir.resolve("GeneratedOperationTable.kt"),
+                    kotlinGenerator.generateValidatorOperationTable(),
+                )
+            }
             else ->
                 throw IllegalArgumentException(
-                    "Unsupported --target=$resolvedTarget (expected protocol, document, or writer)"
+                    "Unsupported --target=$resolvedTarget " +
+                        "(expected protocol, document, writer, or validator-tables)"
                 )
         }
     }

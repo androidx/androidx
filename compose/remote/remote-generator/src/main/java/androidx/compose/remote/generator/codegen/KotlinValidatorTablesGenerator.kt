@@ -17,15 +17,20 @@
 package androidx.compose.remote.generator.codegen
 
 import androidx.compose.remote.generator.OperationSchema
+import androidx.compose.remote.generator.SchemaConditionalSkip
+import androidx.compose.remote.generator.SchemaField
+import androidx.compose.remote.generator.SchemaOperation
 import androidx.compose.remote.generator.SchemaValueDomain
 import com.squareup.kotlinpoet.ARRAY
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FLOAT
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.INT
 import com.squareup.kotlinpoet.KModifier
+import com.squareup.kotlinpoet.LIST
 import com.squareup.kotlinpoet.MAP
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
@@ -36,10 +41,15 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.buildCodeBlock
 
 /**
- * Generates internal wire-format validator tables (`GeneratedOpCodes.kt` and
- * `GeneratedHeaderTags.kt`) directly from `operations.json` for `:compose:remote:remote-transform`.
+ * Generates internal wire-format validator tables (`GeneratedOpCodes.kt`, `GeneratedHeaderTags.kt`,
+ * and `GeneratedOperationTable.kt`) directly from `operations.json` for
+ * `:compose:remote:remote-transform`.
  */
 internal class KotlinValidatorTablesGenerator(private val schema: OperationSchema) {
+
+    private val conditionCompiler = ValidatorConditionCompiler()
+    private val fieldHelpers = ValidatorFieldSpecHelpers(schema, conditionCompiler)
+    private val fieldEmitter = ValidatorFieldEmitter(schema, conditionCompiler, fieldHelpers)
 
     fun generateOpCodes(): String {
         val rawEntries = buildList {
@@ -382,6 +392,56 @@ internal class KotlinValidatorTablesGenerator(private val schema: OperationSchem
         return renderValidatorFile(fileSpec)
     }
 
+    /** Generates `GeneratedOperationTable.kt` with `GENERATED_OPERATIONS` for every schema op. */
+    fun generateOperationTable(): String {
+        val seenIds = hashMapOf<Int, String>()
+        val seenNames = hashMapOf<String, Int>()
+        for (op in schema.operations) {
+            val name = op.resolvedOpCodeName
+            check(op.id in 0 until OPCODE_COUNT) {
+                "Opcode '$name' has out-of-range id ${op.id} (must be in 0 until $OPCODE_COUNT)"
+            }
+            val priorName = seenIds.put(op.id, name)
+            check(priorName == null) {
+                "Duplicate opcode id ${op.id} shared by '$priorName' and '$name'"
+            }
+            val priorId = seenNames.put(name, op.id)
+            check(priorId == null) {
+                "Duplicate opcode name '$name' shared by ids $priorId and ${op.id}"
+            }
+        }
+        val operationsInit = buildCodeBlock {
+            add("listOf(\n")
+            indent()
+            for (op in schema.operations.sortedBy { it.id }) {
+                emitOperationSpec(this, op)
+            }
+            unindent()
+            add(")")
+        }
+
+        val operationsProperty =
+            PropertySpec.builder(
+                    "GENERATED_OPERATIONS",
+                    LIST.parameterizedBy(OPERATION_SPEC_CLASS),
+                    KModifier.INTERNAL,
+                )
+                .addKdoc(
+                    "Wire-format operation specifications generated directly from\n" +
+                        "`compose/remote/remote-generator/src/main/resources/schema/" +
+                        "operations.json`."
+                )
+                .initializer(operationsInit)
+                .build()
+
+        val fileSpec =
+            newValidatorFileBuilder(WIRE_PACKAGE, "GeneratedOperationTable")
+                .addImport(TARGET_PACKAGE, "LimitKey")
+                .addProperty(operationsProperty)
+                .build()
+        return renderValidatorFile(fileSpec)
+    }
+
     private fun newValidatorFileBuilder(packageName: String, fileName: String): FileSpec.Builder =
         FileSpec.builder(packageName, fileName)
             .indent("    ")
@@ -407,6 +467,137 @@ internal class KotlinValidatorTablesGenerator(private val schema: OperationSchem
             PropertySpec.builder(name, INT, KModifier.CONST).initializer("%L", literal).build()
         )
 
+    /** Emits one `operation(...)` or `container(...)` DSL entry into `GENERATED_OPERATIONS`. */
+    private fun emitOperationSpec(body: CodeBlock.Builder, op: SchemaOperation) {
+        val opCodeName = op.resolvedOpCodeName
+        val opName = op.resolvedJavaClassName
+        val conditionalSkip = op.conditionalSkip
+        if (conditionalSkip != null) {
+            validateConditionalSkip(op, conditionalSkip)
+        }
+        val hasBody = op.fields.isNotEmpty() || !op.sparseParameters.isNullOrEmpty()
+        when {
+            op.isContainerEnd -> {
+                check(!op.isContainer) {
+                    "Operation '${op.name}' cannot set both isContainer and isContainerEnd"
+                }
+                check(!hasBody) {
+                    "Container end operation '${op.name}' must not have fields or sparse parameters"
+                }
+                body.addStatement(
+                    "operation(%T.%L, %S, %T.END),",
+                    OP_CODES_CLASS,
+                    opCodeName,
+                    opName,
+                    CONTAINER_ROLE_CLASS,
+                )
+                return
+            }
+            op.isContainer && !hasBody -> {
+                body.addStatement("container(%T.%L, %S),", OP_CODES_CLASS, opCodeName, opName)
+                return
+            }
+            !op.isContainer && !hasBody -> {
+                body.addStatement("operation(%T.%L, %S),", OP_CODES_CLASS, opCodeName, opName)
+                return
+            }
+        }
+
+        val fn = if (op.isContainer) "container" else "operation"
+        body.beginControlFlow("%L(%T.%L, %S)", fn, OP_CODES_CLASS, opCodeName, opName)
+        val skipLengthField = conditionalSkip?.lengthField
+        val skipPayloadField = conditionalSkip?.payloadField
+        val allScalarFields = fieldEmitter.collectEmittedScalarFields(op.fields, skipLengthField)
+        val allBitIndex = conditionCompiler.buildBitIndex(allScalarFields)
+        val priorScalarFields = mutableListOf<SchemaField>()
+        for (field in op.fields) {
+            // ConditionalSkip's lengthField is the 4-byte length prefix consumed by bytes(payload).
+            if (skipLengthField != null && field.name == skipLengthField) continue
+            fieldEmitter.emitField(
+                body,
+                field,
+                priorScalarFields,
+                allScalarFields,
+                allBitIndex,
+                skipLengthField = skipLengthField,
+                skipPayloadField = skipPayloadField,
+            )
+            fieldEmitter.recordEmittedScalars(field, priorScalarFields)
+        }
+        val sparseParams = op.sparseParameters
+        if (!sparseParams.isNullOrEmpty()) {
+            fieldHelpers.emitSparseParameters(body, op, sparseParams)
+        }
+        body.unindent()
+        body.add("},\n")
+    }
+
+    /**
+     * Verifies `conditionalSkip` references an adjacent unconditional `int` length and `bytes`
+     * payload.
+     */
+    private fun validateConditionalSkip(op: SchemaOperation, cs: SchemaConditionalSkip) {
+        val lengthIdx = op.fields.indexOfFirst { it.name == cs.lengthField }
+        val payloadIdx = op.fields.indexOfFirst { it.name == cs.payloadField }
+        check(lengthIdx >= 0) {
+            "conditionalSkip.lengthField '${cs.lengthField}' not found in operation '${op.name}'"
+        }
+        check(payloadIdx >= 0) {
+            "conditionalSkip.payloadField '${cs.payloadField}' not found in operation '${op.name}'"
+        }
+        check(payloadIdx == lengthIdx + 1) {
+            "conditionalSkip.lengthField '${cs.lengthField}' must immediately precede " +
+                "payloadField '${cs.payloadField}' in operation '${op.name}'"
+        }
+        val lengthField = op.fields[lengthIdx]
+        val lv = lengthField.validation
+        val lengthType = lv?.wireType ?: lengthField.type
+        check(
+            lv?.expandedFields == null &&
+                lv?.paintOperationIdKind == null &&
+                lengthField.presentIf == null &&
+                lengthType == "int"
+        ) {
+            "conditionalSkip.lengthField '${lengthField.name}' on '${op.name}' must be an " +
+                "unconditional 4-byte int field"
+        }
+        val droppedLengthMeta = buildList {
+            if (lengthField.role != null) add("role")
+            if (lengthField.bits != null) add("bits")
+            if (lengthField.mustBeZeroBits != null) add("mustBeZeroBits")
+            if (lv != null) {
+                if (lv.domain != null) add("domain")
+                if (lv.requiredValues != null) add("requiredValues")
+                if (lv.bits != null) add("validation.bits")
+                if (lv.reservedMask != null) add("reservedMask")
+                if (lv.limit != null) add("limit")
+                if (lv.readerIdCall != null) add("readerIdCall")
+                if (lv.idUse != null) add("idUse")
+                if (lv.idUses.isNotEmpty()) add("idUses")
+                if (lv.nestedContent != null) add("nestedContent")
+                if (lv.minimumCount != null) add("minimumCount")
+                if (lv.minimumLength != null) add("minimumLength")
+                if (lv.tooShortNote != null) add("tooShortNote")
+                if (lv.signedLength) add("signedLength")
+            }
+        }
+        check(droppedLengthMeta.isEmpty()) {
+            "conditionalSkip.lengthField '${lengthField.name}' on '${op.name}' cannot carry " +
+                "metadata that would be skipped: ${droppedLengthMeta.joinToString(", ")}"
+        }
+        val payloadField = op.fields[payloadIdx]
+        val payloadType = payloadField.validation?.wireType ?: payloadField.type
+        check(
+            payloadField.validation?.expandedFields == null &&
+                payloadField.validation?.paintOperationIdKind == null &&
+                payloadType == "bytes" &&
+                payloadField.countFrom == cs.lengthField
+        ) {
+            "conditionalSkip.payloadField '${payloadField.name}' on '${op.name}' must be a " +
+                "bytes field with countFrom='${cs.lengthField}'"
+        }
+    }
+
     companion object {
         private const val OPCODE_COUNT = 256
         internal const val CANONICAL_NAN_BITS = 0x7FC00000
@@ -419,10 +610,14 @@ internal class KotlinValidatorTablesGenerator(private val schema: OperationSchem
         private const val HEADER_TAG_WORD_MASK = 0xFFFF
         private const val INTERNAL_PACKAGE = "androidx.compose.remote.transform.validation.internal"
         private const val WIRE_PACKAGE = "$INTERNAL_PACKAGE.validator.wire"
+        private const val TARGET_PACKAGE = "$INTERNAL_PACKAGE.target"
 
+        private val OP_CODES_CLASS = ClassName(INTERNAL_PACKAGE, "OpCodes")
         private val HEADER_DATA_TYPE_CLASS = ClassName(WIRE_PACKAGE, "HeaderDataType")
         private val HEADER_TAG_CLASS = ClassName(WIRE_PACKAGE, "HeaderTag")
         private val VALUE_DOMAIN_CLASS = ClassName(WIRE_PACKAGE, "ValueDomain")
+        private val OPERATION_SPEC_CLASS = ClassName(WIRE_PACKAGE, "OperationSpec")
+        private val CONTAINER_ROLE_CLASS = ClassName(WIRE_PACKAGE, "ContainerRole")
 
         internal fun formatValueDomain(d: SchemaValueDomain): String {
             var expr =
