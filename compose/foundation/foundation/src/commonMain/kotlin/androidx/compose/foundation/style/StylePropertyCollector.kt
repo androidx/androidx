@@ -29,7 +29,6 @@ import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
 import androidx.compose.runtime.CompositionLocal
 import androidx.compose.ui.node.currentValueOf
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
@@ -104,51 +103,6 @@ internal class StylePropertyCollector : CommonStyleScope {
         active: (key: StyleStateKey<T>, state: StyleState) -> Boolean,
     ) {
         if (active(key, state)) styleLayer(block)
-    }
-
-    override fun pressed(block: () -> Unit) {
-        state(StyleStateKey.Pressed, block) { _, state -> state.isPressed }
-    }
-
-    override fun hovered(block: () -> Unit) {
-        state(StyleStateKey.Hovered, block) { _, state -> state.isHovered }
-    }
-
-    override fun focused(block: () -> Unit) {
-        state(StyleStateKey.Focused, block) { _, state -> state.isFocused }
-    }
-
-    override fun dragged(block: () -> Unit) {
-        state(StyleStateKey.Dragged, block) { _, state -> state.isDragged }
-    }
-
-    override fun selected(block: () -> Unit) {
-        state(StyleStateKey.Selected, block) { _, state -> state.isSelected }
-    }
-
-    override fun disabled(block: () -> Unit) {
-        state(StyleStateKey.Disabled, block) { _, state -> state.isDisabled }
-    }
-
-    override fun checked(block: () -> Unit) {
-        state(StyleStateKey.Toggled, block) { _, state -> state.isChecked }
-    }
-
-    override fun toggleableState(state: ToggleableState, block: () -> Unit) {
-        when (state) {
-            ToggleableState.On ->
-                this.state(StyleStateKey.Toggled, block) { _, styleState ->
-                    styleState.triStateToggle == ToggleableState.On
-                }
-            ToggleableState.Off ->
-                this.state(StyleStateKey.Toggled, block) { _, styleState ->
-                    styleState.triStateToggle == ToggleableState.Off
-                }
-            ToggleableState.Indeterminate ->
-                this.state(StyleStateKey.Toggled, block) { _, styleState ->
-                    styleState.triStateToggle == ToggleableState.Indeterminate
-                }
-        }
     }
 
     override fun styleLayer(block: () -> Unit) {

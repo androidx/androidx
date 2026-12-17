@@ -24,7 +24,6 @@ import androidx.compose.foundation.style.CommonStyleScope
 import androidx.compose.foundation.style.CustomStyle
 import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
 import androidx.compose.foundation.style.Fill
-import androidx.compose.foundation.style.StyleStateKey
 import androidx.compose.foundation.style.stylePropertyOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -43,12 +42,6 @@ internal val alphaProperty = stylePropertyOf("alpha") { 1f }
 internal val contentPaddingHorizontalProperty = stylePropertyOf("contentPaddingHorizontal") { 0.dp }
 internal val contentPaddingVerticalProperty = stylePropertyOf("contentPaddingVertical") { 0.dp }
 internal val textStyleProperty = stylePropertyOf("textStyle") { TextStyle.Default }
-
-// TODO: Remove demoDisabledKey once this demo bumps past foundation:1.14.0-alpha01.
-// Custom key used so this demo compiles against both the pinned 1.14.0-alpha01 prebuilt
-// (StyleStateKey.Enabled / isEnabled) and ToT under useMaxDepVersions (StyleStateKey.Disabled /
-// isDisabled).
-internal val demoDisabledKey = StyleStateKey(false)
 
 interface DemoStyleScope : CommonStyleScope {
     fun background(color: Color) {

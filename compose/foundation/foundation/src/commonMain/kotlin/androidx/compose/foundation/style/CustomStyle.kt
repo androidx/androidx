@@ -27,12 +27,9 @@ import androidx.compose.ui.unit.Density
  * [CustomStyleScope] typically by delegation to a [CommonStyleScope] received in a [CommonStyle]
  * lambda.
  *
- * By default, a [CustomStyleScope] does not include [AnimateStyleScope], [StyleStateScope], or the
- * opt-in state scopes ([PressedStyleStateScope], [HoveredStyleStateScope],
- * [FocusedStyleStateScope], [DraggedStyleStateScope], [SelectedStyleStateScope],
- * [DisabledStyleStateScope], [CheckedStyleStateScope], and [ToggleableStateStyleStateScope]), which
- * should be added for those features to be usable in the corresponding [CustomStyle] type.
- * [CommonStyleScope] can be used instead, which includes all of them.
+ * By default, a [CustomStyleScope] does not include [AnimateStyleScope] and [StyleStateScope] which
+ * should be added for these features to be usable in the corresponding [CustomStyle] type.
+ * [CommonStyleScope] can be used instead which includes both.
  *
  * @sample androidx.compose.foundation.samples.StyleStateKeySample
  * @see CommonStyleScope

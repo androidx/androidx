@@ -34,10 +34,9 @@ class StyleStateTest {
         assertFalse(state.isHovered)
         assertFalse(state.isPressed)
         assertFalse(state.isFocused)
-        assertFalse(state.isDragged)
         assertFalse(state.isSelected)
         assertFalse(state.isChecked)
-        assertFalse(state.isDisabled)
+        assertTrue(state.isEnabled)
         assertEquals(ToggleableState.Off, state.triStateToggle)
     }
 
@@ -47,18 +46,14 @@ class StyleStateTest {
         state.isHovered = true
         state.isPressed = true
         state.isFocused = true
-        state.isDragged = true
         state.isSelected = true
         state.isChecked = true
-        state.isDisabled = true
 
         assertTrue(state.isHovered)
         assertTrue(state.isPressed)
         assertTrue(state.isFocused)
-        assertTrue(state.isDragged)
         assertTrue(state.isSelected)
         assertTrue(state.isChecked)
-        assertTrue(state.isDisabled)
     }
 
     @Test
@@ -70,10 +65,8 @@ class StyleStateTest {
         assertFalse(state.isHovered)
         assertTrue(state.isPressed)
         assertFalse(state.isFocused)
-        assertFalse(state.isDragged)
         assertTrue(state.isSelected)
         assertFalse(state.isChecked)
-        assertFalse(state.isDisabled)
     }
 
     @Test
