@@ -1,0 +1,7 @@
+// Baseline format: 1.0
+RemovedClass: androidx.compose.ui.text.ReusableTextStyleScope:
+    Binary breaking change: Removed class androidx.compose.ui.text.ReusableTextStyleScope
+
+
+RemovedInterface: androidx.compose.ui.text.TextStyleScope:
+    Binary breaking change: Removed class androidx.compose.ui.text.TextStyleScope

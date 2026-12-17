@@ -42,7 +42,6 @@ class TextStringSimpleNodeInvalidationTest : NodeInvalidationTestParent() {
             drawChanged = true,
             textChanged = true,
             layoutChanged = true,
-            styleChanged = false,
         )
     }
 
