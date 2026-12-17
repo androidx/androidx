@@ -268,6 +268,51 @@ internal class CaptureSessionFactoryTest {
     }
 
     @Test
+    @Config(minSdk = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun androidOutputConfiguration_create_mediaOutputsApi35AndAbove_succeeds() {
+        val mediaCodecWrapper =
+            AndroidOutputConfiguration.create(
+                surface = null,
+                size = Size(640, 480),
+                outputType = OutputStream.OutputType.MEDIA_CODEC,
+            )
+        assertThat(mediaCodecWrapper).isNotNull()
+        assertThat(mediaCodecWrapper!!.unwrapAs(OutputConfiguration::class.java)).isNotNull()
+        assertThat(mediaCodecWrapper.surface).isNull()
+        assertThat(mediaCodecWrapper.surfaces).isEmpty()
+
+        val mediaRecorderWrapper =
+            AndroidOutputConfiguration.create(
+                surface = null,
+                size = Size(640, 480),
+                outputType = OutputStream.OutputType.MEDIA_RECORDER,
+            )
+        assertThat(mediaRecorderWrapper).isNotNull()
+        assertThat(mediaRecorderWrapper!!.unwrapAs(OutputConfiguration::class.java)).isNotNull()
+        assertThat(mediaRecorderWrapper.surface).isNull()
+        assertThat(mediaRecorderWrapper.surfaces).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.O, maxSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun androidOutputConfiguration_create_mediaOutputsBeforeApi35_throwsIllegalArgumentException() {
+        assertThrows<IllegalArgumentException> {
+            AndroidOutputConfiguration.create(
+                surface = null,
+                size = Size(640, 480),
+                outputType = OutputStream.OutputType.MEDIA_CODEC,
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            AndroidOutputConfiguration.create(
+                surface = null,
+                size = Size(640, 480),
+                outputType = OutputStream.OutputType.MEDIA_RECORDER,
+            )
+        }
+    }
+
+    @Test
     @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun buildOutputConfigurations_wiresUseReadoutTimestamp() = runTest {
         val surface1 = fakeSurfaces.createFakeSurface(Size(640, 480))

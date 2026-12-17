@@ -158,6 +158,53 @@ internal class StreamTest {
     }
 
     @Test
+    @Config(maxSdk = 34)
+    fun outputConfig_mediaOutputsBeforeApi35_createsSimpleOutputConfig() {
+        val mediaCodecConfig =
+            OutputStream.Config.create(
+                size = Size(640, 480),
+                format = StreamFormat.PRIVATE,
+                outputType = OutputStream.OutputType.MEDIA_CODEC,
+            )
+        val mediaRecorderConfig =
+            OutputStream.Config.create(
+                size = Size(640, 480),
+                format = StreamFormat.PRIVATE,
+                outputType = OutputStream.OutputType.MEDIA_RECORDER,
+            )
+
+        assertThat(mediaCodecConfig)
+            .isInstanceOf(OutputStream.Config.SimpleOutputConfig::class.java)
+        assertThat(mediaRecorderConfig)
+            .isInstanceOf(OutputStream.Config.SimpleOutputConfig::class.java)
+    }
+
+    @Test
+    @Config(minSdk = 35)
+    fun outputConfig_mediaOutputsApi35AndAbove_createsLazyOutputConfig() {
+        val mediaCodecConfig =
+            OutputStream.Config.create(
+                size = Size(640, 480),
+                format = StreamFormat.PRIVATE,
+                outputType = OutputStream.OutputType.MEDIA_CODEC,
+            )
+        val mediaRecorderConfig =
+            OutputStream.Config.create(
+                size = Size(640, 480),
+                format = StreamFormat.PRIVATE,
+                outputType = OutputStream.OutputType.MEDIA_RECORDER,
+            )
+
+        assertThat(mediaCodecConfig).isInstanceOf(OutputStream.Config.LazyOutputConfig::class.java)
+        assertThat((mediaCodecConfig as OutputStream.Config.LazyOutputConfig).outputType)
+            .isEqualTo(OutputStream.OutputType.MEDIA_CODEC)
+        assertThat(mediaRecorderConfig)
+            .isInstanceOf(OutputStream.Config.LazyOutputConfig::class.java)
+        assertThat((mediaRecorderConfig as OutputStream.Config.LazyOutputConfig).outputType)
+            .isEqualTo(OutputStream.OutputType.MEDIA_RECORDER)
+    }
+
+    @Test
     fun imageSourceConfig_enforceMemoryLimitsDefaultsToTrue() {
         val defaultConfig = ImageSourceConfig(capacity = 5)
         assertThat(defaultConfig.enforceMemoryLimits).isTrue()
