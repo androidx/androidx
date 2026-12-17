@@ -70,6 +70,7 @@ import androidx.compose.runtime.composer.linkbuffer.groupParent
 import androidx.compose.runtime.composer.linkbuffer.makeGroupHandle
 import androidx.compose.runtime.composer.linkbuffer.traceForGroup
 import androidx.compose.runtime.internal.IntRef
+import androidx.compose.runtime.internal.NoInline
 import androidx.compose.runtime.internal.invokeComposable
 import androidx.compose.runtime.internal.persistentCompositionLocalHashMapOf
 import androidx.compose.runtime.internal.trace
@@ -931,7 +932,24 @@ internal class LinkComposer(
     }
 
     /** See [Composer.rememberedValue] */
-    override fun rememberedValue(): Any? = nextSlotForCache().unwrapRememberObserverHolder()
+    override fun rememberedValue(): Any? =
+        if (inserting) {
+            validateNodeNotExpected()
+            Composer.Empty
+        } else
+            reader.next().let {
+                if (reusing && it !is ReusableRememberObserverHolder) Composer.Empty
+                else if (it is LinkRememberObserverHolder) {
+                    unwrapReadRememberObserverHolder(it)
+                } else it
+            }
+
+    // Make sure R8 does not inline this cold path into rememberedValue.
+    @NoInline
+    private fun unwrapReadRememberObserverHolder(holder: LinkRememberObserverHolder): Any? {
+        changeListWriter.updateRememberOrdering(holder = holder, after = lastPlacedChildAnchor())
+        return holder.wrapped
+    }
 
     /** See [Composer.shouldExecute] */
     @InternalComposeApi
@@ -1328,24 +1346,6 @@ internal class LinkComposer(
             reader.next().let {
                 if (reusing && it !is ReusableRememberObserverHolder) Composer.Empty else it
             }
-
-    internal fun nextSlotForCache(): Any? {
-        return if (inserting) {
-            validateNodeNotExpected()
-            Composer.Empty
-        } else
-            reader.next().let {
-                if (reusing && it !is ReusableRememberObserverHolder) Composer.Empty
-                else if (it is RememberObserverHolder) {
-                    it.apply {
-                        changeListWriter.updateRememberOrdering(
-                            holder = it.asLinkRememberObserverHolder(),
-                            after = lastPlacedChildAnchor(),
-                        )
-                    }
-                } else it
-            }
-    }
 
     @PublishedApi
     @OptIn(InternalComposeApi::class)
@@ -2826,9 +2826,6 @@ internal class LinkComposer(
         }
         return groupFlagsChildNodeCount(readerTable.addressSpace.groups.groupFlags(group))
     }
-
-    private fun Any?.unwrapRememberObserverHolder(): Any? =
-        if (this is RememberObserverHolder) this.wrapped else this
 
     private inline fun <R> withReader(reader: SlotTableReader, block: () -> R): R {
         val savedReader = this.reader
