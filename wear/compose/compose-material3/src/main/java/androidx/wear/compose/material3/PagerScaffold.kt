@@ -333,7 +333,7 @@ private fun PagerScaffoldImpl(
     pageIndicatorAlignment: Alignment,
     pageIndicatorAnimationSpec: AnimationSpec<Float>?,
 ) {
-    val statusBarState = rememberScaffoldStatusBarState()
+    val statusBarState = rememberStatusBarState()
     val scrollInfoProviderState = rememberUpdatedState(scrollInfoProvider)
     val scaffoldState = resolveScaffoldState(scrollInfoProviderState)
 
@@ -345,7 +345,7 @@ private fun PagerScaffoldImpl(
     )
     scaffoldState.StatusBarRegistration(statusBarState)
 
-    CompositionLocalProvider(LocalScaffoldStatusBarState provides statusBarState) {
+    CompositionLocalProvider(LocalStatusBarState provides statusBarState) {
         Box(statusBarState.coordinatorModifier.then(modifier)) {
             pager()
 

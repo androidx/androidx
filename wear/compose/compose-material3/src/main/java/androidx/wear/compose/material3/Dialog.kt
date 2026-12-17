@@ -371,7 +371,7 @@ private fun BaseDialog(
             dialogWindowProvider.window.setDimAmount(0f)
 
             val statusBarState =
-                rememberScaffoldStatusBarState(
+                rememberStatusBarState(
                     unsuppressedStatusBarMode = StatusBarMode.Disabled,
                     suppressWhenStandalone = true,
                 )
@@ -417,7 +417,7 @@ private fun BaseDialog(
                     },
                 )
 
-            CompositionLocalProvider(LocalScaffoldStatusBarState provides statusBarState) {
+            CompositionLocalProvider(LocalStatusBarState provides statusBarState) {
                 dialogContentScope.content()
             }
         }

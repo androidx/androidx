@@ -222,12 +222,12 @@ internal class StatusBarCoordinatorModifierNode(var suppressionCount: MutableInt
     }
 }
 
-/** Encapsulates status bar suppression and status bar visibility state for scaffold components. */
-internal class ScaffoldStatusBarState(
+/** Encapsulates status bar suppression and status bar visibility state for a container. */
+internal class StatusBarState(
     timeText: State<(@Composable () -> Unit)?>,
     unsuppressedStatusBarMode: State<StatusBarMode>,
     isSupported: State<Boolean>,
-    parentStatusBarState: State<ScaffoldStatusBarState?>,
+    parentStatusBarState: State<StatusBarState?>,
     private val suppressWhenStandalone: State<Boolean> = mutableStateOf(false),
 ) {
     // Ref-counts active Modifier.suppressStatusBar() nodes (both on the scaffold itself and
@@ -275,8 +275,8 @@ internal class ScaffoldStatusBarState(
 }
 
 /**
- * Remembers a unified [ScaffoldStatusBarState] managing suppression count, effective status bar
- * visibility, silenced or inherited time text, and the ancestor [statusBarCoordinator] modifier.
+ * Remembers a unified [StatusBarState] managing suppression count, effective status bar visibility,
+ * silenced or inherited time text, and the ancestor [statusBarCoordinator] modifier.
  *
  * @param timeText The screen-level time text composable, or null if inheriting default time text.
  * @param unsuppressedStatusBarMode Resolves the [StatusBarMode] when suppression is not active.
@@ -285,18 +285,18 @@ internal class ScaffoldStatusBarState(
  *   bar when rendered standalone (outside an [AppScaffold]), such as modal [Dialog] windows.
  */
 @Composable
-internal fun rememberScaffoldStatusBarState(
+internal fun rememberStatusBarState(
     timeText: (@Composable () -> Unit)? = null,
     unsuppressedStatusBarMode: StatusBarMode = StatusBarMode.Inherit,
     suppressWhenStandalone: Boolean = false,
-): ScaffoldStatusBarState {
+): StatusBarState {
     val updatedTimeText = rememberUpdatedState(timeText)
     val unsuppressedModeState = rememberUpdatedState(unsuppressedStatusBarMode)
     val isSupportedState = rememberUpdatedState(LocalStatusBarEnabled.current)
-    val parentState = rememberUpdatedState(LocalScaffoldStatusBarState.current)
+    val parentState = rememberUpdatedState(LocalStatusBarState.current)
     val suppressWhenStandaloneState = rememberUpdatedState(suppressWhenStandalone)
     return remember {
-        ScaffoldStatusBarState(
+        StatusBarState(
             timeText = updatedTimeText,
             unsuppressedStatusBarMode = unsuppressedModeState,
             isSupported = isSupportedState,
@@ -463,15 +463,14 @@ internal value class StatusBarMode internal constructor(internal val value: Int)
 }
 
 /**
- * CompositionLocal providing the enclosing scaffold's [ScaffoldStatusBarState].
+ * CompositionLocal providing the enclosing container's [StatusBarState].
  *
- * Used by [ScreenScaffold] and pager scaffolds to inherit status bar suppression and status bar
- * visibility from an enclosing [AppScaffold] or pager scaffold.
+ * Used by [ScreenScaffold], pager scaffolds, and [Dialog] to inherit status bar suppression and
+ * status bar visibility from an enclosing container.
  */
-internal val LocalScaffoldStatusBarState: ProvidableCompositionLocal<ScaffoldStatusBarState?> =
-    compositionLocalOf {
-        null
-    }
+internal val LocalStatusBarState: ProvidableCompositionLocal<StatusBarState?> = compositionLocalOf {
+    null
+}
 
 private const val TAG = "StatusBar"
 

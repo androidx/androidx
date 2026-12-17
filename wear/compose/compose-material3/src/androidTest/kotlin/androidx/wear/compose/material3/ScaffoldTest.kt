@@ -1237,16 +1237,14 @@ class ScaffoldTest {
                     AppScaffold {
                         ScreenScaffold(contentPadding = PaddingValues(0.dp)) { contentPadding ->
                             enabledTopPadding = contentPadding.calculateTopPadding()
-                            enabledScreenShow =
-                                LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                            enabledScreenShow = LocalStatusBarState.current?.showStatusBar?.value
                         }
                         ScreenScaffold(
                             timeText = { TimeText() },
                             contentPadding = PaddingValues(0.dp),
                         ) { contentPadding ->
                             disabledTopPadding = contentPadding.calculateTopPadding()
-                            disabledScreenShow =
-                                LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                            disabledScreenShow = LocalStatusBarState.current?.showStatusBar?.value
                         }
                     }
                 }
@@ -1272,11 +1270,10 @@ class ScaffoldTest {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                     AppScaffold {
                         ScreenScaffold(timeText = { TimeText() }) {
-                            outerShow = LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                            outerShow = LocalStatusBarState.current?.showStatusBar?.value
                             ScreenScaffold(contentPadding = PaddingValues(0.dp)) { contentPadding ->
                                 innerTopPadding = contentPadding.calculateTopPadding()
-                                innerShow =
-                                    LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                                innerShow = LocalStatusBarState.current?.showStatusBar?.value
                             }
                         }
                     }
@@ -1306,7 +1303,7 @@ class ScaffoldTest {
                     ) {
                         ScreenScaffold(contentPadding = PaddingValues(0.dp)) { contentPadding ->
                             topPadding = contentPadding.calculateTopPadding()
-                            screenShow = LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                            screenShow = LocalStatusBarState.current?.showStatusBar?.value
                         }
                     }
                 }
@@ -1342,8 +1339,7 @@ class ScaffoldTest {
                         HorizontalPagerScaffold(pagerState = pagerState) {
                             ScreenScaffold(contentPadding = PaddingValues(0.dp)) { contentPadding ->
                                 topPadding = contentPadding.calculateTopPadding()
-                                pageScreenShow =
-                                    LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                                pageScreenShow = LocalStatusBarState.current?.showStatusBar?.value
                             }
                         }
                     }
@@ -1490,10 +1486,10 @@ class ScaffoldTest {
     }
 
     @Test
-    fun localScaffoldStatusBarState_defaultIsNull() {
-        var observedState: ScaffoldStatusBarState? = null
+    fun localStatusBarState_defaultIsNull() {
+        var observedState: StatusBarState? = null
 
-        rule.setContentWithTheme { observedState = LocalScaffoldStatusBarState.current }
+        rule.setContentWithTheme { observedState = LocalStatusBarState.current }
 
         rule.runOnIdle { assertThat(observedState).isNull() }
     }
@@ -1507,12 +1503,10 @@ class ScaffoldTest {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
                 AppScaffold {
                     ScreenScaffold(timeText = { TimeText() }) {
-                        disabledScreenShow =
-                            LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                        disabledScreenShow = LocalStatusBarState.current?.showStatusBar?.value
                     }
                     ScreenScaffold {
-                        inheritScreenShow =
-                            LocalScaffoldStatusBarState.current?.showStatusBar?.value
+                        inheritScreenShow = LocalStatusBarState.current?.showStatusBar?.value
                     }
                 }
             }

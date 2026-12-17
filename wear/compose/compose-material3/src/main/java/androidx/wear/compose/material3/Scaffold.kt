@@ -81,10 +81,10 @@ internal sealed class ScaffoldState {
     /**
      * Registers an active status bar layer with this scaffold state.
      *
-     * Callers must pass a remembered [ScaffoldStatusBarState] instance whose underlying states
-     * update reactively across recompositions.
+     * Callers must pass a remembered [StatusBarState] instance whose underlying states update
+     * reactively across recompositions.
      */
-    @Composable abstract fun StatusBarRegistration(statusBarState: ScaffoldStatusBarState)
+    @Composable abstract fun StatusBarRegistration(statusBarState: StatusBarState)
 }
 
 /**
@@ -154,7 +154,7 @@ internal class AppScaffoldState(
     }
 
     @Composable
-    override fun StatusBarRegistration(statusBarState: ScaffoldStatusBarState) {
+    override fun StatusBarRegistration(statusBarState: StatusBarState) {
         // Register showStatusBar into the shared screen stack to govern app-level status bar
         // visibility across screens.
         if (LocalScreenIsActive.current) {
@@ -207,7 +207,7 @@ internal class ScreenScaffoldState(private val scrollInfoProvider: State<ScrollI
     }
 
     @Composable
-    override fun StatusBarRegistration(statusBarState: ScaffoldStatusBarState) {
+    override fun StatusBarRegistration(statusBarState: StatusBarState) {
         // Standalone scaffolds do not own app-level status bar visibility, but their
         // StatusBarCoordinatorModifierNode intercepts descendant Modifier.suppressStatusBar()
         // nodes so they cannot fall back to standalone window orchestration on their own.
