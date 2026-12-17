@@ -202,7 +202,6 @@ internal fun Project.configureDependencyAnalysisPlugin() {
         )
 
         handler.onUsedTransitiveDependencies { it.severity("ignore") }
-        handler.onUnusedAnnotationProcessors { it.severity("ignore") }
         handler.onIncorrectConfiguration { it.severity("ignore") }
         handler.onRuntimeOnly { it.severity("ignore") }
         handler.onCompileOnly { it.severity("ignore") }

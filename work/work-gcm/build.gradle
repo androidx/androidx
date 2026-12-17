@@ -37,7 +37,6 @@ dependencies {
     api(libs.jspecify)
     api(project(":work:work-runtime"))
     implementation(libs.gcmNetworkManager)
-    annotationProcessor("androidx.room:room-compiler:2.7.0")
     implementation("androidx.room:room-runtime:2.7.0")
     androidTestImplementation("androidx.room:room-testing:2.7.0")
 

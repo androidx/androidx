@@ -25,7 +25,6 @@ dependencies {
     api(libs.jspecify)
     api(libs.androidx.annotation)
     implementation(libs.autoValueAnnotations)
-    annotationProcessor(libs.autoValue)
 }
 
 android {
