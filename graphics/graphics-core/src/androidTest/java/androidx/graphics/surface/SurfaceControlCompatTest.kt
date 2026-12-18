@@ -37,6 +37,7 @@ import androidx.graphics.opengl.egl.EGLVersion
 import androidx.graphics.opengl.egl.supportsNativeAndroidFence
 import androidx.graphics.surface.SurfaceControlUtils.Companion.getSolidBuffer
 import androidx.hardware.SyncFenceCompat
+import androidx.hardware.SyncFenceV19
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -46,6 +47,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -211,6 +215,286 @@ class SurfaceControlCompatTest {
             // ensure activity is destroyed after any failures
             scenario.moveToState(Lifecycle.State.DESTROYED)
         }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun testSurfaceTransactionOnCompleteCallback() {
+        val completedLatch = CountDownLatch(1)
+        val latchTimeNanos = AtomicLong(-1L)
+        val callbackThread = AtomicReference<Thread>()
+        val singleThreadExecutor = Executors.newSingleThreadExecutor()
+        val expectedThread = singleThreadExecutor.submit<Thread> { Thread.currentThread() }.get()
+
+        try {
+            verifySurfaceControlTest({ surfaceView ->
+                val scCompat =
+                    SurfaceControlCompat.Builder()
+                        .setParent(surfaceView)
+                        .setName("SurfaceControlCompatTest")
+                        .build()
+
+                // Buffer colorspace is RGBA, so Color.BLUE will be visually Red
+                val buffer =
+                    SurfaceControlUtils.getSolidBuffer(
+                        SurfaceControlWrapperTestActivity.DEFAULT_WIDTH,
+                        SurfaceControlWrapperTestActivity.DEFAULT_HEIGHT,
+                        Color.BLUE,
+                    )
+                assertNotNull(buffer)
+
+                SurfaceControlCompat.Transaction()
+                    .setBuffer(scCompat, buffer)
+                    .setVisibility(scCompat, true)
+                    .addTransactionCompletedListener(singleThreadExecutor) { stats ->
+                        callbackThread.set(Thread.currentThread())
+                        latchTimeNanos.set(stats.latchTimeNanos)
+                        stats.getPresentFence().use { fence ->
+                            assertTrue(fence.await(TimeUnit.SECONDS.toNanos(5)))
+                        }
+                        completedLatch.countDown()
+                    }
+            }) { bitmap, rect ->
+                assertTrue(completedLatch.await(3, TimeUnit.SECONDS))
+                assertEquals(expectedThread, callbackThread.get())
+                assertTrue(latchTimeNanos.get() > 0L)
+                Color.RED == bitmap.getPixel(rect.left, rect.top)
+            }
+        } finally {
+            singleThreadExecutor.shutdown()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun testSurfaceTransactionOnCompleteCallback_multiple() {
+        val latch1 = CountDownLatch(1)
+        val latch2 = CountDownLatch(1)
+        val latchTime1 = AtomicLong(-1L)
+        val latchTime2 = AtomicLong(-1L)
+
+        verifySurfaceControlTest({ surfaceView ->
+            val scCompat =
+                SurfaceControlCompat.Builder()
+                    .setParent(surfaceView)
+                    .setName("SurfaceControlCompatTest")
+                    .build()
+
+            val buffer =
+                SurfaceControlUtils.getSolidBuffer(
+                    SurfaceControlWrapperTestActivity.DEFAULT_WIDTH,
+                    SurfaceControlWrapperTestActivity.DEFAULT_HEIGHT,
+                    Color.BLUE,
+                )
+            assertNotNull(buffer)
+
+            SurfaceControlCompat.Transaction()
+                .setBuffer(scCompat, buffer)
+                .setVisibility(scCompat, true)
+                .addTransactionCompletedListener(executor!!) { stats ->
+                    latchTime1.set(stats.latchTimeNanos)
+                    stats.getPresentFence().use { fence ->
+                        assertTrue(fence.await(TimeUnit.SECONDS.toNanos(5)))
+                    }
+                    latch1.countDown()
+                }
+                .addTransactionCompletedListener(executor!!) { stats ->
+                    latchTime2.set(stats.latchTimeNanos)
+                    stats.getPresentFence().use { fence ->
+                        assertTrue(fence.await(TimeUnit.SECONDS.toNanos(5)))
+                    }
+                    latch2.countDown()
+                }
+        }) { bitmap, rect ->
+            assertTrue(latch1.await(3, TimeUnit.SECONDS))
+            assertTrue(latch2.await(3, TimeUnit.SECONDS))
+            assertTrue(latchTime1.get() > 0L)
+            assertTrue(latchTime2.get() > 0L)
+            Color.RED == bitmap.getPixel(rect.left, rect.top)
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun testSurfaceTransactionOnCompleteCallback_multipleGetPresentFenceCalls() {
+        val completedLatch = CountDownLatch(1)
+        val capturedStats = AtomicReference<SurfaceControlCompat.TransactionStats>()
+        val singleThreadExecutor = Executors.newSingleThreadExecutor()
+
+        try {
+            verifySurfaceControlTest({ surfaceView ->
+                val scCompat =
+                    SurfaceControlCompat.Builder()
+                        .setParent(surfaceView)
+                        .setName("SurfaceControlCompatTest")
+                        .build()
+
+                val buffer =
+                    SurfaceControlUtils.getSolidBuffer(
+                        SurfaceControlWrapperTestActivity.DEFAULT_WIDTH,
+                        SurfaceControlWrapperTestActivity.DEFAULT_HEIGHT,
+                        Color.BLUE,
+                    )
+                assertNotNull(buffer)
+
+                SurfaceControlCompat.Transaction()
+                    .setBuffer(scCompat, buffer)
+                    .setVisibility(scCompat, true)
+                    .addTransactionCompletedListener(singleThreadExecutor) { stats ->
+                        capturedStats.set(stats)
+                        val fence1 = stats.getPresentFence()
+                        val fence2 = stats.getPresentFence()
+                        val fence2InitiallyValid = fence2.isValid()
+
+                        assertTrue(fence1.await(TimeUnit.SECONDS.toNanos(5)))
+                        fence1.close()
+                        assertFalse(fence1.isValid())
+
+                        // Closing fence1 must not invalidate fence2.
+                        assertEquals(fence2InitiallyValid, fence2.isValid())
+                        assertTrue(fence2.await(TimeUnit.SECONDS.toNanos(5)))
+                        fence2.close()
+                        assertFalse(fence2.isValid())
+
+                        completedLatch.countDown()
+                    }
+            }) { bitmap, rect ->
+                assertTrue(completedLatch.await(3, TimeUnit.SECONDS))
+                // Wait for the listener task (including stats.close()) to finish on the
+                // single-threaded executor.
+                singleThreadExecutor.submit {}.get(3, TimeUnit.SECONDS)
+                val stats = capturedStats.get()
+                assertNotNull(stats)
+                stats!!.getPresentFence().use { afterReturnFence ->
+                    assertFalse(afterReturnFence.isValid())
+                }
+                Color.RED == bitmap.getPixel(rect.left, rect.top)
+            }
+        } finally {
+            singleThreadExecutor.shutdown()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun testSurfaceTransactionOnCompleteCallback_withCommitTransactionOnDraw() {
+        val completedLatch = CountDownLatch(1)
+        val latchTimeNanos = AtomicLong(-1L)
+
+        SurfaceControlUtils.surfaceControlTestHelper({ surfaceView, latch ->
+            val scCompat =
+                SurfaceControlCompat.Builder()
+                    .setParent(surfaceView)
+                    .setName("SurfaceControlCompatTest")
+                    .build()
+
+            val buffer =
+                SurfaceControlUtils.getSolidBuffer(
+                    SurfaceControlWrapperTestActivity.DEFAULT_WIDTH,
+                    SurfaceControlWrapperTestActivity.DEFAULT_HEIGHT,
+                    Color.BLUE,
+                )
+            assertNotNull(buffer)
+
+            SurfaceControlCompat.Transaction()
+                .setBuffer(scCompat, buffer)
+                .setVisibility(scCompat, true)
+                .addTransactionCompletedListener(executor!!) { stats ->
+                    latchTimeNanos.set(stats.latchTimeNanos)
+                    stats.getPresentFence().use { fence ->
+                        assertTrue(fence.await(TimeUnit.SECONDS.toNanos(5)))
+                    }
+                    completedLatch.countDown()
+                    latch.countDown()
+                }
+                .commitTransactionOnDraw(surfaceView.rootSurfaceControl!!)
+        }) { bitmap, rect ->
+            assertTrue(completedLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(latchTimeNanos.get() > 0L)
+            Color.RED == bitmap.getPixel(rect.left, rect.top)
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun testSurfaceTransactionOnCompleteCallback_transactionReuse() {
+        val latch1 = CountDownLatch(1)
+        val latch2 = CountDownLatch(1)
+        val listener1Calls = AtomicInteger(0)
+        val listener2Calls = AtomicInteger(0)
+        val singleThreadExecutor = Executors.newSingleThreadExecutor()
+        val scenario = ActivityScenario.launch(SurfaceControlWrapperTestActivity::class.java)
+
+        try {
+            val transactionRef = AtomicReference<SurfaceControlCompat.Transaction>()
+            scenario.onActivity {
+                val transaction = SurfaceControlCompat.Transaction()
+                transactionRef.set(transaction)
+                transaction
+                    .addTransactionCompletedListener(singleThreadExecutor) {
+                        listener1Calls.incrementAndGet()
+                        latch1.countDown()
+                    }
+                    .commit()
+            }
+
+            assertTrue(latch1.await(3, TimeUnit.SECONDS))
+
+            scenario.onActivity {
+                transactionRef
+                    .get()!!
+                    .addTransactionCompletedListener(singleThreadExecutor) {
+                        listener2Calls.incrementAndGet()
+                        latch2.countDown()
+                    }
+                    .commit()
+            }
+
+            assertTrue(latch2.await(3, TimeUnit.SECONDS))
+            singleThreadExecutor.submit {}.get(3, TimeUnit.SECONDS)
+            assertEquals(1, listener1Calls.get())
+            assertEquals(1, listener2Calls.get())
+            transactionRef.get()?.close()
+        } finally {
+            singleThreadExecutor.shutdown()
+            scenario.moveToState(Lifecycle.State.DESTROYED)
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun testSurfaceTransactionOnCompleteCallback_afterCloseThrows() {
+        val transaction = SurfaceControlCompat.Transaction()
+        transaction.close()
+        assertThrows(IllegalStateException::class.java) {
+            transaction.addTransactionCompletedListener(executor!!) {}
+        }
+    }
+
+    @SuppressLint("NewApi")
+    @SdkSuppress(
+        minSdkVersion = Build.VERSION_CODES.Q,
+        maxSdkVersion = Build.VERSION_CODES.TIRAMISU,
+    )
+    @Test
+    fun testAddTransactionCompletedListenerThrowsOnUnsupportedPlatforms() {
+        SurfaceControlCompat.Transaction().use { transaction ->
+            assertThrows(UnsupportedOperationException::class.java) {
+                transaction.addTransactionCompletedListener(executor!!) {}
+            }
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun testTransactionStatsV34_invalidFenceAndIdempotentClose() {
+        val statsImpl = TransactionStatsV34(12345L, SyncFenceV19(-1))
+        val stats = SurfaceControlCompat.TransactionStats(statsImpl)
+        assertEquals(12345L, stats.latchTimeNanos)
+        stats.getPresentFence().use { fence -> assertFalse(fence.isValid()) }
+        stats.close()
+        stats.close()
+        stats.getPresentFence().use { fence -> assertFalse(fence.isValid()) }
     }
 
     @Test
