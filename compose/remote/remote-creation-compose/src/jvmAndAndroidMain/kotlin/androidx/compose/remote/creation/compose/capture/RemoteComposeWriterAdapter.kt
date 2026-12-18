@@ -915,21 +915,23 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startBox(
+    override fun box(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startBox(
             buildRecordingModifier(componentId, modifiers = modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
-    }
-
-    override fun endBox() {
-        delegate.endBox()
+        try {
+            content()
+        } finally {
+            delegate.endBox()
+        }
     }
 
     override fun startFitBox(
@@ -1349,7 +1351,16 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         if (spacedBy != null && spacedBy.floatValue != 0f) {
             rm.spacedBy(spacedBy.floatValue)
         }
-        rm.then { modifiers() }
+        rm.then {
+            try {
+                modifiers()
+            } catch (t: Throwable) {
+                // The outer container start op has already been emitted before modifiers run,
+                // while addContentStart() (and end*()) will not execute after this throw.
+                delegate.buffer.addContainerEnd()
+                throw t
+            }
+        }
         return rm
     }
 }

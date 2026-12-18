@@ -21,6 +21,7 @@ import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.SystemInfo
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
+import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
@@ -85,5 +86,57 @@ class RemoteComposeWriterAdapterScopedContainersTest {
 
         val roots = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>()
         assertThat(roots).hasSize(1)
+    }
+
+    @Test
+    fun box_nestedAndLeaf_emitsBalancedLayoutHierarchy() {
+        val writer = createWriter()
+        writer.root {
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 10) {
+                writer.box(BoxLayout.CENTER, BoxLayout.CENTER, componentId = 11)
+            }
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val outer = root.list.filterIsInstance<BoxLayout>().single()
+        assertThat(outer.componentId).isEqualTo(10)
+        val inner = outer.list.filterIsInstance<BoxLayout>().single()
+        assertThat(inner.componentId).isEqualTo(11)
+        assertThat(inner.list.filterIsInstance<BoxLayout>()).isEmpty()
+    }
+
+    @Test
+    fun box_closesContainerWhenContentThrows() {
+        val writer = createWriter()
+        writer.root {
+            assertFailsWith<IllegalStateException> {
+                writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 40) { error("boom") }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 41)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
+        assertThat(boxes.map { it.componentId }).containsExactly(40, 41).inOrder()
+    }
+
+    @Test
+    fun modifiersThrowing_closesContainerWithoutOverClosing() {
+        val writer = createWriter()
+        writer.root {
+            assertFailsWith<IllegalStateException> {
+                writer.box(
+                    BoxLayout.START,
+                    BoxLayout.TOP,
+                    componentId = 60,
+                    modifiers = { error("box mod boom") },
+                )
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
+        assertThat(boxes.map { it.componentId }).containsExactly(60, 71).inOrder()
     }
 }

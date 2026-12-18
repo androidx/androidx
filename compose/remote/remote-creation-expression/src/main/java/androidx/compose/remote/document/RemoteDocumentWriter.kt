@@ -1787,24 +1787,21 @@ public interface RemoteDocumentWriter {
     public fun root(componentId: Int = -1, content: () -> Unit = {})
 
     /**
-     * Opens a stacked box layout container.
-     *
-     * Pair every call with [endBox].
+     * Emits a stacked box layout container, always closing it when [content] exits.
      *
      * @param horizontalAlignment horizontal child alignment (`1` = start, `2` = center, `3` = end)
      * @param verticalAlignment vertical child alignment (`4` = top, `2` = center, `5` = bottom)
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startBox(
+    public fun box(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the box layout container opened by [startBox]. */
-    public fun endBox()
 
     /**
      * Opens a fit-box container that displays only the child fitting the available space.

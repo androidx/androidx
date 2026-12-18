@@ -99,18 +99,21 @@ class RemoteComposeWriterAdapterPropertyBundleLookupTest {
                         values = intArrayOf(30, 12),
                     )
                 )
-            writer.startBox(BoxLayout.START, BoxLayout.TOP, writeModifiers.componentId) {
-                writeModifiers(writer)
+            writer.box(
+                BoxLayout.START,
+                BoxLayout.TOP,
+                writeModifiers.componentId,
+                modifiers = { writeModifiers(writer) },
+            ) {
+                presentId = writer.addPropertyBundleLookup(propertyId = 15, defaultValue = 0)
+                missingId = writer.addPropertyBundleLookup(propertyId = 99, defaultValue = -5)
+                sumExprId =
+                    writer.addIntegerExpression(
+                        presentId.toLongEncodedId(),
+                        12L,
+                        Rc.IntegerExpression.L_ADD,
+                    )
             }
-            presentId = writer.addPropertyBundleLookup(propertyId = 15, defaultValue = 0)
-            missingId = writer.addPropertyBundleLookup(propertyId = 99, defaultValue = -5)
-            sumExprId =
-                writer.addIntegerExpression(
-                    presentId.toLongEncodedId(),
-                    12L,
-                    Rc.IntegerExpression.L_ADD,
-                )
-            writer.endBox()
         }
 
         val doc = parseDocument(writer)
@@ -144,33 +147,39 @@ class RemoteComposeWriterAdapterPropertyBundleLookupTest {
                     RemoteModifier.componentId(parentComponentId)
                         .propertyBundle(propertyIds = intArrayOf(77), values = intArrayOf(555))
                 )
-            writer.startBox(BoxLayout.START, BoxLayout.TOP, parentModifiers.componentId) {
-                parentModifiers(writer)
-            }
-            val childModifiers =
-                state.prepareModifiers(
-                    RemoteModifier.propertyBundle(
-                        propertyIds = intArrayOf(77),
-                        values = intArrayOf(111),
+            writer.box(
+                BoxLayout.START,
+                BoxLayout.TOP,
+                parentModifiers.componentId,
+                modifiers = { parentModifiers(writer) },
+            ) {
+                val childModifiers =
+                    state.prepareModifiers(
+                        RemoteModifier.propertyBundle(
+                            propertyIds = intArrayOf(77),
+                            values = intArrayOf(111),
+                        )
                     )
-                )
-            writer.startBox(BoxLayout.START, BoxLayout.TOP, childModifiers.componentId) {
-                childModifiers(writer)
+                writer.box(
+                    BoxLayout.START,
+                    BoxLayout.TOP,
+                    childModifiers.componentId,
+                    modifiers = { childModifiers(writer) },
+                ) {
+                    parentLookupId =
+                        writer.addPropertyBundleLookup(
+                            componentId = parentComponentId,
+                            propertyId = 77,
+                            defaultValue = -1,
+                        )
+                    writer.addPropertyBundleLookupOperation(
+                        valueId = explicitValueId,
+                        componentId = parentComponentId,
+                        propertyId = 888,
+                        defaultValue = -42,
+                    )
+                }
             }
-            parentLookupId =
-                writer.addPropertyBundleLookup(
-                    componentId = parentComponentId,
-                    propertyId = 77,
-                    defaultValue = -1,
-                )
-            writer.addPropertyBundleLookupOperation(
-                valueId = explicitValueId,
-                componentId = parentComponentId,
-                propertyId = 888,
-                defaultValue = -42,
-            )
-            writer.endBox()
-            writer.endBox()
         }
 
         val doc = parseDocument(writer)
@@ -205,28 +214,35 @@ class RemoteComposeWriterAdapterPropertyBundleLookupTest {
                         values = intArrayOf(320),
                     )
                 )
-            writer.startBox(BoxLayout.START, BoxLayout.TOP, parentModifiers.componentId) {
-                parentModifiers(writer)
-            }
-            val childModifiers =
-                state.prepareModifiers(
-                    RemoteModifier.propertyBundle(
-                        propertyIds = intArrayOf(2),
-                        values = intArrayOf(180),
+            writer.box(
+                BoxLayout.START,
+                BoxLayout.TOP,
+                parentModifiers.componentId,
+                modifiers = { parentModifiers(writer) },
+            ) {
+                val childModifiers =
+                    state.prepareModifiers(
+                        RemoteModifier.propertyBundle(
+                            propertyIds = intArrayOf(2),
+                            values = intArrayOf(180),
+                        )
                     )
-                )
-            writer.startBox(BoxLayout.START, BoxLayout.TOP, childModifiers.componentId) {
-                childModifiers(writer)
-            }
-            writer.addPropertyBundleLookupOperation(
-                valueId = selfValueId,
-                propertyId = 2,
-                defaultValue = 50,
-            )
-            writer.endBox()
+                writer.box(
+                    BoxLayout.START,
+                    BoxLayout.TOP,
+                    childModifiers.componentId,
+                    modifiers = { childModifiers(writer) },
+                ) {
+                    writer.addPropertyBundleLookupOperation(
+                        valueId = selfValueId,
+                        propertyId = 2,
+                        defaultValue = 50,
+                    )
+                }
 
-            postChildLookupId = writer.addPropertyBundleLookup(propertyId = 1, defaultValue = -1)
-            writer.endBox()
+                postChildLookupId =
+                    writer.addPropertyBundleLookup(propertyId = 1, defaultValue = -1)
+            }
         }
 
         val doc = parseDocument(writer)
