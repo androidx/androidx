@@ -20,7 +20,6 @@ import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.DefaultMinLines
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.text.toTextStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ClipOp
@@ -58,11 +57,9 @@ import androidx.compose.ui.semantics.textSubstitution
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.DrawAnnotationScope
 import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.ReusableTextStyleScope
 import androidx.compose.ui.text.TextLayoutInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.TextStyleScope
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
@@ -78,11 +75,9 @@ import kotlin.jvm.JvmName
 
 /** Node that implements Text for [AnnotatedString] or [onTextLayout] parameters. */
 @OptIn(ExperimentalFoundationApi::class)
-internal class TextAnnotatedStringNode
-private constructor(
+internal class TextAnnotatedStringNode(
     private var text: AnnotatedString,
-    private var style: TextStyle?,
-    private var styleProvider: (TextStyleScope.() -> Unit)?,
+    private var style: TextStyle,
     private var fontFamilyResolver: FontFamily.Resolver,
     private var defaultLocaleList: LocaleList,
     private var onTextLayout: ((TextLayoutResult) -> Unit)? = null,
@@ -97,77 +92,6 @@ private constructor(
     private var autoSize: TextAutoSize? = null,
     private var onShowTranslation: ((TextSubstitutionValue) -> Unit)? = null,
 ) : Modifier.Node(), LayoutModifierNode, DrawModifierNode, SemanticsModifierNode {
-
-    constructor(
-        text: AnnotatedString,
-        style: TextStyle,
-        fontFamilyResolver: FontFamily.Resolver,
-        defaultLocaleList: LocaleList,
-        onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-        overflow: TextOverflow = TextOverflow.Clip,
-        softWrap: Boolean = true,
-        maxLines: Int = Int.MAX_VALUE,
-        minLines: Int = DefaultMinLines,
-        placeholders: List<AnnotatedString.Range<Placeholder>>? = null,
-        onPlaceholderLayout: ((List<Rect?>) -> Unit)? = null,
-        selectionController: SelectionController? = null,
-        overrideColor: ColorProducer? = null,
-        autoSize: TextAutoSize? = null,
-        onShowTranslation: ((TextSubstitutionValue) -> Unit)? = null,
-    ) : this(
-        text = text,
-        style = style,
-        styleProvider = null,
-        fontFamilyResolver = fontFamilyResolver,
-        defaultLocaleList = defaultLocaleList,
-        onTextLayout = onTextLayout,
-        overflow = overflow,
-        softWrap = softWrap,
-        maxLines = maxLines,
-        minLines = minLines,
-        placeholders = placeholders,
-        onPlaceholderLayout = onPlaceholderLayout,
-        selectionController = selectionController,
-        overrideColor = overrideColor,
-        autoSize = autoSize,
-        onShowTranslation = onShowTranslation,
-    )
-
-    constructor(
-        text: AnnotatedString,
-        styleProvider: (TextStyleScope.() -> Unit)?,
-        fontFamilyResolver: FontFamily.Resolver,
-        defaultLocaleList: LocaleList,
-        onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-        overflow: TextOverflow = TextOverflow.Clip,
-        softWrap: Boolean = true,
-        maxLines: Int = Int.MAX_VALUE,
-        minLines: Int = DefaultMinLines,
-        placeholders: List<AnnotatedString.Range<Placeholder>>? = null,
-        onPlaceholderLayout: ((List<Rect?>) -> Unit)? = null,
-        selectionController: SelectionController? = null,
-        autoSize: TextAutoSize? = null,
-        onShowTranslation: ((TextSubstitutionValue) -> Unit)? = null,
-    ) : this(
-        text = text,
-        style = null,
-        styleProvider = styleProvider,
-        fontFamilyResolver = fontFamilyResolver,
-        defaultLocaleList = defaultLocaleList,
-        onTextLayout = onTextLayout,
-        overflow = overflow,
-        softWrap = softWrap,
-        maxLines = maxLines,
-        minLines = minLines,
-        placeholders = placeholders,
-        onPlaceholderLayout = onPlaceholderLayout,
-        selectionController = selectionController,
-        overrideColor = null,
-        autoSize = autoSize,
-        onShowTranslation = onShowTranslation,
-    )
-
-    private var cachesInitialized = false
 
     private var lookaheadConstraints: Constraints = Constraints()
     private var lookaheadState: Byte = LookaheadStateNone
@@ -188,123 +112,6 @@ private constructor(
         }
     }
 
-    private var reusableStyleScope: ReusableTextStyleScope? = null
-    private var evaluationStyleScope: ReusableTextStyleScope? = null
-    private var lastResolvedStyle: TextStyle = TextStyle.Default
-
-    private fun evaluateStyleProvider(): PhaseInvalidations {
-        val currentStyleProvider = styleProvider ?: return PhaseInvalidations.None
-        val prevScope = reusableStyleScope
-        if (prevScope == null) {
-            val newScope = ReusableTextStyleScope()
-            reusableStyleScope = newScope
-            currentStyleProvider(newScope)
-            lastResolvedStyle = newScope.toTextStyle()
-            return PhaseInvalidations.Layout or PhaseInvalidations.Draw
-        }
-        val evalScope =
-            evaluationStyleScope?.also { it.reset() }
-                ?: ReusableTextStyleScope().also { evaluationStyleScope = it }
-        currentStyleProvider(evalScope)
-        var result = PhaseInvalidations.None
-        if (!evalScope.hasSameLayoutAffectingAttributes(prevScope)) {
-            result = result or PhaseInvalidations.Layout
-        }
-        if (!evalScope.hasSameDrawAffectingAttributes(prevScope)) {
-            result = result or PhaseInvalidations.Draw
-        }
-        if (result != PhaseInvalidations.None) {
-            prevScope.copyFrom(evalScope)
-            lastResolvedStyle = prevScope.toTextStyle()
-        }
-        return result
-    }
-
-    private fun applyLayoutStyleChange() {
-        if (!cachesInitialized) return
-        val newStyle = lastResolvedStyle
-        layoutCache.update(
-            text = text,
-            style = newStyle,
-            fontFamilyResolver = fontFamilyResolver,
-            defaultLocaleList = defaultLocaleList,
-            overflow = overflow,
-            softWrap = softWrap,
-            maxLines = maxLines,
-            minLines = minLines,
-            placeholders = placeholders,
-            autoSize = autoSize,
-        )
-        textSubstitution?.let {
-            it.layoutCache?.update(
-                text = it.substitution,
-                style = newStyle,
-                fontFamilyResolver = fontFamilyResolver,
-                defaultLocaleList = defaultLocaleList,
-                overflow = overflow,
-                softWrap = softWrap,
-                maxLines = maxLines,
-                minLines = minLines,
-                placeholders = emptyList(),
-                autoSize = autoSize,
-            )
-        }
-    }
-
-    private fun updateDynamicStyle() {
-        if (style != null || styleProvider == null) return
-        val hadPreviousStyle = reusableStyleScope != null || cachesInitialized
-        val invalidations = evaluateStyleProvider()
-        if (invalidations.layoutChanged) {
-            applyLayoutStyleChange()
-        }
-        if (hadPreviousStyle) {
-            if (invalidations.drawChanged && semanticsTextLayoutResult != null) {
-                invalidateSemantics()
-            }
-            if (invalidations.drawChanged || invalidations.layoutChanged) {
-                invalidateDraw()
-            }
-        }
-    }
-
-    private fun initializeCachesIfNeeded() {
-        if (!isAttached) return
-        if (!cachesInitialized) {
-            val initialStyle = style ?: lastResolvedStyle
-            val cache = _layoutCache
-            if (cache != null) {
-                cache.update(
-                    text = text,
-                    style = initialStyle,
-                    fontFamilyResolver = fontFamilyResolver,
-                    defaultLocaleList = defaultLocaleList,
-                    overflow = overflow,
-                    softWrap = softWrap,
-                    maxLines = maxLines,
-                    minLines = minLines,
-                    placeholders = placeholders,
-                    autoSize = autoSize,
-                )
-            } else {
-                _layoutCache =
-                    MultiParagraphLayoutCache(
-                        text = text,
-                        style = initialStyle,
-                        fontFamilyResolver = fontFamilyResolver,
-                        defaultLocaleList = defaultLocaleList,
-                        overflow = overflow,
-                        softWrap = softWrap,
-                        maxLines = maxLines,
-                        minLines = minLines,
-                        placeholders = placeholders,
-                        autoSize = autoSize,
-                    )
-            }
-            cachesInitialized = true
-        }
-    }
-
     override val shouldAutoInvalidate: Boolean
         get() = false
 
@@ -320,10 +127,30 @@ private constructor(
     private var _layoutCache: MultiParagraphLayoutCache? = null
     private val layoutCache: MultiParagraphLayoutCache
         get() {
-            initializeCachesIfNeeded()
+            if (_layoutCache == null) {
+                _layoutCache =
+                    MultiParagraphLayoutCache(
+                        text,
+                        style,
+                        fontFamilyResolver,
+                        defaultLocaleList,
+                        overflow,
+                        softWrap,
+                        maxLines,
+                        minLines,
+                        placeholders,
+                        autoSize,
+                    )
+            }
             return _layoutCache!!
         }
 
+    /**
+     * Get the layout cache for the current state of the node.
+     *
+     * If text substitution is active, this will return the layout cache for the substitution.
+     * Otherwise, it will return the layout cache for the original text.
+     */
     private fun getLayoutCache(density: Density): MultiParagraphLayoutCache {
         return getLayoutCache().also { it.density = density }
     }
@@ -336,7 +163,6 @@ private constructor(
      */
     @JvmName("getLayoutCacheOrSubstitute")
     private fun getLayoutCache(): MultiParagraphLayoutCache {
-        initializeCachesIfNeeded()
         textSubstitution?.let { textSubstitutionValue ->
             if (textSubstitutionValue.isShowingSubstitution) {
                 textSubstitutionValue.layoutCache?.let { cache ->
@@ -344,25 +170,7 @@ private constructor(
                 }
             }
         }
-        return _layoutCache!!
-    }
-
-    private fun getLayoutCacheForMeasure(density: Density): MultiParagraphLayoutCache {
-        updateDynamicStyle()
-        return getLayoutCache(density)
-    }
-
-    fun updateStyle(styleProvider: (TextStyleScope.() -> Unit)?): Boolean {
-        var changed = false
-        if (this.style != null) {
-            this.style = null
-            changed = true
-        }
-        if (this.styleProvider !== styleProvider) {
-            this.styleProvider = styleProvider
-            changed = true
-        }
-        return changed
+        return layoutCache
     }
 
     /** Element has draw parameters to update */
@@ -376,26 +184,10 @@ private constructor(
             changed = true
         }
         overrideColor = color
-        val currStyle = this.style
         changed =
             changed ||
-                currStyle == null ||
-                !style.hasSameDrawAffectingAttributes(currStyle) ||
+                !style.hasSameDrawAffectingAttributes(this.style) ||
                 !text.hasSameDrawAffectingAnnotations(this.text)
-        return changed
-    }
-
-    /** Element has draw parameters to update */
-    fun updateDraw(
-        color: ColorProducer?,
-        text: AnnotatedString = this.text,
-    ): Boolean {
-        var changed = false
-        if (color != this.overrideColor) {
-            changed = true
-        }
-        overrideColor = color
-        changed = changed || !text.hasSameDrawAffectingAnnotations(this.text)
         return changed
     }
 
@@ -424,39 +216,10 @@ private constructor(
         overflow: TextOverflow,
         autoSize: TextAutoSize?,
     ): Boolean {
-        val currStyle = this.style
-        val changed =
-            currStyle == null ||
-                !currStyle.hasSameLayoutAffectingAttributes(style) ||
-                this.styleProvider != null
+        var changed: Boolean
+
+        changed = !this.style.hasSameLayoutAffectingAttributes(style)
         this.style = style
-        this.styleProvider = null
-        this.reusableStyleScope = null
-
-        return updateLayoutRelatedArgs(
-            placeholders = placeholders,
-            minLines = minLines,
-            maxLines = maxLines,
-            softWrap = softWrap,
-            fontFamilyResolver = fontFamilyResolver,
-            defaultLocaleList = defaultLocaleList,
-            overflow = overflow,
-            autoSize = autoSize,
-        ) || changed
-    }
-
-    /** Element has layout parameters to update */
-    fun updateLayoutRelatedArgs(
-        placeholders: List<AnnotatedString.Range<Placeholder>>?,
-        minLines: Int,
-        maxLines: Int,
-        softWrap: Boolean,
-        fontFamilyResolver: FontFamily.Resolver,
-        defaultLocaleList: LocaleList,
-        overflow: TextOverflow,
-        autoSize: TextAutoSize?,
-    ): Boolean {
-        var changed = false
 
         if (this.placeholders != placeholders) {
             this.placeholders = placeholders
@@ -538,14 +301,12 @@ private constructor(
         textChanged: Boolean,
         layoutChanged: Boolean,
         callbacksChanged: Boolean,
-        styleChanged: Boolean,
     ) {
         // bring caches up to date even if the node is detached in case it is used again later
-        if (cachesInitialized && (textChanged || layoutChanged || callbacksChanged)) {
-            val currentStyle = style ?: lastResolvedStyle
+        if (textChanged || layoutChanged || callbacksChanged) {
             layoutCache.update(
                 text = text,
-                style = currentStyle,
+                style = style,
                 fontFamilyResolver = fontFamilyResolver,
                 defaultLocaleList = defaultLocaleList,
                 overflow = overflow,
@@ -555,20 +316,6 @@ private constructor(
                 placeholders = placeholders,
                 autoSize = autoSize,
             )
-            textSubstitution?.let {
-                it.layoutCache?.update(
-                    text = it.substitution,
-                    style = currentStyle,
-                    fontFamilyResolver = fontFamilyResolver,
-                    defaultLocaleList = defaultLocaleList,
-                    overflow = overflow,
-                    softWrap = softWrap,
-                    maxLines = maxLines,
-                    minLines = minLines,
-                    placeholders = emptyList(),
-                    autoSize = autoSize,
-                )
-            }
         }
 
         if (!isAttached) {
@@ -579,11 +326,9 @@ private constructor(
             invalidateSemantics()
         }
 
-        if (textChanged || layoutChanged || callbacksChanged || styleChanged) {
+        if (textChanged || layoutChanged || callbacksChanged) {
             invalidateMeasurement()
-            if (textChanged || layoutChanged || callbacksChanged) {
-                invalidateDraw()
-            }
+            invalidateDraw()
         }
         if (drawChanged) {
             invalidateDraw()
@@ -604,7 +349,6 @@ private constructor(
 
     private fun setSubstitution(updatedText: AnnotatedString): Boolean {
         val currentTextSubstitution = textSubstitution
-        val currentStyle = style ?: lastResolvedStyle
         // updatedText is currently always returned as a plain text so we ignore inline content
         // which is represented by placeholders. If translation ever supports annotations, we
         // would need to recalculate the placeholders
@@ -615,7 +359,7 @@ private constructor(
             currentTextSubstitution.substitution = updatedText
             currentTextSubstitution.layoutCache?.update(
                 updatedText,
-                currentStyle,
+                style,
                 fontFamilyResolver,
                 defaultLocaleList,
                 overflow,
@@ -630,7 +374,7 @@ private constructor(
             val substitutionLayoutCache =
                 MultiParagraphLayoutCache(
                     updatedText,
-                    currentStyle,
+                    style,
                     fontFamilyResolver,
                     defaultLocaleList,
                     overflow,
@@ -663,37 +407,27 @@ private constructor(
         if (localSemanticsTextLayoutResult == null) {
             localSemanticsTextLayoutResult = { textLayoutResult ->
                 val inputLayout = getLayoutCache().layoutOrNull
-                val staticStyle = style
                 val layout =
-                    if (staticStyle != null) {
-                            inputLayout?.copy(
-                                layoutInput =
-                                    TextLayoutInput(
-                                        text = inputLayout.layoutInput.text,
-                                        style =
-                                            staticStyle.merge(
-                                                color = overrideColor?.invoke() ?: Color.Unspecified
-                                            ),
-                                        placeholders = inputLayout.layoutInput.placeholders,
-                                        maxLines = inputLayout.layoutInput.maxLines,
-                                        softWrap = inputLayout.layoutInput.softWrap,
-                                        overflow = inputLayout.layoutInput.overflow,
-                                        density = inputLayout.layoutInput.density,
-                                        layoutDirection = inputLayout.layoutInput.layoutDirection,
-                                        fontFamilyResolver =
-                                            inputLayout.layoutInput.fontFamilyResolver,
-                                        defaultLocaleList =
-                                            inputLayout.layoutInput.defaultLocaleList,
-                                        constraints = inputLayout.layoutInput.constraints,
-                                    )
-                            )
-                        } else {
-                            // When using styleProvider, inputLayout is the TextLayoutResult
-                            // from the last layout pass whose layoutInput.style contains the
-                            // layout-affecting attributes from styleProvider (matching
-                            // onTextLayout).
-                            inputLayout
-                        }
+                    inputLayout
+                        ?.copy(
+                            layoutInput =
+                                TextLayoutInput(
+                                    text = inputLayout.layoutInput.text,
+                                    style =
+                                        this@TextAnnotatedStringNode.style.merge(
+                                            color = overrideColor?.invoke() ?: Color.Unspecified
+                                        ),
+                                    placeholders = inputLayout.layoutInput.placeholders,
+                                    maxLines = inputLayout.layoutInput.maxLines,
+                                    softWrap = inputLayout.layoutInput.softWrap,
+                                    overflow = inputLayout.layoutInput.overflow,
+                                    density = inputLayout.layoutInput.density,
+                                    layoutDirection = inputLayout.layoutInput.layoutDirection,
+                                    fontFamilyResolver = inputLayout.layoutInput.fontFamilyResolver,
+                                    defaultLocaleList = inputLayout.layoutInput.defaultLocaleList,
+                                    constraints = inputLayout.layoutInput.constraints,
+                                )
+                        )
                         ?.also { textLayoutResult.add(it) }
                 layout != null
             }
@@ -760,7 +494,7 @@ private constructor(
                 false
             }
         trace("TextAnnotatedStringNode:measure") {
-            val layoutCache = getLayoutCacheForMeasure(this)
+            val layoutCache = getLayoutCache(this)
 
             val width: Int
             val height: Int
@@ -790,7 +524,7 @@ private constructor(
                     width = constrainedSize.width
                     height = constrainedSize.height
                     calculateAlignmentOffset(
-                        textAlign = (style ?: lastResolvedStyle).textAlign,
+                        textAlign = style.textAlign,
                         layoutDirection = layoutDirection,
                         nodeWidth = width,
                         paragraphWidth = textLayoutResult.size.width,
@@ -848,7 +582,7 @@ private constructor(
         measurable: IntrinsicMeasurable,
         height: Int,
     ): Int {
-        return getLayoutCacheForMeasure(this).minIntrinsicWidth(layoutDirection)
+        return getLayoutCache(this).minIntrinsicWidth(layoutDirection)
     }
 
     fun minIntrinsicHeightNonExtension(
@@ -862,9 +596,7 @@ private constructor(
     override fun IntrinsicMeasureScope.minIntrinsicHeight(
         measurable: IntrinsicMeasurable,
         width: Int,
-    ): Int {
-        return getLayoutCacheForMeasure(this).intrinsicHeight(width, layoutDirection)
-    }
+    ): Int = getLayoutCache(this).intrinsicHeight(width, layoutDirection)
 
     fun maxIntrinsicWidthNonExtension(
         intrinsicMeasureScope: IntrinsicMeasureScope,
@@ -875,9 +607,7 @@ private constructor(
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(
         measurable: IntrinsicMeasurable,
         height: Int,
-    ): Int {
-        return getLayoutCacheForMeasure(this).maxIntrinsicWidth(layoutDirection)
-    }
+    ): Int = getLayoutCache(this).maxIntrinsicWidth(layoutDirection)
 
     fun maxIntrinsicHeightNonExtension(
         intrinsicMeasureScope: IntrinsicMeasureScope,
@@ -888,9 +618,7 @@ private constructor(
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(
         measurable: IntrinsicMeasurable,
         width: Int,
-    ): Int {
-        return getLayoutCacheForMeasure(this).intrinsicHeight(width, layoutDirection)
-    }
+    ): Int = getLayoutCache(this).intrinsicHeight(width, layoutDirection)
 
     fun drawNonExtension(contentDrawScope: ContentDrawScope) {
         return contentDrawScope.draw()
@@ -972,17 +700,12 @@ private constructor(
                         isBehind = true,
                     )
                 }
-                val staticStyle = style
-                val scope = reusableStyleScope
-                val textDecoration =
-                    scope?.textDecoration ?: staticStyle?.textDecoration ?: TextDecoration.None
-                val shadow = scope?.shadow ?: staticStyle?.shadow ?: Shadow.None
-                val drawStyle = scope?.drawStyle ?: staticStyle?.drawStyle ?: Fill
-                val brush = scope?.brush ?: staticStyle?.brush
+                val textDecoration = style.textDecoration ?: TextDecoration.None
+                val shadow = style.shadow ?: Shadow.None
+                val drawStyle = style.drawStyle ?: Fill
+                val brush = style.brush
                 if (brush != null) {
-                    val alpha =
-                        if (scope != null && !scope.alpha.isNaN()) scope.alpha
-                        else staticStyle?.alpha ?: Float.NaN
+                    val alpha = style.alpha
                     localParagraph.paint(
                         canvas = canvas,
                         brush = brush,
@@ -996,10 +719,8 @@ private constructor(
                     val color =
                         if (overrideColorVal.isSpecified) {
                             overrideColorVal
-                        } else if (scope != null && scope.color.isSpecified) {
-                            scope.color
-                        } else if (staticStyle != null && staticStyle.color.isSpecified) {
-                            staticStyle.color
+                        } else if (style.color.isSpecified) {
+                            style.color
                         } else {
                             Color.Black
                         }

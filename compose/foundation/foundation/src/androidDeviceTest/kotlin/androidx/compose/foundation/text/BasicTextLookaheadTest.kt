@@ -1727,54 +1727,6 @@ class BasicTextLookaheadTest {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
-    fun basicText_styleProvider_centerAligned_shiftsInLookaheadApproach() {
-        rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                Box(Modifier.fillMaxSize().background(Color.White)) {
-                    LookaheadScope {
-                        Box(
-                            modifier =
-                                Modifier.layout { measurable, _ ->
-                                    val width = if (isLookingAhead) 100 else 300
-                                    val placeable = measurable.measure(Constraints.fixed(width, 60))
-                                    layout(width, 60) { placeable.place(0, 0) }
-                                }
-                        ) {
-                            BasicText(
-                                text = "I",
-                                styleProvider = {
-                                    setFontSize(20.sp)
-                                    setTextAlign(TextAlign.Center)
-                                    setColor(Color.Black)
-                                },
-                                modifier = Modifier.fillMaxWidth().testTag("styleProviderText"),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        rule.waitForIdle()
-
-        val pixelMap = rule.onNodeWithTag("styleProviderText").captureToImage().toPixelMap()
-        var sumX = 0f
-        var count = 0
-        for (y in 0 until pixelMap.height) {
-            for (x in 0 until pixelMap.width) {
-                if (pixelMap[x, y] != Color.White) {
-                    sumX += x
-                    count++
-                }
-            }
-        }
-        assertThat(count).isGreaterThan(0)
-        val avgX = sumX / count
-        assertThat(avgX).isAtLeast(130f)
-        assertThat(avgX).isAtMost(170f)
-    }
-
-    @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     fun basicText_backgroundDrawAnnotation_shiftsWithLookaheadOffset() {
         val text = buildAnnotatedString {
             append("A")
