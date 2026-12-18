@@ -16,6 +16,7 @@
 
 package androidx.camera.camera2.pipe.compat
 
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraExtensionSession
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.TotalCaptureResult
@@ -28,6 +29,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
@@ -133,5 +136,29 @@ internal class ExtensionSessionWrapperTest {
         extensionCaptureCallback.onCaptureFailed(cameraExtensionSession, captureRequest)
 
         verify(captureCallback).onCaptureFailed(captureRequest, CameraFrameNumber(1L))
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun close_whenSessionThrowsCameraAccessException_doesNotThrowOrReportError() {
+        whenever(cameraExtensionSession.close()).thenAnswer {
+            throw CameraAccessException(CameraAccessException.CAMERA_ERROR)
+        }
+
+        androidExtensionSession.close()
+
+        verify(cameraExtensionSession).close()
+        verifyNoInteractions(cameraErrorListener)
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun close_whenSessionThrowsIllegalStateException_doesNotThrowOrReportError() {
+        whenever(cameraExtensionSession.close()).thenThrow(IllegalStateException("Session closed"))
+
+        androidExtensionSession.close()
+
+        verify(cameraExtensionSession).close()
+        verifyNoInteractions(cameraErrorListener)
     }
 }
