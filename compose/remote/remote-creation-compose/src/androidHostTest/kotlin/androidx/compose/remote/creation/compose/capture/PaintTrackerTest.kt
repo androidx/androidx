@@ -20,6 +20,7 @@ import android.graphics.Bitmap
 import android.graphics.BlendMode as AndroidBlendMode
 import android.graphics.BlendModeColorFilter
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint as AndroidPaint
 import androidx.collection.intSetOf
 import androidx.compose.remote.core.Operation
@@ -540,6 +541,157 @@ class PaintTrackerTest {
         assertThat(changes.fontVariationAxesSet).isTrue()
         assertThat(changes.mFontAxisTags).isEmpty()
         assertThat(changes.mFontAxisValues).isEmpty()
+    }
+
+    private fun createStateWithCoreTextAndMatrix(): RemoteComposeCaptureState =
+        createTestCreationState(
+                width = 500,
+                height = 500,
+                profile =
+                    createProfile(
+                        supportedOperations =
+                            intSetOf(
+                                Operations.HEADER,
+                                Operations.DATA_TEXT,
+                                Operations.CORE_TEXT,
+                                Operations.MATRIX_EXPRESSION,
+                            )
+                    ),
+            )
+            .also { state -> remoteContext.loadText(state.document.addText("wght"), "wght") }
+
+    @Test
+    fun testInvalidate_setsForceAndChangedFlags() {
+        val paint = RemotePaint { color = RemoteColor.Red }
+        tracker.updateWithPaint(paint, PaintBundle(), creationState)
+        tracker.reset(force = false)
+        tracker.updateWithPaint(paint, PaintBundle(), creationState)
+        assertThat(tracker.isChanged).isFalse()
+
+        tracker.invalidate()
+
+        assertThat(tracker.force).isTrue()
+        assertThat(tracker.isChanged).isTrue()
+    }
+
+    @Test
+    fun testInvalidate_reemitsAllTrackedPropertiesAfterResetFalse() {
+        val paint = RemotePaint {
+            color = RemoteColor.Red
+            strokeWidth = 6f.rf
+            textSize = 18f.rf
+            strokeCap = RemoteStrokeCap.Round
+            strokeJoin = RemoteStrokeJoin.Bevel
+            style = RemotePaintingStyle.Stroke
+            blendMode = RemoteBlendMode.Multiply
+            filterQuality = RemoteFilterQuality.High
+            colorFilter = RemoteBlendModeColorFilter(RemoteColor.Blue, RemoteBlendMode.SrcIn)
+        }
+        tracker.updateWithPaint(paint, PaintBundle(), creationState)
+        tracker.invalidate()
+        tracker.reset(force = false)
+
+        val reemittedBundle = PaintBundle()
+        tracker.updateWithPaint(paint, reemittedBundle, creationState)
+
+        assertThat(tracker.isChanged).isTrue()
+        val changes = TestPaintChanges()
+        reemittedBundle.applyPaintChange(paintContext, changes)
+        assertThat(changes.colorSet).isTrue()
+        assertThat(changes.mColor).isEqualTo(Color.RED)
+        assertThat(changes.mStrokeWidth).isEqualTo(6f)
+        assertThat(changes.mTextSize).isEqualTo(18f)
+        assertThat(changes.mStrokeCap).isEqualTo(RemoteStrokeCap.Round.value)
+        assertThat(changes.mStrokeJoin).isEqualTo(RemoteStrokeJoin.Bevel.value)
+        assertThat(changes.mStyle).isEqualTo(RemotePaintingStyle.Stroke.value)
+        assertThat(changes.mBlendMode).isEqualTo(RemoteBlendMode.Multiply.value)
+        assertThat(changes.filterBitmapSet).isTrue()
+        assertThat(changes.mFilterBitmap).isTrue()
+        assertThat(changes.colorFilterSet).isTrue()
+        assertThat(changes.mColorFilterColor).isEqualTo(Color.BLUE)
+    }
+
+    @Test
+    fun testInvalidate_thenResetFalse_clearsNullableColorFilterShaderAndFontVariations() {
+        val stateWithCoreText = createStateWithCoreTextAndMatrix()
+        val initialPaint = RemotePaint {
+            color = RemoteColor.Red
+            colorFilter = RemoteBlendModeColorFilter(RemoteColor.Blue, RemoteBlendMode.SrcIn)
+            shader = DummyShader(createRotate(45f.rf))
+            fontVariationSettings = RemoteFontVariation.Settings(RemoteFontVariation.weight(600.rf))
+        }
+        tracker.updateWithPaint(initialPaint, PaintBundle(), stateWithCoreText)
+
+        // Invalidate then call reset(force = false) (as RemoteCanvas.usePaintInternal does).
+        // A paint with null colorFilter, shader, and fontVariationSettings must still clear all
+        // three on the wire.
+        tracker.invalidate()
+        tracker.reset(force = false)
+        val clearedBundle = PaintBundle()
+        tracker.updateWithPaint(RemotePaint(), clearedBundle, stateWithCoreText)
+
+        assertThat(tracker.isChanged).isTrue()
+        val clearedChanges = TestPaintChanges()
+        clearedBundle.applyPaintChange(paintContext, clearedChanges)
+        assertThat(clearedChanges.mClearedMask and (1L shl PaintBundle.COLOR_FILTER))
+            .isNotEqualTo(0L)
+        assertThat(clearedChanges.shaderSet).isTrue()
+        assertThat(clearedChanges.mShader).isEqualTo(0)
+        assertThat(clearedChanges.fontVariationAxesSet).isTrue()
+        assertThat(clearedChanges.mFontAxisTags).isEmpty()
+        assertThat(clearedChanges.mFontAxisValues).isEmpty()
+    }
+
+    @Test
+    fun testInvalidate_consumedAfterFirstEmit_subsequentIdenticalPaintDoesNotReemit() {
+        val stateWithCoreText = createStateWithCoreTextAndMatrix()
+        val defaultPaint = RemotePaint()
+        tracker.invalidate()
+        tracker.reset(force = false)
+        tracker.updateWithPaint(defaultPaint, PaintBundle(), stateWithCoreText)
+
+        tracker.reset(force = false)
+        tracker.updateWithPaint(defaultPaint, PaintBundle(), stateWithCoreText)
+
+        assertThat(tracker.isChanged).isFalse()
+    }
+
+    @Test
+    fun testInvalidate_thenResetFalse_resetsIdentityShaderMatrixToZero() {
+        val stateWithCoreText = createStateWithCoreTextAndMatrix()
+        tracker.updateWithPaint(
+            RemotePaint { shader = DummyShader(createRotate(45f.rf)) },
+            PaintBundle(),
+            stateWithCoreText,
+        )
+
+        tracker.invalidate()
+        tracker.reset(force = false)
+        val identityShaderBundle = PaintBundle()
+        tracker.updateWithPaint(
+            RemotePaint { shader = DummyShader(createIdentity()) },
+            identityShaderBundle,
+            stateWithCoreText,
+        )
+
+        val identityShaderChanges = TestPaintChanges()
+        identityShaderBundle.applyPaintChange(paintContext, identityShaderChanges)
+        assertThat(identityShaderChanges.mShaderMatrix).isEqualTo(0f)
+    }
+
+    @Test
+    fun testInvalidate_directUpdateWithoutReset_consumesPendingForceSync() {
+        val stateWithCoreText = createStateWithCoreTextAndMatrix()
+        val identityShaderPaint = RemotePaint { shader = DummyShader(createIdentity()) }
+
+        // Direct updateWithPaint after invalidate (without reset) consumes pendingForceSync so
+        // the following reset(force = false) with identical paint does not re-emit.
+        tracker.invalidate()
+        tracker.updateWithPaint(identityShaderPaint, PaintBundle(), stateWithCoreText)
+        tracker.reset(force = false)
+        tracker.updateWithPaint(identityShaderPaint, PaintBundle(), stateWithCoreText)
+
+        assertThat(tracker.isChanged).isFalse()
     }
 
     @Test
@@ -1246,7 +1398,11 @@ class PaintTrackerTest {
             this.mItalic = italic
         }
 
-        override fun setTextSize(size: Float) {}
+        var mTextSize: Float = -1f
+
+        override fun setTextSize(size: Float) {
+            this.mTextSize = size
+        }
 
         override fun setTypeFace(fontString: String, weight: Int, italic: Boolean) {
             this.mFontString = fontString
@@ -1267,7 +1423,13 @@ class PaintTrackerTest {
             this.mFallbackItalic = italic
         }
 
-        override fun setShader(shader: Int) {}
+        var mShader: Int = -1
+        var shaderSet: Boolean = false
+
+        override fun setShader(shader: Int) {
+            this.mShader = shader
+            this.shaderSet = true
+        }
 
         override fun setImageFilterQuality(quality: Int) {
             this.mImageFilterQuality = quality
