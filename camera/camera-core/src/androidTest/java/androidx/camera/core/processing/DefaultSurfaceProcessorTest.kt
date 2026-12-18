@@ -60,13 +60,13 @@ import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import java.util.Locale
 import java.util.concurrent.ExecutionException
-import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.fail
@@ -188,56 +188,92 @@ class DefaultSurfaceProcessorTest {
         surfaceProcessor.onInputSurface(surfaceRequest)
         val jpegImageReader =
             ImageReaderProxys.createIsolatedReader(WIDTH, HEIGHT, ImageFormat.JPEG, 2)
-        val surfaceOutput =
-            createSurfaceOutput(
-                surface = jpegImageReader.surface!!,
-                target = CameraEffect.IMAGE_CAPTURE,
-                format = ImageFormat.JPEG,
-            )
-        surfaceProcessor.onOutputSurface(surfaceOutput)
-        val rotationDegrees = 90
+        try {
+            val surfaceOutput =
+                createSurfaceOutput(
+                    surface = jpegImageReader.surface!!,
+                    target = CameraEffect.IMAGE_CAPTURE,
+                    format = ImageFormat.JPEG,
+                )
+            surfaceProcessor.onOutputSurface(surfaceOutput)
+            val rotationDegrees = 90
 
-        // Act: draw a Bitmap to the input Surface and take a snapshot with 90 degrees rotation.
-        surfaceProcessor.snapshot(JPEG_QUALITY, rotationDegrees)
-        val inputImage = createBitmap(WIDTH, HEIGHT)
-        val inputSurface = surfaceRequest.deferrableSurface.surface.get()
-        val canvas = inputSurface.lockHardwareCanvas()
-        canvas.drawBitmap(inputImage, 0f, 0f, null)
-        inputSurface.unlockCanvasAndPost(canvas)
+            // Act: draw a Bitmap to the input Surface and take a snapshot with 90 degrees rotation.
+            val snapshotFuture = surfaceProcessor.snapshot(JPEG_QUALITY, rotationDegrees)
+            surfaceProcessor.idle()
+            val inputImage = createBitmap(WIDTH, HEIGHT)
+            val inputSurface = surfaceRequest.deferrableSurface.surface.await()
+            // Register the ImageReader listener before posting the input frame so a fast snapshot
+            // write on the GL thread cannot beat listener registration.
+            val imageDeferred = jpegImageReader.nextImageDeferred()
+            val image =
+                try {
+                    val canvas = inputSurface.lockHardwareCanvas()
+                    canvas.drawBitmap(inputImage, 0f, 0f, null)
+                    inputSurface.unlockCanvasAndPost(canvas)
 
-        // Assert: the output image is the same as the input.
-        val image = jpegImageReader.awaitNextImage()
-        val byteBuffer = image.image!!.planes[0].buffer
-        val bytes = ByteArray(byteBuffer.remaining())
-        byteBuffer.get(bytes)
-        val outputImage = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        val expectedImage = rotateBitmap(inputImage, rotationDegrees)
-        assertThat(getAverageDiff(outputImage, expectedImage)).isEqualTo(0)
+                    withTimeout(FRAME_TIMEOUT_MS) {
+                        snapshotFuture.await()
+                        imageDeferred.await()
+                    }
+                } catch (t: Throwable) {
+                    imageDeferred.cancelAndClose()
+                    throw t
+                }
 
-        // Cleanup.
-        surfaceRequest.deferrableSurface.close()
-        image.close()
-        jpegImageReader.close()
+            // Assert: the output image is the same as the input.
+            image.use {
+                val byteBuffer = it.image!!.planes[0].buffer
+                val bytes = ByteArray(byteBuffer.remaining())
+                byteBuffer.get(bytes)
+                val outputImage = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                val expectedImage = rotateBitmap(inputImage, rotationDegrees)
+                assertThat(getAverageDiff(outputImage, expectedImage)).isEqualTo(0)
+            }
+        } finally {
+            jpegImageReader.clearOnImageAvailableListener()
+            jpegImageReader.close()
+            surfaceRequest.deferrableSurface.close()
+        }
+    }
+
+    private fun ImageReaderProxy.nextImageDeferred(): CompletableDeferred<ImageProxy> {
+        val imageDeferred = CompletableDeferred<ImageProxy>()
+        val tryAcquire = {
+            if (!imageDeferred.isCompleted) {
+                try {
+                    val image = acquireNextImage()
+                    if (image != null && !imageDeferred.complete(image)) {
+                        image.close()
+                    }
+                } catch (e: Exception) {
+                    imageDeferred.completeExceptionally(e)
+                }
+            }
+        }
+        imageDeferred.invokeOnCompletion { clearOnImageAvailableListener() }
+        // Register before polling acquireNextImage() so frames queued either before or after
+        // listener registration are never missed.
+        setOnImageAvailableListener({ tryAcquire() }, mainThreadExecutor())
+        tryAcquire()
+        return imageDeferred
+    }
+
+    private suspend fun ImageReaderProxy.awaitNextImage(): ImageProxy {
+        val imageDeferred = nextImageDeferred()
+        return try {
+            imageDeferred.await()
+        } catch (t: Throwable) {
+            imageDeferred.cancelAndClose()
+            throw t
+        }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun ImageReaderProxy.awaitNextImage(): ImageProxy {
-        return suspendCancellableCoroutine { continuation ->
-            setOnImageAvailableListener(
-                { reader ->
-                    try {
-                        val image = reader.acquireNextImage()
-                        if (image != null) {
-                            continuation.resume(image) { cause, _, _ -> }
-                        } else {
-                            continuation.resumeWithException(IllegalStateException("Image is null"))
-                        }
-                    } catch (e: Exception) {
-                        continuation.resumeWithException(e)
-                    }
-                },
-                mainThreadExecutor(),
-            )
+    private fun CompletableDeferred<ImageProxy>.cancelAndClose() {
+        cancel()
+        if (isCompleted && !isCancelled && getCompletionExceptionOrNull() == null) {
+            getCompleted().close()
         }
     }
 
