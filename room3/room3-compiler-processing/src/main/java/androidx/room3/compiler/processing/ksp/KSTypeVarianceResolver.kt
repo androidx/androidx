@@ -16,9 +16,7 @@
 
 package androidx.room3.compiler.processing.ksp
 
-import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.isOpen
-import com.google.devtools.ksp.outerType
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotation
@@ -82,30 +80,42 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
             }
         val asMemberOf = scope.asMemberOf ?: return declaredSuperType
         val typeArgs =
-            collectTypeArguments(resolveJvmType(asMemberOf.originalKSType, asMemberOf.scope))
+            collectAllTypeArguments(resolveJvmType(asMemberOf.originalKSType, asMemberOf.scope))
         return declaredSuperType.substituteTypeArguments(typeArgs)
     }
 
-    private fun collectTypeArguments(jvmType: JvmType): Map<KSTypeParameter, JvmTypeArgument> =
-        jvmType.declaration.typeParameters
-            .mapIndexed { index, param ->
-                val arg =
-                    jvmType.arguments.getOrNull(index)
-                        ?: // A raw Java type has empty arguments in KSP2; fall back to the
-                        // parameter's first upper bound to match KspType.superTypes (KSP1 parity).
-                        JvmTypeArgument(
-                            variance = Variance.INVARIANT,
-                            typeParam = param,
-                            type =
-                                expandTypeAliases(
-                                        param.bounds.firstOrNull()?.resolve()
-                                            ?: resolver.builtIns.anyType
-                                    )
-                                    .replaceSuspendFunctionTypes(),
-                        )
-                param to arg
+    /**
+     * Maps each type parameter of [jvmType]'s declaration to its resolved argument in [jvmType].
+     *
+     * - For inner types, also includes type parameters from enclosing outer classes.
+     * - For raw Java types, uses each parameter's first upper bound.
+     *
+     * For example, given `class Outer<A extends Number> { class Inner<B extends Runnable> {} }`:
+     * - `Outer<Integer>.Inner<Thread>` -> `{B -> Thread, A -> Integer}`
+     * - `Outer.Inner` -> `{B -> Runnable, A -> Number}`
+     */
+    private fun collectAllTypeArguments(jvmType: JvmType): Map<KSTypeParameter, JvmTypeArgument> {
+        val declaration = jvmType.declaration as? KSClassDeclaration ?: return emptyMap()
+        if (jvmType.isRaw) {
+            // Raw Java types have empty arguments in KSP; fall back to each parameter's first upper
+            // bound (e.g. `Bar` in `T extends Bar & Baz`).
+            return declaration.allTypeParameters.associateWith { param ->
+                JvmTypeArgument(
+                    variance = Variance.INVARIANT,
+                    typeParam = param,
+                    type =
+                        expandTypeAliases(
+                                param.bounds.firstOrNull()?.resolve() ?: resolver.builtIns.anyType
+                            )
+                            .replaceSuspendFunctionTypes(),
+                )
             }
-            .toMap()
+        }
+        return buildMap {
+            putAll(declaration.typeParameters.zip(jvmType.arguments))
+            jvmType.outerType?.let { putAll(collectAllTypeArguments(it)) }
+        }
+    }
 
     private fun JvmType.substituteTypeArguments(
         typeArgs: Map<KSTypeParameter, JvmTypeArgument>
@@ -133,7 +143,6 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
     }
 
     /** Converts [type] into an immutable [JvmType] tree while expanding typealiases. */
-    @OptIn(KspExperimental::class)
     private fun expandTypeAliases(
         type: KSType,
         typeAliasArgs: Map<KSTypeParameter, JvmTypeArgument> = emptyMap(),
@@ -152,29 +161,34 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
                 return substituted.withAnnotations(mergedAnnotations)
             }
         }
-        val raw = type.isError || resolver.isJavaRawType(type)
-        val innerArgs =
-            if (raw) {
-                emptyList()
-            } else {
-                declaration.typeParameters.zip(type.innerArguments).map { (param, arg) ->
-                    expandTypeArgument(param, arg, typeAliasArgs)
-                }
-            }
-        val outer =
-            if (raw || declaration !is KSClassDeclaration) {
-                null
-            } else {
-                type.outerType?.let { expandTypeAliases(it, typeAliasArgs, emptyList()) }
-            }
-        return JvmType(
-            declaration = declaration,
-            arguments = innerArgs,
-            annotations = mergedAnnotations,
-            isRaw = raw,
-            isSuspendFunctionType = !raw && type.isSuspendFunctionType,
-            outerType = outer,
-        )
+        val raw = type.isError || type.isRawType(resolver)
+        if (raw || declaration !is KSClassDeclaration) {
+            return JvmType(
+                declaration = declaration,
+                arguments = emptyList(),
+                annotations = mergedAnnotations,
+                isRaw = raw,
+            )
+        }
+        return type
+            .typeArgumentsByDeclaration(resolver)
+            .entries
+            .fold(null as JvmType?) { outerJvmType, (decl, args) ->
+                JvmType(
+                    declaration = decl,
+                    arguments =
+                        decl.typeParameters.zip(args).map { (param, arg) ->
+                            expandTypeArgument(param, arg, typeAliasArgs)
+                        },
+                    annotations = emptyList(),
+                    isRaw = false,
+                    outerType = outerJvmType,
+                )
+            }!!
+            .copy(
+                annotations = mergedAnnotations,
+                isSuspendFunctionType = type.isSuspendFunctionType,
+            )
     }
 
     private fun expandTypeAlias(
@@ -340,7 +354,10 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
     }
 
     private fun JvmType.resolveWildcards(mode: TypeMappingMode): JvmType =
-        copy(arguments = arguments.map { it.resolveWildcards(mode) })
+        copy(
+            arguments = arguments.map { it.resolveWildcards(mode) },
+            outerType = outerType?.resolveWildcards(mode),
+        )
 
     private fun JvmTypeArgument.resolveWildcards(mode: TypeMappingMode): JvmTypeArgument {
         val argType = type ?: return this
@@ -389,7 +406,7 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
         ) {
             return true
         }
-        for (argument in arguments) {
+        for (argument in generateSequence(this) { it.outerType }.flatMap { it.arguments }) {
             // Star-projected arguments can vary in subtypes.
             val argType = argument.type ?: return true
             val effectiveVariance = argument.effectiveVariance()
@@ -455,7 +472,12 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
                                 arg.variance
                             }
                         arg.copy(type = resolvedType, variance = resolvedVariance)
-                    }
+                    },
+                outerType =
+                    outerType?.getJavaWildcardWithTypeVariables(
+                        scope = scope,
+                        declarationType = declarationType.outerType,
+                    ),
             )
         } else {
             // When resolving substituted type variables, the mode depends on how the receiver type

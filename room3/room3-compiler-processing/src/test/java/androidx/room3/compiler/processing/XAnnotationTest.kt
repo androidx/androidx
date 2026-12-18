@@ -1843,6 +1843,120 @@ class XAnnotationTest(private val preCompiled: Boolean) {
         }
     }
 
+    @Test
+    fun genericKotlinAnnotation() {
+        val kotlinSource =
+            Source.kotlin(
+                "GenericAnnotation.kt",
+                """
+                package foo.bar
+
+                annotation class GenericAnnotation<T>
+                annotation class OuterAnnotation(val inner: GenericAnnotation<String>)
+
+                @GenericAnnotation<String>
+                @OuterAnnotation(inner = GenericAnnotation<String>())
+                class KotlinSubject(
+                    @GenericAnnotation<String> val prop: String,
+                ) {
+                    @get:GenericAnnotation<String> val getProp: String = ""
+
+                    @GenericAnnotation<String>
+                    fun method(@GenericAnnotation<String> param: String) {}
+                }
+                """
+                    .trimIndent(),
+            )
+        val javaSource =
+            Source.java(
+                "foo.bar.JavaSubject",
+                """
+                package foo.bar;
+
+                @GenericAnnotation
+                public class JavaSubject {}
+                """
+                    .trimIndent(),
+            )
+        runTest(sources = listOf(kotlinSource, javaSource)) { invocation ->
+            val genericAnnotationClassName = XClassName.get("foo.bar", "GenericAnnotation")
+            val outerAnnotationClassName = XClassName.get("foo.bar", "OuterAnnotation")
+            val kotlinSubject = invocation.processingEnv.requireTypeElement("foo.bar.KotlinSubject")
+            val javaSubject = invocation.processingEnv.requireTypeElement("foo.bar.JavaSubject")
+
+            fun assertGenericAnnotation(label: String, annotation: XAnnotation) {
+                // In KAPT/javac and precompiled KSP, annotation type arguments are erased in JVM
+                // bytecode, so `GenericAnnotation<String>` is represented as raw
+                // `GenericAnnotation`. When KSP processes Kotlin source files directly
+                // (`!preCompiled`), it preserves type arguments (e.g. `GenericAnnotation<String>`)
+                // on direct class and method annotations, but omits them on resolved, synthetic,
+                // and Java annotations (such as nested, parameter, and getter annotations).
+                // TODO: Update expectations once https://github.com/google/ksp/issues/3364 is
+                // resolved.
+                val (expectedTypeName, expectedTypeArgs) =
+                    if (
+                        invocation.isKsp && !preCompiled && (label == "class" || label == "method")
+                    ) {
+                        genericAnnotationClassName.parametrizedBy(XTypeName.STRING) to
+                            listOf(XTypeName.STRING)
+                    } else {
+                        genericAnnotationClassName to emptyList()
+                    }
+                val envInfo = "(preCompiled=$preCompiled, isKsp=${invocation.isKsp})"
+                assertWithMessage("$label asTypeName $envInfo")
+                    .that(annotation.type.asTypeName())
+                    .isEqualTo(expectedTypeName)
+                assertWithMessage("$label typeArguments $envInfo")
+                    .that(annotation.type.typeArguments.map { it.asTypeName() })
+                    .isEqualTo(expectedTypeArgs)
+                assertWithMessage("$label superTypes $envInfo")
+                    .that(annotation.type.superTypes)
+                    .isNotEmpty()
+            }
+
+            assertGenericAnnotation(
+                label = "class",
+                annotation = kotlinSubject.requireAnnotation(genericAnnotationClassName),
+            )
+            val outerAnnotation = kotlinSubject.requireAnnotation(outerAnnotationClassName)
+            assertGenericAnnotation(
+                label = "nested",
+                annotation = outerAnnotation.getAsAnnotation("inner"),
+            )
+            assertGenericAnnotation(
+                label = "ctorParam",
+                annotation =
+                    kotlinSubject
+                        .getConstructors()
+                        .single()
+                        .parameters
+                        .first { it.name == "prop" }
+                        .requireAnnotation(genericAnnotationClassName),
+            )
+            assertGenericAnnotation(
+                label = "getter",
+                annotation =
+                    kotlinSubject
+                        .getDeclaredMethodByJvmName("getGetProp")
+                        .requireAnnotation(genericAnnotationClassName),
+            )
+            val method = kotlinSubject.getDeclaredMethodByJvmName("method")
+            assertGenericAnnotation(
+                label = "method",
+                annotation = method.requireAnnotation(genericAnnotationClassName),
+            )
+            assertGenericAnnotation(
+                label = "methodParam",
+                annotation =
+                    method.parameters.single().requireAnnotation(genericAnnotationClassName),
+            )
+            assertGenericAnnotation(
+                label = "javaClass",
+                annotation = javaSubject.requireAnnotation(genericAnnotationClassName),
+            )
+        }
+    }
+
     // helper function to read what we need
     private fun XAnnotated.getSuppressValues(): List<String>? {
         return this.findAnnotation<TestSuppressWarnings>()?.getAsStringList("value")

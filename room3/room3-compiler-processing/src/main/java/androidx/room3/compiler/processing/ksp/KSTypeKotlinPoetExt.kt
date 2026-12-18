@@ -17,9 +17,8 @@
 package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.processing.util.ISSUE_TRACKER_LINK
-import com.google.devtools.ksp.KspExperimental
-import com.google.devtools.ksp.outerType
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSName
 import com.google.devtools.ksp.symbol.KSType
@@ -138,7 +137,6 @@ private fun KSTypeArgument.asKTypeName(
 internal fun KSType.asKTypeName(resolver: Resolver): KTypeName =
     asKTypeName(resolver = resolver, typeArgumentTypeLookup = KTypeArgumentTypeLookup())
 
-@OptIn(KspExperimental::class)
 private fun KSType.asKTypeName(
     resolver: Resolver,
     typeArgumentTypeLookup: KTypeArgumentTypeLookup,
@@ -147,31 +145,25 @@ private fun KSType.asKTypeName(
         return replaceTypeAliases(resolver).asKTypeName(resolver, typeArgumentTypeLookup)
     }
     fun resolveTypeName(): KTypeName {
-        val typeName = declaration.asKTypeName(resolver, typeArgumentTypeLookup)
-        if (!isTypeParameter() && !resolver.isJavaRawType(this)) {
-            check(typeName is KClassName) { "Unexpected type name for KSType: $typeName" }
-            val args: List<KTypeName> =
-                this.innerArguments.map { typeArg ->
-                    typeArg.asKTypeName(
-                        resolver = resolver,
-                        typeArgumentTypeLookup = typeArgumentTypeLookup,
-                    )
-                }
-            val outerType = this.outerType
-            if (outerType != null) {
-                val outerTypeName = outerType.asKTypeName(resolver, typeArgumentTypeLookup)
-                if (outerTypeName is KParameterizedTypeName) {
-                    return outerTypeName.nestedClass(typeName.simpleName, args)
-                }
-            }
-            return if (args.isEmpty()) {
-                typeName
-            } else {
-                typeName.parameterizedBy(args)
-            }
-        } else {
-            return typeName
+        if (declaration !is KSClassDeclaration || isError || isRawType(resolver)) {
+            return declaration.asKTypeName(resolver, typeArgumentTypeLookup)
         }
+        return typeArgumentsByDeclaration(resolver).entries.fold(null as KTypeName?) {
+            outer,
+            (decl, ksArgs) ->
+            val className = decl.asKTypeName(resolver, typeArgumentTypeLookup) as KClassName
+            val args = ksArgs.map {
+                it.asKTypeName(
+                    resolver = resolver,
+                    typeArgumentTypeLookup = typeArgumentTypeLookup,
+                )
+            }
+            when {
+                outer is KParameterizedTypeName -> outer.nestedClass(className.simpleName, args)
+                args.isEmpty() -> className
+                else -> className.parameterizedBy(args)
+            }
+        }!!
     }
     return resolveTypeName()
         .copy(nullable = isMarkedNullable || nullability == Nullability.PLATFORM)

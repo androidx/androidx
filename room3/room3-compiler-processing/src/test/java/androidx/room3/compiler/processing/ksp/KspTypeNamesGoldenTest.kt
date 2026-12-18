@@ -1737,6 +1737,32 @@ class KspTypeNamesGoldenTest {
                     """
                         .trimIndent(),
                 ),
+                Source.java(
+                    "$pkg.JavaOuter",
+                    """
+                    package $pkg;
+                    public class JavaOuter<A> {
+                        public class JavaInner<B> extends PairBase<A, B> {}
+                        public class JavaInnerNoParams extends BaseClass<A> {}
+                    }
+                    """
+                        .trimIndent(),
+                ),
+                Source.java(
+                    "$pkg.JavaGrand",
+                    """
+                    package $pkg;
+                    public class JavaGrand<A> {
+                        public class JavaMidNoParams {
+                            public class JavaDeep<C> extends PairBase<A, C> {}
+                        }
+                        public class JavaMid<B> {
+                            public class JavaDeepGeneric<C> extends PairBase<PairBase<A, B>, C> {}
+                        }
+                    }
+                    """
+                        .trimIndent(),
+                ),
                 Source.kotlin(
                     "SuperTypes.kt",
                     """
@@ -1797,6 +1823,41 @@ class KspTypeNamesGoldenTest {
                     open class GrandBase<T> : GreatGrandBase<T>()
                     open class MidBase<T> : GrandBase<List<T>>()
                     class Leaf : MidBase<String>()
+                    open class OuterGeneric<A> {
+                        open inner class InnerGeneric<B> : PairBase<A, B>()
+                        open inner class InnerGenericList<B> : PairBase<List<A>, List<B>>()
+                        open inner class InnerNoParams : BaseClass<A>()
+                        open inner class InnerNoParamsList : BaseClass<List<A>>()
+                    }
+                    open class OuterGenericOut<out A> {
+                        open inner class InnerOut : SuperGenericOut<A>
+                        inner class FinalInner
+                    }
+                    typealias OuterInnerAlias<T> = OuterGeneric<T>.InnerNoParams
+                    typealias OuterOutInnerAlias<T> = OuterGenericOut<T>.InnerOut
+                    open class OuterGenericIn<in A> {
+                        open inner class InnerIn : SuperGenericIn<A>
+                    }
+                    open class OuterShadowed<T> {
+                        open inner class InnerShadowed<T> : PairBase<T, String>()
+                    }
+                    class GrandOuter<A> {
+                        inner class MidNoParams {
+                            inner class DeepInner<C> : PairBase<A, C>()
+                        }
+                    }
+                    open class SubOuterGeneric<X> : OuterGeneric<List<X>>() {
+                        open inner class SubInnerGeneric<Y> : InnerGeneric<Y>()
+                    }
+                    interface OuterTypeVarHolder<T> {
+                        fun takeOuter(p: OuterGenericOut<T>.InnerOut): OuterGenericOut<T>.InnerOut
+                    }
+                    interface SubOuterTypeVarHolder : OuterTypeVarHolder<List<MyInterface>>
+                    class SubSuperOuterSuppressed :
+                        BaseClass<OuterGeneric<@JvmSuppressWildcards List<String>>.InnerNoParams>()
+                    class SubInsideOuter : OuterGeneric<List<String>>() {
+                        inner class SubInner : InnerGeneric<List<MyInterface>>()
+                    }
                     class GenericHolder {
                         val subBaseClassString: SubBaseClassGeneric<String> = TODO()
                         val subBaseClassListString: SubBaseClassGeneric<List<String>> = TODO()
@@ -1820,6 +1881,18 @@ class KspTypeNamesGoldenTest {
                         val javaSubGenericListString: JavaSubGeneric<List<String>> = TODO()
                         val swappedSub: SwappedSub<String, MyInterface> = TODO()
                         val subSuspendGeneric: SubSuspendGeneric<String> = TODO()
+                        val outerInner: OuterGeneric<String>.InnerGeneric<Int> = TODO()
+                        val outerInnerList: OuterGeneric<List<String>>.InnerGenericList<List<MyInterface>> = TODO()
+                        val outerInnerNoParams: OuterGeneric<String>.InnerNoParams = TODO()
+                        val outerInnerNoParamsList: OuterGeneric<List<String>>.InnerNoParamsList = TODO()
+                        val outerInnerShadowed: OuterShadowed<Int>.InnerShadowed<Number> = TODO()
+                        val grandMidDeep: GrandOuter<String>.MidNoParams.DeepInner<Int> = TODO()
+                        val subOuterSubInner: SubOuterGeneric<String>.SubInnerGeneric<Int> = TODO()
+                        val javaOuterInner: JavaOuter<String>.JavaInner<Int> = TODO()
+                        val javaOuterInnerList: JavaOuter<List<String>>.JavaInner<List<MyInterface>> = TODO()
+                        val javaOuterInnerNoParams: JavaOuter<String>.JavaInnerNoParams = TODO()
+                        val javaGrandMidNoParamsDeep: JavaGrand<String>.JavaMidNoParams.JavaDeep<Int> = TODO()
+                        val javaGrandMidDeep: JavaGrand<String>.JavaMid<Long>.JavaDeepGeneric<Int> = TODO()
                         fun paramDirectListInterface(
                             p: SubBaseClassDirectGeneric<List<MyInterface>>
                         ): SubBaseClassDirectGeneric<List<MyInterface>> = TODO()
@@ -1836,6 +1909,29 @@ class KspTypeNamesGoldenTest {
                         fun paramOutListGeneric(
                             p: SubOutListGeneric<String>
                         ): SubOutListGeneric<String> = TODO()
+                        fun paramOuterOutInner(
+                            p: OuterGenericOut<List<MyInterface>>.InnerOut
+                        ): OuterGenericOut<List<MyInterface>>.InnerOut = TODO()
+                        fun paramOuterInInner(p: OuterGenericIn<List<MyInterface>>.InnerIn) {}
+                        fun paramOuterInnerAlias(
+                            p: OuterInnerAlias<MyInterface>
+                        ): OuterInnerAlias<MyInterface> = TODO()
+                        fun paramOuterOutInnerAlias(
+                            p: OuterOutInnerAlias<List<MyInterface>>
+                        ): OuterOutInnerAlias<List<MyInterface>> = TODO()
+                        fun <T> paramOuterOutWithTypeVar(
+                            p: OuterGenericOut<List<T>>.InnerOut
+                        ): OuterGenericOut<List<T>>.InnerOut = TODO()
+                        fun paramOuterOutSuppressed(
+                            p: OuterGenericOut<@JvmSuppressWildcards List<MyInterface>>.InnerOut
+                        ) {}
+                        fun returnOuterOutWildcard(): OuterGenericOut<@JvmWildcard String>.InnerOut = TODO()
+                        fun paramListOfFinalInnerOut(
+                            p: List<OuterGenericOut<MyInterface>.FinalInner>
+                        ) {}
+                        fun paramListOfFinalInnerOutString(
+                            p: List<OuterGenericOut<String>.FinalInner>
+                        ) {}
                     }
                     typealias ListStringAlias = List<String>
                     typealias JswListStringAlias = @JvmSuppressWildcards List<String>
@@ -1877,6 +1973,20 @@ class KspTypeNamesGoldenTest {
                 "SubDirectInNested",
                 "SubBaseClassListString",
                 "SubBaseClassGeneric",
+                "OuterGeneric.InnerGeneric",
+                "OuterGeneric.InnerGenericList",
+                "OuterGeneric.InnerNoParams",
+                "OuterGeneric.InnerNoParamsList",
+                "OuterShadowed.InnerShadowed",
+                "GrandOuter.MidNoParams.DeepInner",
+                "SubOuterGeneric.SubInnerGeneric",
+                "SubOuterTypeVarHolder",
+                "SubSuperOuterSuppressed",
+                "SubInsideOuter.SubInner",
+                "JavaOuter.JavaInner",
+                "JavaOuter.JavaInnerNoParams",
+                "JavaGrand.JavaMidNoParams.JavaDeep",
+                "JavaGrand.JavaMid.JavaDeepGeneric",
                 "SubFactoryAlias",
                 "SubFactoryJswAlias",
                 "SubFactoryOutProjection",

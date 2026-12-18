@@ -1344,6 +1344,339 @@ class XTypeTest {
         }
     }
 
+    // Not in KspTypeNamesGoldenTest because KSP and KAPT produce different supertypes for raw Java
+    // types: KSP has no API to create raw KSTypes, so it substitutes each type parameter's upper
+    // bound (e.g. `PairSuper<Bar, Baz>`), while KAPT/javac return raw `PairSuper` (matching the
+    // other `rawTypeSuperType*` tests above).
+    @Test
+    fun rawTypeSuperType_innerClass() {
+        val source =
+            Source.java(
+                "test.Subject",
+                """
+                package test;
+                class Subject {
+                    Outer.Inner rawInner;
+                    Outer.InnerNoParams rawInnerNoParams;
+                    GenericSubBase<String> genericSubRawBase;
+                    GenericSubInner<String> genericSubRawInner;
+                    GenericSubInnerNoParams<String> genericSubRawInnerNoParams;
+                }
+                class SingleBase<A extends Bar> implements SingleSuper<A> {}
+                class GenericSubBase<T> extends SingleBase {}
+                class GenericSubInner<T> extends Outer.Inner {
+                    GenericSubInner(Outer o) {
+                        o.super();
+                    }
+                }
+                class GenericSubInnerNoParams<T> extends Outer.InnerNoParams {
+                    GenericSubInnerNoParams(Outer o) {
+                        o.super();
+                    }
+                }
+                class Outer<A extends Bar> {
+                    class Inner<B extends Baz> implements PairSuper<A, B> {}
+                    class InnerNoParams implements SingleSuper<A> {}
+                }
+                interface PairSuper<A, B> {}
+                interface SingleSuper<A> {}
+                interface Bar {}
+                interface Baz {}
+                """
+                    .trimIndent(),
+            )
+        fun handler(invocation: XTestInvocation) {
+            val subject = invocation.processingEnv.requireTypeElement("test.Subject")
+            val rawInner = subject.getDeclaredField("rawInner")
+            val rawInnerNoParams = subject.getDeclaredField("rawInnerNoParams")
+            val bar = XClassName.get("test", "Bar").copy(nullable = true)
+            val baz = XClassName.get("test", "Baz").copy(nullable = true)
+
+            assertThat(rawInner.type.asTypeName())
+                .isEqualTo(XClassName.get("test", "Outer", "Inner").copy(nullable = true))
+            assertThat(rawInner.type.superTypes.map { it.asTypeName() })
+                .containsExactly(
+                    ANY_OBJECT,
+                    // In KSP there's no API for creating java raw KSTypes, so the PairSuper we
+                    // create for XType#superTypes is forced to contain type arguments.
+                    if (invocation.isKsp) {
+                        XClassName.get("test", "PairSuper").parametrizedBy(bar, baz)
+                    } else {
+                        XClassName.get("test", "PairSuper")
+                    },
+                )
+                .inOrder()
+
+            assertThat(rawInnerNoParams.type.asTypeName())
+                .isEqualTo(XClassName.get("test", "Outer", "InnerNoParams").copy(nullable = true))
+            assertThat(rawInnerNoParams.type.superTypes.map { it.asTypeName() })
+                .containsExactly(
+                    ANY_OBJECT,
+                    if (invocation.isKsp) {
+                        XClassName.get("test", "SingleSuper").parametrizedBy(bar)
+                    } else {
+                        XClassName.get("test", "SingleSuper")
+                    },
+                )
+                .inOrder()
+
+            // Generic subclasses extending raw Java supertypes must preserve rawness across
+            // supertype argument substitution (avoiding KSP2's `replace(emptyList())` bug).
+            val rawBaseSuper =
+                subject.getDeclaredField("genericSubRawBase").type.superTypes.single()
+            assertThat(rawBaseSuper.asTypeName()).isEqualTo(XClassName.get("test", "SingleBase"))
+            assertThat(rawBaseSuper.superTypes.map { it.asTypeName() })
+                .containsExactly(
+                    ANY_OBJECT,
+                    if (invocation.isKsp) {
+                        XClassName.get("test", "SingleSuper").parametrizedBy(bar)
+                    } else {
+                        XClassName.get("test", "SingleSuper")
+                    },
+                )
+                .inOrder()
+
+            val rawInnerSuper =
+                subject.getDeclaredField("genericSubRawInner").type.superTypes.single()
+            assertThat(rawInnerSuper.asTypeName())
+                .isEqualTo(XClassName.get("test", "Outer", "Inner"))
+            assertThat(rawInnerSuper.superTypes.map { it.asTypeName() })
+                .containsExactly(
+                    ANY_OBJECT,
+                    if (invocation.isKsp) {
+                        XClassName.get("test", "PairSuper").parametrizedBy(bar, baz)
+                    } else {
+                        XClassName.get("test", "PairSuper")
+                    },
+                )
+                .inOrder()
+
+            val rawInnerNoParamsSuper =
+                subject.getDeclaredField("genericSubRawInnerNoParams").type.superTypes.single()
+            assertThat(rawInnerNoParamsSuper.asTypeName())
+                .isEqualTo(XClassName.get("test", "Outer", "InnerNoParams"))
+            assertThat(rawInnerNoParamsSuper.superTypes.map { it.asTypeName() })
+                .containsExactly(
+                    ANY_OBJECT,
+                    if (invocation.isKsp) {
+                        XClassName.get("test", "SingleSuper").parametrizedBy(bar)
+                    } else {
+                        XClassName.get("test", "SingleSuper")
+                    },
+                )
+                .inOrder()
+        }
+        runProcessorTest(sources = listOf(source), handler = ::handler)
+        runProcessorTest(classpath = compileFiles(listOf(source)), handler = ::handler)
+    }
+
+    @Test
+    fun innerClassElementTypeAndTypeArguments() {
+        val kotlinSource =
+            Source.kotlin(
+                "KotlinOuter.kt",
+                """
+                package test
+                class KotlinOuter<A> {
+                    inner class Inner<B>
+                    inner class InnerNoParams
+                }
+                class GrandOuter<A> {
+                    inner class MidNoParams {
+                        inner class DeepInner<C>
+                    }
+                }
+                class Holder {
+                    val ktInner: KotlinOuter<String>.Inner<Int> = TODO()
+                    val ktInnerNoParams: KotlinOuter<String>.InnerNoParams = TODO()
+                    val javaInner: JavaOuter<String>.JavaInner<Int> = TODO()
+                    val javaInnerNoParams: JavaOuter<String>.JavaInnerNoParams = TODO()
+                    val javaGrandMidNoParamsDeep: JavaGrand<String>.JavaMidNoParams.JavaDeep<Int> = TODO()
+                    val javaGrandMidDeep: JavaGrand<String>.JavaMid<Long>.JavaDeepGeneric<Int> = TODO()
+                }
+                """
+                    .trimIndent(),
+            )
+        val javaSource =
+            Source.java(
+                "test.JavaOuter",
+                """
+                package test;
+                public class JavaOuter<A> {
+                    public class JavaInner<B> {}
+                    public class JavaInnerNoParams {}
+                }
+                """
+                    .trimIndent(),
+            )
+        val javaGrandSource =
+            Source.java(
+                "test.JavaGrand",
+                """
+                package test;
+                public class JavaGrand<A> {
+                    public class JavaMidNoParams {
+                        public class JavaDeep<C> {}
+                    }
+                    public class JavaMid<B> {
+                        public class JavaDeepGeneric<C> {}
+                    }
+                }
+                """
+                    .trimIndent(),
+            )
+        val sources = listOf(kotlinSource, javaSource, javaGrandSource)
+        fun handler(invocation: XTestInvocation) {
+            val env = invocation.processingEnv
+            val elementNames =
+                listOf(
+                    "test.KotlinOuter.Inner",
+                    "test.KotlinOuter.InnerNoParams",
+                    "test.JavaOuter.JavaInner",
+                    "test.JavaOuter.JavaInnerNoParams",
+                    "test.GrandOuter.MidNoParams.DeepInner",
+                    "test.JavaGrand.JavaMidNoParams.JavaDeep",
+                    "test.JavaGrand.JavaMid.JavaDeepGeneric",
+                )
+            val actualElementJava = elementNames.associateWith {
+                env.requireTypeElement(it).type.asTypeName().java.toString()
+            }
+            assertThat(actualElementJava)
+                .containsExactlyEntriesIn(
+                    mapOf(
+                        "test.KotlinOuter.Inner" to "test.KotlinOuter<A>.Inner<B>",
+                        "test.KotlinOuter.InnerNoParams" to "test.KotlinOuter<A>.InnerNoParams",
+                        "test.JavaOuter.JavaInner" to "test.JavaOuter<A>.JavaInner<B>",
+                        "test.JavaOuter.JavaInnerNoParams" to "test.JavaOuter<A>.JavaInnerNoParams",
+                        "test.GrandOuter.MidNoParams.DeepInner" to
+                            "test.GrandOuter<A>.MidNoParams.DeepInner<C>",
+                        "test.JavaGrand.JavaMidNoParams.JavaDeep" to
+                            "test.JavaGrand<A>.JavaMidNoParams.JavaDeep<C>",
+                        "test.JavaGrand.JavaMid.JavaDeepGeneric" to
+                            "test.JavaGrand<A>.JavaMid<B>.JavaDeepGeneric<C>",
+                    )
+                )
+            if (invocation.isKsp) {
+                val actualElementKotlin = elementNames.associateWith {
+                    env.requireTypeElement(it).type.asTypeName().kotlin.toString()
+                }
+                assertThat(actualElementKotlin)
+                    .containsExactlyEntriesIn(
+                        mapOf(
+                            "test.KotlinOuter.Inner" to "test.KotlinOuter<A>.Inner<B>",
+                            "test.KotlinOuter.InnerNoParams" to "test.KotlinOuter<A>.InnerNoParams",
+                            "test.JavaOuter.JavaInner" to "test.JavaOuter<A>.JavaInner<B>",
+                            "test.JavaOuter.JavaInnerNoParams" to
+                                "test.JavaOuter<A>.JavaInnerNoParams",
+                            "test.GrandOuter.MidNoParams.DeepInner" to
+                                "test.GrandOuter<A>.MidNoParams.DeepInner<C>",
+                            "test.JavaGrand.JavaMidNoParams.JavaDeep" to
+                                "test.JavaGrand<A>.JavaMidNoParams.JavaDeep<C>",
+                            "test.JavaGrand.JavaMid.JavaDeepGeneric" to
+                                "test.JavaGrand<A>.JavaMid<B>.JavaDeepGeneric<C>",
+                        )
+                    )
+            }
+            val holder = env.requireTypeElement("test.Holder")
+            val actualTypeArgs =
+                holder.getDeclaredFields().associate { field ->
+                    field.name to field.type.typeArguments.map { it.asTypeName().java.toString() }
+                }
+            assertThat(actualTypeArgs)
+                .containsExactlyEntriesIn(
+                    mapOf(
+                        "ktInner" to listOf("java.lang.Integer"),
+                        "ktInnerNoParams" to emptyList(),
+                        "javaInner" to listOf("java.lang.Integer"),
+                        "javaInnerNoParams" to emptyList(),
+                        "javaGrandMidNoParamsDeep" to listOf("java.lang.Integer"),
+                        "javaGrandMidDeep" to listOf("java.lang.Integer"),
+                    )
+                )
+            if (invocation.isKsp) {
+                assertThat(
+                        holder
+                            .getDeclaredField("javaGrandMidNoParamsDeep")
+                            .type
+                            .asTypeName()
+                            .kotlin
+                            .toString()
+                    )
+                    .isEqualTo("test.JavaGrand<kotlin.String>.JavaMidNoParams.JavaDeep<kotlin.Int>")
+                assertThat(
+                        holder
+                            .getDeclaredField("javaGrandMidDeep")
+                            .type
+                            .asTypeName()
+                            .kotlin
+                            .toString()
+                    )
+                    .isEqualTo(
+                        "test.JavaGrand<kotlin.String>.JavaMid<kotlin.Long>.JavaDeepGeneric<kotlin.Int>"
+                    )
+            }
+        }
+        runProcessorTest(sources = sources, handler = ::handler)
+        runProcessorTest(classpath = compileFiles(sources), handler = ::handler)
+    }
+
+    // Not in KspTypeNamesGoldenTest because JVM generic signatures encode type variables by name
+    // only. For cases like `class Outer<T> { inner class Inner<T> : BaseInner() }`, where the inner
+    // and outer classes share the same type parameter name `T`, KAPT/javac cannot distinguish the
+    // outer `T` from the shadowing inner `T`. They resolve `BaseInner`'s enclosing type to the
+    // inner `T` (`Number`), while KSP resolves by symbol and preserves the outer `T` (`Integer`).
+    @Test
+    fun innerClassShadowedTypeParameterSuperTypes() {
+        val kotlinSource =
+            Source.kotlin(
+                "OuterShadowed.kt",
+                """
+                package test
+                open class BaseClass<X>
+                interface Factory<X>
+                open class OuterShadowed<T> {
+                    open inner class BaseInner : BaseClass<T>()
+                    open inner class InnerShadowed<T> : BaseInner(), Factory<T>
+                }
+                class Holder {
+                    val shadowed: OuterShadowed<Int>.InnerShadowed<Number> = TODO()
+                }
+                """
+                    .trimIndent(),
+            )
+        fun handler(invocation: XTestInvocation) {
+            val shadowed =
+                invocation.processingEnv
+                    .requireTypeElement("test.Holder")
+                    .getDeclaredField("shadowed")
+                    .type
+            val expectedOuterJava =
+                if (invocation.isKsp) "java.lang.Integer" else "java.lang.Number"
+            assertThat(shadowed.superTypes.map { it.asTypeName().java.toString() })
+                .containsExactly(
+                    "test.OuterShadowed<$expectedOuterJava>.BaseInner",
+                    "test.Factory<java.lang.Number>",
+                )
+                .inOrder()
+            assertThat(shadowed.superTypes[0].superTypes.map { it.asTypeName().java.toString() })
+                .containsExactly("test.BaseClass<$expectedOuterJava>")
+            if (invocation.isKsp) {
+                assertThat(shadowed.superTypes.map { it.asTypeName().kotlin.toString() })
+                    .containsExactly(
+                        "test.OuterShadowed<kotlin.Int>.BaseInner",
+                        "test.Factory<kotlin.Number>",
+                    )
+                    .inOrder()
+                assertThat(
+                        shadowed.superTypes[0].superTypes.map { it.asTypeName().kotlin.toString() }
+                    )
+                    .containsExactly("test.BaseClass<kotlin.Int>")
+            }
+        }
+        runProcessorTest(sources = listOf(kotlinSource), handler = ::handler)
+        runProcessorTest(classpath = compileFiles(listOf(kotlinSource)), handler = ::handler)
+    }
+
     @Test
     fun isStar() {
         val javaSource =
@@ -4232,9 +4565,13 @@ class XTypeTest {
                 package test
                 class Box<T>
                 class Consumer<in E>
+                class OuterOut<out A> {
+                    inner class Inner<B>
+                }
                 open class Base<T>
                 open class SubList<T> : Base<List<T>>()
                 open class SubConsumer<T> : Base<Consumer<T>>()
+                open class SubOuterOut<T> : Base<OuterOut<T>.Inner<String>>()
                 open class SubOut<T> : Base<Box<out T>>()
                 open class SubIn<T> : Base<Box<in T>>()
                 class Holder {
@@ -4242,6 +4579,8 @@ class XTypeTest {
                     val listOutString: SubList<out String> = TODO()
                     val consumerOutString: SubConsumer<out String> = TODO()
                     val consumerInString: SubConsumer<in String> = TODO()
+                    val outerOutInString: SubOuterOut<in String> = TODO()
+                    val outerOutOutString: SubOuterOut<out String> = TODO()
                     val inInNumber: SubIn<in Number> = TODO()
                     val inOutNumber: SubIn<out Number> = TODO()
                     val outInNumber: SubOut<in Number> = TODO()
@@ -4265,6 +4604,9 @@ class XTypeTest {
                         "listOutString" to "test.Base<java.util.List<? extends java.lang.String>>",
                         "consumerOutString" to "test.Base<test.Consumer<?>>",
                         "consumerInString" to "test.Base<test.Consumer<? super java.lang.String>>",
+                        "outerOutInString" to "test.Base<test.OuterOut<?>.Inner<java.lang.String>>",
+                        "outerOutOutString" to
+                            "test.Base<test.OuterOut<? extends java.lang.String>.Inner<java.lang.String>>",
                         "inInNumber" to "test.Base<test.Box<? super java.lang.Number>>",
                         "inOutNumber" to "test.Base<test.Box<?>>",
                         "outInNumber" to "test.Base<test.Box<?>>",
@@ -4278,6 +4620,10 @@ class XTypeTest {
                             "test.Base<test.Consumer<? super ? extends java.lang.String>>",
                         "consumerInString" to
                             "test.Base<test.Consumer<? super ? super java.lang.String>>",
+                        "outerOutInString" to
+                            "test.Base<test.OuterOut<? extends ? super java.lang.String>.Inner<java.lang.String>>",
+                        "outerOutOutString" to
+                            "test.Base<test.OuterOut<? extends java.lang.String>.Inner<java.lang.String>>",
                         "inInNumber" to "test.Base<test.Box<? super ? super java.lang.Number>>",
                         "inOutNumber" to "test.Base<test.Box<? super ? extends java.lang.Number>>",
                         "outInNumber" to "test.Base<test.Box<? extends ? super java.lang.Number>>",
@@ -4301,12 +4647,40 @@ class XTypeTest {
                                 ("test.Base<test.Consumer<*>>" to XVariance.STAR),
                             "consumerInString" to
                                 ("test.Base<test.Consumer<kotlin.String>>" to XVariance.INVARIANT),
+                            "outerOutInString" to
+                                ("test.Base<test.OuterOut<*>.Inner<kotlin.String>>" to
+                                    XVariance.INVARIANT),
+                            "outerOutOutString" to
+                                ("test.Base<test.OuterOut<kotlin.String>.Inner<kotlin.String>>" to
+                                    XVariance.INVARIANT),
                             "inInNumber" to
                                 ("test.Base<test.Box<in kotlin.Number>>" to XVariance.IN),
                             "inOutNumber" to ("test.Base<test.Box<*>>" to XVariance.STAR),
                             "outInNumber" to ("test.Base<test.Box<*>>" to XVariance.STAR),
                         )
                     )
+                assertThat(
+                        superTypesByField
+                            .getValue("outerOutInString")
+                            .typeArguments
+                            .single()
+                            .type
+                            .toKS()
+                            .arguments[1]
+                            .variance
+                    )
+                    .isEqualTo(Variance.STAR)
+                assertThat(
+                        superTypesByField
+                            .getValue("outerOutOutString")
+                            .typeArguments
+                            .single()
+                            .type
+                            .toKS()
+                            .arguments[1]
+                            .variance
+                    )
+                    .isEqualTo(Variance.INVARIANT)
             }
         }
     }

@@ -23,7 +23,6 @@ import androidx.room3.compiler.processing.XTypeArgument
 import androidx.room3.compiler.processing.isArray
 import androidx.room3.compiler.processing.tryBox
 import androidx.room3.compiler.processing.tryUnbox
-import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeAlias
@@ -90,27 +89,8 @@ internal abstract class KspType(
     }
 
     override val superTypes: List<XType> by lazy {
-        val resolvedTypeArguments: Map<KSTypeParameter, KSTypeArgument> =
-            ksType.declaration.typeParameters
-                .mapIndexed { i, parameter ->
-                    val argument: KSTypeArgument =
-                        if (ksType.arguments.isNotEmpty()) {
-                            ksType.arguments[i]
-                        } else {
-                            // In KSP2, a raw java KSType doesn't have any arguments, but we need
-                            // them to replace type parameters in super types (we are forced to
-                            // create super types from the declaration because KSType itself doesn't
-                            // have super types). Here, we mimic KSP1 behavior by taking the first
-                            // bound type as the type argument (e.g. 'Bar' in 'T extends Bar & Baz')
-                            env.resolver.getTypeArgument(
-                                parameter.bounds.first(),
-                                Variance.INVARIANT,
-                            )
-                        }
-                    parameter to argument
-                }
-                .toMap()
         val declaration = ksType.declaration as? KSClassDeclaration
+        val resolvedTypeArguments = collectAllTypeArguments(ksType)
         val superTypes =
             declaration
                 ?.superTypes
@@ -170,6 +150,45 @@ internal abstract class KspType(
     }
 
     /**
+     * Maps each type parameter of [type]'s declaration to its resolved type argument in [type].
+     *
+     * - For inner types, also includes type parameters from enclosing outer classes.
+     * - For raw Java types, uses each parameter's first upper bound.
+     *
+     * For example, given `class Outer<A extends Number> { class Inner<B extends Runnable> {} }`:
+     * - `Outer<Integer>.Inner<Thread>` -> `{B -> Thread, A -> Integer}`
+     * - `Outer.Inner` -> `{B -> Runnable, A -> Number}`
+     */
+    private fun collectAllTypeArguments(type: KSType): Map<KSTypeParameter, KSTypeArgument> {
+        val declaration = type.declaration as? KSClassDeclaration ?: return emptyMap()
+        val allTypeParameters = declaration.allTypeParameters
+        if (type.isRawType(env.resolver)) {
+            // Raw Java types have empty arguments in KSP; fall back to each parameter's first upper
+            // bound (e.g. `Bar` in `T extends Bar & Baz`).
+            return allTypeParameters.associateWith { parameter ->
+                env.resolver.getTypeArgument(
+                    parameter.bounds.firstOrNull()
+                        ?: env.resolver.builtIns.anyType.createTypeReference(),
+                    Variance.INVARIANT,
+                )
+            }
+        }
+        // TODO: Remove the `declaration.typeParameters.size` allowance once
+        // https://github.com/google/ksp/issues/3357 is fixed. Unlike resolved KSTypes and
+        // `asStarProjectedType()`, `asType(emptyList())` builds a KSType whose `arguments` only
+        // contain `declaration.typeParameters` and omit outer type parameters, leaving outer
+        // parameters unmapped (self-referencing).
+        check(
+            type.arguments.size == allTypeParameters.size ||
+                type.arguments.size == declaration.typeParameters.size
+        ) {
+            "Expected ${allTypeParameters.size} (or ${declaration.typeParameters.size}) type " +
+                "arguments for $type, got ${type.arguments.size}"
+        }
+        return allTypeParameters.zip(type.arguments).toMap()
+    }
+
+    /**
      * Substitutes this type's resolved arguments into an unsubstituted supertype.
      *
      * KSP only exposes [KSClassDeclaration.superTypes], which contains type variables (e.g. the
@@ -182,9 +201,15 @@ internal abstract class KspType(
         resolvedTypeArguments: Map<KSTypeParameter, KSTypeArgument>,
         stack: List<KSType> = emptyList(),
     ): KSType {
-        if (resolvedTypeArguments.isEmpty()) {
+        // Return early when `type.arguments` is empty: KSP2's `KSType.replace(emptyList())`
+        // rebuilds a regular class type and drops Java rawness (flipping `isJavaRawType` to false),
+        // and non-generic types need no substitution.
+        if (resolvedTypeArguments.isEmpty() || type.arguments.isEmpty()) {
             return type
         }
+        // Use KSDeclaration.allTypeParameters to align with KSType.arguments, which flattens inner
+        // and outer arguments into a single list.
+        val typeParameters = type.declaration.allTypeParameters
         return type.replace(
             type.arguments
                 .mapIndexed { index, argument ->
@@ -201,8 +226,7 @@ internal abstract class KspType(
                         // invariant `List<String>`). Reuse `resolvedArg` when its variance is
                         // unchanged to avoid unnecessary wrapping.
                         val declVariance =
-                            type.declaration.typeParameters.getOrNull(index)?.variance
-                                ?: Variance.INVARIANT
+                            typeParameters.getOrNull(index)?.variance ?: Variance.INVARIANT
                         val combinedVariance =
                             argument.variance.combineWith(resolvedArg.variance).let { combined ->
                                 when {
@@ -259,12 +283,11 @@ internal abstract class KspType(
         declaration?.let { env.wrapClassDeclarationForNonEnumEntry(it) }
     }
 
-    @OptIn(KspExperimental::class)
     override val typeArguments: List<XTypeArgument> by lazy {
-        if (env.resolver.isJavaRawType(ksType)) {
+        if (ksType.isRawType(env.resolver)) {
             emptyList()
         } else {
-            val typeArguments = ksType.arguments.map { env.wrap(it) }
+            val typeArguments = ksType.innerArguments.map { env.wrap(it) }
             if (ksType.isSuspendFunctionType || typeElement?.isValueClass() == true) {
                 // For inline value and suspend function types the Java and Kotlin TypeName isn't
                 // guaranteed to be the same shape. For example, SuspendFunction1<P1, R> translates
