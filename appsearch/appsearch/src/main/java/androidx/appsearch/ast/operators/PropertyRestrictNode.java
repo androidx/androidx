@@ -16,6 +16,9 @@
 
 package androidx.appsearch.ast.operators;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.app.PropertyPath;
 import androidx.appsearch.ast.Node;
@@ -44,6 +47,7 @@ import java.util.Objects;
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class PropertyRestrictNode implements Node {
     private PropertyPath mPropertyPath;
     private final List<Node> mChildren = new ArrayList<>(1);

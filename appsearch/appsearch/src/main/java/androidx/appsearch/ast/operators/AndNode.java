@@ -16,9 +16,11 @@
 
 package androidx.appsearch.ast.operators;
 
+import android.os.Build;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.ast.Node;
 import androidx.appsearch.flags.FlaggedApi;
@@ -38,6 +40,7 @@ import java.util.Objects;
 // TODO(b/384721898): Switching to JSpecify annotations changes APIs once synced to platform.
 //  Do not switch unless you've checked that no APIs are affected.
 @SuppressWarnings("JSpecifyNullness")
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class AndNode implements Node {
     private List<Node> mChildren;
 

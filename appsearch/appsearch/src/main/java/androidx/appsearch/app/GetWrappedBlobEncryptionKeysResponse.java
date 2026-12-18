@@ -15,11 +15,13 @@
  */
 package androidx.appsearch.app;
 
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable.Creator;
 
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.HideInPlatform;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.aidl.AppSearchBatchResultParcelV2;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
@@ -44,6 +46,7 @@ import java.util.Objects;
 // Jetpack and in SafeParcelable in the framework.
 @SuppressWarnings({"HiddenSuperclass", "NonCanonicalType"})
 @SafeParcelable.Class(creator = "GetWrappedBlobEncryptionKeysResponseCreator")
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class GetWrappedBlobEncryptionKeysResponse implements SafeParcelable {
 
     public static final @NonNull Creator<GetWrappedBlobEncryptionKeysResponse> CREATOR =

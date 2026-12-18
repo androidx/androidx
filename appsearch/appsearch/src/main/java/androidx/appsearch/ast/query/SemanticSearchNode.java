@@ -16,6 +16,9 @@
 
 package androidx.appsearch.ast.query;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.app.SearchSpec;
 import androidx.appsearch.ast.FunctionNode;
@@ -44,6 +47,7 @@ import java.util.Objects;
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class SemanticSearchNode implements FunctionNode {
     private int mVectorIndex;
     private float mLowerBound;

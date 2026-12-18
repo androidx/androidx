@@ -16,6 +16,7 @@
 
 package androidx.appsearch.app;
 
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -23,6 +24,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.CanIgnoreReturnValue;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
 import androidx.appsearch.safeparcel.AbstractSafeParcelable;
@@ -49,6 +51,7 @@ import java.util.Set;
 // Jetpack and in SafeParcelable in the framework.
 @SuppressWarnings({"HiddenSuperclass", "JSpecifyNullness", "NonCanonicalType"})
 @SafeParcelable.Class(creator = "GetWrappedBlobEncryptionKeysRequestCreator")
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class GetWrappedBlobEncryptionKeysRequest implements SafeParcelable {
 
     /** Creator class for {@link androidx.appsearch.app.GetWrappedBlobEncryptionKeysRequest}. */
