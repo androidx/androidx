@@ -18,12 +18,17 @@ package androidx.wear.compose.material3
 
 import android.os.Build
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.testutils.assertContainsColor
+import androidx.compose.testutils.assertDoesNotContainColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -32,6 +37,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -727,6 +733,92 @@ class SliderTest {
     fun draws_focus_ring_when_button_focused() {
         rule.verifyFocusRingDrawnAfterRequestFocus(hasClickAction()) { modifier ->
             Slider(value = 2f, onValueChange = {}, steps = 5, modifier = modifier)
+        }
+    }
+
+    @Test
+    fun value_animation_does_not_recompose_slider() {
+        // Animate between interior steps so decrease/increase button enabled states (and their
+        // buttonIconColor animations) do not change alongside the progress bar animation.
+        val state = mutableFloatStateOf(1f)
+
+        rule.withCompositionTrace { recorder ->
+            rule.setContentWithTheme {
+                DefaultSlider(
+                    value = state.floatValue,
+                    onValueChange = { state.floatValue = it },
+                    valueRange = 0f..4f,
+                    steps = 3,
+                )
+            }
+            recorder.reset()
+
+            rule.mainClock.autoAdvance = false
+            rule.runOnIdle { state.floatValue = 3f }
+            // Flush the single recomposition for the new target value and start the animation.
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            Truth.assertThat(recorder.eventsInMaterial3File("Slider.kt")).isNotEmpty()
+            recorder.reset()
+
+            // Step across the full MotionTokens.DurationShort3 (150ms) animation.
+            rule.advanceFramesAndWaitForIdle(frameCount = 15)
+
+            Truth.assertThat(recorder.eventsInMaterial3File("Slider.kt")).isEmpty()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun value_animation_updates_progress_bar_pixels() {
+        val state = mutableFloatStateOf(0f)
+
+        // Apply systemBarsPadding() so edge-to-edge system bar scrims on API 35+ phone emulators
+        // cannot overlap the slider at y = 0.
+        rule.setContentWithTheme(modifier = Modifier.systemBarsPadding()) {
+            Slider(
+                modifier = Modifier.testTag(TEST_TAG),
+                value = state.floatValue,
+                onValueChange = { state.floatValue = it },
+                valueRange = 0f..4f,
+                steps = 3,
+                segmented = true,
+                colors =
+                    SliderDefaults.sliderColors(
+                        containerColor = Color.Black,
+                        buttonIconColor = Color.White,
+                        selectedBarColor = Color.Green,
+                        unselectedBarColor = Color.Red,
+                        selectedBarSeparatorColor = Color.Yellow,
+                        unselectedBarSeparatorColor = Color.Blue,
+                    ),
+            )
+        }
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithTag(TEST_TAG).captureToImage().apply {
+            assertContainsColor(Color.Red)
+            assertDoesNotContainColor(Color.Green)
+            assertContainsColor(Color.Blue)
+            assertDoesNotContainColor(Color.Yellow)
+        }
+
+        rule.runOnIdle { state.floatValue = 4f }
+        // Advance partway through the 150ms animation (EasingStandardDecelerate).
+        rule.advanceFramesAndWaitForIdle(frameCount = 4)
+
+        rule.onNodeWithTag(TEST_TAG).captureToImage().apply {
+            assertContainsColor(Color.Green)
+            assertContainsColor(Color.Red)
+        }
+
+        // Complete the animation.
+        rule.advanceFramesAndWaitForIdle(frameCount = 15)
+
+        rule.onNodeWithTag(TEST_TAG).captureToImage().apply {
+            assertContainsColor(Color.Green)
+            assertDoesNotContainColor(Color.Red)
+            assertContainsColor(Color.Yellow)
+            assertDoesNotContainColor(Color.Blue)
         }
     }
 

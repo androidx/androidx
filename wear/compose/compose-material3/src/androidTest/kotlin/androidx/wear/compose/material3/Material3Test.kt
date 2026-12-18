@@ -37,14 +37,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.testutils.assertContainsColor
+import androidx.compose.testutils.assertDoesNotContainColor
 import androidx.compose.testutils.assertPixelColor
 import androidx.compose.testutils.assertShape
 import androidx.compose.ui.Alignment
@@ -91,9 +97,12 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.toSize
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.wear.compose.foundation.LocalReduceMotion
+import com.google.common.truth.Truth.assertThat
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -581,13 +590,13 @@ fun ImageBitmap.assertColorInPercentageRange(
         throw AssertionError("Expected color $expectedColor was not found in the bitmap.")
     }
 
-    ((histogram[expectedColor]!! * 100f) / (width * height)).let { actualPercent ->
-        if (actualPercent !in range) {
-            throw AssertionError(
-                "Expected color $expectedColor found " +
-                    "$actualPercent%, not in the percentage range $range"
-            )
-        }
+    val actualPercent =
+        ((histogram[expectedColor]!! * 100.0) / (width.toLong() * height.toLong())).toFloat()
+    if (actualPercent !in range) {
+        throw AssertionError(
+            "Expected color $expectedColor found " +
+                "$actualPercent%, not in the percentage range $range"
+        )
     }
 }
 
@@ -765,6 +774,170 @@ internal fun collectResultsFromHapticFeedback(
     results: MutableMap<HapticFeedbackType, Int>
 ): (hapticFeedbackType: HapticFeedbackType) -> Unit = { hapticFeedbackType: HapticFeedbackType ->
     results.merge(hapticFeedbackType, 1, Int::plus)
+}
+
+/**
+ * Records Compose trace events emitted by [CompositionTracer] so instrumentation tests can verify
+ * recomposition counts without relying on public content slots.
+ */
+@OptIn(InternalComposeTracingApi::class)
+internal class CompositionTraceRecorder : CompositionTracer {
+    private val events = mutableListOf<String>()
+
+    override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+        synchronized(events) { events.add(info) }
+    }
+
+    override fun traceEventEnd() {}
+
+    override fun isTraceInProgress(): Boolean = true
+
+    fun reset() {
+        synchronized(events) { events.clear() }
+    }
+
+    fun eventsMatching(predicate: (String) -> Boolean): List<String> =
+        synchronized(events) { events.filter(predicate) }
+
+    /**
+     * Returns recorded trace events for composables declared directly in [fileName] under the
+     * `androidx.wear.compose.material3` package (including subpackages).
+     *
+     * [fileName] must be a bare file basename including `.kt` (for example, `"Slider.kt"`, not a
+     * relative path). Child composables declared in other files (such as `Picker.kt`,
+     * `PickerGroup.kt`, or `AnimationSpecUtils.kt`) are not matched.
+     */
+    fun eventsInMaterial3File(fileName: String): List<String> = eventsMatching {
+        it.startsWith("androidx.wear.compose.material3.") && it.contains("($fileName:")
+    }
+}
+
+private val isCompositionTraceActive = AtomicBoolean(false)
+
+/**
+ * Installs a [CompositionTraceRecorder] via [Composer.setTracer] on the UI thread for the duration
+ * of [block] and always clears the global tracer on the UI thread in `finally`. Mutates
+ * process-global state and throws [IllegalStateException] if nested or called concurrently.
+ */
+@OptIn(InternalComposeTracingApi::class)
+internal fun ComposeContentTestRule.withCompositionTrace(
+    block: (CompositionTraceRecorder) -> Unit
+) {
+    check(isCompositionTraceActive.compareAndSet(false, true)) {
+        "withCompositionTrace mutates process-global state and must not be nested."
+    }
+    val recorder = CompositionTraceRecorder()
+    try {
+        runOnUiThread { Composer.setTracer(recorder) }
+        block(recorder)
+    } finally {
+        try {
+            runOnUiThread { Composer.setTracer(null) }
+        } finally {
+            isCompositionTraceActive.set(false)
+        }
+    }
+}
+
+/**
+ * Advances [ComposeContentTestRule.mainClock] one frame at a time for [frameCount] frames (driving
+ * animation frames and any resulting recompositions), then calls
+ * [ComposeContentTestRule.waitForIdle] to drain due tasks and await pending measure/layout/draw
+ * passes.
+ *
+ * Callers must set `mainClock.autoAdvance = false` beforehand; otherwise `waitForIdle` drains the
+ * animation automatically instead of stopping after [frameCount] frames.
+ */
+internal fun ComposeContentTestRule.advanceFramesAndWaitForIdle(frameCount: Int) {
+    require(frameCount >= 0) { "frameCount must be non-negative, was $frameCount" }
+    check(!mainClock.autoAdvance) {
+        "Set mainClock.autoAdvance = false before calling advanceFramesAndWaitForIdle."
+    }
+    repeat(frameCount) { mainClock.advanceTimeByFrame() }
+    waitForIdle()
+}
+
+private val TouchExplorationDisabledProvider = TouchExplorationStateProvider {
+    rememberUpdatedState(false)
+}
+
+/**
+ * Verifies that a picker's entry `fullyDrawn` spring fade-in animation causes zero recompositions
+ * of composables declared in [fileName] after initial composition and first-frame setup effects.
+ */
+internal fun ComposeContentTestRule.verifyPickerFadeInDoesNotRecompose(
+    fileName: String,
+    content: @Composable () -> Unit,
+) {
+    withCompositionTrace { recorder ->
+        mainClock.autoAdvance = false
+        setContentWithTheme {
+            CompositionLocalProvider(
+                LocalReduceMotion provides false,
+                LocalTouchExplorationStateProvider provides TouchExplorationDisabledProvider,
+                content = content,
+            )
+        }
+        // Advance two frames so initial composition and first-frame LaunchedEffects (such as
+        // DatePicker's touchExplorationServicesEnabled effect) settle while fullyDrawn is still
+        // animating.
+        advanceFramesAndWaitForIdle(frameCount = 2)
+        assertThat(recorder.eventsInMaterial3File(fileName)).isNotEmpty()
+        recorder.reset()
+
+        // Step across the remaining fullyDrawn spring fade-in frames.
+        advanceFramesAndWaitForIdle(frameCount = 35)
+
+        assertThat(recorder.eventsInMaterial3File(fileName)).isEmpty()
+    }
+}
+
+/**
+ * Verifies that a picker's entry `fullyDrawn` fade-in animation transitions rendered pixels from
+ * fully transparent (showing only the black background), through a mid-fade blend, to displaying
+ * [expectedColor] once settled.
+ */
+@RequiresApi(Build.VERSION_CODES.O)
+internal fun ComposeContentTestRule.verifyPickerFadeInUpdatesAlphaPixels(
+    expectedColor: Color,
+    content: @Composable () -> Unit,
+) {
+    mainClock.autoAdvance = false
+    // Apply systemBarsPadding() so edge-to-edge system bar scrims on API 35+ phone emulators do
+    // not overlap the captured region before each picker's Modifier.suppressStatusBar() hides the
+    // status bar asynchronously on the host window.
+    setContentWithTheme(modifier = Modifier.systemBarsPadding()) {
+        ScreenConfiguration(SCREEN_SIZE_SMALL) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black).testTag(TEST_TAG)) {
+                CompositionLocalProvider(
+                    LocalReduceMotion provides false,
+                    LocalTouchExplorationStateProvider provides TouchExplorationDisabledProvider,
+                    content = content,
+                )
+            }
+        }
+    }
+    // Advance one frame so first-frame setup effects run (e.g., DatePicker's
+    // touchExplorationServicesEnabled effect) and an accidental reduce-motion snapTo(1f) would
+    // already reveal content, while fullyDrawn.animateTo(1f) is still at playTime == 0
+    // (alpha == 0f).
+    advanceFramesAndWaitForIdle(frameCount = 1)
+
+    onNodeWithTag(TEST_TAG).captureToImage().assertColorInPercentageRange(Color.Black, 100f..100f)
+
+    // Advance partway through the spring fade-in (alpha strictly between 0f and 1f).
+    advanceFramesAndWaitForIdle(frameCount = 2)
+
+    onNodeWithTag(TEST_TAG).captureToImage().apply {
+        assertColorInPercentageRange(Color.Black, 0.1f..99.9f)
+        assertDoesNotContainColor(expectedColor)
+    }
+
+    // Advance well past default spring() convergence to alpha == 1f.
+    mainClock.advanceTimeBy(1000L)
+    waitForIdle()
+
+    onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedColor)
 }
 
 /**

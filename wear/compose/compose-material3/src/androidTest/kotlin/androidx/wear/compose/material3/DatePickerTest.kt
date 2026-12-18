@@ -19,6 +19,7 @@ package androidx.wear.compose.material3
 import android.content.res.Resources
 import android.os.Build
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
@@ -797,6 +798,34 @@ class DatePickerTest {
         rule.confirmButton().performClick()
 
         assertThat(pickedDate).isEqualTo(expectedDate)
+    }
+
+    @Test
+    fun fade_in_animation_does_not_recompose_date_picker() {
+        val initialDate = LocalDate.of(/* year= */ 2024, /* month= */ 8, /* dayOfMonth= */ 15)
+
+        rule.verifyPickerFadeInDoesNotRecompose("DatePicker.kt") {
+            DatePicker(initialDate = initialDate, onDatePicked = {})
+        }
+    }
+
+    @Test
+    fun fade_in_animation_updates_alpha_pixels() {
+        val initialDate = LocalDate.of(/* year= */ 2024, /* month= */ 8, /* dayOfMonth= */ 15)
+
+        val expectedColor = Color.Green
+
+        rule.verifyPickerFadeInUpdatesAlphaPixels(expectedColor = expectedColor) {
+            DatePicker(
+                initialDate = initialDate,
+                onDatePicked = {},
+                colors =
+                    DatePickerDefaults.datePickerColors(
+                        activePickerContentColor = expectedColor,
+                        nextButtonContainerColor = expectedColor,
+                    ),
+            )
+        }
     }
 
     private fun SemanticsNodeInteractionsProvider.onNodeWithDateValue(
