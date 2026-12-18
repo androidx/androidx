@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.operations.BitmapFontData
 import androidx.compose.remote.core.operations.BitmapTextMeasure
-import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.TextAttribute
 import androidx.compose.remote.core.operations.TimeAttribute
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.MUL
@@ -56,6 +55,7 @@ import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.creation.compose.state.toRemoteDp
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
+import androidx.compose.remote.document.RemoteFloatId
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -463,10 +463,9 @@ class RcPlayerAttributesTest {
                         RemoteModifier.drawWithContent {
                             drawContent()
                             fun export(name: String, value: RemoteFloat) {
-                                document.setNamedVariable(
-                                    creationState.getId(value),
+                                document.setNamedFloat(
+                                    RemoteFloatId(creationState.getId(value)),
                                     "USER:$name",
-                                    NamedVariable.FLOAT_TYPE,
                                 )
                             }
 
@@ -540,10 +539,9 @@ class RcPlayerAttributesTest {
                                     "MMMM".rs,
                                     RemoteTextStyle(fontSize = 72.rsp),
                                 )
-                            document.setNamedVariable(
-                                creationState.getId(largeLayout.size.width),
+                            document.setNamedFloat(
+                                RemoteFloatId(creationState.getId(largeLayout.size.width)),
                                 "USER:largeWidth",
-                                NamedVariable.FLOAT_TYPE,
                             )
                         }
                 ) {}
@@ -556,11 +554,7 @@ class RcPlayerAttributesTest {
                             val textId = document.addText("MMMM")
                             val defaultWidthId =
                                 document.textAttribute(textId, TextAttribute.MEASURE_WIDTH.toInt())
-                            document.setNamedVariable(
-                                defaultWidthId.id,
-                                "USER:defaultWidth",
-                                NamedVariable.FLOAT_TYPE,
-                            )
+                            document.setNamedFloat(defaultWidthId, "USER:defaultWidth")
                         }
                 ) {}
             }

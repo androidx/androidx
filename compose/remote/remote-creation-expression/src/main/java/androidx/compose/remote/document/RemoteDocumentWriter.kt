@@ -650,6 +650,14 @@ public interface RemoteDocumentWriter {
     public fun addNamedFloat(name: String, initialValue: Float): RemoteFloatId
 
     /**
+     * Associates a host-visible name with an existing float variable ID.
+     *
+     * @param id existing float variable handle
+     * @param name host-visible variable name
+     */
+    public fun setNamedFloat(id: RemoteFloatId, name: String)
+
+    /**
      * Writes a Reverse Polish Notation (RPN) float expression.
      *
      * Tokens combine literal floats, NaN-boxed variable IDs ([RemoteFloatId.toNanFloat]), and
@@ -733,16 +741,6 @@ public interface RemoteDocumentWriter {
      */
     public fun addNamedLong(name: String, initialValue: Long): RemoteLongId
 
-    /**
-     * Associates a host-visible name and variable type tag with an existing variable ID.
-     *
-     * @param id existing variable or resource identifier
-     * @param name host-visible variable name
-     * @param type wire variable type tag (`0` = string, `1` = float, `2` = color, `3` = image, `4`
-     *   = int, `5` = long, `6` = float array / path)
-     */
-    public fun setNamedVariable(id: Int, name: String, type: Int)
-
     // ---- 4. Colors ----
 
     /**
@@ -761,6 +759,14 @@ public interface RemoteDocumentWriter {
      * @return handle to the named color variable
      */
     public fun addNamedColor(name: String, @ColorInt initialColor: Int): RemoteColorId
+
+    /**
+     * Associates a host-visible name with an existing color variable ID.
+     *
+     * @param id existing color variable handle
+     * @param name host-visible color name
+     */
+    public fun setNamedColor(id: RemoteColorId, name: String)
 
     /**
      * Declares a light/dark theme-aware color with explicit fallback ARGB values.
@@ -1010,6 +1016,14 @@ public interface RemoteDocumentWriter {
     public fun addFloatArray(values: FloatArray): RemoteArrayId
 
     /**
+     * Associates a host-visible name with an existing float array resource ID.
+     *
+     * @param id existing float array handle
+     * @param name host-visible variable name
+     */
+    public fun setNamedFloatArray(id: RemoteArrayId, name: String)
+
+    /**
      * Allocates a mutable, dynamically sized float array.
      *
      * @param size element count (literal or float variable)
@@ -1065,6 +1079,14 @@ public interface RemoteDocumentWriter {
      * @return handle to the named bitmap resource
      */
     public fun addNamedBitmap(name: String, image: Any): RemoteBitmapId
+
+    /**
+     * Associates a host-visible name with an existing bitmap resource ID.
+     *
+     * @param id existing bitmap handle
+     * @param name host-visible bitmap name
+     */
+    public fun setNamedBitmap(id: RemoteBitmapId, name: String)
 
     /**
      * Registers an external bitmap referenced by URL.

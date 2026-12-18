@@ -17,7 +17,6 @@
 package androidx.compose.remote.creation.compose.state
 
 import androidx.annotation.RestrictTo
-import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.document.mvf
@@ -69,13 +68,9 @@ public sealed interface RemoteFloatArray : RemoteValue<List<RemoteFloat>> {
                 constantValueOrNull = null,
                 cacheKey = RemoteNamedCacheKey(domain, name),
                 idProvider = { creationState ->
-                    val id = creationState.document.addFloatArray(defaultValue).id
-                    creationState.document.setNamedVariable(
-                        id,
-                        domain.prefixed(name),
-                        NamedVariable.FLOAT_ARRAY_TYPE,
-                    )
-                    id
+                    val arrayId = creationState.document.addFloatArray(defaultValue)
+                    creationState.document.setNamedFloatArray(arrayId, domain.prefixed(name))
+                    arrayId.id
                 },
             )
         }

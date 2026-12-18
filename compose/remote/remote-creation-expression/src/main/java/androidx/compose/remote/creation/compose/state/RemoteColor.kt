@@ -19,7 +19,6 @@ package androidx.compose.remote.creation.compose.state
 import androidx.annotation.ColorInt
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.ColorAttribute
-import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.document.RemoteColorId
@@ -240,11 +239,7 @@ public sealed interface RemoteColor : RemoteValue<Int> {
                     } else {
                         val baseId = RemoteColorId(creationState.getId(defaultValue))
                         val colorId = creationState.document.addColorIdTween(baseId, baseId, 0f.mvf)
-                        creationState.document.setNamedVariable(
-                            colorId.id,
-                            domain.prefixed(name),
-                            NamedVariable.COLOR_TYPE,
-                        )
+                        creationState.document.setNamedColor(colorId, domain.prefixed(name))
                         colorId.id
                     }
                 },

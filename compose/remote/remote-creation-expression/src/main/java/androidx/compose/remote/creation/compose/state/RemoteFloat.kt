@@ -19,7 +19,6 @@ package androidx.compose.remote.creation.compose.state
 import androidx.annotation.CheckResult
 import androidx.annotation.IntDef
 import androidx.annotation.RestrictTo
-import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.TextFromFloat.GROUPING_BY3
 import androidx.compose.remote.core.operations.TextFromFloat.PAD_AFTER_NONE
 import androidx.compose.remote.core.operations.TextFromFloat.PAD_AFTER_SPACE
@@ -298,11 +297,7 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
                 val initialValueId = creationState.getFloatId(defaultValue)
                 if (Utils.isVariable(initialValueId)) {
                     val floatId = creationState.document.addFloatExpression(initialValueId)
-                    creationState.document.setNamedVariable(
-                        floatId.id,
-                        domain.prefixed(name),
-                        NamedVariable.FLOAT_TYPE,
-                    )
+                    creationState.document.setNamedFloat(floatId, domain.prefixed(name))
                     floatArrayOf(floatId)
                 } else {
                     val floatId =
