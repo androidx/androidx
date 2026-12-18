@@ -80,6 +80,5 @@ androidx {
     description = "read or write user's health and fitness records."
     samples(project(":health:connect:connect-client-samples"))
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }
 

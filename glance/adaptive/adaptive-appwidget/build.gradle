@@ -81,5 +81,4 @@ androidx {
     description = "Enable adaptive glanceable widgets for Android AppWidgets"
     enableRobolectric()
     addGoldenImageAssets()
-    metalavaIncludeReceiverKeyword = true
 }

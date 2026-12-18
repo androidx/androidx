@@ -115,5 +115,4 @@ androidx {
     inceptionYear = "2018"
     description = "Android Lifecycle ViewModel"
     samples(project(":lifecycle:lifecycle-viewmodel-savedstate-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

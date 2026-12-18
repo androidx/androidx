@@ -45,5 +45,4 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2026"
     description = "Pure-JVM model, checks and utilities for evaluating accessibility"
-    metalavaIncludeReceiverKeyword = true
 }

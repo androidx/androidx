@@ -117,6 +117,5 @@ androidx {
     enableRobolectric()
     addGoldenImageAssets()
     samples(project(":compose:remote:remote-creation-compose-samples"))
-    metalavaIncludeReceiverKeyword = true
 }
 

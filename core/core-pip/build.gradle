@@ -48,5 +48,4 @@ androidx {
     mavenVersion = LibraryVersions.CORE_PIP
     inceptionYear = "2025"
     description = "This library helps implementing the PiP (Picture-in-Picture) feature on API 24 and later."
-    metalavaIncludeReceiverKeyword = true
 }

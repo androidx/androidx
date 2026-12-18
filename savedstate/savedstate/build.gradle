@@ -102,5 +102,4 @@ androidx {
     inceptionYear = "2018"
     description = "Android Lifecycle Saved State"
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

@@ -64,5 +64,4 @@ androidx {
             "providing functionality to support navigation with Jetpack Navigation3. " +
             "It builds upon the Jetpack Compose libraries."
     samples(project(":wear:compose:compose-navigation3-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

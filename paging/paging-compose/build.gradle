@@ -86,5 +86,4 @@ androidx {
     inceptionYear = "2020"
     description = "Compose integration with Paging"
     samples(project(":paging:paging-compose:paging-compose-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

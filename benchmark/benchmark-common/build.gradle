@@ -122,7 +122,6 @@ androidx {
         minSdkForFtlOverride = 25 // b/539512562
     }
     samples(project(":benchmark:benchmark-samples"))
-    metalavaIncludeReceiverKeyword = true
 }
 
 tasks.withType(KotlinCompile).configureEach { task ->

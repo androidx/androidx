@@ -96,5 +96,4 @@ androidx {
     inceptionYear = "2019"
     description = "Animation engine and animation primitives that are the building blocks of the Compose animation library"
     samples(project(":compose:animation:animation-core:animation-core-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

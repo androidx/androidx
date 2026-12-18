@@ -69,5 +69,4 @@ androidx {
     inceptionYear = "2024"
     description = "Runtime interfaces and helper libraries for the androidx.xr namespace."
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

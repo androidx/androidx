@@ -80,7 +80,6 @@ androidx {
     deviceTests {
         maxShardCount = 1
     }
-    metalavaIncludeReceiverKeyword = true
 }
 
 def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))

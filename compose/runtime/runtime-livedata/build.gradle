@@ -50,7 +50,6 @@ androidx {
     inceptionYear = "2020"
     description = "Compose integration with LiveData"
     samples(project(":compose:runtime:runtime-livedata:runtime-livedata-samples"))
-    metalavaIncludeReceiverKeyword = true
 }
 
 android {

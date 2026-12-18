@@ -50,5 +50,4 @@ androidx {
     description = "Core Haptics Libraries to help navigate different device and Android SDK " +
             "functionalities and create reliable haptic effects across all of Android."
     samples(project(":core:haptics:haptics-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

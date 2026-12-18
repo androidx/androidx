@@ -87,5 +87,4 @@ androidx {
     description = "Compose layout implementations"
     samples(project(":compose:foundation:foundation-layout:foundation-layout-samples"))
     deviceTests.minSdkForFtlOverride = 24 // b/437944630
-    metalavaIncludeReceiverKeyword = true
 }

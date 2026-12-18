@@ -116,5 +116,4 @@ androidx {
     description = "Compose integration with Navigation"
     samples(project(":navigation:navigation-compose:navigation-compose-samples"))
     addGoldenImageAssets()
-    metalavaIncludeReceiverKeyword = true
 }

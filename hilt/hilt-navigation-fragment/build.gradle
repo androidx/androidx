@@ -68,6 +68,5 @@ androidx {
     inceptionYear = "2021"
     description = "Android Navigation Fragment Hilt Extension"
     kotlinTarget = KotlinTarget.KOTLIN_2_3
-    metalavaIncludeReceiverKeyword = true
 }
 
