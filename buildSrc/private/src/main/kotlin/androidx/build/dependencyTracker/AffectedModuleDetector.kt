@@ -551,6 +551,7 @@ class AffectedModuleDetectorImpl(
                 "development/",
                 "playground-common/",
                 ".github/",
+                ".agents/",
                 // since we only used AMD for device tests, versions do not affect test outcomes.
                 "libraryversions.toml",
             )
