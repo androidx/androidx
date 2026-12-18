@@ -27,6 +27,7 @@ import androidx.compose.remote.core.WireBuffer
 import androidx.compose.remote.core.focus.FocusManager
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.Theme
+import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.core.operations.layout.PropertyKeys
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
@@ -218,41 +219,41 @@ class FocusActionOperationTest {
     @Test
     fun `runAction executes request, move, and clear focus through FocusManager`() {
         val context = HeadlessRemoteContext()
-        val (doc, lookups) = createGridDocument(context, initialFocusedIndex = -1)
+        val (doc, boxIds) = createGridDocument(context)
 
         // Request focus on box 102 (row 1, col 0).
         val requestOp = FocusActionOperation(FocusActionOperation.REQUEST_ENTER, 102)
         requestOp.runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = 2)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 2)
 
         // Move focus right to box 103 (row 1, col 1).
         val moveRightOp = FocusActionOperation(FocusActionOperation.MOVE_RIGHT)
         moveRightOp.runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = 3)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 3)
 
         // Move focus up to box 101 (row 0, col 1).
         val moveUpOp = FocusActionOperation(FocusActionOperation.MOVE_UP)
         moveUpOp.runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = 1)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 1)
 
         // Clear focus with force = false (CLEAR).
         val clearUnforcedOp = FocusActionOperation(FocusActionOperation.CLEAR)
         clearUnforcedOp.runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = -1)
+        assertFocusedOnly(doc, boxIds, expectedIndex = -1)
 
         // Request focus again, then clear with force = true (CLEAR_FORCE).
         requestOp.runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = 2)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 2)
 
         val clearForcedOp = FocusActionOperation(FocusActionOperation.CLEAR_FORCE)
         clearForcedOp.runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = -1)
+        assertFocusedOnly(doc, boxIds, expectedIndex = -1)
     }
 
     @Test
     fun `runActionOperation blocks FocusActionOperation during paint`() {
         val context = HeadlessRemoteContext()
-        val (doc, lookups) = createGridDocument(context, initialFocusedIndex = -1)
+        val (doc, boxIds) = createGridDocument(context)
 
         var ownerFocusRequested = false
         doc.focusManager.ownerFocusCallback =
@@ -274,8 +275,8 @@ class FocusActionOperationTest {
         runAction.paint(context.paintContext!!)
 
         assertThat(ownerFocusRequested).isFalse()
-        assertFocusedOnly(context, lookups, expectedIndex = -1)
         assertThat(context.paintContext!!.doesNeedsRepaint()).isFalse()
+        assertFocusedOnly(doc, boxIds, expectedIndex = -1)
     }
 
     @Test
@@ -290,7 +291,7 @@ class FocusActionOperationTest {
                 RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 200),
                 RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask),
             )
-        val lookups = IntArray(2)
+        val boxIds = intArrayOf(201, 202)
         writer.root {
             writer.row(
                 RecordingModifier()
@@ -305,10 +306,10 @@ class FocusActionOperationTest {
                 RowLayout.START,
                 RowLayout.TOP,
             ) {
-                for (i in 0 until 2) {
+                for (i in boxIds.indices) {
                     writer.box(
                         RecordingModifier()
-                            .componentId(201 + i)
+                            .componentId(boxIds[i])
                             .size(180, 100)
                             .propertyBundle(
                                 i + 2,
@@ -318,14 +319,7 @@ class FocusActionOperationTest {
                             ),
                         BoxLayout.START,
                         BoxLayout.TOP,
-                    ) {
-                        lookups[i] =
-                            (writer.addPropertyBundleLookup(
-                                    PropertyKeys.FOCUSED,
-                                    FocusManager.FOCUSED_FALSE,
-                                ) - 0x100000000L)
-                                .toInt()
-                    }
+                    ) {}
                 }
             }
         }
@@ -334,11 +328,11 @@ class FocusActionOperationTest {
 
         // Entering from RIGHT selects the left-most child (201).
         FocusActionOperation(FocusActionOperation.REQUEST_RIGHT, 200).runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = 0)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 0)
 
         // Entering from LEFT selects the right-most child (202).
         FocusActionOperation(FocusActionOperation.REQUEST_LEFT, 200).runAction(context, doc)
-        assertFocusedOnly(context, lookups, expectedIndex = 1)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 1)
     }
 
     @Test
@@ -353,7 +347,7 @@ class FocusActionOperationTest {
                 RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 400),
                 RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask),
             )
-        val lookups = IntArray(2)
+        val boxIds = intArrayOf(301, 302)
         writer.root {
             writer.column(
                 RecordingModifier().fillMaxSize(),
@@ -369,10 +363,10 @@ class FocusActionOperationTest {
                     BoxLayout.START,
                     BoxLayout.TOP,
                 ) {}
-                for (i in 0 until 2) {
+                for (i in boxIds.indices) {
                     writer.box(
                         RecordingModifier()
-                            .componentId(301 + i)
+                            .componentId(boxIds[i])
                             .size(200, 100)
                             .propertyBundle(
                                 i + 1,
@@ -382,24 +376,17 @@ class FocusActionOperationTest {
                             ),
                         BoxLayout.START,
                         BoxLayout.TOP,
-                    ) {
-                        lookups[i] =
-                            (writer.addPropertyBundleLookup(
-                                    PropertyKeys.FOCUSED,
-                                    FocusManager.FOCUSED_FALSE,
-                                ) - 0x100000000L)
-                                .toInt()
-                    }
+                    ) {}
                 }
             }
         }
 
         val doc = inflateAndPaint(context, writer.encodeToByteArray(), profileMask, 400, 400)
         assertThat(doc.focusManager.requestFocus(context, 301)).isTrue()
-        assertFocusedOnly(context, lookups, expectedIndex = 0)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 0)
 
         doc.onClick(context, 50f, 50f)
-        assertFocusedOnly(context, lookups, expectedIndex = 1)
+        assertFocusedOnly(doc, boxIds, expectedIndex = 1)
     }
 
     @Test
@@ -458,10 +445,7 @@ class FocusActionOperationTest {
         assertThat(movYaml.toString()).doesNotContain("targetComponentId")
     }
 
-    private fun createGridDocument(
-        context: HeadlessRemoteContext,
-        initialFocusedIndex: Int,
-    ): Pair<CoreDocument, IntArray> {
+    private fun createGridDocument(context: HeadlessRemoteContext): Pair<CoreDocument, IntArray> {
         val profileMask = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
         val writer =
             RemoteComposeWriter(
@@ -471,7 +455,7 @@ class FocusActionOperationTest {
                 RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 400),
                 RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask),
             )
-        val lookups = IntArray(4)
+        val boxIds = IntArray(4) { 100 + it }
         var itemIndex = 0
         writer.root {
             writer.column(
@@ -489,7 +473,7 @@ class FocusActionOperationTest {
                             val index = itemIndex++
                             writer.box(
                                 RecordingModifier()
-                                    .componentId(100 + index)
+                                    .componentId(boxIds[index])
                                     .horizontalWeight(1f)
                                     .height(100)
                                     .propertyBundle(
@@ -500,25 +484,14 @@ class FocusActionOperationTest {
                                     ),
                                 BoxLayout.START,
                                 BoxLayout.TOP,
-                            ) {
-                                lookups[index] =
-                                    (writer.addPropertyBundleLookup(
-                                            PropertyKeys.FOCUSED,
-                                            FocusManager.FOCUSED_FALSE,
-                                        ) - 0x100000000L)
-                                        .toInt()
-                            }
+                            ) {}
                         }
                     }
                 }
             }
         }
         val doc = inflateAndPaint(context, writer.encodeToByteArray(), profileMask, 400, 400)
-        if (initialFocusedIndex >= 0) {
-            assertThat(doc.focusManager.requestFocus(context, 100 + initialFocusedIndex)).isTrue()
-            doc.paint(context, Theme.UNSPECIFIED)
-        }
-        return doc to lookups
+        return doc to boxIds
     }
 
     private fun inflateAndPaint(
@@ -544,13 +517,15 @@ class FocusActionOperationTest {
     }
 
     private fun assertFocusedOnly(
-        context: HeadlessRemoteContext,
-        lookups: IntArray,
+        doc: CoreDocument,
+        componentIds: IntArray,
         expectedIndex: Int,
     ) {
-        for (i in lookups.indices) {
-            val expected = if (i == expectedIndex) 1 else 0
-            assertThat(context.getInteger(lookups[i])).isEqualTo(expected)
+        for (i in componentIds.indices) {
+            val component = assertIs<LayoutComponent>(doc.getComponent(componentIds[i]))
+            val expected =
+                if (i == expectedIndex) FocusManager.FOCUSED_TRUE else FocusManager.FOCUSED_FALSE
+            assertThat(component.propertyBundle?.getValue(PropertyKeys.FOCUSED)).isEqualTo(expected)
         }
     }
 }

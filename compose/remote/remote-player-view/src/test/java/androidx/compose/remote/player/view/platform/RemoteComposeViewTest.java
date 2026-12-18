@@ -292,19 +292,17 @@ public class RemoteComposeViewTest {
         Context context = ApplicationProvider.getApplicationContext();
         RemoteComposeView view = new RemoteComposeView(context);
 
-        int[] lookups = new int[4];
-        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, lookups);
+        int[] boxIds = new int[4];
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, boxIds);
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
         view.layout(0, 0, 300, 300);
         Canvas canvas = new Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
         view.onDraw(canvas);
 
-        RemoteContext rc = view.getRemoteContext();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
         assertThat(view.requestFocus()).isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         Rect rect0 = new Rect();
         view.getFocusedRect(rect0);
@@ -330,15 +328,14 @@ public class RemoteComposeViewTest {
                         KeyEvent.META_CTRL_ON);
         assertThat(view.dispatchKeyEvent(ctrlTab)).isFalse();
         assertThat(view.dispatchKeyEvent(ctrlRight)).isFalse();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // TAB advances 0 -> 1 and updates getFocusedRect
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isTrue();
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
                 .isFalse();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         Rect rect1 = new Rect();
         view.getFocusedRect(rect1);
@@ -357,14 +354,12 @@ public class RemoteComposeViewTest {
         assertThat(view.dispatchKeyEvent(shiftTabDown)).isTrue();
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
                 .isFalse();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         assertThat(view.dispatchKeyEvent(shiftTabDown)).isTrue();
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
                 .isFalse();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
 
         Rect rect3 = new Rect();
         view.getFocusedRect(rect3);
@@ -377,19 +372,17 @@ public class RemoteComposeViewTest {
         Context context = ApplicationProvider.getApplicationContext();
         RemoteComposeView view = new RemoteComposeView(context);
 
-        int[] lookups = new int[4];
-        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, lookups);
+        int[] boxIds = new int[4];
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, boxIds);
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
         view.layout(0, 0, 300, 300);
         Canvas canvas = new Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
         view.onDraw(canvas);
 
-        RemoteContext rc = view.getRemoteContext();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
         assertThat(view.requestFocus()).isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Left / Up at top-left edge return false and do not wrap.
         assertThat(
@@ -400,7 +393,7 @@ public class RemoteComposeViewTest {
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)))
                 .isFalse();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Right moves 0 -> 1, then returns false at right edge.
         assertThat(
@@ -411,13 +404,12 @@ public class RemoteComposeViewTest {
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)))
                 .isFalse();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)))
                 .isFalse();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         // Down moves 1 -> 3, then returns false at bottom edge.
         assertThat(
@@ -428,28 +420,25 @@ public class RemoteComposeViewTest {
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN)))
                 .isFalse();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)))
                 .isFalse();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
 
         // Left moves 3 -> 2, Up moves 2 -> 0.
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
                 .isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 2);
+        assertFocusedOnly(view, boxIds, 2);
 
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)))
                 .isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
     }
 
     @Test
@@ -457,39 +446,33 @@ public class RemoteComposeViewTest {
         Context context = ApplicationProvider.getApplicationContext();
         RemoteComposeView view = new RemoteComposeView(context);
 
-        int[] lookups = new int[4];
-        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, lookups);
+        int[] boxIds = new int[4];
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, boxIds);
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
         view.layout(0, 0, 300, 300);
         Canvas canvas = new Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
         view.onDraw(canvas);
 
-        RemoteContext rc = view.getRemoteContext();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // Entering upward from a sibling below column 0 focuses bottom-left (Box 2).
         view.onFocusChanged(true, View.FOCUS_UP, new Rect(10, 300, 140, 350));
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 2);
+        assertFocusedOnly(view, boxIds, 2);
 
         view.onFocusChanged(false, 0, null);
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // Entering downward from a sibling above column 1 focuses top-right (Box 1).
         view.onFocusChanged(true, View.FOCUS_DOWN, new Rect(160, -50, 290, 0));
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         view.onFocusChanged(false, 0, null);
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // Entering leftward with null previouslyFocusedRect focuses bottom-right (Box 3).
         view.onFocusChanged(true, View.FOCUS_LEFT, null);
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
     }
 
     @Test
@@ -498,7 +481,7 @@ public class RemoteComposeViewTest {
         RemoteComposeView view = new RemoteComposeView(context);
 
         // 0: Outer1, 1: Child1A, 2: Child1B, 3: Outer2
-        int[] lookups = new int[4];
+        int[] boxIds = new int[] {100, 101, 102, 103};
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
                         new AndroidxRcPlatformServices(),
@@ -517,6 +500,7 @@ public class RemoteComposeViewTest {
                         () -> {
                             writer.box(
                                     new RecordingModifier()
+                                            .componentId(boxIds[0])
                                             .size(200, 200)
                                             .propertyBundle(
                                                     1,
@@ -526,7 +510,6 @@ public class RemoteComposeViewTest {
                                     BoxLayout.START,
                                     BoxLayout.TOP,
                                     () -> {
-                                        lookups[0] = lookupFocusedId(writer);
                                         writer.row(
                                                 new RecordingModifier().padding(10).spacedBy(10f),
                                                 RowLayout.START,
@@ -534,27 +517,25 @@ public class RemoteComposeViewTest {
                                                 () -> {
                                                     addFocusableBox(
                                                             writer,
-                                                            new RecordingModifier().size(80, 80),
+                                                            new RecordingModifier()
+                                                                    .componentId(boxIds[1])
+                                                                    .size(80, 80),
                                                             2,
-                                                            FocusManager.FOCUSED_FALSE,
-                                                            lookups,
-                                                            1);
+                                                            FocusManager.FOCUSED_FALSE);
                                                     addFocusableBox(
                                                             writer,
-                                                            new RecordingModifier().size(80, 80),
+                                                            new RecordingModifier()
+                                                                    .componentId(boxIds[2])
+                                                                    .size(80, 80),
                                                             3,
-                                                            FocusManager.FOCUSED_FALSE,
-                                                            lookups,
-                                                            2);
+                                                            FocusManager.FOCUSED_FALSE);
                                                 });
                                     });
                             addFocusableBox(
                                     writer,
-                                    new RecordingModifier().size(120, 200),
+                                    new RecordingModifier().componentId(boxIds[3]).size(120, 200),
                                     4,
-                                    FocusManager.FOCUSED_FALSE,
-                                    lookups,
-                                    3);
+                                    FocusManager.FOCUSED_FALSE);
                         }));
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
@@ -562,26 +543,22 @@ public class RemoteComposeViewTest {
         Canvas canvas = new Canvas(Bitmap.createBitmap(360, 220, Bitmap.Config.ARGB_8888));
         view.onDraw(canvas);
 
-        RemoteContext rc = view.getRemoteContext();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
         assertThat(view.requestFocus()).isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Arrow RIGHT from Outer1 moves to sibling Outer2, not into Child1A/Child1B.
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)))
                 .isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
 
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
                 .isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Esc at top-level Outer1 returns false; modified Enter is ignored.
         assertThat(
@@ -597,7 +574,7 @@ public class RemoteComposeViewTest {
                         0,
                         KeyEvent.META_CTRL_ON);
         assertThat(view.dispatchKeyEvent(ctrlEnter)).isFalse();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Enter enters Outer1 -> Child1A; Enter on leaf Child1A returns false.
         assertThat(
@@ -606,8 +583,7 @@ public class RemoteComposeViewTest {
                 .isTrue();
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)))
                 .isFalse();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)))
@@ -618,8 +594,7 @@ public class RemoteComposeViewTest {
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)))
                 .isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 2);
+        assertFocusedOnly(view, boxIds, 2);
 
         assertThat(
                         view.dispatchKeyEvent(
@@ -627,21 +602,18 @@ public class RemoteComposeViewTest {
                 .isTrue();
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE)))
                 .isFalse();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // DPAD_CENTER enters Outer1 -> Child1A and BACK exits Child1A -> Outer1.
         assertThat(
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)))
                 .isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
                 .isTrue();
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
     }
 
     @Test
@@ -711,7 +683,7 @@ public class RemoteComposeViewTest {
         RemoteComposeView view = new RemoteComposeView(context);
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
 
-        int[] lookups = new int[3];
+        int[] boxIds = new int[] {101, 102, 103};
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
                         new AndroidxRcPlatformServices(),
@@ -725,14 +697,12 @@ public class RemoteComposeViewTest {
                         ColumnLayout.START,
                         ColumnLayout.TOP,
                         () -> {
-                            for (int i = 0; i < 3; i++) {
+                            for (int i = 0; i < boxIds.length; i++) {
                                 addFocusableBox(
                                         writer,
-                                        new RecordingModifier().size(80, 80),
+                                        new RecordingModifier().componentId(boxIds[i]).size(80, 80),
                                         i + 1,
-                                        FocusManager.FOCUSED_FALSE,
-                                        lookups,
-                                        i);
+                                        FocusManager.FOCUSED_FALSE);
                             }
                         }));
 
@@ -741,24 +711,20 @@ public class RemoteComposeViewTest {
         Canvas canvas = new Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
         view.onDraw(canvas);
 
-        RemoteContext rc = view.getRemoteContext();
         assertThat(view.getDefaultFocusHighlightEnabled()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // Gaining focus forward focuses Box 0 immediately without an extra TAB.
         view.onFocusChanged(true, View.FOCUS_FORWARD, null);
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Losing focus clears Box 0.
         view.onFocusChanged(false, 0, null);
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // Gaining focus backward focuses the last box (Box 2) immediately.
         view.onFocusChanged(true, View.FOCUS_BACKWARD, null);
-        view.onDraw(canvas);
-        assertFocusedOnly(rc, lookups, 2);
+        assertFocusedOnly(view, boxIds, 2);
     }
 
     @Test
@@ -769,7 +735,7 @@ public class RemoteComposeViewTest {
 
         RemoteComposeView view = new RemoteComposeView(context);
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
-        int[] lookups = new int[2];
+        int[] boxIds = new int[] {101, 102};
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
                         new AndroidxRcPlatformServices(),
@@ -783,14 +749,12 @@ public class RemoteComposeViewTest {
                         ColumnLayout.START,
                         ColumnLayout.TOP,
                         () -> {
-                            for (int i = 0; i < 2; i++) {
+                            for (int i = 0; i < boxIds.length; i++) {
                                 addFocusableBox(
                                         writer,
-                                        new RecordingModifier().size(80, 80),
+                                        new RecordingModifier().componentId(boxIds[i]).size(80, 80),
                                         i + 1,
-                                        FocusManager.FOCUSED_FALSE,
-                                        lookups,
-                                        i);
+                                        FocusManager.FOCUSED_FALSE);
                             }
                         }));
 
@@ -805,18 +769,17 @@ public class RemoteComposeViewTest {
                 View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
         parent.layout(0, 0, 200, 300);
 
-        RemoteContext rc = view.getRemoteContext();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
         // Focus Box 0 then advance to last box (Box 1).
         assertThat(view.requestFocus()).isTrue();
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isTrue();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         // At last box with an external focusable sibling, TAB returns false instead of wrapping.
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isFalse();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
     }
 
     @Test
@@ -824,7 +787,7 @@ public class RemoteComposeViewTest {
         Context context = ApplicationProvider.getApplicationContext();
         LinearLayout parent = new LinearLayout(context);
         RemoteComposeView view = new RemoteComposeView(context);
-        int[] lookups = new int[2];
+        int[] boxIds = new int[] {101, 102};
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
 
         RemoteComposeWriterAndroid writer =
@@ -856,14 +819,14 @@ public class RemoteComposeViewTest {
                                     BoxLayout.START,
                                     BoxLayout.TOP,
                                     () -> {});
-                            for (int i = 0; i < 2; i++) {
+                            for (int i = 0; i < boxIds.length; i++) {
                                 addFocusableBox(
                                         writer,
-                                        new RecordingModifier().componentId(101 + i).size(200, 60),
+                                        new RecordingModifier()
+                                                .componentId(boxIds[i])
+                                                .size(200, 60),
                                         i + 1,
-                                        FocusManager.FOCUSED_FALSE,
-                                        lookups,
-                                        i);
+                                        FocusManager.FOCUSED_FALSE);
                             }
                         }));
 
@@ -877,9 +840,8 @@ public class RemoteComposeViewTest {
         Bitmap bitmap = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888);
         view.draw(new Canvas(bitmap));
 
-        RemoteContext rc = view.getRemoteContext();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // Clicking trigger box 300 requests focus on box 102 (index 1) and acquires host View
         // focus without onFocusChanged overwriting it with index 0.
@@ -891,7 +853,7 @@ public class RemoteComposeViewTest {
         up1.recycle();
 
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         // Clicking trigger box 301 runs FocusAction.clearFocus and clears both internal and host
         // View focus.
@@ -903,7 +865,7 @@ public class RemoteComposeViewTest {
         up2.recycle();
 
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
     }
 
     @Test
@@ -911,7 +873,6 @@ public class RemoteComposeViewTest {
         Context context = ApplicationProvider.getApplicationContext();
         LinearLayout parent = new LinearLayout(context);
         RemoteComposeView view = new RemoteComposeView(context);
-        int[] lookups = new int[2];
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
 
         RemoteComposeWriterAndroid writer =
@@ -932,9 +893,7 @@ public class RemoteComposeViewTest {
                                         writer,
                                         new RecordingModifier().componentId(201 + i).size(200, 80),
                                         i + 1,
-                                        FocusManager.FOCUSED_FALSE,
-                                        lookups,
-                                        i);
+                                        FocusManager.FOCUSED_FALSE);
                             }
                         }));
 
@@ -1008,8 +967,8 @@ public class RemoteComposeViewTest {
                         requestOwnerFocus();
                     }
                 };
-        int[] lookups = new int[2];
-        RemoteDocument doc = createTwoBoxDocument(101, FocusManager.FOCUSED_FALSE, lookups, 0);
+        int[] boxIds = new int[] {101, 102};
+        RemoteDocument doc = createTwoBoxDocument(101, FocusManager.FOCUSED_FALSE, 0);
         view.setDocument(doc);
         parent.addView(view, new LinearLayout.LayoutParams(200, 200));
         parent.measure(
@@ -1021,13 +980,13 @@ public class RemoteComposeViewTest {
         FocusManager fm = doc.getDocument().getFocusManager();
         assertThat(fm.requestFocus(rc, 102)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         assertThat(fm.clearFocus(rc, /* forced= */ true)).isTrue();
         // Even though Android synchronously re-focused the View in non-touch mode, FocusSupport
         // must not snap internal focus back onto box 101.
         assertThat(fm.hasFocusedComponent(rc)).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
     }
 
     @Test
@@ -1040,9 +999,7 @@ public class RemoteComposeViewTest {
             TestRemoteComposePlayer player = new TestRemoteComposePlayer(activity);
             activity.setContentView(player);
 
-            int[] lookups1 = new int[2];
-            RemoteDocument doc1 =
-                    createTwoBoxDocument(101, FocusManager.FOCUSED_FALSE, lookups1, 0);
+            RemoteDocument doc1 = createTwoBoxDocument(101, FocusManager.FOCUSED_FALSE, 0);
             player.setDocument(doc1);
             player.measure(
                     View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
@@ -1061,9 +1018,7 @@ public class RemoteComposeViewTest {
             // Replace with a document using disjoint component IDs (501, 502) while inner retains
             // focus and Accessibility is enabled. Must not crash/abort setDocument(), and must
             // sync virtual keyboard focus onto the new document's touch helper.
-            int[] lookups2 = new int[2];
-            RemoteDocument doc2 =
-                    createTwoBoxDocument(501, FocusManager.FOCUSED_FALSE, lookups2, 0);
+            RemoteDocument doc2 = createTwoBoxDocument(501, FocusManager.FOCUSED_FALSE, 0);
             player.setDocument(doc2);
 
             assertThat(player.getDocument()).isSameInstanceAs(doc2);
@@ -1093,13 +1048,9 @@ public class RemoteComposeViewTest {
             TestRemoteComposePlayer player = new TestRemoteComposePlayer(activity);
             activity.setContentView(player);
 
-            int[] lookups = new int[2];
             RemoteDocument doc =
                     createTwoBoxDocument(
-                            601,
-                            FocusManager.FOCUSED_FALSE,
-                            lookups,
-                            RootContentBehavior.SCROLL_VERTICAL);
+                            601, FocusManager.FOCUSED_FALSE, RootContentBehavior.SCROLL_VERTICAL);
             player.setDocument(doc);
             player.measure(
                     View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
@@ -1158,8 +1109,7 @@ public class RemoteComposeViewTest {
         ViewCompat.setAccessibilityDelegate(parent, parentHelper);
 
         RemoteComposeView view = new RemoteComposeView(context);
-        int[] lookups = new int[2];
-        RemoteDocument doc = createTwoBoxDocument(701, FocusManager.FOCUSED_FALSE, lookups, 0);
+        RemoteDocument doc = createTwoBoxDocument(701, FocusManager.FOCUSED_FALSE, 0);
         view.setDocument(doc);
         parent.addView(view, new LinearLayout.LayoutParams(200, 200));
         parent.measure(
@@ -1170,7 +1120,7 @@ public class RemoteComposeViewTest {
         FocusManager fm = doc.getDocument().getFocusManager();
         assertThat(fm.requestFocus(view.getRemoteContext(), 701)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(view.getRemoteContext(), lookups, 0);
+        assertFocusedOnly(view, new int[] {701, 702}, 0);
         assertThat(parentHelper.getKeyboardFocusedVirtualViewId())
                 .isEqualTo(ExploreByTouchHelper.INVALID_ID);
         assertThat(parentPopulateCalled[0]).isFalse();
@@ -1179,9 +1129,7 @@ public class RemoteComposeViewTest {
     @Test
     public void ownerFocusCallback_unregistersOnDetachAndDoesNotClobberSharedDocumentView() {
         Context context = ApplicationProvider.getApplicationContext();
-        int[] lookups = new int[2];
-        RemoteDocument sharedDoc =
-                createTwoBoxDocument(801, FocusManager.FOCUSED_FALSE, lookups, 0);
+        RemoteDocument sharedDoc = createTwoBoxDocument(801, FocusManager.FOCUSED_FALSE, 0);
         FocusManager fm = sharedDoc.getDocument().getFocusManager();
 
         RemoteComposeView viewA = new RemoteComposeView(context);
@@ -1226,9 +1174,7 @@ public class RemoteComposeViewTest {
         assertThat(inner.hasFocusableComponents()).isFalse();
 
         // Setting a new document re-enables callback registration and focusability.
-        int[] lookupsNew = new int[2];
-        RemoteDocument newDoc =
-                createTwoBoxDocument(861, FocusManager.FOCUSED_FALSE, lookupsNew, 0);
+        RemoteDocument newDoc = createTwoBoxDocument(861, FocusManager.FOCUSED_FALSE, 0);
         player.setDocument(newDoc);
         assertThat(newDoc.getDocument().getFocusManager().getOwnerFocusCallback()).isNotNull();
         assertThat(inner.hasFocusableComponents()).isTrue();
@@ -1248,8 +1194,8 @@ public class RemoteComposeViewTest {
                         super.invalidate();
                     }
                 };
-        int[] lookups = new int[2];
-        RemoteDocument doc = createTwoBoxDocument(901, FocusManager.FOCUSED_FALSE, lookups, 0);
+        int[] boxIds = new int[] {901, 902};
+        RemoteDocument doc = createTwoBoxDocument(901, FocusManager.FOCUSED_FALSE, 0);
         view.setDocument(doc);
         parent.addView(view, new LinearLayout.LayoutParams(200, 200));
         parent.measure(
@@ -1268,14 +1214,14 @@ public class RemoteComposeViewTest {
         assertThat(view.isFocused()).isFalse();
         assertThat(fm.hasFocusedComponent(rc)).isFalse();
         assertThat(fm.getFocusedComponentId(rc)).isEqualTo(-1);
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
         assertThat(helper.getKeyboardFocusedVirtualViewId())
                 .isEqualTo(ExploreByTouchHelper.INVALID_ID);
 
         // Host View gaining focus focuses component 901 via FocusManager and syncs virtual focus.
         assertThat(view.requestFocus()).isTrue();
         assertThat(fm.getFocusedComponentId(rc)).isEqualTo(901);
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
         assertThat(helper.getKeyboardFocusedVirtualViewId()).isEqualTo(901);
 
         // Requesting focus on the already-focused component 901 does not trigger a redundant
@@ -1316,8 +1262,8 @@ public class RemoteComposeViewTest {
         leftButton.setFocusableInTouchMode(false);
 
         RemoteComposeView view = new RemoteComposeView(activity);
-        int[] lookups = new int[4];
-        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, lookups);
+        int[] boxIds = new int[4];
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, boxIds);
         RemoteDocument doc = new RemoteDocument(writer.encodeToByteArray());
         view.setDocument(doc);
 
@@ -1352,51 +1298,51 @@ public class RemoteComposeViewTest {
         assertThat(view.isInTouchMode()).isTrue();
         assertThat(fm.moveFocus(rc, FocusDirection.NEXT)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
         new FocusActionOperation(FocusActionOperation.MOVE_PREVIOUS).runAction(rc, coreDoc);
         assertThat(view.isInTouchMode()).isFalse();
         assertThat(leftButton.isFocused()).isTrue();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // 2) Last box focused -> NEXT moves focus to the view after RemoteComposeView.
         assertThat(fm.moveFocus(rc, FocusDirection.PREVIOUS)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
         new FocusActionOperation(FocusActionOperation.MOVE_NEXT).runAction(rc, coreDoc);
         assertThat(rightButton.isFocused()).isTrue();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // 3) Top-left box focused -> UP moves to topButton; LEFT moves to leftButton.
         assertThat(fm.moveFocus(rc, FocusDirection.NEXT)).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
         new FocusActionOperation(FocusActionOperation.MOVE_UP).runAction(rc, coreDoc);
         assertThat(topButton.isFocused()).isTrue();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         assertThat(fm.moveFocus(rc, FocusDirection.NEXT)).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
         new FocusActionOperation(FocusActionOperation.MOVE_LEFT).runAction(rc, coreDoc);
         assertThat(leftButton.isFocused()).isTrue();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         // 4) Bottom-right box focused -> DOWN moves to bottomButton; RIGHT moves to rightButton.
         assertThat(fm.moveFocus(rc, FocusDirection.PREVIOUS)).isTrue();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
         new FocusActionOperation(FocusActionOperation.MOVE_DOWN).runAction(rc, coreDoc);
         assertThat(bottomButton.isFocused()).isTrue();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         assertThat(fm.moveFocus(rc, FocusDirection.PREVIOUS)).isTrue();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
         new FocusActionOperation(FocusActionOperation.MOVE_RIGHT).runAction(rc, coreDoc);
         assertThat(rightButton.isFocused()).isTrue();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         controller.destroy();
     }
@@ -1407,8 +1353,8 @@ public class RemoteComposeViewTest {
         ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup();
         Activity activity = controller.get();
         RemoteComposeView view = new RemoteComposeView(activity);
-        int[] lookups = new int[4];
-        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, lookups);
+        int[] boxIds = new int[4];
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, boxIds);
         RemoteDocument doc = new RemoteDocument(writer.encodeToByteArray());
         view.setDocument(doc);
         activity.setContentView(view);
@@ -1426,24 +1372,24 @@ public class RemoteComposeViewTest {
         // without kicking the window out of touch mode.
         assertThat(view.isInTouchMode()).isTrue();
         assertThat(fm.moveFocus(rc, FocusDirection.NEXT)).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
         new FocusActionOperation(FocusActionOperation.MOVE_PREVIOUS).runAction(rc, coreDoc);
         assertThat(view.isFocused()).isTrue();
         assertThat(view.isInTouchMode()).isTrue();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
 
         // Last box -> NEXT wraps internally to first box (0) while staying in touch mode.
         new FocusActionOperation(FocusActionOperation.MOVE_NEXT).runAction(rc, coreDoc);
         assertThat(view.isFocused()).isTrue();
         assertThat(view.isInTouchMode()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Top box -> UP has no external view above, so focus stays on box 0 and touch mode stays
         // intact.
         assertThat(fm.moveFocus(rc, FocusDirection.UP)).isFalse();
         assertThat(view.isFocused()).isTrue();
         assertThat(view.isInTouchMode()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         controller.destroy();
     }
@@ -1456,16 +1402,16 @@ public class RemoteComposeViewTest {
         LinearLayout column = new LinearLayout(activity);
         column.setOrientation(LinearLayout.VERTICAL);
 
-        int[] topLookups = new int[2];
+        int[] topBoxIds = new int[2];
         RemoteComposeView topView = new RemoteComposeView(activity);
         RemoteDocument topDoc =
-                new RemoteDocument(createGridWriter(1, 2, -1, topLookups).encodeToByteArray());
+                new RemoteDocument(createGridWriter(1, 2, -1, topBoxIds).encodeToByteArray());
         topView.setDocument(topDoc);
 
-        int[] bottomLookups = new int[2];
+        int[] bottomBoxIds = new int[2];
         RemoteComposeView bottomView = new RemoteComposeView(activity);
         RemoteDocument bottomDoc =
-                new RemoteDocument(createGridWriter(1, 2, -1, bottomLookups).encodeToByteArray());
+                new RemoteDocument(createGridWriter(1, 2, -1, bottomBoxIds).encodeToByteArray());
         bottomView.setDocument(bottomDoc);
 
         column.addView(topView, new LinearLayout.LayoutParams(300, 150));
@@ -1485,15 +1431,15 @@ public class RemoteComposeViewTest {
         RemoteContext topRc = topView.getRemoteContext();
         assertThat(topFm.moveFocus(topRc, FocusDirection.PREVIOUS)).isTrue();
         assertThat(topView.isFocused()).isTrue();
-        assertFocusedOnly(topRc, topLookups, 1);
+        assertFocusedOnly(topView, topBoxIds, 1);
 
         new FocusActionOperation(FocusActionOperation.MOVE_DOWN)
                 .runAction(topRc, topDoc.getDocument());
         assertThat(topView.isInTouchMode()).isTrue();
         assertThat(topView.isFocused()).isFalse();
         assertThat(bottomView.isFocused()).isTrue();
-        assertFocusedOnly(topRc, topLookups, -1);
-        assertFocusedOnly(bottomView.getRemoteContext(), bottomLookups, 1);
+        assertFocusedOnly(topView, topBoxIds, -1);
+        assertFocusedOnly(bottomView, bottomBoxIds, 1);
 
         controller.destroy();
     }
@@ -1543,7 +1489,7 @@ public class RemoteComposeViewTest {
 
         View topHeaderSpacer = new View(activity);
         RemoteComposeView view = new RemoteComposeView(activity);
-        int[] lookups = new int[2];
+        int[] boxIds = new int[] {701, 702};
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
@@ -1562,16 +1508,12 @@ public class RemoteComposeViewTest {
                                     writer,
                                     new RecordingModifier().componentId(701).size(100, 80),
                                     1,
-                                    FocusManager.FOCUSED_FALSE,
-                                    lookups,
-                                    0);
+                                    FocusManager.FOCUSED_FALSE);
                             addFocusableBox(
                                     writer,
                                     new RecordingModifier().componentId(702).size(100, 80),
                                     2,
-                                    FocusManager.FOCUSED_FALSE,
-                                    lookups,
-                                    1);
+                                    FocusManager.FOCUSED_FALSE);
                             writer.box(
                                     new RecordingModifier()
                                             .componentId(703)
@@ -1598,7 +1540,7 @@ public class RemoteComposeViewTest {
         RemoteContext rc = view.getRemoteContext();
         assertThat(fm.requestFocus(rc, 701)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // Tap the "Previous" action button at (50, 200) inside RemoteComposeView.
         MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 50f, 200f, 0);
@@ -1615,7 +1557,7 @@ public class RemoteComposeViewTest {
         assertThat(requestedRects[0]).isEqualTo(new Rect(0, 100, 100, 180));
         assertThat(hostAncestor.isFocused()).isTrue();
         assertThat(view.isFocused()).isFalse();
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(view, boxIds, -1);
 
         controller.destroy();
     }
@@ -1641,9 +1583,9 @@ public class RemoteComposeViewTest {
         hostAncestor.setDescendantFocusability(LinearLayout.FOCUS_AFTER_DESCENDANTS);
 
         RemoteComposeView view = new RemoteComposeView(activity);
-        int[] lookups = new int[4];
+        int[] boxIds = new int[4];
         RemoteDocument doc =
-                new RemoteDocument(createGridWriter(2, 2, -1, lookups).encodeToByteArray());
+                new RemoteDocument(createGridWriter(2, 2, -1, boxIds).encodeToByteArray());
         view.setDocument(doc);
         hostAncestor.addView(view, new LinearLayout.LayoutParams(300, 300));
         activity.setContentView(hostAncestor);
@@ -1657,23 +1599,23 @@ public class RemoteComposeViewTest {
         RemoteContext rc = view.getRemoteContext();
         assertThat(fm.moveFocus(rc, FocusDirection.NEXT)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // 2D move at top edge returns false because focus did not leave view.
         assertThat(fm.moveFocus(rc, FocusDirection.UP)).isFalse();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // 1D PREVIOUS at first box wraps around internally to last box (3) instead of getting
         // stuck.
         assertThat(fm.moveFocus(rc, FocusDirection.PREVIOUS)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
 
         // 1D NEXT at last box wraps around internally to first box (0).
         assertThat(fm.moveFocus(rc, FocusDirection.NEXT)).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         controller.destroy();
     }
@@ -1691,9 +1633,9 @@ public class RemoteComposeViewTest {
         topButton.setFocusableInTouchMode(false);
 
         RemoteComposeView view = new RemoteComposeView(activity);
-        int[] lookups = new int[4];
+        int[] boxIds = new int[4];
         RemoteDocument doc =
-                new RemoteDocument(createGridWriter(2, 2, -1, lookups).encodeToByteArray());
+                new RemoteDocument(createGridWriter(2, 2, -1, boxIds).encodeToByteArray());
         view.setDocument(doc);
 
         column.addView(topButton, new LinearLayout.LayoutParams(300, 100));
@@ -1708,7 +1650,7 @@ public class RemoteComposeViewTest {
         FocusManager fm = doc.getDocument().getFocusManager();
         RemoteContext rc = view.getRemoteContext();
         assertThat(fm.moveFocus(rc, FocusDirection.PREVIOUS)).isTrue();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
         assertThat(view.isInTouchMode()).isTrue();
 
         // Moving DOWN from the bottom edge has no view below RemoteComposeView, so touch mode must
@@ -1716,7 +1658,7 @@ public class RemoteComposeViewTest {
         assertThat(fm.moveFocus(rc, FocusDirection.DOWN)).isFalse();
         assertThat(view.isInTouchMode()).isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 3);
+        assertFocusedOnly(view, boxIds, 3);
 
         controller.destroy();
     }
@@ -1726,8 +1668,8 @@ public class RemoteComposeViewTest {
         ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup();
         Activity activity = controller.get();
         TestRemoteComposePlayer player = new TestRemoteComposePlayer(activity);
-        int[] lookups = new int[2];
-        RemoteDocument doc = createTwoBoxDocument(961, FocusManager.FOCUSED_FALSE, lookups, 0);
+        int[] boxIds = new int[] {961, 962};
+        RemoteDocument doc = createTwoBoxDocument(961, FocusManager.FOCUSED_FALSE, 0);
         player.setDocument(doc);
         activity.setContentView(player);
         player.measure(
@@ -1742,7 +1684,7 @@ public class RemoteComposeViewTest {
         assertThat(fm.requestFocus(rc, 961)).isTrue();
         assertThat(inner.isFocused()).isTrue();
         assertThat(fm.hasFocusedComponent(rc)).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(inner, boxIds, 0);
 
         AndroidxRemoteComposeTouchHelper<?, ?, ?> touchHelper =
                 (AndroidxRemoteComposeTouchHelper<?, ?, ?>)
@@ -1750,23 +1692,21 @@ public class RemoteComposeViewTest {
         assertThat(touchHelper).isNotNull();
         assertThat(touchHelper.getKeyboardFocusedVirtualViewId()).isEqualTo(961);
 
-        // Clearing the player document while focused must clear internal focus, lookup state, and
-        // accessibility virtual focus rather than leaving a stale highlight.
+        // Clearing the player document while focused must clear internal focus, property state,
+        // and accessibility virtual focus rather than leaving a stale highlight.
         player.setDocument((RemoteDocument) null);
         assertThat(inner.isFocused()).isFalse();
         assertThat(inner.isFocusable()).isFalse();
         assertThat(fm.hasFocusedComponent(rc)).isFalse();
         assertThat(fm.getFocusedComponentId(rc)).isEqualTo(-1);
-        assertFocusedOnly(rc, lookups, -1);
+        assertFocusedOnly(doc.getDocument(), boxIds, -1);
         assertThat(touchHelper.getKeyboardFocusedVirtualViewId())
                 .isEqualTo(ExploreByTouchHelper.INVALID_ID);
         assertThat(fm.getOwnerFocusCallback()).isNull();
 
         // Shared-document safety: detaching View A after View B took ownership must not clear
         // View B's focus or callback.
-        int[] sharedLookups = new int[2];
-        RemoteDocument sharedDoc =
-                createTwoBoxDocument(971, FocusManager.FOCUSED_FALSE, sharedLookups, 0);
+        RemoteDocument sharedDoc = createTwoBoxDocument(971, FocusManager.FOCUSED_FALSE, 0);
         RemoteComposeView viewA = new RemoteComposeView(activity);
         RemoteComposeView viewB = new RemoteComposeView(activity);
         LinearLayout container = new LinearLayout(activity);
@@ -1788,7 +1728,7 @@ public class RemoteComposeViewTest {
         viewA.detachFocusCallback();
         assertThat(sharedFm.getOwnerFocusCallback()).isSameInstanceAs(callbackB);
         assertThat(sharedFm.getFocusedComponentId(viewB.getRemoteContext())).isEqualTo(971);
-        assertFocusedOnly(viewB.getRemoteContext(), sharedLookups, 0);
+        assertFocusedOnly(viewB, new int[] {971, 972}, 0);
 
         controller.destroy();
     }
@@ -1806,8 +1746,7 @@ public class RemoteComposeViewTest {
                         super.invalidate();
                     }
                 };
-        int[] lookups = new int[2];
-        RemoteDocument doc = createTwoBoxDocument(951, FocusManager.FOCUSED_FALSE, lookups, 0);
+        RemoteDocument doc = createTwoBoxDocument(951, FocusManager.FOCUSED_FALSE, 0);
         view.setDocument(doc);
         parent.addView(view, new LinearLayout.LayoutParams(200, 200));
         parent.measure(
@@ -1838,7 +1777,7 @@ public class RemoteComposeViewTest {
     }
 
     private static RemoteDocument createTwoBoxDocument(
-            int firstComponentId, int firstInitialFocused, int[] lookups, int scrollBehavior) {
+            int firstComponentId, int firstInitialFocused, int scrollBehavior) {
         int profileMask =
                 RcProfiles.PROFILE_ANDROIDX
                         | RcProfiles.PROFILE_EXPERIMENTAL
@@ -1870,9 +1809,7 @@ public class RemoteComposeViewTest {
                                                 .componentId(firstComponentId + i)
                                                 .size(200, 80),
                                         i + 1,
-                                        i == 0 ? firstInitialFocused : FocusManager.FOCUSED_FALSE,
-                                        lookups,
-                                        i);
+                                        i == 0 ? firstInitialFocused : FocusManager.FOCUSED_FALSE);
                             }
                         }));
         return new RemoteDocument(writer.encodeToByteArray());
@@ -1915,7 +1852,7 @@ public class RemoteComposeViewTest {
 
         RemoteComposeView view = new RemoteComposeView(context);
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
-        int[] lookups = new int[2];
+        int[] boxIds = new int[] {10, 20};
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
                         new AndroidxRcPlatformServices(),
@@ -1952,7 +1889,7 @@ public class RemoteComposeViewTest {
                                                     }),
                                     BoxLayout.START,
                                     BoxLayout.TOP,
-                                    () -> lookups[0] = lookupFocusedId(writer));
+                                    () -> {});
                             writer.box(
                                     new RecordingModifier()
                                             .componentId(20)
@@ -1964,7 +1901,7 @@ public class RemoteComposeViewTest {
                                                     new int[] {FocusManager.FOCUSED_FALSE}),
                                     BoxLayout.START,
                                     BoxLayout.TOP,
-                                    () -> lookups[1] = lookupFocusedId(writer));
+                                    () -> {});
                         }));
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
@@ -1978,9 +1915,8 @@ public class RemoteComposeViewTest {
                 View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
         parent.layout(0, 0, 200, 300);
 
-        RemoteContext rc = view.getRemoteContext();
         assertThat(view.requestFocus()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // DPAD_DOWN on Box 10 is cancelled via FOCUS_DOWN_ID = FOCUS_CANCEL_ID: consumed and
         // unchanged.
@@ -1988,18 +1924,18 @@ public class RemoteComposeViewTest {
                         view.dispatchKeyEvent(
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)))
                 .isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
 
         // TAB advances from Box 10 -> Box 20 inside the group.
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isTrue();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         // At Box 20 with an external sibling below, column onExit(NEXT)=CANCEL consumes TAB
         // instead of letting Android hand off focus to externalSibling.
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isTrue();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
     }
 
     @Test
@@ -2010,7 +1946,7 @@ public class RemoteComposeViewTest {
 
         RemoteComposeView view = new RemoteComposeView(context);
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
-        int[] lookups = new int[2];
+        int[] boxIds = new int[] {10, 20};
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
                         new AndroidxRcPlatformServices(),
@@ -2041,7 +1977,7 @@ public class RemoteComposeViewTest {
                                                     new int[] {FocusManager.FOCUSED_FALSE}),
                                     BoxLayout.START,
                                     BoxLayout.TOP,
-                                    () -> lookups[0] = lookupFocusedId(writer));
+                                    () -> {});
                             writer.box(
                                     new RecordingModifier()
                                             .componentId(20)
@@ -2053,7 +1989,7 @@ public class RemoteComposeViewTest {
                                                     new int[] {FocusManager.FOCUSED_FALSE}),
                                     BoxLayout.START,
                                     BoxLayout.TOP,
-                                    () -> lookups[1] = lookupFocusedId(writer));
+                                    () -> {});
                         }));
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
@@ -2067,17 +2003,16 @@ public class RemoteComposeViewTest {
                 View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
         parent.layout(0, 0, 200, 300);
 
-        RemoteContext rc = view.getRemoteContext();
         assertThat(view.requestFocus()).isTrue();
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isTrue();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         // At Box 20 with an external sibling below, column onExit(NEXT)=10 redirects back to
         // Box 10.
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
     }
 
     @Test
@@ -2107,7 +2042,7 @@ public class RemoteComposeViewTest {
 
         RemoteComposeView view = new RemoteComposeView(activity);
         int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
-        int[] lookups = new int[2];
+        int[] boxIds = new int[] {10, 30};
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
                         new AndroidxRcPlatformServices(),
@@ -2132,7 +2067,7 @@ public class RemoteComposeViewTest {
                                                     new int[] {FocusManager.FOCUSED_FALSE}),
                                     BoxLayout.START,
                                     BoxLayout.TOP,
-                                    () -> lookups[0] = lookupFocusedId(writer));
+                                    () -> {});
                             writer.row(
                                     new RecordingModifier()
                                             .componentId(20)
@@ -2144,8 +2079,7 @@ public class RemoteComposeViewTest {
                                                         PropertyKeys.FOCUS_ON_EXIT_LEFT_ID,
                                                     },
                                                     new int[] {
-                                                        FocusManager.CAN_FOCUS_FALSE,
-                                                        10,
+                                                        FocusManager.CAN_FOCUS_FALSE, 10,
                                                     }),
                                     RowLayout.START,
                                     RowLayout.TOP,
@@ -2165,7 +2099,7 @@ public class RemoteComposeViewTest {
                                                                     }),
                                                     BoxLayout.START,
                                                     BoxLayout.TOP,
-                                                    () -> lookups[1] = lookupFocusedId(writer)));
+                                                    () -> {}));
                         }));
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
@@ -2181,7 +2115,7 @@ public class RemoteComposeViewTest {
         assertThat(fm.requestFocus(rc, 30)).isTrue();
         assertThat(view.isFocused()).isTrue();
         assertThat(view.isInTouchMode()).isTrue();
-        assertFocusedOnly(rc, lookups, 1);
+        assertFocusedOnly(view, boxIds, 1);
 
         // DPAD_LEFT from child 30 in touch mode exits touch mode to query hostAncestor, sees an
         // external left candidate, and triggers Row's onExit(LEFT)=10 redirect instead of leaving.
@@ -2190,12 +2124,12 @@ public class RemoteComposeViewTest {
                                 new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
                 .isTrue();
         assertThat(view.isFocused()).isTrue();
-        assertFocusedOnly(rc, lookups, 0);
+        assertFocusedOnly(view, boxIds, 0);
         controller.destroy();
     }
 
     private static RemoteComposeWriterAndroid createGridWriter(
-            int rows, int cols, int initialFocusedIndex, int[] lookups) {
+            int rows, int cols, int initialFocusedIndex, int[] componentIds) {
         RemoteComposeWriterAndroid writer =
                 new RemoteComposeWriterAndroid(
                         new AndroidxRcPlatformServices(),
@@ -2221,6 +2155,8 @@ public class RemoteComposeViewTest {
                                         () -> {
                                             for (int col = 0; col < cols; col++) {
                                                 int idx = rowIndex * cols + col;
+                                                int componentId = 100 + idx;
+                                                componentIds[idx] = componentId;
                                                 int initial =
                                                         idx == initialFocusedIndex
                                                                 ? FocusManager.FOCUSED_TRUE
@@ -2228,12 +2164,11 @@ public class RemoteComposeViewTest {
                                                 addFocusableBox(
                                                         writer,
                                                         new RecordingModifier()
+                                                                .componentId(componentId)
                                                                 .horizontalWeight(1f)
                                                                 .height(100),
                                                         idx + 1,
-                                                        initial,
-                                                        lookups,
-                                                        idx);
+                                                        initial);
                                             }
                                         });
                             }
@@ -2241,30 +2176,162 @@ public class RemoteComposeViewTest {
         return writer;
     }
 
+    @Test
+    public void setDocument_rebindingSameOrDifferentDocument_resetsStaleFocusedProperty() {
+        Context context = ApplicationProvider.getApplicationContext();
+        LinearLayout parent = new LinearLayout(context);
+        RemoteComposeView view = new RemoteComposeView(context);
+        parent.addView(view);
+
+        int[] doc1BoxIds = new int[] {710, 711};
+        RemoteDocument doc1 =
+                createTwoBoxDocument(
+                        /* firstComponentId= */ 710,
+                        FocusManager.FOCUSED_FALSE,
+                        /* scrollBehavior= */ 0);
+        int[] doc2BoxIds = new int[] {720, 721};
+        RemoteDocument doc2 =
+                createTwoBoxDocument(
+                        /* firstComponentId= */ 720,
+                        FocusManager.FOCUSED_FALSE,
+                        /* scrollBehavior= */ 0);
+
+        view.setDocument(doc1);
+        parent.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        parent.layout(0, 0, 200, 200);
+        assertThat(view.requestFocus()).isTrue();
+        assertFocusedOnly(view, doc1BoxIds, 0);
+
+        // Advance focus to the second box in doc1.
+        assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+                .isTrue();
+        assertFocusedOnly(view, doc1BoxIds, 1);
+
+        // Re-binding the same document while the view is focused must reset box 711 before
+        // focusing box 710 so no two components end up focused simultaneously.
+        view.setDocument(doc1);
+        assertFocusedOnly(doc1.getDocument(), doc1BoxIds, 0);
+
+        // Advance back to box 711, then switch to doc2; doc1's focused property must be cleared.
+        assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+                .isTrue();
+        assertFocusedOnly(doc1.getDocument(), doc1BoxIds, 1);
+
+        view.setDocument(doc2);
+        assertFocusedOnly(doc1.getDocument(), doc1BoxIds, -1);
+        assertFocusedOnly(doc2.getDocument(), doc2BoxIds, 0);
+    }
+
+    @Test
+    public void forcedFocusLossAndSetDocumentNull_cannotBeHijackedByBlurListener() {
+        Context context = ApplicationProvider.getApplicationContext();
+        int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
+        RemoteComposeWriterAndroid writer =
+                new RemoteComposeWriterAndroid(
+                        new AndroidxRcPlatformServices(),
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        RemoteComposeWriter.hTag(Header.DOC_WIDTH, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask));
+        writer.root(() ->
+                writer.column(
+                        new RecordingModifier().fillMaxSize(),
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                        () ->
+                                writer.box(
+                                        new RecordingModifier()
+                                                .componentId(730)
+                                                .size(200, 100)
+                                                .propertyBundle(
+                                                        1,
+                                                        0,
+                                                        new int[] {PropertyKeys.FOCUSED},
+                                                        new int[] {FocusManager.FOCUSED_FALSE})
+                                                .propertyListener(
+                                                        PropertyKeys.FOCUSED,
+                                                        FocusAction.requestFocus(730)),
+                                        BoxLayout.START,
+                                        BoxLayout.TOP,
+                                        () -> {})));
+        byte[] bytes = writer.encodeToByteArray();
+        int[] boxIds = new int[] {730};
+
+        // 1. Transferring focus away from RemoteComposeView must not be hijacked by blur listener.
+        LinearLayout parent = new LinearLayout(context);
+        parent.setOrientation(LinearLayout.VERTICAL);
+        RemoteComposeView view = new RemoteComposeView(context);
+        View externalSibling = new View(context);
+        externalSibling.setFocusable(true);
+        externalSibling.setFocusableInTouchMode(true);
+        parent.addView(view, new LinearLayout.LayoutParams(200, 200));
+        parent.addView(externalSibling, new LinearLayout.LayoutParams(200, 100));
+
+        RemoteDocument doc1 = new RemoteDocument(bytes);
+        view.setDocument(doc1);
+        parent.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        parent.layout(0, 0, 200, 300);
+
+        assertThat(view.requestFocus()).isTrue();
+        assertFocusedOnly(doc1.getDocument(), boxIds, 0);
+
+        assertThat(externalSibling.requestFocus()).isTrue();
+        assertThat(externalSibling.isFocused()).isTrue();
+        assertThat(view.isFocused()).isFalse();
+        assertFocusedOnly(doc1.getDocument(), boxIds, -1);
+
+        // 2. RemoteComposePlayer.setDocument(null) must clear focus cleanly even with blur hijack.
+        LinearLayout playerParent = new LinearLayout(context);
+        TestRemoteComposePlayer player = new TestRemoteComposePlayer(context);
+        playerParent.addView(player, new LinearLayout.LayoutParams(200, 200));
+
+        RemoteDocument doc2 = new RemoteDocument(bytes);
+        player.setDocument(doc2);
+        playerParent.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        playerParent.layout(0, 0, 200, 200);
+
+        RemoteComposeView inner = player.getInnerView();
+        assertThat(inner.requestFocus()).isTrue();
+        assertFocusedOnly(doc2.getDocument(), boxIds, 0);
+
+        player.setDocument((RemoteDocument) null);
+        assertFocusedOnly(doc2.getDocument(), boxIds, -1);
+        assertThat(doc2.getDocument().getFocusManager().getOwnerFocusCallback()).isNull();
+    }
+
     private static void addFocusableBox(
             RemoteComposeWriterAndroid writer,
             RecordingModifier modifier,
             int bundleId,
-            int initialFocused,
-            int[] lookups,
-            int lookupIndex) {
+            int initialFocused) {
         writer.box(
                 modifier.propertyBundle(
                         bundleId, 0, new int[] {PropertyKeys.FOCUSED}, new int[] {initialFocused}),
                 BoxLayout.START,
                 BoxLayout.TOP,
-                () -> lookups[lookupIndex] = lookupFocusedId(writer));
+                () -> {});
     }
 
-    private static int lookupFocusedId(RemoteComposeWriterAndroid writer) {
-        long id = writer.addPropertyBundleLookup(PropertyKeys.FOCUSED, FocusManager.FOCUSED_FALSE);
-        return (int) (id - 0x100000000L);
+    private static void assertFocusedOnly(
+            RemoteComposeView view, int[] componentIds, int expectedIndex) {
+        assertFocusedOnly(view.getDocument().getDocument(), componentIds, expectedIndex);
     }
 
-    private static void assertFocusedOnly(RemoteContext rc, int[] lookups, int expectedIndex) {
-        for (int i = 0; i < lookups.length; i++) {
-            int expected = (i == expectedIndex) ? 1 : 0;
-            assertThat(rc.getInteger(lookups[i])).isEqualTo(expected);
+    private static void assertFocusedOnly(CoreDocument doc, int[] componentIds, int expectedIndex) {
+        for (int i = 0; i < componentIds.length; i++) {
+            int expected =
+                    (i == expectedIndex) ? FocusManager.FOCUSED_TRUE : FocusManager.FOCUSED_FALSE;
+            assertThat(
+                            doc.getComponent(componentIds[i])
+                                    .getPropertyBundle()
+                                    .getValue(PropertyKeys.FOCUSED))
+                    .isEqualTo(expected);
         }
     }
 }

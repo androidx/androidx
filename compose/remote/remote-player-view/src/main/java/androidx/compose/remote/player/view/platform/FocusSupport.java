@@ -63,9 +63,14 @@ class FocusSupport {
     /** Updates host view focusability and initializes document focus after a document change. */
     void onDocumentChanged(@Nullable RemoteDocument document, @NonNull RemoteContext context) {
         mFocusDetached = false;
-        detachOwnerFocusCallback();
         FocusManager focusManager =
                 document != null ? document.getDocument().getFocusManager() : null;
+        if (mRegisteredFocusManager != null
+                && mRegisteredFocusManager.getOwnerFocusCallback() == mOwnerFocusCallback
+                && mRegisteredFocusManager != focusManager) {
+            mRegisteredFocusManager.reset();
+        }
+        detachOwnerFocusCallback();
         if (focusManager != null) {
             focusManager.reset();
         }
@@ -109,6 +114,7 @@ class FocusSupport {
      * document is bound via {@link #onDocumentChanged(RemoteDocument, RemoteContext)}.
      */
     void onDocumentCleared(@Nullable RemoteDocument document, @NonNull RemoteContext context) {
+        mFocusDetached = true;
         if (document != null
                 && mRegisteredFocusManager != null
                 && mRegisteredFocusManager == document.getDocument().getFocusManager()
@@ -118,7 +124,6 @@ class FocusSupport {
                 notifyFocusChanged(document);
             }
         }
-        mFocusDetached = true;
         detachOwnerFocusCallback();
         mView.setFocusable(false);
         mView.setFocusableInTouchMode(false);
@@ -148,6 +153,9 @@ class FocusSupport {
                 new FocusManager.OwnerFocusCallback() {
                     @Override
                     public boolean onRequestOwnerFocus() {
+                        if (mFocusDetached) {
+                            return false;
+                        }
                         if (mView.isFocused()) {
                             return true;
                         }
