@@ -1717,17 +1717,14 @@ public interface RemoteDocumentWriter {
     public fun definePattern(patternId: Int, paramIds: IntArray, content: () -> Unit)
 
     /**
-     * Opens an inflation site invoking a pattern defined by [definePattern].
-     *
-     * Pair every call with [endPatternInflation].
+     * Emits an inflation site invoking a pattern defined by [definePattern], always closing it when
+     * [modifiers] exits.
      *
      * @param patternId identifier of the pattern to inflate
      * @param argIds argument variable IDs matching the pattern's parameter list
+     * @param modifiers optional modifier operations attached to the inflated pattern
      */
-    public fun inflatePattern(patternId: Int, argIds: IntArray)
-
-    /** Closes the pattern inflation opened by [inflatePattern]. */
-    public fun endPatternInflation()
+    public fun inflatePattern(patternId: Int, argIds: IntArray, modifiers: () -> Unit = {})
 
     /**
      * Opens a pattern iteration container over each entry of [collectionId].

@@ -892,12 +892,13 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun inflatePattern(patternId: Int, argIds: IntArray) {
+    override fun inflatePattern(patternId: Int, argIds: IntArray, modifiers: () -> Unit) {
         delegate.buffer.inflatePattern(patternId, argIds)
-    }
-
-    override fun endPatternInflation() {
-        delegate.buffer.endPatternInflation()
+        try {
+            modifiers()
+        } finally {
+            delegate.buffer.endPatternInflation()
+        }
     }
 
     override fun startPatternForEach(collectionId: Int, itemId: Int) {

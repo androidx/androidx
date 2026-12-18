@@ -386,6 +386,10 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                 writer.definePattern(patternId, intArrayOf()) {
                     writer.drawCircle(4f.mvf, 4f.mvf, 2f.mvf)
                 }
+                assertFailsWith<IllegalStateException> {
+                    writer.inflatePattern(patternId, intArrayOf()) { error("boom") }
+                }
+                writer.inflatePattern(patternId, intArrayOf())
             }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 91)
         }
