@@ -81,6 +81,14 @@ internal open class SceneCoreOpenXrNative internal constructor(loadLibrary: Bool
             } catch (_: UnsatisfiedLinkError) {
                 throw LibraryNotLinkedException(LIBRARY_NAME)
             }
+            // TODO: b/597093159 - Remove try/catch guard and move nativeOnLoad() into the try block
+            // above once the prebuilt scenecore.so includes nativeOnLoad().
+            try {
+                // Run one-time library init inside libandroidx.xr.scenecore.openxr.so.
+                nativeOnLoad()
+            } catch (_: UnsatisfiedLinkError) {
+                // Older scenecore.so prebuilt without nativeOnLoad().
+            }
             nativeScenecore = nativeCreate()
             check(nativeScenecore != INVALID_HANDLE) {
                 "Failed to create native SceneCore runtime instance."
@@ -89,6 +97,8 @@ internal open class SceneCoreOpenXrNative internal constructor(loadLibrary: Bool
     }
 
     /** Native JNI entry points matching exported symbols in libandroidx.xr.scenecore.openxr.so */
+    private external fun nativeOnLoad()
+
     private external fun nativeCreate(): Long
 
     private external fun nativeInit(

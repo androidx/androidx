@@ -103,6 +103,14 @@ internal class OpenXrRuntime(
     private var isSessionProvidedByRuntime: Boolean by Delegates.notNull()
 
     override fun initialize() {
+        // TODO: b/597093159 - Remove try/catch guard once the prebuilt arcore.so includes
+        // nativeOnLoad().
+        try {
+            // Run one-time library init inside libandroidx.xr.arcore.openxr.so.
+            nativeOnLoad()
+        } catch (_: UnsatisfiedLinkError) {
+            // Older arcore.so prebuilt without nativeOnLoad().
+        }
         nativePointer = nativeGetPointer()
         val nativeInstanceData = XrDevice.getCurrentDevice(context).getNativeInstanceData(context)
         instancePointer = nativeInstanceData.instancePointer
@@ -449,6 +457,8 @@ internal class OpenXrRuntime(
             nativeSetApiKeyAuth(apiKey)
         }
     }
+
+    private external fun nativeOnLoad()
 
     private external fun nativeGetPointer(): Long
 

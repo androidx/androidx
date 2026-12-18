@@ -76,6 +76,14 @@ internal class OpenXrInstanceManager : XrNativeInstanceProvider {
         } catch (e: UnsatisfiedLinkError) {
             System.loadLibrary(LIBRARY_NAME)
         }
+        // TODO: b/597093159 - Remove try/catch guard once the prebuilt runtime.so includes
+        // nativeOnLoad().
+        try {
+            // Run one-time library init inside libandroidx.xr.runtime.openxr.so.
+            nativeOnLoad()
+        } catch (_: UnsatisfiedLinkError) {
+            // Older runtime.so prebuilt without nativeOnLoad().
+        }
         nativeManager = nativeCreateOpenXrInstanceManager(extraExtensions.toTypedArray())
         if (bindActivity) {
             check(nativeSetActivityBindingEnabled(nativeManager, true)) {
@@ -92,6 +100,8 @@ internal class OpenXrInstanceManager : XrNativeInstanceProvider {
                 INVALID_HANDLE
             }
     }
+
+    private external fun nativeOnLoad()
 
     private external fun nativeCreateOpenXrInstanceManager(extensions: Array<String>): Long
 
