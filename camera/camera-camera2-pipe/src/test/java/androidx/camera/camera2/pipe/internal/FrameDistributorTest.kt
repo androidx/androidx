@@ -1305,6 +1305,151 @@ class FrameDistributorTest {
         frame.close()
     }
 
+    @Test
+    fun reset_abortsPendingOutputsAndAllowsFrameZeroAfterReopen() {
+        val frameZero = CameraFrameNumber(0)
+        val session1Timestamp = CameraTimestamp(1_000L)
+        frameDistributor.onStarted(fakeRequestMetadata, frameZero, session1Timestamp)
+        val staleFrame = fakeFrameBuffer.frames[0]
+        assertThat(staleFrame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+        assertThat(staleFrame.imageStatus(stream1Id)).isEqualTo(OutputStatus.PENDING)
+
+        // Simulate Android Camera Device reopen starting a new capture session where frame numbers
+        // restart at 0.
+        frameDistributor.reset()
+
+        assertThat(staleFrame.frameInfoStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(staleFrame.imageStatus(stream1Id)).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(staleFrame.imageStatus(stream2Id)).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(staleFrame.imageStatus(stream3Id)).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(staleFrame.imageStatus(stream4Id)).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+
+        val session2Timestamp = CameraTimestamp(5_000L)
+        frameDistributor.onStarted(fakeRequestMetadata, frameZero, session2Timestamp)
+        val reopenedFrame = fakeFrameBuffer.frames[1]
+        assertThat(reopenedFrame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+        assertThat(reopenedFrame.imageStatus(stream1Id)).isEqualTo(OutputStatus.PENDING)
+
+        val session2FrameInfo =
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameZero),
+                requestMetadata = fakeRequestMetadata,
+            )
+        frameDistributor.onComplete(fakeRequestMetadata, frameZero, session2FrameInfo)
+        imageSimulator.simulateImage(stream1Id, session2Timestamp.value)
+
+        assertThat(reopenedFrame.isFrameInfoAvailable).isTrue()
+        assertThat(reopenedFrame.getFrameInfo()).isSameInstanceAs(session2FrameInfo)
+        assertThat(reopenedFrame.isImageAvailable(stream1Id)).isTrue()
+        val image = checkNotNull(reopenedFrame.getImage(stream1Id))
+        assertThat(image.timestamp).isEqualTo(session2Timestamp.value)
+        image.close()
+    }
+
+    @Test
+    fun reset_clearsPriorSessionLastFailedFrameNumber() {
+        val frameZero = CameraFrameNumber(0)
+        frameDistributor.onStarted(fakeRequestMetadata, frameZero, CameraTimestamp(1_000L))
+        frameDistributor.onBufferLost(fakeRequestMetadata, frameZero, stream1Id, stream1OutputId)
+
+        frameDistributor.reset()
+
+        val reopenedTimestamp = CameraTimestamp(5_000L)
+        frameDistributor.onStarted(fakeRequestMetadata, frameZero, reopenedTimestamp)
+
+        val reopenedFrame = fakeFrameBuffer.frames[1]
+        assertThat(reopenedFrame.imageStatus(stream1Id)).isEqualTo(OutputStatus.PENDING)
+
+        imageSimulator.simulateImage(stream1Id, reopenedTimestamp.value)
+        frameDistributor.onComplete(
+            fakeRequestMetadata,
+            frameZero,
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameZero),
+                requestMetadata = fakeRequestMetadata,
+            ),
+        )
+
+        assertThat(reopenedFrame.isImageAvailable(stream1Id)).isTrue()
+        assertThat(reopenedFrame.isFrameInfoAvailable).isTrue()
+    }
+
+    @Test
+    fun reset_clearsStaleCachedFrameInfoToPreventWrongSessionMetadata() {
+        val frameZero = CameraFrameNumber(0)
+        val staleFrameInfo =
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameZero),
+                requestMetadata = fakeRequestMetadata,
+            )
+        // Complete arrives without onStarted in the prior session, caching metadata at frame 0.
+        frameDistributor.onComplete(fakeRequestMetadata, frameZero, staleFrameInfo)
+
+        frameDistributor.reset()
+
+        frameDistributor.onStarted(fakeRequestMetadata, frameZero, CameraTimestamp(5_000L))
+        val reopenedFrame = fakeFrameBuffer.frames[0]
+        assertThat(reopenedFrame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+
+        val newSessionFrameInfo =
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameZero),
+                requestMetadata = fakeRequestMetadata,
+            )
+        frameDistributor.onComplete(fakeRequestMetadata, frameZero, newSessionFrameInfo)
+        assertThat(reopenedFrame.isFrameInfoAvailable).isTrue()
+        assertThat(reopenedFrame.getFrameInfo()).isSameInstanceAs(newSessionFrameInfo)
+    }
+
+    @Test
+    fun reset_finalizesStaleCachedImages() {
+        val staleImage = imageSimulator.simulateImage(stream1Id, 1_000L)
+        assertThat(staleImage.isClosed).isFalse()
+
+        frameDistributor.reset()
+
+        assertThat(staleImage.isClosed).isTrue()
+    }
+
+    @Test
+    fun reset_withUseReadoutTimestamp_abortsPendingReadoutAndAllowsReuse() {
+        initReadoutFrameDistributor()
+        val frameZero = CameraFrameNumber(0)
+        readoutFrameDistributor.onStarted(
+            readoutFakeRequestMetadata,
+            frameZero,
+            CameraTimestamp(100_000_000L),
+        )
+        val staleFrame = readoutFakeFrameBuffer.frames[0]
+        assertThat(staleFrame.imageStatus(readoutStreamId)).isEqualTo(OutputStatus.PENDING)
+
+        readoutFrameDistributor.reset()
+
+        assertThat(staleFrame.frameInfoStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(staleFrame.imageStatus(readoutStreamId))
+            .isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+
+        val newExposureTimestamp = CameraTimestamp(500_000_000L)
+        val newReadoutTimestamp = SensorTimestamp(520_000_000L)
+        readoutFrameDistributor.onStarted(
+            readoutFakeRequestMetadata,
+            frameZero,
+            newExposureTimestamp,
+        )
+        val reopenedFrame = readoutFakeFrameBuffer.frames[1]
+        readoutFrameDistributor.onReadoutStarted(
+            readoutFakeRequestMetadata,
+            frameZero,
+            newReadoutTimestamp,
+        )
+        readoutImageSimulator.simulateImage(readoutStreamId, newReadoutTimestamp.value)
+
+        assertThat(reopenedFrame.isImageAvailable(readoutStreamId)).isTrue()
+        val image = checkNotNull(reopenedFrame.getImage(readoutStreamId))
+        assertThat(image.timestamp).isEqualTo(newReadoutTimestamp.value)
+        image.close()
+    }
+
     private fun createRecordingListener(events: MutableList<String>): Frame.Listener =
         object : Frame.Listener {
             override fun onFrameStarted(

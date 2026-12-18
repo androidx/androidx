@@ -18,18 +18,31 @@ package androidx.camera.camera2.pipe.graph
 
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureRequest.CONTROL_AE_LOCK
+import android.util.Size
 import androidx.camera.camera2.pipe.CameraError
 import androidx.camera.camera2.pipe.CameraGraphId
+import androidx.camera.camera2.pipe.CameraStream
+import androidx.camera.camera2.pipe.CameraTimestamp
+import androidx.camera.camera2.pipe.CaptureSequenceProcessor
+import androidx.camera.camera2.pipe.Frame
+import androidx.camera.camera2.pipe.Frame.Companion.isFrameInfoAvailable
+import androidx.camera.camera2.pipe.Frame.Companion.isImageAvailable
 import androidx.camera.camera2.pipe.GraphState
 import androidx.camera.camera2.pipe.GraphState.GraphStateError
 import androidx.camera.camera2.pipe.GraphState.GraphStateStopped
 import androidx.camera.camera2.pipe.GraphStateListener
+import androidx.camera.camera2.pipe.ImageSourceConfig
+import androidx.camera.camera2.pipe.OutputStatus
 import androidx.camera.camera2.pipe.Request
+import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.StrictMode
 import androidx.camera.camera2.pipe.compat.Camera2Quirks
+import androidx.camera.camera2.pipe.internal.FrameCaptureQueue
+import androidx.camera.camera2.pipe.internal.FrameDistributor
 import androidx.camera.camera2.pipe.testing.FakeCamera2MetadataProvider
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequence
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isCapture
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isClose
@@ -37,12 +50,17 @@ import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Compani
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isRepeating
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requests
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requiredParameters
+import androidx.camera.camera2.pipe.testing.FakeFrameInfo
+import androidx.camera.camera2.pipe.testing.FakeFrameMetadata
 import androidx.camera.camera2.pipe.testing.FakeGraphConfigs
 import androidx.camera.camera2.pipe.testing.FakeRequestListener
+import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
 import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.FakeThreads
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
+import androidx.camera.camera2.pipe.testing.ImageSimulator
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
+import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
@@ -51,6 +69,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -88,6 +107,18 @@ internal class GraphProcessorTest {
     private val cameraMetadata =
         FakeCameraMetadata.fromTemplate(template = HighEndDeviceTemplate, cameraId = CameraId("0"))
 
+    private val imageStreamConfig =
+        CameraStream.Config.create(
+            Size(640, 480),
+            StreamFormat.YUV_420_888,
+            imageSourceConfig = ImageSourceConfig(5),
+        )
+    private val imageSimulator = ImageSimulator(listOf(imageStreamConfig), cameraMetadata)
+    private val imageStreamId = imageSimulator.streamGraph[imageStreamConfig]!!.id
+    private val frameCaptureQueue = FrameCaptureQueue()
+    private val frameDistributor =
+        FrameDistributor(imageSimulator.streamGraph, frameCaptureQueue, true, 0L, testScope)
+
     private val graphProcessor =
         GraphProcessorImpl(
             fakeThreads,
@@ -100,10 +131,15 @@ internal class GraphProcessorTest {
                     FakeCamera2MetadataProvider(mapOf(cameraMetadata.camera to cameraMetadata)),
                 strictMode = StrictMode(false),
             ),
+            frameDistributor,
         )
 
     @After
     fun teardown() {
+        frameDistributor.close()
+        frameCaptureQueue.close()
+        imageSimulator.checkImagesClosed()
+        imageSimulator.close()
         fakeSurfaces.close()
     }
 
@@ -119,6 +155,233 @@ internal class GraphProcessorTest {
         assertThat(csp1.events[0].isCapture).isTrue()
         assertThat(csp1.events[0].requiredParameters)
             .containsEntry(CaptureRequest.JPEG_THUMBNAIL_QUALITY, 42)
+    }
+
+    @Test
+    fun graphProcessorResetsFrameDistributorOnNewSessionAndSkipsDuplicateStart() =
+        testScope.runTest {
+            val frameZero = CameraFrameNumber(0)
+            val imageRequest = Request(streams = listOf(imageStreamId))
+            val imageRequestMetadata =
+                FakeRequestMetadata.from(
+                    imageRequest,
+                    imageSimulator.streamToSurfaceMap,
+                    repeating = false,
+                )
+
+            val session1Capture = frameCaptureQueue.enqueue(imageRequest)
+            val session2Capture = frameCaptureQueue.enqueue(imageRequest)
+            val session3Capture = frameCaptureQueue.enqueue(imageRequest)
+            var session1Frame: Frame? = null
+            var session2Frame: Frame? = null
+            var session3Frame: Frame? = null
+            try {
+                graphProcessor.onGraphStarted(grp1)
+                frameDistributor.onStarted(imageRequestMetadata, frameZero, CameraTimestamp(1_000L))
+                session1Frame = checkNotNull(session1Capture.getFrame())
+                assertThat(session1Frame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+                assertThat(session1Frame.imageStatus(imageStreamId)).isEqualTo(OutputStatus.PENDING)
+
+                // Duplicate start with the same processor must not reset the active session.
+                graphProcessor.onGraphStarted(grp1)
+                assertThat(session1Frame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+                assertThat(session1Frame.imageStatus(imageStreamId)).isEqualTo(OutputStatus.PENDING)
+
+                // Stopping alone must not reset pending outputs.
+                graphProcessor.onGraphStopping()
+                graphProcessor.onGraphStopped(grp1)
+                assertThat(session1Frame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+                assertThat(session1Frame.imageStatus(imageStreamId)).isEqualTo(OutputStatus.PENDING)
+
+                // Starting a new capture session resets FrameDistributor and aborts prior outputs.
+                graphProcessor.onGraphStarted(grp2)
+                assertThat(session1Frame.frameInfoStatus)
+                    .isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+                assertThat(session1Frame.imageStatus(imageStreamId))
+                    .isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+
+                // Session 2 can start frame 0 cleanly.
+                frameDistributor.onStarted(imageRequestMetadata, frameZero, CameraTimestamp(5_000L))
+                session2Frame = checkNotNull(session2Capture.getFrame())
+                assertThat(session2Frame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+                assertThat(session2Frame.imageStatus(imageStreamId)).isEqualTo(OutputStatus.PENDING)
+
+                // Direct transition from grp2 to grp3 without onGraphStopped also resets.
+                val csp3 = FakeCaptureSequenceProcessor().also { it.surfaceMap = surfaceMap }
+                val grp3 = GraphRequestProcessor.from(csp3)
+                graphProcessor.onGraphStarted(grp3)
+                assertThat(session2Frame.frameInfoStatus)
+                    .isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+                assertThat(session2Frame.imageStatus(imageStreamId))
+                    .isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+
+                // Session 3 frame 0 receives both metadata and image without collision.
+                val session3Timestamp = CameraTimestamp(9_000L)
+                frameDistributor.onStarted(imageRequestMetadata, frameZero, session3Timestamp)
+                session3Frame = checkNotNull(session3Capture.getFrame())
+                val session3FrameInfo =
+                    FakeFrameInfo(
+                        metadata =
+                            FakeFrameMetadata(
+                                camera = cameraMetadata.camera,
+                                frameNumber = frameZero,
+                            ),
+                        requestMetadata = imageRequestMetadata,
+                    )
+                frameDistributor.onComplete(imageRequestMetadata, frameZero, session3FrameInfo)
+                imageSimulator.simulateImage(imageStreamId, session3Timestamp.value)
+
+                assertThat(session3Frame.isFrameInfoAvailable).isTrue()
+                assertThat(session3Frame.getFrameInfo()).isSameInstanceAs(session3FrameInfo)
+                assertThat(session3Frame.isImageAvailable(imageStreamId)).isTrue()
+                val image = checkNotNull(session3Frame.getImage(imageStreamId))
+                assertThat(image.timestamp).isEqualTo(session3Timestamp.value)
+                image.close()
+            } finally {
+                session1Frame?.close()
+                session2Frame?.close()
+                session3Frame?.close()
+                session1Capture.close()
+                session2Capture.close()
+                session3Capture.close()
+            }
+        }
+
+    @Test
+    fun graphProcessorResetsFrameDistributorBeforeSubmittingNewSessionRequests() {
+        val unconfinedDispatcher = UnconfinedTestDispatcher()
+        val unconfinedScope = TestScope(unconfinedDispatcher)
+        val unconfinedThreads = FakeThreads.fromDispatcher(unconfinedDispatcher)
+
+        val localImageSimulator = ImageSimulator(listOf(imageStreamConfig), cameraMetadata)
+        val localStreamId = localImageSimulator.streamGraph[imageStreamConfig]!!.id
+        val localFrameCaptureQueue = FrameCaptureQueue()
+        val localFrameDistributor =
+            FrameDistributor(
+                localImageSimulator.streamGraph,
+                localFrameCaptureQueue,
+                isCameraTimebaseRealtime = true,
+                realtimeToMonotonicOffsetNs = 0L,
+                listenerScope = unconfinedScope,
+            )
+        val processor =
+            GraphProcessorImpl(
+                unconfinedThreads,
+                CameraGraphId.nextId(),
+                FakeGraphConfigs.graphConfig,
+                Listener3A(),
+                listOf(globalListener, localFrameDistributor),
+                Camera2Quirks(
+                    metadataProvider =
+                        FakeCamera2MetadataProvider(mapOf(cameraMetadata.camera to cameraMetadata)),
+                    strictMode = StrictMode(false),
+                ),
+                localFrameDistributor,
+            )
+
+        val frameZero = CameraFrameNumber(0)
+        val session1Request = Request(streams = listOf(localStreamId))
+        val session2Request = Request(streams = listOf(localStreamId))
+        val session1RequestMetadata =
+            FakeRequestMetadata.from(
+                session1Request,
+                localImageSimulator.streamToSurfaceMap,
+                repeating = false,
+            )
+        val session1Capture = localFrameCaptureQueue.enqueue(session1Request)
+        val session2Capture = localFrameCaptureQueue.enqueue(session2Request)
+        var session1Frame: Frame? = null
+        var session2Frame: Frame? = null
+        try {
+            val session1Csp =
+                FakeCaptureSequenceProcessor().also {
+                    it.surfaceMap = localImageSimulator.streamToSurfaceMap
+                }
+            val session1Grp = GraphRequestProcessor.from(session1Csp)
+            processor.onGraphStarted(session1Grp)
+
+            localFrameDistributor.onStarted(
+                session1RequestMetadata,
+                frameZero,
+                CameraTimestamp(1_000L),
+            )
+            session1Frame = checkNotNull(session1Capture.getFrame())
+            assertThat(session1Frame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+            assertThat(session1Frame.imageStatus(localStreamId)).isEqualTo(OutputStatus.PENDING)
+
+            // Queue a capture request while stopped so onGraphStarted(session2Grp) submits it
+            // immediately on the unconfined dispatcher.
+            processor.onGraphStopping()
+            processor.onGraphStopped(session1Grp)
+            processor.submit(session2Request)
+
+            val session2Timestamp = CameraTimestamp(5_000L)
+            var frameInfoStatusAtSubmit: OutputStatus? = null
+            var imageStatusAtSubmit: OutputStatus? = null
+            val session2Delegate =
+                FakeCaptureSequenceProcessor().also {
+                    it.surfaceMap = localImageSimulator.streamToSurfaceMap
+                }
+            val session2Csp =
+                object :
+                    CaptureSequenceProcessor<Request, FakeCaptureSequence> by session2Delegate {
+                    override fun submit(captureSequence: FakeCaptureSequence): Int? {
+                        frameInfoStatusAtSubmit = session1Frame.frameInfoStatus
+                        imageStatusAtSubmit = session1Frame.imageStatus(localStreamId)
+                        val sequenceId = session2Delegate.submit(captureSequence)
+                        localFrameDistributor.onStarted(
+                            captureSequence.captureMetadataList.first(),
+                            frameZero,
+                            session2Timestamp,
+                        )
+                        return sequenceId
+                    }
+                }
+            val session2Grp = GraphRequestProcessor.from(session2Csp)
+
+            processor.onGraphStarted(session2Grp)
+
+            // Prior session outputs must already be aborted before session 2's request is
+            // submitted.
+            assertThat(frameInfoStatusAtSubmit).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+            assertThat(imageStatusAtSubmit).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+
+            // Session 2's frame 0 (started during submit) must remain active and complete cleanly.
+            session2Frame = checkNotNull(session2Capture.getFrame())
+            assertThat(session2Frame.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+            assertThat(session2Frame.imageStatus(localStreamId)).isEqualTo(OutputStatus.PENDING)
+
+            val session2RequestMetadata =
+                (session2Delegate.events.first() as FakeCaptureSequenceProcessor.Submit)
+                    .captureSequence
+                    .captureMetadataList
+                    .first()
+            val session2FrameInfo =
+                FakeFrameInfo(
+                    metadata =
+                        FakeFrameMetadata(camera = cameraMetadata.camera, frameNumber = frameZero),
+                    requestMetadata = session2RequestMetadata,
+                )
+            localFrameDistributor.onComplete(session2RequestMetadata, frameZero, session2FrameInfo)
+            localImageSimulator.simulateImage(localStreamId, session2Timestamp.value)
+
+            assertThat(session2Frame.isFrameInfoAvailable).isTrue()
+            assertThat(session2Frame.getFrameInfo()).isSameInstanceAs(session2FrameInfo)
+            assertThat(session2Frame.isImageAvailable(localStreamId)).isTrue()
+            val image = checkNotNull(session2Frame.getImage(localStreamId))
+            assertThat(image.timestamp).isEqualTo(session2Timestamp.value)
+            image.close()
+        } finally {
+            session1Frame?.close()
+            session2Frame?.close()
+            session1Capture.close()
+            session2Capture.close()
+            processor.close()
+            localFrameDistributor.close()
+            localFrameCaptureQueue.close()
+            localImageSimulator.checkImagesClosed()
+            localImageSimulator.close()
+        }
     }
 
     @Test

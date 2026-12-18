@@ -32,6 +32,7 @@ import androidx.camera.camera2.pipe.config.ForCameraGraph
 import androidx.camera.camera2.pipe.core.Log.debug
 import androidx.camera.camera2.pipe.core.Log.info
 import androidx.camera.camera2.pipe.core.Threads
+import androidx.camera.camera2.pipe.internal.FrameDistributor
 import androidx.camera.common.CameraId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,6 +124,7 @@ constructor(
     graphListener3A: Listener3A,
     @ForCameraGraph graphListeners: List<@JvmSuppressWildcards Request.Listener>,
     camera2Quirks: Camera2Quirks,
+    private val frameDistributor: FrameDistributor,
 ) : GraphProcessor, GraphListener {
     private val graphLoop: GraphLoop
     private val externalStateGraphListeners = cameraGraphConfig.graphStateListeners
@@ -188,6 +190,10 @@ constructor(
     override fun onGraphStarted(requestProcessor: GraphRequestProcessor) {
         debug { "$this onGraphStarted" }
         _graphState.value = GraphStateStarted
+        if (graphLoop.requestProcessor !== requestProcessor) {
+            // Reset per-session state before any request can be submitted to the new session.
+            frameDistributor.reset()
+        }
         graphLoop.requestProcessor = requestProcessor
         for (listener in externalStateGraphListeners) {
             listener.onGraphStarted()
