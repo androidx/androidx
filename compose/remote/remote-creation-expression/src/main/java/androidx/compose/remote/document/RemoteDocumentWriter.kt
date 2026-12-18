@@ -517,20 +517,16 @@ public interface RemoteDocumentWriter {
     public fun allocateFloatId(): RemoteFloatId
 
     /**
-     * Opens a global hoisting scope so subsequent declarations emit at document root level.
+     * Runs [content] inside a global hoisting scope so declarations emit at document root level,
+     * always closing the scope when [content] exits.
      *
-     * Pair every call with a matching [endGlobal]. Do not nest calls unless the underlying
-     * implementation explicitly supports re-entrant global scopes, as `RemoteComposeWriter`-backed
-     * implementations throw a [RuntimeException] when a global section is already active.
-     */
-    public fun beginGlobal()
-
-    /**
-     * Closes the global hoisting scope opened by [beginGlobal].
+     * Do not nest calls unless the underlying implementation explicitly supports re-entrant global
+     * scopes, as `RemoteComposeWriter`-backed implementations throw a [RuntimeException] when a
+     * global section is already active.
      *
-     * @throws RuntimeException if called without a matching [beginGlobal]
+     * @param content declarations emitted at document root level
      */
-    public fun endGlobal()
+    public fun global(content: () -> Unit)
 
     /**
      * Checks whether the next paint update must emit full state and clears the flag.

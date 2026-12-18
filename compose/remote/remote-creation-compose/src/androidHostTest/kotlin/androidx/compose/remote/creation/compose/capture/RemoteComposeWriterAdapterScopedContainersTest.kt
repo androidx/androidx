@@ -321,4 +321,17 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         assertThat(root.list.filterIsInstance<Custom>().single().componentId).isEqualTo(69)
         assertThat(root.list.filterIsInstance<TextInputLayout>().single().componentId).isEqualTo(70)
     }
+
+    @Test
+    fun global_closesScopeWhenContentThrows() {
+        val writer = createWriter()
+        assertFailsWith<IllegalStateException> { writer.global { error("boom") } }
+        // If endGlobal() was not called in finally, a second global() throws RuntimeException.
+        var hoistedId = 0
+        writer.global { hoistedId = writer.addIntConstant(7).id }
+        assertThat(hoistedId).isGreaterThan(0)
+        writer.root { writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 60) }
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<BoxLayout>().single().componentId).isEqualTo(60)
+    }
 }

@@ -75,12 +75,13 @@ internal class TestRemoteDocumentWriter(val delegate: RemoteComposeWriter) :
     override fun allocateFloatId(): RemoteFloatId =
         RemoteFloatId(NanEncoding.idFromNan(delegate.reserveFloatVariable()))
 
-    override fun beginGlobal() {
+    override fun global(content: () -> Unit) {
         delegate.beginGlobal()
-    }
-
-    override fun endGlobal() {
-        delegate.endGlobal()
+        try {
+            content()
+        } finally {
+            delegate.endGlobal()
+        }
     }
 
     override fun checkAndClearForceSendingNewPaint(): Boolean =
