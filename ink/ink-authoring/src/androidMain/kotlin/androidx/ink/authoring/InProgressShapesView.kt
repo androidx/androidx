@@ -215,7 +215,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *
      * See [setViewToWorldTransform].
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkViewTransformApi
     public fun getViewToWorldTransform(): Matrix = Matrix(viewToWorldTransform)
 
@@ -239,9 +238,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *
      * Defaults to the identity matrix. See [getViewToWorldTransform].
      *
+     * @param value The invertible transform matrix converting coordinates in this
+     *   [InProgressShapesView] into the client app's "world" coordinate space.
      * @throws IllegalArgumentException if [value] is not invertible.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkViewTransformApi
     public fun setViewToWorldTransform(value: Matrix) {
         val firstSet = !isViewToWorldTransformSet
