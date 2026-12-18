@@ -22,15 +22,21 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.SystemInfo
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.CanvasLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.Custom
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
+import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.managers.StateLayout
+import androidx.compose.remote.core.operations.layout.managers.TextInputLayout
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.document.RemoteDocumentWriter
+import androidx.compose.remote.document.mvf
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Test
@@ -113,6 +119,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     @Test
     fun layoutContainers_emitBalancedHierarchy() {
         val writer = createWriter()
+        val stateVar = writer.addIntConstant(0)
         writer.root {
             writer.row(RowLayout.START, RowLayout.TOP, componentId = 20) {
                 writer.column(ColumnLayout.START, ColumnLayout.TOP, componentId = 21) {
@@ -120,6 +127,8 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                 }
                 writer.collapsibleRow(RowLayout.START, RowLayout.TOP, componentId = 23)
                 writer.collapsibleColumn(ColumnLayout.START, ColumnLayout.TOP, componentId = 24)
+                writer.flow(RowLayout.START, ColumnLayout.TOP, componentId = 25)
+                writer.stateLayout(indexId = stateVar.id, componentId = 26)
             }
         }
 
@@ -133,6 +142,28 @@ class RemoteComposeWriterAdapterScopedContainersTest {
             .isEqualTo(23)
         assertThat(row.list.filterIsInstance<CollapsibleColumnLayout>().single().componentId)
             .isEqualTo(24)
+        assertThat(row.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(25)
+        assertThat(row.list.filterIsInstance<StateLayout>().single().componentId).isEqualTo(26)
+    }
+
+    @Test
+    fun canvas_passesActiveComponentIdToContent() {
+        val writer = createWriter()
+        var explicitSeenId = 0
+        var generatedSeenId = 0
+        writer.root {
+            writer.canvas(componentId = 30) { id -> explicitSeenId = id }
+            writer.canvas { id -> generatedSeenId = id }
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val canvases = root.list.filterIsInstance<CanvasLayout>()
+        assertThat(canvases).hasSize(2)
+        assertThat(canvases[0].componentId).isEqualTo(30)
+        assertThat(canvases[1].componentId).isLessThan(-1)
+        assertThat(explicitSeenId).isEqualTo(30)
+        assertThat(generatedSeenId).isEqualTo(canvases[1].componentId)
+        assertThat(generatedSeenId).isNotEqualTo(explicitSeenId)
     }
 
     @Test
@@ -151,8 +182,26 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     }
 
     @Test
+    fun canvas_closesContainerWhenContentThrows() {
+        val writer = createWriter()
+        writer.root {
+            assertFailsWith<IllegalStateException> {
+                writer.canvas(componentId = 50) { error("boom") }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 51)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(50)
+        val box = root.list.filter { it::class == BoxLayout::class }.single() as BoxLayout
+        assertThat(box.componentId).isEqualTo(51)
+    }
+
+    @Test
     fun modifiersThrowing_closesContainerWithoutOverClosing() {
         val writer = createWriter()
+        val stateVar = writer.addIntConstant(0)
+        val textId = writer.addText("hello")
         writer.root {
             assertFailsWith<IllegalStateException> {
                 writer.box(
@@ -202,6 +251,46 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("collapsibleColumn mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.flow(
+                    RowLayout.START,
+                    ColumnLayout.TOP,
+                    componentId = 66,
+                    modifiers = { error("flow mod boom") },
+                )
+            }
+            assertFailsWith<IllegalStateException> {
+                writer.stateLayout(
+                    indexId = stateVar.id,
+                    componentId = 67,
+                    modifiers = { error("state mod boom") },
+                )
+            }
+            assertFailsWith<IllegalStateException> {
+                writer.canvas(componentId = 68, modifiers = { error("canvas mod boom") })
+            }
+            assertFailsWith<IllegalStateException> {
+                writer.custom(
+                    config = "test_custom",
+                    properties = emptyList(),
+                    componentId = 69,
+                    modifiers = { error("custom mod boom") },
+                )
+            }
+            assertFailsWith<IllegalStateException> {
+                writer.textInputLayout(
+                    textId = textId,
+                    keyboardType = 0,
+                    imeAction = 0,
+                    inputFlags = 0,
+                    maxLength = 0,
+                    filter = 0,
+                    hintId = null,
+                    contentType = 0,
+                    componentId = 70,
+                    modifiers = { error("textInput mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -227,5 +316,83 @@ class RemoteComposeWriterAdapterScopedContainersTest {
             .isEqualTo(64)
         assertThat(root.list.filterIsInstance<CollapsibleColumnLayout>().single().componentId)
             .isEqualTo(65)
+        assertThat(root.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(66)
+        assertThat(root.list.filterIsInstance<StateLayout>().single().componentId).isEqualTo(67)
+        assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(68)
+        assertThat(root.list.filterIsInstance<Custom>().single().componentId).isEqualTo(69)
+        assertThat(root.list.filterIsInstance<TextInputLayout>().single().componentId).isEqualTo(70)
+    }
+
+    @Test
+    fun global_closesScopeWhenContentThrows() {
+        val writer = createWriter()
+        assertFailsWith<IllegalStateException> { writer.global { error("boom") } }
+        // If endGlobal() was not called in finally, a second global() throws RuntimeException.
+        var hoistedId = 0
+        writer.global { hoistedId = writer.addIntConstant(7).id }
+        assertThat(hoistedId).isGreaterThan(0)
+        writer.root { writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 60) }
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<BoxLayout>().single().componentId).isEqualTo(60)
+    }
+
+    @Test
+    fun canvasOperations_closesBlockWhenContentThrows() {
+        val writer = createWriter()
+        writer.root {
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 70) {
+                assertFailsWith<IllegalStateException> { writer.canvasOperations { error("boom") } }
+                writer.canvasOperations { writer.drawCircle(10f.mvf, 10f.mvf, 5f.mvf) }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
+        assertThat(boxes.map { it.componentId }).containsExactly(70, 71).inOrder()
+    }
+
+    @Test
+    fun loop_closesContainerWhenContentThrows() {
+        val writer = createWriter()
+        val idx = writer.addFloatConstant(0f)
+        writer.root {
+            writer.canvas(componentId = 80) {
+                assertFailsWith<IllegalStateException> {
+                    writer.loop(idx.id, 0f.mvf, 1f.mvf, 3f.mvf) { error("boom") }
+                }
+                writer.loop(idx.id, 0f.mvf, 1f.mvf, 3f.mvf) {
+                    writer.drawCircle(10f.mvf, 10f.mvf, 2f.mvf)
+                }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 81)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(80)
+        val box = root.list.filter { it::class == BoxLayout::class }.single() as BoxLayout
+        assertThat(box.componentId).isEqualTo(81)
+    }
+
+    @Test
+    fun patternBlocks_closeContainersWhenContentThrows() {
+        val writer = createWriter()
+        val patternId = writer.allocateId()
+        writer.root {
+            writer.canvas(componentId = 90) {
+                assertFailsWith<IllegalStateException> {
+                    writer.definePattern(patternId, intArrayOf()) { error("boom") }
+                }
+                writer.definePattern(patternId, intArrayOf()) {
+                    writer.drawCircle(4f.mvf, 4f.mvf, 2f.mvf)
+                }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 91)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(90)
+        val box = root.list.filter { it::class == BoxLayout::class }.single() as BoxLayout
+        assertThat(box.componentId).isEqualTo(91)
     }
 }

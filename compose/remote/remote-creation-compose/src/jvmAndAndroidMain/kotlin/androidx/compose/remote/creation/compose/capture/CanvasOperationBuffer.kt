@@ -552,9 +552,14 @@ internal sealed class CanvasOp {
                     // explicit componentId set on another component.
                     writer.allocateId()
                 }
-            writer.startCustom(config, corePropList, componentId) { writeModifiers(writer) }
-            childSpan?.record(writer, creationState)
-            writer.endCustom()
+            writer.custom(
+                config,
+                corePropList,
+                componentId,
+                modifiers = { writeModifiers(writer) },
+            ) {
+                childSpan?.record(writer, creationState)
+            }
         }
 
         override fun hasTransformsOrClips(): Boolean = childSpan?.hasTransformsOrClips() ?: false
@@ -572,6 +577,50 @@ internal sealed class CanvasOp {
         override fun shouldPrune(buffer: CanvasOperationBuffer): Boolean = false
 
         override fun toString(): String = "CustomComponent(config=$config, properties=$properties)"
+    }
+
+    /**
+     * Represents a state layout container operation.
+     *
+     * @property modifier The [RemoteModifier] applied to this container.
+     * @property currentStateId Integer variable ID selecting the active child state.
+     * @property childSpan The child span containing child layouts or commands recorded inside this
+     *   container.
+     * @property onChildSpanRecord Callback invoked to record [childSpan] with paint-state
+     *   invalidation.
+     */
+    class StateLayout(
+        val modifier: RemoteModifier,
+        val currentStateId: Int,
+        val childSpan: CanvasOperationBuffer.Span,
+        val onChildSpanRecord: (RemoteDocumentWriter, RemoteComposeCaptureState) -> Unit,
+    ) : CanvasOp() {
+        override fun write(writer: RemoteDocumentWriter, creationState: RemoteComposeCaptureState) {
+            val writeModifiers = creationState.prepareModifiers(modifier)
+            writer.stateLayout(
+                currentStateId,
+                componentId = writeModifiers.componentId,
+                modifiers = { writeModifiers(writer) },
+            ) {
+                onChildSpanRecord(writer, creationState)
+            }
+        }
+
+        override fun hasTransformsOrClips(): Boolean = childSpan.hasTransformsOrClips()
+
+        override fun containsDrawingPrimitives(): Boolean = true
+
+        override fun switchesCanvasOrHasCondition(): Boolean = true
+
+        override fun emitsWireCommands(): Boolean = true
+
+        override fun optimizeChildScopes(buffer: CanvasOperationBuffer) {
+            buffer.optimizeSpan(childSpan)
+        }
+
+        override fun shouldPrune(buffer: CanvasOperationBuffer): Boolean = false
+
+        override fun toString(): String = "StateLayout(currentStateId=$currentStateId)"
     }
 
     /**

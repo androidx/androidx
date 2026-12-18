@@ -50,11 +50,14 @@ internal class RemoteCustomComponentNode : RemoteComposeNode() {
                 creationState.document.allocateId()
             }
         val coreProperties = RemoteCustomPropertiesScope(creationState).apply(properties).properties
-        creationState.document.startCustom(name, coreProperties, componentId) {
-            writeModifiers(creationState.document)
+        creationState.document.custom(
+            name,
+            coreProperties,
+            componentId,
+            modifiers = { writeModifiers(creationState.document) },
+        ) {
+            recordChildren(creationState, remoteCanvas)
         }
-        recordChildren(creationState, remoteCanvas)
-        creationState.document.endCustom()
     }
 }
 

@@ -52,15 +52,13 @@ internal class RemoteAllStatesLayoutNode : RemoteComposeNode() {
         val writeModifiers = scope.prepareModifiers(modifier)
         val currentStateId = creationState.getId(currentState)
 
-        creationState.document.startStateLayout(
+        creationState.document.stateLayout(
             currentStateId,
             componentId = writeModifiers.componentId,
+            modifiers = { writeModifiers(creationState.document) },
         ) {
-            writeModifiers(creationState.document)
+            recordChildren(creationState, remoteCanvas)
         }
-
-        recordChildren(creationState, remoteCanvas)
-        creationState.document.endStateLayout()
     }
 }
 

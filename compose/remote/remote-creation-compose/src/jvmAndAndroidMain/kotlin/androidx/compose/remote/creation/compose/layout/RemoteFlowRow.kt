@@ -33,22 +33,21 @@ internal class RemoteFlowRowNode : RemoteLayoutNode() {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         val spacedBy = (horizontalArrangement as? RemoteSpaced)?.getSpacing(scope) ?: 0f.mvf
-        creationState.document.startFlow(
+        creationState.document.flow(
             horizontalArrangement.toRemote(layoutDirection),
             verticalArrangement.toRemote(),
             maxItemsInEachRow,
             maxLines,
             spacedBy,
             componentId = writeModifiers.componentId,
+            modifiers = { writeModifiers(creationState.document) },
         ) {
-            writeModifiers(creationState.document)
+            recordChildren(
+                creationState,
+                remoteCanvas,
+                reversed = shouldReverse(horizontalArrangement, layoutDirection),
+            )
         }
-        recordChildren(
-            creationState,
-            remoteCanvas,
-            reversed = shouldReverse(horizontalArrangement, layoutDirection),
-        )
-        creationState.document.endFlow()
     }
 }
 

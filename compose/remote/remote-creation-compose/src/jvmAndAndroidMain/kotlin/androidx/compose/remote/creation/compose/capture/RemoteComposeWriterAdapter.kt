@@ -73,12 +73,13 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
     override fun allocateFloatId(): RemoteFloatId =
         RemoteFloatId(NanEncoding.idFromNan(delegate.reserveFloatVariable()))
 
-    override fun beginGlobal() {
+    override fun global(content: () -> Unit) {
         delegate.beginGlobal()
-    }
-
-    override fun endGlobal() {
-        delegate.endGlobal()
+        try {
+            content()
+        } finally {
+            delegate.endGlobal()
+        }
     }
 
     override fun checkAndClearForceSendingNewPaint(): Boolean =
@@ -867,25 +868,28 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         delegate.conditionalOperations(type.toByte(), a.floatValue, b.floatValue, content)
     }
 
-    override fun startLoop(
+    override fun loop(
         indexId: Int,
         from: MaybeVariableFloat,
         step: MaybeVariableFloat,
         until: MaybeVariableFloat,
+        content: () -> Unit,
     ) {
         delegate.startLoop(indexId, from.floatValue, step.floatValue, until.floatValue)
+        try {
+            content()
+        } finally {
+            delegate.endLoop()
+        }
     }
 
-    override fun endLoop() {
-        delegate.endLoop()
-    }
-
-    override fun definePattern(patternId: Int, paramIds: IntArray) {
+    override fun definePattern(patternId: Int, paramIds: IntArray, content: () -> Unit) {
         delegate.definePattern(patternId, paramIds)
-    }
-
-    override fun endPatternDefine() {
-        delegate.endPatternDefine()
+        try {
+            content()
+        } finally {
+            delegate.endPatternDefine()
+        }
     }
 
     override fun inflatePattern(patternId: Int, argIds: IntArray) {
@@ -1033,7 +1037,7 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startFlow(
+    override fun flow(
         positioning: Int,
         verticalAlignment: Int,
         maxItemsInEachRow: Int,
@@ -1041,6 +1045,7 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         spacedBy: MaybeVariableFloat,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startFlow(
             buildRecordingModifier(componentId, spacedBy, modifiers),
@@ -1049,38 +1054,56 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
             maxItemsInEachRow,
             maxLines,
         )
+        try {
+            content()
+        } finally {
+            delegate.endFlow()
+        }
     }
 
-    override fun endFlow() {
-        delegate.endFlow()
-    }
-
-    override fun startStateLayout(indexId: Int, componentId: Int, modifiers: () -> Unit) {
+    override fun stateLayout(
+        indexId: Int,
+        componentId: Int,
+        modifiers: () -> Unit,
+        content: () -> Unit,
+    ) {
         delegate.startStateLayout(
             buildRecordingModifier(componentId, modifiers = modifiers),
             indexId,
         )
+        try {
+            content()
+        } finally {
+            delegate.endStateLayout()
+        }
     }
 
-    override fun endStateLayout() {
-        delegate.endStateLayout()
+    override fun canvas(
+        componentId: Int,
+        modifiers: () -> Unit,
+        content: (componentId: Int) -> Unit,
+    ) {
+        var resolvedId = componentId
+        delegate.startCanvas(
+            buildRecordingModifier(componentId) {
+                resolvedId = delegate.buffer.lastComponentId
+                modifiers()
+            }
+        )
+        try {
+            content(resolvedId)
+        } finally {
+            delegate.endCanvas()
+        }
     }
 
-    override fun startCanvas(componentId: Int, modifiers: () -> Unit): Int {
-        delegate.startCanvas(buildRecordingModifier(componentId, modifiers = modifiers))
-        return delegate.buffer.lastComponentId
-    }
-
-    override fun endCanvas() {
-        delegate.endCanvas()
-    }
-
-    override fun startCanvasOperations() {
+    override fun canvasOperations(content: () -> Unit) {
         delegate.startCanvasOperations()
-    }
-
-    override fun endCanvasOperations() {
-        delegate.endCanvasOperations()
+        try {
+            content()
+        } finally {
+            delegate.endCanvasOperations()
+        }
     }
 
     override fun imageComponent(
@@ -1231,11 +1254,12 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         delegate.endTextComponent()
     }
 
-    override fun startCustom(
+    override fun custom(
         config: String,
         properties: List<RemoteCustomProperty>,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         val coreProps = ArrayList<CustomProperty>(properties.size)
         for (i in properties.indices) {
@@ -1256,13 +1280,14 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
             config,
             coreProps,
         )
+        try {
+            content()
+        } finally {
+            delegate.endCustom()
+        }
     }
 
-    override fun endCustom() {
-        delegate.endCustom()
-    }
-
-    override fun startTextInputLayout(
+    override fun textInputLayout(
         textId: RemoteStringId,
         keyboardType: Int,
         imeAction: Int,
@@ -1273,6 +1298,7 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         contentType: Int,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startTextInputLayout(
             buildRecordingModifier(componentId, modifiers = modifiers),
@@ -1285,10 +1311,11 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
             hintId?.id ?: 0,
             contentType,
         )
-    }
-
-    override fun endTextInputLayout() {
-        delegate.endTextInputLayout()
+        try {
+            content()
+        } finally {
+            delegate.endTextInputLayout()
+        }
     }
 
     // ---- 10. Actions ----

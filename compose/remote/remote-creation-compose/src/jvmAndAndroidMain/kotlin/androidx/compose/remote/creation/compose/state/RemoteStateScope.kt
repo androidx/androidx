@@ -123,10 +123,10 @@ public val RemoteStateScope.creationState: RemoteComposeCreationState
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun <T : RemoteValue<*>> T.withGlobalScope(): T {
     with(LocalRemoteComposeCreationState.current) {
-        this.document.beginGlobal()
-        // Force commit to the document via RemoteStateScope cache
-        this@withGlobalScope.id
-        this.document.endGlobal()
+        this.document.global {
+            // Force commit to the document via RemoteStateScope cache
+            this@withGlobalScope.id
+        }
     }
 
     return this

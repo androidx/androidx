@@ -1137,9 +1137,9 @@ public class RemoteCanvas(
                 val patternBodySpan = buffer.recordInChildSpan(action)
                 buffer.recordRenderingOp(
                     CanvasOp.Draw { writer ->
-                        writer.definePattern(patternId, intArrayOf())
-                        patternBodySpan.record(writer, creationState)
-                        writer.endPatternDefine()
+                        writer.definePattern(patternId, intArrayOf()) {
+                            patternBodySpan.record(writer, creationState)
+                        }
                     }
                 )
             }
@@ -1174,9 +1174,9 @@ public class RemoteCanvas(
                 val patternBodySpan = buffer.recordInChildSpan { action(formal1) }
                 buffer.recordRenderingOp(
                     CanvasOp.Draw { writer ->
-                        writer.definePattern(patternId, paramIds)
-                        patternBodySpan.record(writer, creationState)
-                        writer.endPatternDefine()
+                        writer.definePattern(patternId, paramIds) {
+                            patternBodySpan.record(writer, creationState)
+                        }
                     }
                 )
             }
@@ -1220,9 +1220,9 @@ public class RemoteCanvas(
                 val patternBodySpan = buffer.recordInChildSpan { action(formal1, formal2) }
                 buffer.recordRenderingOp(
                     CanvasOp.Draw { writer ->
-                        writer.definePattern(patternId, paramIds)
-                        patternBodySpan.record(writer, creationState)
-                        writer.endPatternDefine()
+                        writer.definePattern(patternId, paramIds) {
+                            patternBodySpan.record(writer, creationState)
+                        }
                     }
                 )
             }
@@ -1273,9 +1273,9 @@ public class RemoteCanvas(
                 val patternBodySpan = buffer.recordInChildSpan { action(formal1, formal2, formal3) }
                 buffer.recordRenderingOp(
                     CanvasOp.Draw { writer ->
-                        writer.definePattern(patternId, paramIds)
-                        patternBodySpan.record(writer, creationState)
-                        writer.endPatternDefine()
+                        writer.definePattern(patternId, paramIds) {
+                            patternBodySpan.record(writer, creationState)
+                        }
                     }
                 )
             }
@@ -1332,9 +1332,9 @@ public class RemoteCanvas(
                 }
                 buffer.recordRenderingOp(
                     CanvasOp.Draw { writer ->
-                        writer.definePattern(patternId, paramIds)
-                        patternBodySpan.record(writer, creationState)
-                        writer.endPatternDefine()
+                        writer.definePattern(patternId, paramIds) {
+                            patternBodySpan.record(writer, creationState)
+                        }
                     }
                 )
             }
@@ -1395,9 +1395,9 @@ public class RemoteCanvas(
                 }
                 buffer.recordRenderingOp(
                     CanvasOp.Draw { writer ->
-                        writer.definePattern(patternId, paramIds)
-                        patternBodySpan.record(writer, creationState)
-                        writer.endPatternDefine()
+                        writer.definePattern(patternId, paramIds) {
+                            patternBodySpan.record(writer, creationState)
+                        }
                     }
                 )
             }
@@ -1464,9 +1464,9 @@ public class RemoteCanvas(
                 }
                 buffer.recordRenderingOp(
                     CanvasOp.Draw { writer ->
-                        writer.definePattern(patternId, paramIds)
-                        patternBodySpan.record(writer, creationState)
-                        writer.endPatternDefine()
+                        writer.definePattern(patternId, paramIds) {
+                            patternBodySpan.record(writer, creationState)
+                        }
                     }
                 )
             }
@@ -1978,22 +1978,29 @@ public class RemoteCanvas(
         for (i in items6.indices) buffer.addRoots(op, items6[i])
     }
 
-    /** Starts a state layout. */
-    public fun startStateLayout(
+    /**
+     * Emits a state layout container that displays the child matching [currentStateId].
+     *
+     * @param modifier the [RemoteModifier] applied to this container
+     * @param currentStateId integer variable ID selecting the active child state (0-based)
+     * @param content child state layouts or drawing commands emitted inside this container
+     */
+    public fun stateLayout(
         modifier: RemoteModifier = RemoteModifier,
         currentStateId: Int,
+        content: () -> Unit = {},
     ) {
-        val writeModifiers = creationState.prepareModifiers(modifier)
-        recordRenderingOp {
-            document.startStateLayout(currentStateId, componentId = writeModifiers.componentId) {
-                writeModifiers(document)
-            }
+        val childSpan = buffer.recordInChildSpan(content)
+        if (buffer.enableOptimizations) {
+            buffer.optimizeSpan(childSpan)
         }
-    }
-
-    /** Ends a state layout. */
-    public fun endStateLayout() {
-        recordRenderingOp { document.endStateLayout() }
+        buffer.recordRenderingOp(
+            CanvasOp.StateLayout(modifier, currentStateId, childSpan) { writer, state ->
+                forceSendingPaint = true
+                childSpan.record(writer, state)
+                forceSendingPaint = true
+            }
+        )
     }
 }
 

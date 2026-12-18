@@ -126,14 +126,9 @@ public class RemoteAccess(private val scope: RemoteDrawScope) {
     ) {
         val document = scope.remoteComposeCreationState.document
         val loopIndex = document.addFloatConstant(0f)
-        document.startLoop(
-            loopIndex.id,
-            from.mvf,
-            step.mvf,
-            until.mvf,
-        )
-        content.invoke(scope, RemoteFloat(loopIndex))
-        document.endLoop()
+        document.loop(loopIndex.id, from.mvf, step.mvf, until.mvf) {
+            content.invoke(scope, RemoteFloat(loopIndex))
+        }
     }
 
     /** Runs [content] in a loop. */
