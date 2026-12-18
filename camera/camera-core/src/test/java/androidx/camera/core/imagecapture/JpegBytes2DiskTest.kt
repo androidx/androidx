@@ -170,6 +170,7 @@ class JpegBytes2DiskTest {
 
         assertThat(exception.imageCaptureError).isEqualTo(ERROR_FILE_IO)
         assertThat(exception.cause).isSameInstanceAs(insertFailure)
+        assertThat(provider.insertedValues).hasSize(1)
         assertThat(provider.updatedUris).isEmpty()
         assertThat(provider.deletedUris).isEmpty()
         assertThat(TEMP_FILE.exists()).isFalse()
@@ -316,6 +317,195 @@ class JpegBytes2DiskTest {
         } else {
             assertThat(provider.updatedUris).isEmpty()
         }
+        assertThat(TEMP_FILE.exists()).isFalse()
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun copyToMediaStore_legacyMediaStoreNullInsert_retriesAndSucceeds() {
+        val fileContent = "retriedJpegPayload"
+        TEMP_FILE.writeText(fileContent, Charsets.UTF_8)
+        val insertedUri = Uri.parse("content://${MediaStore.AUTHORITY}/external/images/media/46")
+        var attempts = 0
+        val provider =
+            FakeMediaStoreProvider(
+                onInsert = { _, values ->
+                    attempts++
+                    if (attempts == 1) {
+                        @Suppress("DEPRECATION")
+                        values?.put(MediaStore.MediaColumns.DATA, "/mutated/by/provider.jpg")
+                        null
+                    } else {
+                        insertedUri
+                    }
+                }
+            )
+        ShadowContentResolver.registerProviderInternal(MediaStore.AUTHORITY, provider)
+        val contentResolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        val capturedOutput = ByteArrayOutputStream()
+        shadowOf(contentResolver).registerOutputStream(insertedUri, capturedOutput)
+        val collection = Uri.parse("content://${MediaStore.AUTHORITY}/external/images/media")
+        val contentValues =
+            ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, "IMG_TEST") }
+
+        val resultUri =
+            moveFileToTarget(
+                TEMP_FILE,
+                OutputFileOptions.Builder(contentResolver, collection, contentValues).build(),
+            )
+
+        assertThat(resultUri).isEqualTo(insertedUri)
+        assertThat(capturedOutput.toString(Charsets.UTF_8.name())).isEqualTo(fileContent)
+        assertThat(provider.insertedValues).hasSize(2)
+        assertThat(provider.insertedValues[1].getAsString(MediaStore.MediaColumns.DISPLAY_NAME))
+            .isEqualTo("IMG_TEST")
+        @Suppress("DEPRECATION")
+        assertThat(provider.insertedValues[1].containsKey(MediaStore.MediaColumns.DATA)).isFalse()
+        assertThat(provider.updatedUris).isEmpty()
+        assertThat(provider.deletedUris).isEmpty()
+        assertThat(TEMP_FILE.exists()).isFalse()
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun copyToMediaStore_legacyMediaStoreNullInsertExhausted_throwsAfterMaxAttempts() {
+        TEMP_FILE.writeText("fileContent", Charsets.UTF_8)
+        val provider = FakeMediaStoreProvider(onInsert = { _, _ -> null })
+        ShadowContentResolver.registerProviderInternal(MediaStore.AUTHORITY, provider)
+        val contentResolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        val collection = Uri.parse("content://${MediaStore.AUTHORITY}/external/images/media")
+
+        val exception =
+            assertThrows(ImageCaptureException::class.java) {
+                moveFileToTarget(
+                    TEMP_FILE,
+                    OutputFileOptions.Builder(contentResolver, collection, ContentValues()).build(),
+                )
+            }
+
+        assertThat(exception.imageCaptureError).isEqualTo(ERROR_FILE_IO)
+        assertThat(exception.cause).isNull()
+        assertThat(provider.insertedValues).hasSize(3)
+        assertThat(provider.updatedUris).isEmpty()
+        assertThat(provider.deletedUris).isEmpty()
+        assertThat(TEMP_FILE.exists()).isFalse()
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun copyToMediaStore_legacyMediaStoreInterruptedDuringRetry_restoresInterruptAndStops() {
+        TEMP_FILE.writeText("fileContent", Charsets.UTF_8)
+        val provider =
+            FakeMediaStoreProvider(
+                onInsert = { _, _ ->
+                    Thread.currentThread().interrupt()
+                    null
+                }
+            )
+        ShadowContentResolver.registerProviderInternal(MediaStore.AUTHORITY, provider)
+        val contentResolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        val collection = Uri.parse("content://${MediaStore.AUTHORITY}/external/images/media")
+
+        try {
+            val exception =
+                assertThrows(ImageCaptureException::class.java) {
+                    moveFileToTarget(
+                        TEMP_FILE,
+                        OutputFileOptions.Builder(contentResolver, collection, ContentValues())
+                            .build(),
+                    )
+                }
+
+            assertThat(exception.imageCaptureError).isEqualTo(ERROR_FILE_IO)
+            assertThat(exception.cause).isNull()
+            assertThat(Thread.currentThread().isInterrupted).isTrue()
+            assertThat(provider.insertedValues).hasSize(1)
+            assertThat(provider.updatedUris).isEmpty()
+            assertThat(provider.deletedUris).isEmpty()
+            assertThat(TEMP_FILE.exists()).isFalse()
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun copyToMediaStore_legacyMediaStoreWithExplicitData_doesNotRetryOnNullInsert() {
+        TEMP_FILE.writeText("fileContent", Charsets.UTF_8)
+        val provider = FakeMediaStoreProvider(onInsert = { _, _ -> null })
+        ShadowContentResolver.registerProviderInternal(MediaStore.AUTHORITY, provider)
+        val contentResolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        val collection = Uri.parse("content://${MediaStore.AUTHORITY}/external/images/media")
+        val contentValues =
+            ContentValues().apply {
+                @Suppress("DEPRECATION")
+                put(MediaStore.MediaColumns.DATA, "/storage/emulated/0/Pictures/explicit.jpg")
+            }
+
+        val exception =
+            assertThrows(ImageCaptureException::class.java) {
+                moveFileToTarget(
+                    TEMP_FILE,
+                    OutputFileOptions.Builder(contentResolver, collection, contentValues).build(),
+                )
+            }
+
+        assertThat(exception.imageCaptureError).isEqualTo(ERROR_FILE_IO)
+        assertThat(exception.cause).isNull()
+        assertThat(provider.insertedValues).hasSize(1)
+        assertThat(provider.updatedUris).isEmpty()
+        assertThat(provider.deletedUris).isEmpty()
+        assertThat(TEMP_FILE.exists()).isFalse()
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun copyToMediaStore_legacyNonMediaStoreAuthority_doesNotRetryOnNullInsert() {
+        TEMP_FILE.writeText("fileContent", Charsets.UTF_8)
+        val customAuthority = "androidx.camera.core.test.customprovider"
+        val provider = FakeMediaStoreProvider(onInsert = { _, _ -> null })
+        ShadowContentResolver.registerProviderInternal(customAuthority, provider)
+        val contentResolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        val collection = Uri.parse("content://$customAuthority/images")
+
+        val exception =
+            assertThrows(ImageCaptureException::class.java) {
+                moveFileToTarget(
+                    TEMP_FILE,
+                    OutputFileOptions.Builder(contentResolver, collection, ContentValues()).build(),
+                )
+            }
+
+        assertThat(exception.imageCaptureError).isEqualTo(ERROR_FILE_IO)
+        assertThat(exception.cause).isNull()
+        assertThat(provider.insertedValues).hasSize(1)
+        assertThat(provider.updatedUris).isEmpty()
+        assertThat(provider.deletedUris).isEmpty()
+        assertThat(TEMP_FILE.exists()).isFalse()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun copyToMediaStore_api29AndAboveNullInsert_doesNotRetry() {
+        TEMP_FILE.writeText("fileContent", Charsets.UTF_8)
+        val provider = FakeMediaStoreProvider(onInsert = { _, _ -> null })
+        ShadowContentResolver.registerProviderInternal(MediaStore.AUTHORITY, provider)
+        val contentResolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        val collection = Uri.parse("content://${MediaStore.AUTHORITY}/external/images/media")
+
+        val exception =
+            assertThrows(ImageCaptureException::class.java) {
+                moveFileToTarget(
+                    TEMP_FILE,
+                    OutputFileOptions.Builder(contentResolver, collection, ContentValues()).build(),
+                )
+            }
+
+        assertThat(exception.imageCaptureError).isEqualTo(ERROR_FILE_IO)
+        assertThat(exception.cause).isNull()
+        assertThat(provider.insertedValues).hasSize(1)
+        assertThat(provider.updatedUris).isEmpty()
+        assertThat(provider.deletedUris).isEmpty()
         assertThat(TEMP_FILE.exists()).isFalse()
     }
 
