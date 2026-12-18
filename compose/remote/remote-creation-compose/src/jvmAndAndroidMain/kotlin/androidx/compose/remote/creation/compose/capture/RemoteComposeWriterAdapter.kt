@@ -953,22 +953,24 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startRow(
+    override fun row(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startRow(
             buildRecordingModifier(componentId, spacedBy, modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
-    }
-
-    override fun endRow() {
-        delegate.endRow()
+        try {
+            content()
+        } finally {
+            delegate.endRow()
+        }
     }
 
     override fun startColumn(

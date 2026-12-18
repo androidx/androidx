@@ -23,6 +23,7 @@ import androidx.compose.remote.core.SystemInfo
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
+import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
@@ -109,10 +110,16 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     @Test
     fun layoutContainers_emitBalancedHierarchy() {
         val writer = createWriter()
-        writer.root { writer.fitBox(BoxLayout.CENTER, BoxLayout.CENTER, componentId = 22) }
+        writer.root {
+            writer.row(RowLayout.START, RowLayout.TOP, componentId = 20) {
+                writer.fitBox(BoxLayout.CENTER, BoxLayout.CENTER, componentId = 22)
+            }
+        }
 
         val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
-        assertThat(root.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(22)
+        val row = root.list.filter { it::class == RowLayout::class }.single() as RowLayout
+        assertThat(row.componentId).isEqualTo(20)
+        assertThat(row.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(22)
     }
 
     @Test
@@ -150,6 +157,14 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("fitBox mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.row(
+                    RowLayout.START,
+                    RowLayout.TOP,
+                    componentId = 62,
+                    modifiers = { error("row mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -161,5 +176,10 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                 .single { it.componentId == 71 }
         assertThat(trailingBox.componentId).isEqualTo(71)
         assertThat(root.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(61)
+        assertThat(
+                (root.list.filter { it::class == RowLayout::class }.single() as RowLayout)
+                    .componentId
+            )
+            .isEqualTo(62)
     }
 }

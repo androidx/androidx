@@ -1823,9 +1823,7 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a horizontal row layout container.
-     *
-     * Pair every call with [endRow].
+     * Emits a horizontal row layout container, always closing it when [content] exits.
      *
      * @param horizontalAlignment horizontal arrangement (`1` = start, `2` = center, `3` = end, `6`
      *   = spaceBetween, `7` = spaceEvenly, `8` = spaceAround)
@@ -1833,17 +1831,16 @@ public interface RemoteDocumentWriter {
      * @param spacedBy horizontal gap between consecutive children in pixels
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startRow(
+    public fun row(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat = 0f.mvf,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the row layout container opened by [startRow]. */
-    public fun endRow()
 
     /**
      * Opens a vertical column layout container.
