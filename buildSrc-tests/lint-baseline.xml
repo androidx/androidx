@@ -76,8 +76,8 @@
     <issue
         id="EagerGradleConfiguration"
         message="Use register instead of create"
-        errorLine1="            val constraintConfiguration = project.configurations.create(&quot;groupConstraints&quot;)"
-        errorLine2="                                                                 ~~~~~~">
+        errorLine1="        val constraintConfiguration = project.configurations.create(&quot;groupConstraints&quot;)"
+        errorLine2="                                                             ~~~~~~">
         <location
             file="${:buildSrc-tests*main*MAIN*sourceProvider*0*javaDir*4}/androidx/build/AndroidXImplPlugin.kt"/>
     </issue>
@@ -409,8 +409,8 @@
     <issue
         id="GradleProjectIsolation"
         message="Avoid using method findProject"
-        errorLine1="                    allProjectsExist || findProject(otherGradlePath) != null"
-        errorLine2="                                        ~~~~~~~~~~~">
+        errorLine1="            val otherProjectShouldExist = allProjectsExist || findProject(otherGradlePath) != null"
+        errorLine2="                                                              ~~~~~~~~~~~">
         <location
             file="${:buildSrc-tests*main*MAIN*sourceProvider*0*javaDir*4}/androidx/build/AndroidXImplPlugin.kt"/>
     </issue>

@@ -66,4 +66,18 @@ class ProjectCoordinatesTest {
             ProjectCoordinates.of(":atomic:atomic", atomicGroup, Version.parse("1.3.0"))
         }
     }
+
+    @Test
+    fun versionFromBuildFile_sameAsAtomicGroupVersionThrows() {
+        val alpha = Version.parse("1.0.0-alpha01")
+        val alphaGroup = LibraryGroup("androidx.alpha", alpha)
+        val exception =
+            assertThrows(GradleException::class.java) {
+                ProjectCoordinates.of(":alpha:alpha", alphaGroup, alpha)
+            }
+        assertThat(exception)
+            .hasMessageThat()
+            .contains("Unnecessary override of same-group library version")
+        assertThat(exception).hasMessageThat().contains(":alpha:alpha is already set to $alpha")
+    }
 }

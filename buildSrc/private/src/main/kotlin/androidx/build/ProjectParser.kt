@@ -38,9 +38,6 @@ abstract class ProjectParser : BuildService<BuildServiceParameters.None> {
         val mavenVersionGroup: String? = null,
         val singleQuoteViolations: List<String> = emptyList(),
     ) {
-        val specifiesVersion: Boolean
-            get() = mavenVersionGroup != null
-
         fun shouldPublish(): Boolean = softwareType.publish.shouldPublish()
 
         fun shouldRelease(): Boolean = softwareType.publish.shouldRelease()
@@ -124,14 +121,17 @@ internal fun Project.coordinatesOf(projectPath: String, buildFile: File): Projec
 internal fun Project.coordinatesOf(projectPath: String): ProjectCoordinates =
     coordinatesOf(projectPath, buildFileOf(projectPath))
 
-/**
- * Returns `build.gradle` or `build.gradle.kts` of the project at [projectPath], whichever exists.
- */
-private fun Project.buildFileOf(projectPath: String): File {
+/** Returns the build file of the project at [projectPath], which must be in settings.gradle. */
+internal fun Project.buildFileOf(projectPath: String): File {
     val includedProject =
         ListProjectsService.registerOrGet(this).get().allPossibleProjects.find {
             it.gradlePath == projectPath
         } ?: throw GradleException("$projectPath is not in settings.gradle")
+    return buildFileOf(includedProject)
+}
+
+/** Returns `build.gradle` or `build.gradle.kts` of [includedProject], whichever exists. */
+internal fun Project.buildFileOf(includedProject: IncludedProject): File {
     val projectDir = getSupportRootFolder().resolve(includedProject.filePath)
     return projectDir.resolve("build.gradle").takeIf { it.exists() }
         ?: projectDir.resolve("build.gradle.kts")

@@ -87,7 +87,7 @@ fun Project.configureVersionFileWriter(
 private fun Project.registerVersionFileTask(
     androidXExtension: AndroidXExtension
 ): TaskProvider<VersionFileWriterTask> {
-    val fileNameProvider = provider { String.format("META-INF/%s_%s.version", group, name) }
+    val fileName = String.format("META-INF/%s_%s.version", group, name)
     val versionProvider =
         androidXExtension.shouldPublish.map {
             if (it) {
@@ -102,7 +102,7 @@ private fun Project.registerVersionFileTask(
     val writeVersionFile =
         tasks.register("writeVersionFile", VersionFileWriterTask::class.java) {
             it.version.set(versionProvider)
-            it.relativePath.set(fileNameProvider)
+            it.relativePath.set(fileName)
             it.onlyIf {
                 // We only add version file if is a library that is publishing.
                 shouldPublish.get()

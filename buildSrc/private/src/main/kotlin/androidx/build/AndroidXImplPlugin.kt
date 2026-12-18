@@ -154,7 +154,8 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
     override fun apply(project: Project) {
         if (project.isRoot)
             throw Exception("Root project should use AndroidXRootImplPlugin instead")
-        val androidXExtension = initializeAndroidXExtension(project)
+        val coordinates = project.coordinatesOf(project.path, project.buildFile)
+        val androidXExtension = initializeAndroidXExtension(project, coordinates)
 
         val androidXKmpExtension =
             project.extensions.create<AndroidXMultiplatformExtension>(
@@ -236,13 +237,12 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
         project.configureMavenArtifactUpload(androidXExtension, androidXKmpExtension)
         project.publishInspectionArtifacts()
         project.configureProjectStructureValidation(androidXExtension)
-        project.configureProjectVersionValidation(androidXExtension)
         project.validateMultiplatformPluginHasNotBeenApplied()
 
         project.tasks.register("printCoordinates", PrintProjectCoordinatesTask::class.java) {
             it.configureWithAndroidXExtension(androidXExtension)
         }
-        project.configureConstraintsWithinGroup(androidXExtension)
+        project.configureConstraintsWithinGroup(androidXExtension, coordinates)
         project.configureDependencyVerification(androidXExtension)
         project.validateProjectParser(androidXExtension)
         project.validateAllArchiveInputsRecognized()
@@ -271,7 +271,10 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
         project.configureDependencyAnalysisPlugin()
     }
 
-    private fun initializeAndroidXExtension(project: Project): AndroidXExtension {
+    private fun initializeAndroidXExtension(
+        project: Project,
+        coordinates: ProjectCoordinates,
+    ): AndroidXExtension {
         val versionService = LibraryVersionsService.registerOrGet(project).get()
         val listProjectsService = ListProjectsService.registerOrGet(project)
         return project.extensions
@@ -289,7 +292,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
                 { projectPath: String, explanationBuilder: MutableList<String>? ->
                     versionService.getLibraryGroupFromProjectPath(projectPath, explanationBuilder)
                 },
-                project.coordinatesOf(project.path, project.buildFile),
+                coordinates,
             )
             .apply { kotlinTarget.set(KotlinTarget.DEFAULT) }
     }
@@ -1057,7 +1060,8 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
     }
 
     private fun Project.configureProjectStructureValidation(androidXExtension: AndroidXExtension) {
-        // AndroidXExtension.mavenGroup is not readable until afterEvaluate.
+        // AndroidXExtension.type, shouldPublish and name come from the build file, so they are not
+        // readable until afterEvaluate.
         afterEvaluate {
             val mavenGroup = androidXExtension.mavenGroup
             val type = androidXExtension.type.get()
@@ -1072,11 +1076,6 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
                 validateProjectStructure(mavenGroup.group)
             }
         }
-    }
-
-    private fun Project.configureProjectVersionValidation(androidXExtension: AndroidXExtension) {
-        // AndroidXExtension.mavenGroup is not readable until afterEvaluate.
-        afterEvaluate { androidXExtension.validateMavenVersion() }
     }
 
     private fun Any.configureAndroidBaseOptions(
@@ -1340,90 +1339,81 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
 
     // If this project wants other project in the same group to have the same version,
     // this function configures those constraints.
-    private fun Project.configureConstraintsWithinGroup(androidXExtension: AndroidXExtension) {
+    private fun Project.configureConstraintsWithinGroup(
+        androidXExtension: AndroidXExtension,
+        coordinates: ProjectCoordinates,
+    ) {
         if (
             !project.shouldAddGroupConstraints().get() || buildFeatures.isIsolatedProjectsEnabled()
         ) {
             return
         }
-        project.afterEvaluate {
-            // make sure that the project has a group
-            val projectGroup = androidXExtension.mavenGroup ?: return@afterEvaluate
-            // make sure that this group is configured to use a single version
-            projectGroup.atomicGroupVersion ?: return@afterEvaluate
+        // Only a project that uses the atomic version of its group follows the group's versioning
+        // policy. A project that overrides that version (see isGroupVersionOverrideAllowed)
+        // doesn't yet, and we don't assign it any version constraints.
+        if (coordinates !is ProjectCoordinates.VersionedByLibraryGroup) return
 
+        // We don't want to emit the same constraint into our .module file more than once,
+        // and we don't want to try to apply a constraint to a configuration that doesn't accept
+        // them,
+        // so we create a configuration to hold the constraints and make each other constraint
+        // extend it
+        val constraintConfiguration = project.configurations.create("groupConstraints")
+
+        val otherProjectsInSameGroup = androidXExtension.getOtherProjectsInSameGroup()
+        val constraints = project.dependencies.constraints
+        val allProjectsExist = buildContainsAllStandardProjects()
+        for (otherProject in otherProjectsInSameGroup) {
+            val otherGradlePath = otherProject.gradlePath
+            // We only enable constraints for builds that we intend to be able to publish from.
+            //   If a project isn't included in a build we intend to be able to publish from,
+            //   the project isn't going to be published.
+            // Sometimes this can happen when a project subset is enabled:
+            //   The KMP project subset enabled by androidx_multiplatform_mac.sh contains
+            //   :benchmark:benchmark-common but not :benchmark:benchmark-benchmark
+            //   This is ok because we don't intend to publish that artifact from that build
+            val otherProjectShouldExist = allProjectsExist || findProject(otherGradlePath) != null
+            if (!otherProjectShouldExist) {
+                continue
+            }
+            // We only emit constraints referring to projects that will release
+            val otherBuildFile = buildFileOf(otherProject)
+            val parsed = parseBuildFile(otherBuildFile)
+            if (!parsed.shouldRelease()) {
+                continue
+            }
+            if (
+                parsed.softwareType == SoftwareType.SAMPLES ||
+                    parsed.softwareType == SoftwareType.STUBS
+            ) {
+                // SAMPLES/STUBS project knows how to publish, but we don't intend to actually
+                // publish it
+                continue
+            }
             // Under certain circumstances, a project is allowed to override its
             // version see ( isGroupVersionOverrideAllowed ), in which case it's
-            // not participating in the versioning policy yet,
-            // and we don't assign it any version constraints
-            if (androidXExtension.mavenVersion.isPresent) {
-                return@afterEvaluate
+            // not participating in the versioning policy yet and we don't emit
+            // version constraints referencing it
+            val otherCoordinates = coordinatesOf(otherGradlePath, otherBuildFile)
+            if (otherCoordinates is ProjectCoordinates.VersionedByBuildFile) {
+                continue
             }
+            constraints.add(
+                constraintConfiguration.name,
+                dependencyFactory.createProjectDependency(otherGradlePath),
+            ) {
+                it.because("${project.name} is in atomic group ${coordinates.group}")
+            }
+        }
 
-            // We don't want to emit the same constraint into our .module file more than once,
-            // and we don't want to try to apply a constraint to a configuration that doesn't accept
-            // them,
-            // so we create a configuration to hold the constraints and make each other constraint
-            // extend it
-            val constraintConfiguration = project.configurations.create("groupConstraints")
+        // The build file and other plugins keep changing the parents of configurations until the
+        // project is evaluated, so the two steps that depend on parents wait for that.
+        afterEvaluate {
+            // A plugin that replaces the parents of a configuration after creating it drops
+            // groupConstraints, so link it once the parents are set.
             project.configurations.configureEach { configuration ->
                 if (configuration != constraintConfiguration)
                     configuration.extendsFrom(constraintConfiguration)
-            }
-
-            val otherProjectsInSameGroup = androidXExtension.getOtherProjectsInSameGroup()
-            val constraints = project.dependencies.constraints
-            val allProjectsExist = buildContainsAllStandardProjects()
-            for (otherProject in otherProjectsInSameGroup) {
-                val otherGradlePath = otherProject.gradlePath
-                // We only enable constraints for builds that we intend to be able to publish from.
-                //   If a project isn't included in a build we intend to be able to publish from,
-                //   the project isn't going to be published.
-                // Sometimes this can happen when a project subset is enabled:
-                //   The KMP project subset enabled by androidx_multiplatform_mac.sh contains
-                //   :benchmark:benchmark-common but not :benchmark:benchmark-benchmark
-                //   This is ok because we don't intend to publish that artifact from that build
-                val otherProjectShouldExist =
-                    allProjectsExist || findProject(otherGradlePath) != null
-                if (!otherProjectShouldExist) {
-                    continue
-                }
-                // We only emit constraints referring to projects that will release
-                val otherFilepath =
-                    getSupportRootFolder().resolve(File(otherProject.filePath, "build.gradle"))
-                val parsed =
-                    if (otherFilepath.exists()) {
-                        parseBuildFile(otherFilepath)
-                    } else {
-                        parseBuildFile(
-                            getSupportRootFolder()
-                                .resolve(File(otherProject.filePath, "build.gradle.kts"))
-                        )
-                    }
-                if (!parsed.shouldRelease()) {
-                    continue
-                }
-                if (
-                    parsed.softwareType == SoftwareType.SAMPLES ||
-                        parsed.softwareType == SoftwareType.STUBS
-                ) {
-                    // SAMPLES/STUBS project knows how to publish, but we don't intend to actually
-                    // publish it
-                    continue
-                }
-                // Under certain circumstances, a project is allowed to override its
-                // version see ( isGroupVersionOverrideAllowed ), in which case it's
-                // not participating in the versioning policy yet and we don't emit
-                // version constraints referencing it
-                if (parsed.specifiesVersion) {
-                    continue
-                }
-                constraints.add(
-                    constraintConfiguration.name,
-                    dependencyFactory.createProjectDependency(otherGradlePath),
-                ) {
-                    it.because("${project.name} is in atomic group ${projectGroup.group}")
-                }
             }
 
             // disallow duplicate constraints
@@ -1684,27 +1674,6 @@ fun Project.validateProjectParser(androidXExtension: AndroidXExtension) {
             "$errorPrefix Incorrectly computed mavenVersion = $parsedMavenVersion " +
                 "(from ${parsed.mavenVersionGroup}) instead of ${androidXExtension.mavenVersion.orNull}"
         }
-    }
-}
-
-/** Validates the Maven version against Jetpack guidelines. */
-fun AndroidXExtension.validateMavenVersion() {
-    val mavenGroup = mavenGroup
-    val mavenVersion = mavenVersion.orNull
-    val forcedVersion = mavenGroup?.atomicGroupVersion
-    if (forcedVersion != null && forcedVersion == mavenVersion) {
-        throw GradleException(
-            """
-            Unnecessary override of same-group library version
-
-            Project version is already set to $forcedVersion by same-version group
-            ${mavenGroup.group}.
-
-            To fix this error, remove "mavenVersion = ..." from your build.gradle
-            configuration.
-            """
-                .trimIndent()
-        )
     }
 }
 
