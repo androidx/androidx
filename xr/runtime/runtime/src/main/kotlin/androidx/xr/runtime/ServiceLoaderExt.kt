@@ -127,7 +127,7 @@ internal fun isProjectedActivity(context: Context): Boolean {
 /** Returns whether the provided context is the Projected device context. */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 internal fun isProjectedDeviceContext(context: Context): Boolean =
-    getVirtualDevice(context)?.name?.startsWith(PROJECTED_DEVICE_NAME) == true
+    getVirtualDevice(context)?.isProjectedDevice() == true
 
 /** Returns the virtual device that [context] is associated with, or `null` if there is none. */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)

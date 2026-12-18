@@ -32,7 +32,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /**
@@ -48,11 +47,40 @@ import kotlinx.coroutines.launch
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class XrDeviceManager
 private constructor(private val tracker: DeviceTracker, coroutineContext: CoroutineContext) {
-    // The SupervisorJob replaces any Job in the context passed to create, so that listeners stop
-    // only when they're removed, and one that throws doesn't stop the others.
-    private val coroutineScope = CoroutineScope(coroutineContext + SupervisorJob())
+    // Uses a child SupervisorJob so cancelling the caller's Job stops this instance's listeners
+    // and callbacks, while a failing listener doesn't cancel the caller's Job or sibling
+    // listeners.
+    private val coroutineScope =
+        CoroutineScope(coroutineContext + SupervisorJob(parent = coroutineContext[Job]))
 
     private val preferredDeviceListeners = ConcurrentHashMap<(XrDevice?) -> Unit, Job>()
+
+    private val deviceConnectionCallbacks = ConcurrentHashMap<XrDeviceConnectionCallback, Job>()
+
+    /**
+     * Returns all currently available [XrDevice]s connected to the system, in no guaranteed order.
+     * Suspends until the [XrDevice]s of the available devices are created.
+     *
+     * Use [getPreferredDevice] to obtain the system's currently preferred [XrDevice].
+     *
+     * Projected devices require SDK >= 37 to be discoverable as an [XrDevice].
+     */
+    public suspend fun getAvailableDevices(): List<XrDevice> =
+        tracker.getAvailableDevices(coroutineScope.coroutineContext)
+
+    /**
+     * Returns the system's currently preferred connected [XrDevice] for the given [formFactor] (for
+     * example, the most-recently active connected projected device or XR headset for
+     * [FormFactor.HEAD_MOUNTED], or the host phone for [FormFactor.HANDHELD]), or `null` if no
+     * device matching [formFactor] is currently connected. Suspends until the [XrDevice]s of the
+     * available devices are created.
+     *
+     * Projected devices require SDK >= 37 to be discoverable as an [XrDevice].
+     *
+     * @param formFactor the [FormFactor] to query the preferred device for
+     */
+    public suspend fun getPreferredDevice(formFactor: FormFactor): XrDevice? =
+        getAvailableDevices().getPreferredDevice(formFactor)
 
     /**
      * Adds a [listener] to receive updates when the system's preferred [XrDevice] for the given
@@ -78,7 +106,7 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
     ) {
         register(preferredDeviceListeners, listener) {
             tracker
-                .availableDevices(coroutineScope.coroutineContext)
+                .observeAvailableDevices(coroutineScope.coroutineContext)
                 .map { it.getPreferredDevice(formFactor) }
                 .distinctUntilChanged()
                 .collect { device ->
@@ -102,26 +130,74 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
     }
 
     /**
+     * Adds a [callback] to receive updates when [XrDevice]s connect to or disconnect from the XR
+     * device system.
+     *
+     * [XrDeviceConnectionCallback.onAvailableDeviceConnected] is called for each currently
+     * available [XrDevice] once the [XrDevice]s of the available devices are created. The
+     * [callback] runs in the `coroutineContext` passed to [create]. Adding a callback that is
+     * already added has no effect.
+     *
+     * Projected devices require SDK >= 37 to be discoverable as an [XrDevice].
+     *
+     * @param callback the [XrDeviceConnectionCallback] to add
+     */
+    // Callbacks run on the dispatcher passed to create() instead of an Executor passed here.
+    @Suppress("ExecutorRegistration")
+    public fun addXrDeviceConnectionCallback(callback: XrDeviceConnectionCallback) {
+        register(deviceConnectionCallbacks, callback) {
+            var connectedDevices = emptyList<XrDevice>()
+            tracker.observeAvailableDevices(coroutineScope.coroutineContext).collect {
+                availableDevices ->
+                for (device in connectedDevices) {
+                    if (device !in availableDevices) {
+                        currentCoroutineContext().ensureActive()
+                        callback.onAvailableDeviceDisconnected(device)
+                    }
+                }
+                for (device in availableDevices) {
+                    if (device !in connectedDevices) {
+                        currentCoroutineContext().ensureActive()
+                        callback.onAvailableDeviceConnected(device)
+                    }
+                }
+                connectedDevices = availableDevices
+            }
+        }
+    }
+
+    /**
+     * Removes a previously added [callback].
+     *
+     * The callback isn't called with updates that are still queued when this is called, but a call
+     * that's already running on another thread can still finish after this returns. This function
+     * is a no-op if the callback is not currently added.
+     *
+     * @param callback the [XrDeviceConnectionCallback] to remove
+     */
+    public fun removeXrDeviceConnectionCallback(callback: XrDeviceConnectionCallback) {
+        unregister(deviceConnectionCallbacks, callback)
+    }
+
+    /**
      * Registers [listener] in [registrations], unless it is already registered, and starts
-     * [collectUpdates]. [listener] is unregistered if [collectUpdates] stops on its own, for
-     * example because it threw.
+     * [collectUpdates]. [listener] is unregistered when its coroutine completes, including if it
+     * throws, is cancelled, or was created on an already-cancelled scope.
      */
     private fun <T : Any> register(
         registrations: ConcurrentHashMap<T, Job>,
         listener: T,
         collectUpdates: suspend () -> Unit,
     ) {
-        val job =
-            coroutineScope.launch(start = CoroutineStart.LAZY) {
-                try {
-                    collectUpdates()
-                } finally {
-                    registrations.remove(listener, coroutineContext.job)
-                }
-            }
+        val listenerJob = coroutineScope.launch(start = CoroutineStart.LAZY) { collectUpdates() }
         // Registers the job before starting it, so that a listener that stops right away, for
         // example on an immediate dispatcher, is still unregistered.
-        if (registrations.putIfAbsent(listener, job) == null) job.start() else job.cancel()
+        if (registrations.putIfAbsent(listener, listenerJob) == null) {
+            listenerJob.invokeOnCompletion { registrations.remove(listener, listenerJob) }
+            listenerJob.start()
+        } else {
+            listenerJob.cancel()
+        }
     }
 
     /** Stops collecting updates for [listener] and removes it from [registrations], if present. */
@@ -133,22 +209,24 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
         /**
          * Creates an [XrDeviceManager] for the application.
          *
-         * Each call returns a new, lightweight instance with its own listeners and dispatcher; all
-         * instances in an application share the same underlying device tracking and [XrDevice]
-         * instances. Only the application context of [context] is retained.
+         * Each call returns a new, lightweight instance with its own listeners, callbacks, and
+         * dispatcher; all instances in an application share the same underlying device tracking and
+         * [XrDevice] instances. Only the application context of [context] is retained.
          *
-         * The returned instance runs its listeners and its background work, such as creating
-         * [XrDevice]s, in [coroutineContext]. If [coroutineContext] has no
+         * The returned instance runs its listeners, its callbacks, and its background work, such as
+         * creating [XrDevice]s, in [coroutineContext]. If [coroutineContext] has no
          * [kotlinx.coroutines.CoroutineDispatcher], as with the default [EmptyCoroutineContext],
-         * they run on [kotlinx.coroutines.Dispatchers.Default]. The background work can block, so
-         * [coroutineContext] shouldn't use a dispatcher that runs on the main thread.
+         * listeners and callbacks run on [kotlinx.coroutines.Dispatchers.Default], while
+         * [XrDeviceManager.getAvailableDevices] and [XrDeviceManager.getPreferredDevice] run on the
+         * caller's dispatcher. The background work can block, so [coroutineContext] shouldn't use a
+         * dispatcher that runs on the main thread.
          *
-         * Any [kotlinx.coroutines.Job] in [coroutineContext] is ignored, so listeners stay
-         * registered until they're removed.
+         * If [coroutineContext] contains a [Job], cancelling it stops this instance's listeners and
+         * callbacks. The passed [Job] will not complete until it is cancelled.
          *
          * @param context a [Context] associated with the current device
          * @param coroutineContext the [CoroutineContext] that runs the returned instance's
-         *   listeners and background work. Defaults to [EmptyCoroutineContext].
+         *   listeners, callbacks, and background work. Defaults to [EmptyCoroutineContext].
          */
         @JvmStatic
         @JvmOverloads

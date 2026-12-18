@@ -30,17 +30,23 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDisplayManager
 
 @RunWith(AndroidJUnit4::class)
 class DeviceTrackerTest {
@@ -80,6 +86,86 @@ class DeviceTrackerTest {
     }
 
     @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDeviceIds_includesConnectedProjectedDevice() {
+        val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+        projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val tracker = DeviceTracker(application)
+
+        assertThat(tracker.getAvailableDeviceIds())
+            .containsExactly(Context.DEVICE_ID_DEFAULT, projectedDevice.deviceId)
+            .inOrder()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDeviceIds_projectedDeviceWithoutProjectedDisplay_returnsHostDevice() {
+        TestVirtualDevice(application, PROJECTED_DEVICE_NAME).addDisplay("OtherDisplay")
+        val tracker = DeviceTracker(application)
+
+        assertThat(tracker.getAvailableDeviceIds()).containsExactly(Context.DEVICE_ID_DEFAULT)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDeviceIds_otherVirtualDevice_returnsHostDevice() {
+        TestVirtualDevice(application, "OtherDevice").addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val tracker = DeviceTracker(application)
+
+        assertThat(tracker.getAvailableDeviceIds()).containsExactly(Context.DEVICE_ID_DEFAULT)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDeviceIds_disconnectedProjectedDevice_returnsHostDevice() {
+        val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+        projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val tracker = DeviceTracker(application)
+        check(tracker.getAvailableDeviceIds().size == 2)
+
+        projectedDevice.close()
+
+        assertThat(tracker.getAvailableDeviceIds()).containsExactly(Context.DEVICE_ID_DEFAULT)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDeviceIds_multipleProjectedDevices_ordersThemByDeviceId() {
+        val projectedDevice1 = TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}1")
+        projectedDevice1.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val projectedDevice2 = TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}2")
+        projectedDevice2.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val tracker = DeviceTracker(application)
+
+        assertThat(tracker.getAvailableDeviceIds())
+            .containsExactly(
+                Context.DEVICE_ID_DEFAULT,
+                projectedDevice1.deviceId,
+                projectedDevice2.deviceId,
+            )
+            .inOrder()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Build.VERSION_CODES.VANILLA_ICE_CREAM])
+    @SdkSuppress(
+        minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+        maxSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+    )
+    fun getAvailableDeviceIds_beforeSdk36_ignoresProjectedDevices() {
+        TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val tracker = DeviceTracker(application)
+
+        assertThat(tracker.getAvailableDeviceIds()).containsExactly(Context.DEVICE_ID_DEFAULT)
+    }
+
+    @Test
     fun getAvailableDevices_returnsHostDevice() =
         runTest(testDispatcher) {
             val tracker = DeviceTracker(application)
@@ -92,12 +178,12 @@ class DeviceTrackerTest {
         }
 
     @Test
-    fun availableDevices_emitsDevicesOnceCreated() =
+    fun observeAvailableDevices_emitsDevicesOnceCreated() =
         runTest(testDispatcher) {
             val tracker = DeviceTracker(application)
 
             // The first emission already has the XrDevices, rather than an empty list.
-            val device = tracker.availableDevices(testDispatcher).first().single()
+            val device = tracker.observeAvailableDevices(testDispatcher).first().single()
 
             assertThat(device.primaryDisplayId).isEqualTo(Display.DEFAULT_DISPLAY)
         }
@@ -250,6 +336,200 @@ class DeviceTrackerTest {
             assertThat(device.primaryDisplayId).isEqualTo(Display.DEFAULT_DISPLAY)
         }
 
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun observeAvailableDevices_projectedDeviceConnects_emitsIt() =
+        runTest(testDispatcher) {
+            val tracker = DeviceTracker(application)
+            val emissions = mutableListOf<List<XrDevice>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                tracker.observeAvailableDevices(testDispatcher).toList(emissions)
+            }
+            runPendingWork()
+
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            runPendingWork()
+
+            assertThat(emissions.map { devices -> devices.map { it.context.deviceId } })
+                .containsExactly(
+                    listOf(Context.DEVICE_ID_DEFAULT),
+                    listOf(Context.DEVICE_ID_DEFAULT, projectedDevice.deviceId),
+                )
+                .inOrder()
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun observeAvailableDevices_projectedDeviceDisconnects_emitsDevicesWithoutIt() =
+        runTest(testDispatcher) {
+            val tracker = DeviceTracker(application)
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val emissions = mutableListOf<List<XrDevice>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                tracker.observeAvailableDevices(testDispatcher).toList(emissions)
+            }
+            runPendingWork()
+            check(emissions.last().size == 2)
+
+            projectedDevice.close()
+            runPendingWork()
+
+            assertThat(emissions.last().map { it.context.deviceId })
+                .containsExactly(Context.DEVICE_ID_DEFAULT)
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun observeAvailableDevices_projectedDisplayAddedAfterDeviceCreated_emitsIt() =
+        runTest(testDispatcher) {
+            val tracker = DeviceTracker(application)
+            val emissions = mutableListOf<List<XrDevice>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                tracker.observeAvailableDevices(testDispatcher).toList(emissions)
+            }
+            runPendingWork()
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            runPendingWork()
+            check(emissions.size == 1)
+
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            runPendingWork()
+
+            assertThat(emissions.map { devices -> devices.map { it.context.deviceId } })
+                .containsExactly(
+                    listOf(Context.DEVICE_ID_DEFAULT),
+                    listOf(Context.DEVICE_ID_DEFAULT, projectedDevice.deviceId),
+                )
+                .inOrder()
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun observeAvailableDevices_otherVirtualDeviceConnects_doesNotEmitAgain() =
+        runTest(testDispatcher) {
+            val tracker = DeviceTracker(application)
+            val emissions = mutableListOf<List<XrDevice>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                tracker.observeAvailableDevices(testDispatcher).toList(emissions)
+            }
+            runPendingWork()
+            check(emissions.size == 1)
+
+            TestVirtualDevice(application, "OtherDevice")
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            runPendingWork()
+
+            assertThat(emissions).hasSize(1)
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun observeAvailableDevices_projectedDisplayRemoved_emitsDevicesWithoutIt() =
+        runTest(testDispatcher) {
+            val tracker = DeviceTracker(application)
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            val projectedDisplayId = projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val emissions = mutableListOf<List<XrDevice>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                tracker.observeAvailableDevices(testDispatcher).toList(emissions)
+            }
+            runPendingWork()
+            check(emissions.last().size == 2)
+
+            ShadowDisplayManager.removeDisplay(projectedDisplayId)
+            runPendingWork()
+
+            assertThat(emissions.last().map { it.context.deviceId })
+                .containsExactly(Context.DEVICE_ID_DEFAULT)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun observeAvailableDevices_cancelled_unregistersPlatformListeners() =
+        runTest(testDispatcher) {
+            val tracker = DeviceTracker(application)
+            val listenerDispatcher = CountingDispatcher(StandardTestDispatcher(testScheduler))
+            val job =
+                launch(listenerDispatcher) {
+                    tracker.observeAvailableDevices(testDispatcher).collect {}
+                }
+            runPendingWork()
+            job.cancel()
+            runPendingWork()
+            val dispatchesAfterCancel = listenerDispatcher.dispatchCount
+
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            val projectedDisplayId = projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            ShadowDisplayManager.removeDisplay(projectedDisplayId)
+            projectedDevice.close()
+            runPendingWork()
+
+            assertThat(listenerDispatcher.dispatchCount).isEqualTo(dispatchesAfterCancel)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getAvailableDevices_disconnectedProjectedDevice_isForgotten() =
+        runTest(testDispatcher) {
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val tracker = DeviceTracker(application)
+            check(tracker.getAvailableDevices(testDispatcher).size == 2)
+            projectedDevice.close()
+
+            tracker.getAvailableDevices(testDispatcher)
+
+            assertThrows<IllegalArgumentException> {
+                tracker.getDevice(projectedDevice.deviceId, testDispatcher)
+            }
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getDevice_whileAvailableDevicesAreRead_isNotForgotten() =
+        runTest(testDispatcher) {
+            val otherDevice = TestVirtualDevice(application, "OtherDevice")
+            var onGetSystemService: (() -> Unit)? = null
+            val context =
+                object : ContextWrapper(application) {
+                    override fun getSystemService(name: String): Any? {
+                        onGetSystemService?.invoke()
+                        onGetSystemService = null
+                        return super.getSystemService(name)
+                    }
+                }
+            val tracker = DeviceTracker(context)
+            var requestedDevice: Deferred<XrDevice>? = null
+            // Reading the available devices starts by getting a system service.
+            onGetSystemService = {
+                requestedDevice =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        tracker.getDevice(otherDevice.deviceId, testDispatcher)
+                    }
+            }
+
+            tracker.getAvailableDevices(testDispatcher)
+            val firstDevice = checkNotNull(requestedDevice).await()
+            val cachedDevice = tracker.getDevice(otherDevice.deviceId, testDispatcher)
+
+            assertThat(cachedDevice).isSameInstanceAs(firstDevice)
+        }
+
     /** A dispatcher that counts the work that it dispatches to [delegate]. */
     private class CountingDispatcher(private val delegate: CoroutineDispatcher) :
         CoroutineDispatcher() {
@@ -260,6 +540,11 @@ class DeviceTrackerTest {
             dispatchCount++
             delegate.dispatch(context, block)
         }
+    }
+
+    private fun runPendingWork() {
+        // Unlike advanceUntilIdle, runCurrent also runs the work of the backgroundScope collectors.
+        testDispatcher.scheduler.runCurrent()
     }
 
     private companion object {
