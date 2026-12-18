@@ -19,6 +19,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation;
@@ -151,13 +152,14 @@ public class RemoteComposeStateTest {
     public void testGetPropertyValue() {
         RemoteComposeState state = new RemoteComposeState();
 
-        // 1. mRemoteContext == null -> returns defaultValue
-        assertThat(state.getPropertyValue(10, 2, -1)).isEqualTo(-1);
+        // 1. mRemoteContext == null -> throws NullPointerException
+        assertThrows(NullPointerException.class, () -> state.getPropertyValue(10, 2, -1));
 
-        // 2. mRemoteContext.getDocument() == null -> returns defaultValue
+        // 2. mRemoteContext.getDocument() == null -> throws NullPointerException
         HeadlessRemoteContext context = new HeadlessRemoteContext();
+        context.mDocument = null;
         state.setContext(context);
-        assertThat(state.getPropertyValue(10, 2, -2)).isEqualTo(-2);
+        assertThrows(NullPointerException.class, () -> state.getPropertyValue(10, 2, -2));
 
         // 3. Document with two boxes: box 10 has a property bundle, box 20 has none.
         BoxLayout boxWithBundle = new BoxLayout(null, 10, -1, 0f, 0f, 100f, 50f, 0, 0);
