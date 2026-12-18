@@ -190,37 +190,22 @@ public class ImageLayout extends LayoutManager implements VariableSupport {
                     1f);
 
             context.savePaint();
-            if (mOutAlpha == 1f) {
-                context.drawBitmap(
-                        mBitmapId,
-                        (int) 0f,
-                        (int) 0f,
-                        (int) bitmapData.getWidth(),
-                        (int) bitmapData.getHeight(),
-                        (int) mScaling.mFinalDstLeft,
-                        (int) mScaling.mFinalDstTop,
-                        (int) mScaling.mFinalDstRight,
-                        (int) mScaling.mFinalDstBottom,
-                        -1);
-            } else {
-                context.savePaint();
-                mPaint.reset();
-                // Set paint color to black with the alpha value, this will apply to the bitmap.
-                mPaint.setColor(0f, 0f, 0f, mOutAlpha);
-                context.applyPaint(mPaint);
-                context.drawBitmap(
-                        mBitmapId,
-                        (int) 0f,
-                        (int) 0f,
-                        (int) bitmapData.getWidth(),
-                        (int) bitmapData.getHeight(),
-                        (int) mScaling.mFinalDstLeft,
-                        (int) mScaling.mFinalDstTop,
-                        (int) mScaling.mFinalDstRight,
-                        (int) mScaling.mFinalDstBottom,
-                        -1);
-                context.restorePaint();
-            }
+            mPaint.reset();
+            // Reset the active paint so prior alpha, color filters, or blend modes do not leak
+            // into the bitmap, matching CoreText and BackgroundModifierOperation.
+            mPaint.setColor(0f, 0f, 0f, mOutAlpha);
+            context.replacePaint(mPaint);
+            context.drawBitmap(
+                    mBitmapId,
+                    (int) 0f,
+                    (int) 0f,
+                    (int) bitmapData.getWidth(),
+                    (int) bitmapData.getHeight(),
+                    (int) mScaling.mFinalDstLeft,
+                    (int) mScaling.mFinalDstTop,
+                    (int) mScaling.mFinalDstRight,
+                    (int) mScaling.mFinalDstBottom,
+                    -1);
             context.restorePaint();
         }
 
