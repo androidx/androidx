@@ -79,6 +79,10 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
 
     protected var resizedItemSize: IntSize? by mutableStateOf(null)
 
+    protected var leadingItemContent: (@Composable () -> Unit)? = null
+
+    protected var hasSecondItem = false
+
     @OptIn(ExperimentalFoundationApi::class)
     @Before
     fun setUpParityTest() {
@@ -115,6 +119,8 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
         frames: Int = TotalFrames,
         maxChannelDifference: Int = 0,
         withTrailingItem: Boolean = false,
+        withLeadingItem: Boolean = false,
+        withSecondItem: Boolean = false,
     ) {
         setParityContent(
             initiallyVisible = true,
@@ -123,6 +129,8 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
             itemSize = itemSize,
             layoutDirection = layoutDirection,
             withTrailingItem = withTrailingItem,
+            withLeadingItem = withLeadingItem,
+            withSecondItem = withSecondItem,
         )
 
         toggleAndAssertParity(frames, maxChannelDifference)
@@ -136,15 +144,21 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
         itemSize: IntSize = defaultItemSize,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         withTrailingItem: Boolean = false,
+        withLeadingItem: Boolean = false,
+        withSecondItem: Boolean = false,
     ) {
         visible = initiallyVisible
+        leadingItemContent = if (withLeadingItem) ({ StaticItem(itemSize) }) else null
+        hasSecondItem = withSecondItem
+        val additionalItemCount = (if (withLeadingItem) 1 else 0) + (if (withSecondItem) 1 else 0)
+        val containerHeightScale = ContainerScale + additionalItemCount
         rule.setContent {
             val isVisible = visible
             val density = rule.density
             val itemWidth = with(density) { itemSize.width.toDp() }
             val itemHeight = with(density) { itemSize.height.toDp() }
             val containerModifier =
-                Modifier.requiredSize(itemWidth * ContainerScale, itemHeight * ContainerScale)
+                Modifier.requiredSize(itemWidth * ContainerScale, itemHeight * containerHeightScale)
                     .clipToBounds()
                     .background(Color.White)
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
@@ -156,7 +170,7 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
                                 PaddingValues(horizontal = itemWidth, vertical = itemHeight),
                             trailingItemContent =
                                 if (withTrailingItem) {
-                                    { TrailingItem(itemSize) }
+                                    { StaticItem(itemSize) }
                                 } else {
                                     null
                                 },
@@ -172,13 +186,15 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
                             )
                         }
                     }
-                    Spacer(Modifier.requiredHeight(itemHeight * ContainerScale))
+                    Spacer(Modifier.requiredHeight(itemHeight * containerHeightScale))
                     AnimatedVisibilityContainer(
                         modifier = containerModifier.testTag(AnimatedVisibilityTag),
                         itemSize = itemSize,
                         enter = enter,
                         exit = exit,
                         withTrailingItem = withTrailingItem,
+                        withLeadingItem = withLeadingItem,
+                        withSecondItem = withSecondItem,
                     )
                 }
             }
@@ -271,6 +287,8 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
         enter: EnterTransition,
         exit: ExitTransition,
         withTrailingItem: Boolean,
+        withLeadingItem: Boolean,
+        withSecondItem: Boolean,
     ) {
         val density = rule.density
         Box(modifier) {
@@ -281,12 +299,18 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
                         vertical = with(density) { itemSize.height.toDp() },
                     )
             ) {
-                if (withTrailingItem) {
+                if (withTrailingItem || withLeadingItem || withSecondItem) {
                     Column(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)) {
+                        if (withLeadingItem) StaticItem(itemSize)
                         AnimatedVisibility(visible = visible, enter = enter, exit = exit) {
                             ParityItem(itemSize = itemSize)
                         }
-                        TrailingItem(itemSize)
+                        if (withSecondItem) {
+                            AnimatedVisibility(visible = visible, enter = enter, exit = exit) {
+                                ParityItem(itemSize = itemSize)
+                            }
+                        }
+                        if (withTrailingItem) StaticItem(itemSize)
                     }
                 } else {
                     AnimatedVisibility(visible = visible, enter = enter, exit = exit) {
@@ -298,7 +322,7 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
     }
 
     @Composable
-    private fun TrailingItem(itemSize: IntSize) {
+    private fun StaticItem(itemSize: IntSize) {
         val density = rule.density
         Box(
             Modifier.requiredSize(

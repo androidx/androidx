@@ -72,6 +72,15 @@ internal abstract class LazyListMeasuredItemProvider(
     val headerIndexes: IntList
         get() = itemProvider.headerIndexes
 
+    fun createEmptyListGhostHostItem() =
+        createItem(
+            index = -1,
+            key = EmptyListGhostHost,
+            contentType = null,
+            placeables = emptyList(),
+            constraints = childConstraints,
+        )
+
     abstract fun createItem(
         index: Int,
         key: Any,
@@ -80,3 +89,5 @@ internal abstract class LazyListMeasuredItemProvider(
         constraints: Constraints,
     ): LazyListMeasuredItem
 }
+
+internal object EmptyListGhostHost

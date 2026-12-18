@@ -108,7 +108,7 @@ constructor(
                 firstVisibleItem == null ||
                 // applying this delta will change firstVisibleItem
                 (firstVisibleItemScrollOffset - delta) !in
-                    0 until firstVisibleItem.mainAxisSizeWithSpacings
+                    0 until firstVisibleItem.totalMainAxisSize
         ) {
             return null
         }
@@ -122,9 +122,9 @@ constructor(
             if (delta < 0) {
                 // scrolling forward
                 val deltaToFirstItemChange =
-                    first.leadingGapOffset + first.mainAxisSizeWithSpacings - viewportStartOffset
+                    first.leadingGapOffset + first.totalMainAxisSize - viewportStartOffset
                 val deltaToLastItemChange =
-                    last.leadingGapOffset + last.mainAxisSizeWithSpacings - viewportEndOffset
+                    last.leadingGapOffset + last.totalMainAxisSize - viewportEndOffset
                 minOf(deltaToFirstItemChange, deltaToLastItemChange) > -delta
             } else {
                 // scrolling backward
