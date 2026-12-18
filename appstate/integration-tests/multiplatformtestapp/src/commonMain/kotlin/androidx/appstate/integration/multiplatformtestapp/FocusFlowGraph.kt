@@ -42,13 +42,14 @@ class FocusFlowGraph(
     dataStore: DataStore<StateStorePreferences>? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    val stateStore: StateStore =
-        StateStore().also { store ->
-            if (dataStore != null) scope.launch { store.syncToDataStore(dataStore) }
-        }
+    val stateStore: StateStore = StateStore()
     val taskRepository = TaskRepository()
     val settingsRepository = SettingsRepository(stateStore)
     val focusManager = FocusSessionManager(stateStore, scope, tickMillis, dispatcher)
+
+    init {
+        if (dataStore != null) scope.launch { stateStore.syncToDataStore(dataStore) }
+    }
 
     fun focusScreenViewModel() =
         FocusScreenViewModel(focusManager, settingsRepository, taskRepository, dispatcher)

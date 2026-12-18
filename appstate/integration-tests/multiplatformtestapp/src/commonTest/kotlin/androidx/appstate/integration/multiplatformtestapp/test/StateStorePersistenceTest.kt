@@ -27,6 +27,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -63,8 +65,10 @@ class StateStorePersistenceTest {
 
     @Test
     fun restoredSettingsDriveTheNextSession() = runTest {
-        newGraph().settingsRepository.updateFocusMinutes(3)
+        val first = newGraph()
+        first.settingsRepository.updateFocusMinutes(3)
         dataStore.awaitContains("\"focusMinutes\":3")
+        first.scope.coroutineContext.job.cancelAndJoin()
 
         val restored = newGraph()
         restored.settingsRepository.focusConfig.awaitValue { it.focusMinutes == 3 }
