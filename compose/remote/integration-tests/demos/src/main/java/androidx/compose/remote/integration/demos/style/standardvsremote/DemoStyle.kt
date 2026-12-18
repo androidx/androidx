@@ -14,58 +14,49 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalFoundationStyleApi::class)
-
 package androidx.compose.remote.integration.demos.style.standardvsremote
 
-import androidx.compose.foundation.style.Breadth
-import androidx.compose.foundation.style.CommonStyle
-import androidx.compose.foundation.style.CommonStyleScope
-import androidx.compose.foundation.style.CustomStyle
-import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
-import androidx.compose.foundation.style.Fill
-import androidx.compose.foundation.style.stylePropertyOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import kotlin.jvm.JvmInline
 
-internal val backgroundProperty = stylePropertyOf("background") { Fill.None }
-internal val widthProperty = stylePropertyOf("width") { Breadth.None }
-internal val heightProperty = stylePropertyOf("height") { Breadth.None }
-internal val shapeProperty = stylePropertyOf<Shape>("shape") { RectangleShape }
-internal val clipProperty = stylePropertyOf("clip") { false }
-internal val alphaProperty = stylePropertyOf("alpha") { 1f }
-internal val contentPaddingHorizontalProperty = stylePropertyOf("contentPaddingHorizontal") { 0.dp }
-internal val contentPaddingVerticalProperty = stylePropertyOf("contentPaddingVertical") { 0.dp }
-internal val textStyleProperty = stylePropertyOf("textStyle") { TextStyle.Default }
+internal enum class StyleProperty {
+    WIDTH,
+    HEIGHT,
+    BACKGROUND,
+    SHAPE,
+    CLIP,
+    ALPHA,
+    CONTENT_PADDING_HORIZONTAL,
+    CONTENT_PADDING_VERTICAL,
+    TEXT_STYLE,
+    DISABLED,
+}
 
-interface DemoStyleScope : CommonStyleScope {
+internal class DemoStyleScope(internal val properties: HashMap<StyleProperty, Any> = HashMap()) {
     fun background(color: Color) {
-        backgroundProperty.provide(Fill(color))
+        properties[StyleProperty.BACKGROUND] = color
     }
 
     fun shape(shape: Shape) {
-        shapeProperty.provide(shape)
+        properties[StyleProperty.SHAPE] = shape
     }
 
     fun clip(value: Boolean = true) {
-        clipProperty.provide(value)
+        properties[StyleProperty.CLIP] = value
     }
 
     /**
      * Sets the opacity of the component and its content, from `0f` (transparent) to `1f` (opaque).
      */
     fun alpha(value: Float) {
-        alphaProperty.provide(value)
+        properties[StyleProperty.ALPHA] = value
     }
 
     fun contentPadding(horizontal: Dp, vertical: Dp) {
-        contentPaddingHorizontalProperty.provide(horizontal)
-        contentPaddingVerticalProperty.provide(vertical)
+        properties[StyleProperty.CONTENT_PADDING_HORIZONTAL] = horizontal
+        properties[StyleProperty.CONTENT_PADDING_VERTICAL] = vertical
     }
 
     /**
@@ -73,57 +64,60 @@ interface DemoStyleScope : CommonStyleScope {
      * call replaces the whole value; the styles are not merged.
      */
     fun textStyle(value: TextStyle) {
-        textStyleProperty.provide(value)
+        properties[StyleProperty.TEXT_STYLE] = value
     }
 
     fun size(width: Dp, height: Dp) {
-        widthProperty.provide(Breadth(width))
-        heightProperty.provide(Breadth(height))
+        properties[StyleProperty.WIDTH] = width
+        properties[StyleProperty.HEIGHT] = height
     }
 
     fun size(size: Dp) {
         size(width = size, height = size)
     }
-}
 
-fun interface DemoStyle : CustomStyle<DemoStyleScope> {
-    companion object : DemoStyle {
-        @Suppress("MissingJvmStatic") override fun DemoStyleScope.applyStyle() {}
+    fun disabled(block: DemoStyleScope.() -> Unit) {
+        @Suppress("UNCHECKED_CAST")
+        val disabledProperties =
+            (properties[StyleProperty.DISABLED] as? HashMap<StyleProperty, Any>) ?: HashMap()
+        DemoStyleScope(disabledProperties).apply(block)
+        properties[StyleProperty.DISABLED] = disabledProperties
     }
 }
 
-internal class CombinedDemoStyle(val styles: List<DemoStyle>) : DemoStyle {
-    override fun DemoStyleScope.applyStyle() {
-        for (style in styles) {
-            with(style) { applyStyle() }
-        }
+internal data class DemoStyle(val properties: HashMap<StyleProperty, Any> = HashMap()) {
+    fun resolve(enabled: Boolean = true): Map<StyleProperty, Any> {
+        if (enabled) return properties
+        @Suppress("UNCHECKED_CAST")
+        val disabledOverrides = properties[StyleProperty.DISABLED] as? Map<StyleProperty, Any>
+        return if (disabledOverrides != null) properties + disabledOverrides else properties
     }
 
-    override fun equals(other: Any?): Boolean = other is CombinedDemoStyle && styles == other.styles
-
-    override fun hashCode(): Int = styles.hashCode()
-}
-
-infix fun DemoStyle.then(other: DemoStyle): DemoStyle =
-    when {
-        this === DemoStyle -> other
-        other === DemoStyle -> this
-        else -> {
-            val merged = buildList {
-                if (this@then is CombinedDemoStyle) addAll(this@then.styles) else add(this@then)
-                if (other is CombinedDemoStyle) addAll(other.styles) else add(other)
+    infix fun then(other: DemoStyle): DemoStyle {
+        val merged = HashMap(properties)
+        for ((key, value) in other.properties) {
+            if (key == StyleProperty.DISABLED) {
+                @Suppress("UNCHECKED_CAST") val existing = merged[key] as? Map<StyleProperty, Any>
+                @Suppress("UNCHECKED_CAST") val incoming = value as? Map<StyleProperty, Any>
+                if (existing != null && incoming != null) {
+                    merged[key] = HashMap(existing).apply { putAll(incoming) }
+                } else {
+                    merged[key] = value
+                }
+            } else {
+                merged[key] = value
             }
-            CombinedDemoStyle(merged)
+        }
+        return DemoStyle(merged)
+    }
+
+    companion object {
+        val Empty = DemoStyle()
+
+        operator fun invoke(block: DemoStyleScope.() -> Unit): DemoStyle {
+            val scope = DemoStyleScope()
+            scope.block()
+            return DemoStyle(scope.properties)
         }
     }
-
-@JvmInline
-private value class DemoCommonStyle(val style: DemoStyle) : CommonStyle {
-    override fun CommonStyleScope.applyStyle() {
-        val scope = object : CommonStyleScope by this, DemoStyleScope {}
-        with(scope) { style.run { applyStyle() } }
-    }
 }
-
-fun DemoStyle.toCommonStyle(): CommonStyle =
-    if (this === DemoStyle) CommonStyle else DemoCommonStyle(this)
