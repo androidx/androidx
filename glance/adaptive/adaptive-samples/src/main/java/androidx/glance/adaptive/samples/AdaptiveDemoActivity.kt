@@ -269,6 +269,17 @@ private val MobilePreviewPresets =
         WidgetPreviewPreset.LockMini,
     )
 
+private val ListPreviewPresets =
+    listOf(
+        WidgetPreviewPreset.Home1x1,
+        WidgetPreviewPreset.Home2x1,
+        WidgetPreviewPreset.Home2x2,
+        WidgetPreviewPreset.Home4x2,
+        WidgetPreviewPreset.Home4x3,
+        WidgetPreviewPreset.LockLinear,
+        WidgetPreviewPreset.LockMini,
+    )
+
 private val DemoTemplateGroups =
     listOf(
         TemplateGroup(
@@ -332,7 +343,7 @@ private val DemoTemplateGroups =
             titleRes = R.string.list_template_entry,
             subtitleRes = R.string.list_template_entry_subtitle,
             pickerInstructionsRes = R.string.list_use_case_instructions,
-            previewPresets = MobilePreviewPresets,
+            previewPresets = ListPreviewPresets,
             defaultPreviewPreset = WidgetPreviewPreset.Home4x3,
             useCases =
                 listOf(
@@ -368,36 +379,35 @@ private val DemoTemplateGroups =
                         },
                     ),
                     TemplateUseCase(
-                        id = "list_keep_notes",
-                        titleRes = R.string.keep_notes_list_use_case_title,
-                        subtitleRes = R.string.keep_notes_list_use_case_subtitle,
+                        id = "list_notes",
+                        titleRes = R.string.notes_list_use_case_title,
+                        subtitleRes = R.string.notes_list_use_case_subtitle,
                         remoteViewsWidgetName =
                             listRemoteViewsWidgetName(
-                                defaultName = KeepNotesListWidgetReceiver.WIDGET_NAME,
-                                comparisonName = KeepNotesListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                                defaultName = NotesListWidgetReceiver.WIDGET_NAME,
+                                comparisonName = NotesListRemoteViewsWidgetReceiver.WIDGET_NAME,
                             ),
-                        remoteComposeWidgetName = KeepNotesListWidgetReceiver.WIDGET_NAME,
+                        remoteComposeWidgetName = NotesListWidgetReceiver.WIDGET_NAME,
                         supportsScrollableToggle = true,
                         buildPayload = { _, isScrollable ->
-                            KeepNotesListSample.keepNotesPayload(isScrollable = isScrollable)
+                            NotesListSample.notesPayload(isScrollable = isScrollable)
                         },
                     ),
                     TemplateUseCase(
-                        id = "list_keep_checklist",
-                        titleRes = R.string.keep_checklist_list_use_case_title,
-                        subtitleRes = R.string.keep_checklist_list_use_case_subtitle,
+                        id = "list_checklist",
+                        titleRes = R.string.checklist_list_use_case_title,
+                        subtitleRes = R.string.checklist_list_use_case_subtitle,
                         remoteViewsWidgetName =
                             listRemoteViewsWidgetName(
-                                defaultName = KeepChecklistListWidgetReceiver.WIDGET_NAME,
-                                comparisonName =
-                                    KeepChecklistListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                                defaultName = ChecklistListWidgetReceiver.WIDGET_NAME,
+                                comparisonName = ChecklistListRemoteViewsWidgetReceiver.WIDGET_NAME,
                             ),
-                        remoteComposeWidgetName = KeepChecklistListWidgetReceiver.WIDGET_NAME,
+                        remoteComposeWidgetName = ChecklistListWidgetReceiver.WIDGET_NAME,
                         supportsScrollableToggle = true,
                         buildPayload = { ctx, isScrollable ->
-                            KeepChecklistListSample.keepChecklistPayload(
+                            ChecklistListSample.checklistPayload(
                                 isScrollable = isScrollable,
-                                checkedIds = KeepChecklistListSample.checkedIds(ctx),
+                                checkedIds = ChecklistListSample.checkedIds(ctx),
                             )
                         },
                     ),

@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
 import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.appwidget.components.fitMetric
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
@@ -206,11 +205,11 @@ public sealed interface MatrixContent :
  */
 internal sealed interface CardQuickActions {
     /**
-     * Vertical action rail placed full-height at the card's trailing edge on expanded sizes (`W3–W4
-     * × H3+`). When [hideHeader] is `true`, static renderers omit the card header while the rail is
-     * active, and dynamic renderers (such as RemoteCompose) hide the header while the rail is
-     * visible and reveal the header (carrying the promoted primary [MatrixCardContent.trailing]
-     * button on `W2+` via [MatrixCardContent.compactTrailingPill]) when shrunk below `W3 × H3`.
+     * Vertical action rail placed at the card's trailing edge beside the body on expanded sizes
+     * (`W3–W4 × H3+`). When [hideHeader] is `false`, the header spans full width above the
+     * body-and-rail split. When [hideHeader] is `true`, static renderers omit the card header while
+     * the rail is active, and dynamic renderers (such as RemoteCompose) hide the header while the
+     * rail is visible and reveal it when shrunk below `W3 × H3`.
      */
     class AdaptiveRail(actions: List<IconButton>, val hideHeader: Boolean = true) :
         CardQuickActions {
@@ -306,6 +305,9 @@ internal class LiveResizeSpec(
  *   with [quickActions]).
  * @property padding Padding between the widget bounds and the slots, or `null` for
  *   [MatrixDefaults.padding].
+ * @property topPadding Optional top padding overriding [padding] on the top edge (for example, to
+ *   compensate for a compact trailing pill's vertical touch-target inset), or `null` to reuse
+ *   [padding].
  * @property slotSpacing Vertical gap between the slots, or `null` for [MatrixDefaults.slotSpacing].
  * @property leadingSize Edge length of the leading component, or `null` for
  *   [MatrixDefaults.LeadingSize]. A stacked header still shrinks it to fit its column.
@@ -322,9 +324,9 @@ internal class LiveResizeSpec(
  *   `64 × 56 dp` secondary-container pill.
  * @property quickActions Optional trailing action rail (mutually exclusive with bottom [actions]).
  * @property liveResize Optional dynamic-renderer live-resize adjustments, or `null` when static.
- * @throws IllegalArgumentException if [leadingSize] or [headerHorizontalPadding] is negative,
- *   [primaryTextSize] is not positive, [compactHeader] is `false` while [leadingSize] is non-null,
- *   or both [actions] and [quickActions] are populated.
+ * @throws IllegalArgumentException if [topPadding], [leadingSize], or [headerHorizontalPadding] is
+ *   negative, [primaryTextSize] is not positive, [compactHeader] is `false` while [leadingSize] is
+ *   non-null, or both [actions] and [quickActions] are populated.
  */
 internal class MatrixCardContent(
     val leading: LeadingComponent? = null,
@@ -334,6 +336,7 @@ internal class MatrixCardContent(
     val hero: HeroComponent? = null,
     actions: List<ActionComponent?> = emptyList(),
     val padding: Dp? = null,
+    val topPadding: Dp? = null,
     val slotSpacing: Dp? = null,
     val leadingSize: Dp? = null,
     val primaryTextSize: TextUnit? = null,
@@ -349,6 +352,9 @@ internal class MatrixCardContent(
     val actions: List<ActionComponent?> = actions.dropLastWhile { it == null }
 
     init {
+        require(topPadding == null || topPadding.value >= 0f) {
+            "Top padding must not be negative, was $topPadding."
+        }
         require(leadingSize == null || leadingSize.value >= 0f) {
             "Leading size must not be negative, was $leadingSize."
         }
@@ -385,7 +391,9 @@ internal class MatrixBulbContent(
  *
  * @property tiers Size tiers the card was laid out at, for the components that adapt to them, such
  *   as a graph's bar spacing.
- * @property padding Padding between the widget bounds and the slots.
+ * @property padding Padding between the widget bounds and the start, end, and bottom edges.
+ * @property topPadding Padding between the top widget edge and the top slot (equals [padding] when
+ *   [MatrixCardContent.topPadding] is `null`).
  * @property slotSpacing Vertical gap between the slots.
  * @property stacked Whether the header slots run down rather than across.
  * @property leading Component in the leading slot, or `null`.
@@ -413,8 +421,9 @@ internal class MatrixBulbContent(
  * @property headerHorizontalPadding Extra horizontal inset applied to a row header.
  * @property headerRowMinHeight Minimum height of a standard row header, clamped to the card's
  *   content height so short containers do not overflow.
- * @property contentHeight Inner content height of the card (`containerHeight - 2 * padding`), or
- *   `null` when the container has no size, used by full-height side slots such as the action rail.
+ * @property contentHeight Inner content height of the card (`containerHeight - topPadding -
+ *   padding`), or `null` when the container has no size, used by full-height side slots such as the
+ *   action rail when no header is shown above it.
  * @property compactTrailingPill Whether a contained trailing [IconButton] renders as the compact
  *   primary pill (`52 × 32 dp` visual in `52 × 48 dp` target).
  * @property quickActions Trailing action rail with sensitive descriptions already replaced on the
@@ -444,6 +453,7 @@ internal class ResolvedMatrixCard(
     val compactTrailingPill: Boolean = false,
     val quickActions: CardQuickActions? = null,
     val liveResize: LiveResizeSpec? = null,
+    val topPadding: Dp = padding,
 )
 
 /**
@@ -461,16 +471,16 @@ internal class ResolvedMatrixBulb(val component: BulbComponent, val containerSiz
  * (when [MatrixCardContent.stackHeaderInNarrowWidth] is `true` at [WidthTier.W1]) places its
  * leading component alone across the content width, and a row header spans the content height, so a
  * container tighter than its header target along its binding axis gives up padding first (down to 8
- * dp) and only then shrinks the leading, contained trailing, and row min-height slots. When a
- * full-height [CardQuickActions.AdaptiveRail] is present with `hideHeader = false`, its width and
- * spacing are deducted from the main column's horizontal budget. In a row, the primary text gets
- * what the leading component, the secondary text and the gaps leave, and is shortened to fit it;
- * the secondary text takes at most 40% of the row, and is ellipsized past it. A contained trailing
- * component takes [MatrixDefaults.CompactTrailingPillWidth] when
- * [MatrixCardContent.compactTrailingPill] is `true` or its resolved size plus
- * [MatrixDefaults.TrailingExtraWidth] otherwise, while an uncontained trailing button takes
- * [MatrixDefaults.uncontainedTrailingWidth]; a stacked header drops it. On the lock screen,
- * sensitive text and action descriptions are replaced first.
+ * dp) and only then shrinks the leading, contained trailing, and row min-height slots. A
+ * [CardQuickActions.AdaptiveRail] sits beside the body below the header when `hideHeader = false`,
+ * so the header keeps the full card width while the rail shares the remaining height with the body.
+ * In a row, the primary text gets what the leading component, the secondary text and the gaps
+ * leave, and is shortened to fit it; the secondary text takes at most 40% of the row, and is
+ * ellipsized past it. A contained trailing component takes
+ * [MatrixDefaults.CompactTrailingPillWidth] when [MatrixCardContent.compactTrailingPill] is `true`
+ * or its resolved size plus [MatrixDefaults.TrailingExtraWidth] otherwise, while an uncontained
+ * trailing button takes [MatrixDefaults.uncontainedTrailingWidth]; a stacked header drops it. On
+ * the lock screen, sensitive text and action descriptions are replaced first.
  *
  * @param content The components to lay out.
  * @param surface The target surface, carrying the container size as
@@ -535,14 +545,9 @@ internal fun resolve(
                 )
         }
     }
-    val railWidthDeductionDp =
-        if (content.quickActions is CardQuickActions.AdaptiveRail && !railHidesHeader) {
-            ActionRailDefaults.Width.value + ActionRailDefaults.Spacing.value
-        } else {
-            0f
-        }
-    val contentWidthDp = (widthDp - 2 * paddingDp - railWidthDeductionDp).coerceAtLeast(0f)
-    val contentHeightDp = (heightDp - 2 * paddingDp).coerceAtLeast(0f)
+    val topPaddingDp = content.topPadding?.value ?: paddingDp
+    val contentWidthDp = (widthDp - 2 * paddingDp).coerceAtLeast(0f)
+    val contentHeightDp = (heightDp - topPaddingDp - paddingDp).coerceAtLeast(0f)
     val leadingSizeDp =
         if (leading == null) {
             0f
@@ -675,6 +680,7 @@ internal fun resolve(
         compactTrailingPill = compactTrailingPill,
         quickActions = quickActions,
         liveResize = content.liveResize,
+        topPadding = topPaddingDp.dp,
     )
 }
 
@@ -856,12 +862,13 @@ private fun ListItem.redacted(): ListItem =
         }
         is ListItem.Checkbox -> {
             val shownTitle = title.redactedIf(locked = true)
-            // Reset isChecked when redacted so completion state isn't leaked via icon/TalkBack or
-            // left visually inconsistent with the non-struck replacement text.
+            // Reset isChecked and drop action when redacted so completion state isn't leaked and
+            // tapping an obscured lock-screen checkbox cannot run its action (such as a broadcast
+            // CallbackAction) while the box displays unchecked.
             if (shownTitle === title) {
                 this
             } else {
-                ListItem.Checkbox(shownTitle, isChecked = false, action = action)
+                ListItem.Checkbox(shownTitle, isChecked = false, action = null)
             }
         }
         is ListItem.DetailCard -> {

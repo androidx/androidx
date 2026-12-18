@@ -29,17 +29,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Shared Keep Checklist [listTemplate] data, persistent checked state, and live-toggle callback
- * pushed by [KeepChecklistListWidgetReceiver] and [KeepChecklistListRemoteViewsWidgetReceiver].
+ * Shared Checklist [listTemplate] data, persistent checked state, and live-toggle callback pushed
+ * by [ChecklistListWidgetReceiver] and [ChecklistListRemoteViewsWidgetReceiver].
  *
- * Checked state is stored in a single app-wide preference entry shared across active Keep Checklist
+ * Checked state is stored in a single app-wide preference entry shared across active Checklist
  * instances (including side-by-side RemoteCompose and RemoteViews widgets) until per-instance
  * `widgetId` delivery lands in callbacks (`b/580007927`).
  */
-internal object KeepChecklistListSample {
+internal object ChecklistListSample {
 
-    const val EXTRA_ITEM_ID = "androidx.glance.adaptive.samples.KEEP_CHECKLIST_ITEM_ID"
-    private const val PREFS_NAME = "keep_checklist_sample_prefs"
+    const val EXTRA_ITEM_ID = "androidx.glance.adaptive.samples.CHECKLIST_ITEM_ID"
+    private const val PREFS_NAME = "checklist_sample_prefs"
     private const val KEY_CHECKED_IDS = "checked_ids"
     private val DEFAULT_CHECKED_IDS = setOf("salt")
     private val prefsLock = Any()
@@ -98,19 +98,20 @@ internal object KeepChecklistListSample {
                 widgetName = widgetName,
                 skipWhenEmpty = skipWhenEmpty,
             ) { isScrollable ->
-                keepChecklistPayload(isScrollable = isScrollable, checkedIds = latestChecked)
+                checklistPayload(isScrollable = isScrollable, checkedIds = latestChecked)
             }
         }
     }
 
-    fun keepChecklistPayload(
+    fun checklistPayload(
         isScrollable: Boolean = true,
         checkedIds: Set<String> = DEFAULT_CHECKED_IDS,
     ): ListTemplate = listTemplate {
         scrollable(isScrollable)
-        title { text("Keep") }
+        leading { icon(TemplateIcon.fromResource(R.drawable.ic_checklist)) }
+        title { text("Checklist") }
         actions {
-            ListSample.keepQuickActions().forEach { quickAction ->
+            ListSample.notesQuickActions().forEach { quickAction ->
                 action(TemplateIcon.fromResource(quickAction.iconRes), quickAction.label) {
                     sensitive(quickAction.sensitiveLabel)
                     onClick(ListSample.action(quickAction.label))
@@ -127,7 +128,7 @@ internal object KeepChecklistListSample {
                 checkboxItem(entry.label, isChecked = checked) {
                     sensitive("Checklist item")
                     onClick(
-                        GlanceAdaptiveAction.CallbackAction<ToggleKeepChecklistItemCallback>(
+                        GlanceAdaptiveAction.CallbackAction<ToggleChecklistItemCallback>(
                             Bundle().apply { putString(EXTRA_ITEM_ID, entry.id) }
                         )
                     )
@@ -138,26 +139,26 @@ internal object KeepChecklistListSample {
 }
 
 /**
- * Toggles a checklist item's checked and strikethrough state live across active Keep Checklist
- * widget instances (both default and RemoteViews comparison receivers).
+ * Toggles a checklist item's checked and strikethrough state live across active Checklist widget
+ * instances (both default and RemoteViews comparison receivers).
  */
-class ToggleKeepChecklistItemCallback : GlanceAdaptiveActionCallback {
+class ToggleChecklistItemCallback : GlanceAdaptiveActionCallback {
     override suspend fun onAction(
         context: Context,
         widgetName: String,
         widgetId: String?,
         parameters: Bundle,
     ) {
-        val itemId = parameters.getString(KeepChecklistListSample.EXTRA_ITEM_ID) ?: return
-        KeepChecklistListSample.toggleChecked(context, itemId)
+        val itemId = parameters.getString(ChecklistListSample.EXTRA_ITEM_ID) ?: return
+        ChecklistListSample.toggleChecked(context, itemId)
         val receiverNames = buildList {
-            add(KeepChecklistListWidgetReceiver.WIDGET_NAME)
+            add(ChecklistListWidgetReceiver.WIDGET_NAME)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-                add(KeepChecklistListRemoteViewsWidgetReceiver.WIDGET_NAME)
+                add(ChecklistListRemoteViewsWidgetReceiver.WIDGET_NAME)
             }
         }
         for (targetWidgetName in receiverNames) {
-            KeepChecklistListSample.pushLatestUpdate(
+            ChecklistListSample.pushLatestUpdate(
                 context = context,
                 widgetName = targetWidgetName,
                 skipWhenEmpty = targetWidgetName != widgetName,

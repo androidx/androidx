@@ -36,6 +36,7 @@ internal object CalendarListSample {
         val location: String? = null,
         @DrawableRes val leadingIconRes: Int? = null,
         val hasVideoCall: Boolean = false,
+        val trailingChipLabel: String? = null,
         val style: ListItemStyle = ListItemStyle.Default,
         val isStruckThrough: Boolean = false,
         val isTappable: Boolean = false,
@@ -47,6 +48,7 @@ internal object CalendarListSample {
                 title = "Widget Weekly Sync",
                 timeRange = "10:30 - 11:30",
                 location = "204-Phone-Room",
+                trailingChipLabel = "Now",
                 style = ListItemStyle.Focused,
                 isTappable = true,
             ),
@@ -72,7 +74,7 @@ internal object CalendarListSample {
                 isStruckThrough = true,
             ),
             AgendaEvent(
-                title = "Design Review: xFF List",
+                title = "Design Review: Adaptive List",
                 timeRange = "19:00",
                 hasVideoCall = true,
             ),
@@ -83,6 +85,15 @@ internal object CalendarListSample {
         compactTitle("10/6")
         leading { icon(TemplateIcon.fromResource(R.drawable.ic_calendar)) }
         title { text("Oct 6, TUE") { sensitive("Today") } }
+        trailing {
+            iconButton(
+                TemplateIcon.fromResource(R.drawable.quick_actions_glyph_add),
+                "Create event",
+                contained = true,
+            ) {
+                onClick(ListSample.action("Create event"))
+            }
+        }
         items {
             todayEvents().forEach { addAgendaItem(it) }
             divider("TOMORROW") { sensitive("UPCOMING") }
@@ -110,6 +121,7 @@ internal object CalendarListSample {
                     contentDescription = "Video call",
                 )
             }
+            event.trailingChipLabel?.let { trailingChip(it) }
             // Only the featured row carries an individual tap target (>= 48dp); compact secondary
             // agenda rows remain dense read-only previews matching the UX spec.
             if (event.isTappable) {

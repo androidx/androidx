@@ -51,6 +51,7 @@ import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.toRemoteTextUnit
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.compose.text.RemoteTextDecoration
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
@@ -129,6 +130,28 @@ internal object RemoteComposePalette {
                 darkColorRes = android.R.color.system_accent3_200,
                 lightFallback = Color(0xFF7D5260),
                 darkFallback = Color(0xFFEFB8C8),
+            )
+
+    val tertiaryContainer: RemoteColor
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            themedColor(
+                lightColorRes = android.R.color.system_accent3_100,
+                darkColorRes = android.R.color.system_accent3_700,
+                lightFallback = Color(0xFFFFD8E4),
+                darkFallback = Color(0xFF633B48),
+            )
+
+    val onTertiaryContainer: RemoteColor
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            themedColor(
+                lightColorRes = android.R.color.system_accent3_700,
+                darkColorRes = android.R.color.system_accent3_100,
+                lightFallback = Color(0xFF633B48),
+                darkFallback = Color(0xFFFFD8E4),
             )
 
     val onSurfaceVariant: RemoteColor
@@ -295,6 +318,7 @@ internal fun SlotText(
     color: RemoteColor,
     modifier: RemoteModifier = RemoteModifier,
     maxLines: Int = 1,
+    textAlign: RemoteTextAlign? = null,
     textDecoration: RemoteTextDecoration? = null,
 ) {
     RemoteText(
@@ -303,6 +327,7 @@ internal fun SlotText(
         color = color,
         fontSize = fontSize.toRemoteTextUnit(),
         fontWeight = fontWeight,
+        textAlign = textAlign,
         overflow = RemoteTextOverflow.Ellipsis,
         maxLines = maxLines,
         style =

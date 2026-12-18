@@ -58,15 +58,15 @@ internal object ListSample {
      */
     fun isScrollable(widgetId: String): Boolean = widgetId != WIDGET_ID_STATIC
 
-    /** Quick-action button metadata shared by the Keep Notes and Keep Checklist demo widgets. */
+    /** Quick-action button metadata shared by the Notes and Checklist demo widgets. */
     data class QuickAction(
         @DrawableRes val iconRes: Int,
         val label: String,
         val sensitiveLabel: String,
     )
 
-    /** Four quick actions shared by the Keep Notes and Keep Checklist widgets. */
-    fun keepQuickActions(): List<QuickAction> =
+    /** Four quick actions shared by the Notes and Checklist widgets. */
+    fun notesQuickActions(): List<QuickAction> =
         listOf(
             QuickAction(R.drawable.quick_actions_glyph_add, "New note", "Add"),
             QuickAction(R.drawable.ic_checklist, "New checklist", "Checklist"),

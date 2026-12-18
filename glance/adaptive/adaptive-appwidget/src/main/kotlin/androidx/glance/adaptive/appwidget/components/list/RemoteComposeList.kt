@@ -56,6 +56,7 @@ import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
@@ -67,13 +68,13 @@ import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteComposeTierBreakpoints
 import androidx.glance.adaptive.appwidget.components.RemoteVectorGlyph
 import androidx.glance.adaptive.appwidget.components.SlotText
-import androidx.glance.adaptive.appwidget.components.badge.Content
 import androidx.glance.adaptive.appwidget.components.buttonSemantics
 import androidx.glance.adaptive.appwidget.components.collapseHeightWhenNot
 import androidx.glance.adaptive.appwidget.components.collapseWhenNot
 import androidx.glance.adaptive.appwidget.components.icon.Content
 import androidx.glance.adaptive.appwidget.components.registerDynamicColor
 import androidx.glance.adaptive.appwidget.components.remoteTextDecoration
+import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.Badge
@@ -101,10 +102,19 @@ private const val DIVIDER_STROKE_WIDTH_DP = 1f
 private const val DIVIDER_HORIZONTAL_PADDING_DP = 12f
 private const val DIVIDER_VERTICAL_PADDING_DP = 2f
 private const val CHECKBOX_TEXT_GAP_DP = 8f
-private const val DETAIL_CARD_VERTICAL_PADDING_DP = 8f
-private const val DETAIL_CARD_INNER_GAP_DP = 4f
-private const val INLINE_CHECK_GAP_DP = 6f
-private const val INLINE_CHECK_ROW_GAP_DP = 2f
+private const val CHECKBOX_PILL_START_PADDING_DP = 10f
+private const val CHECKBOX_PILL_END_PADDING_DP = 12f
+private const val CHECKBOX_PILL_VERTICAL_PADDING_DP = 6f
+private const val CHECKBOX_NARROW_INNER_PADDING_DP = 4f
+private const val CHECKBOX_NARROW_ICON_GAP_DP = 4f
+private const val DETAIL_CARD_VERTICAL_PADDING_DP = 6f
+private const val DETAIL_CARD_INNER_GAP_DP = 2f
+private const val DETAIL_CARD_CHECKLIST_TOP_GAP_DP = 6f
+private const val INLINE_CHECK_START_PADDING_DP = 6f
+private const val INLINE_CHECK_END_PADDING_DP = 8f
+private const val INLINE_CHECK_VERTICAL_PADDING_DP = 4f
+private const val INLINE_CHECK_GAP_DP = 8f
+private const val INLINE_CHECK_ROW_GAP_DP = 4f
 private const val SECONDARY_TEXT_ALPHA = 0.7f
 private const val BODY_TEXT_ALPHA = 0.8f
 
@@ -133,8 +143,7 @@ private class CompactRowStyle(
  * The component clips and top-aligns itself so the enclosing matrix renderer needs no list-specific
  * branching:
  * - [ScrollableListContent] wraps scrollable lists in a clipped, vertically scrollable
- *   [RemoteColumn] that collapses rows outside the first content item at compact height, except on
- *   checkbox-led lists.
+ *   [RemoteColumn] that collapses rows outside the compact-focus item at compact height.
  * - [SingleItemListContent] handles [ItemListLayoutMode.ExpandSingle].
  * - [CollapsibleListContent] anchors items through the first content row and places trailing items
  *   in a weighted [RemoteCollapsibleColumn] for clean bottom-up truncation.
@@ -155,7 +164,7 @@ internal fun ItemList.Content(taps: RemoteComposeActions, tiers: SizeTiers) {
         layoutMode == ItemListLayoutMode.ExpandSingle ->
             SingleItemListContent(
                 items = items,
-                firstContentIdx = firstContentIdx,
+                anchorIdx = firstCompactHeightIndex(items),
                 renderContext = renderContext,
             )
         else -> CollapsibleListContent(items, firstContentIdx, renderContext)
@@ -169,7 +178,7 @@ private fun ScrollableListContent(
     firstContentIdx: Int,
     renderContext: ListRenderContext,
 ) {
-    val collapseExtraRowsInH1 = items.getOrNull(firstContentIdx) !is ListItem.Checkbox
+    val compactFocusIdx = firstCompactHeightIndex(items)
     val showMultiItemInHeight =
         RemoteConfiguration.windowHeight.isGreaterThanOrEqualTo(
             RemoteComposeTierBreakpoints.H2_MIN_HEIGHT_DP.rdp
@@ -187,7 +196,7 @@ private fun ScrollableListContent(
                     item = items[i],
                     index = i,
                     isFirstContent = i == firstContentIdx,
-                    collapseExtraRowsInH1 = collapseExtraRowsInH1,
+                    isCompactFocus = i == compactFocusIdx,
                     showMultiItemInHeight = showMultiItemInHeight,
                     renderContext = renderContext,
                 )
@@ -202,24 +211,23 @@ private fun ScrollableListRow(
     item: ListItem,
     index: Int,
     isFirstContent: Boolean,
-    collapseExtraRowsInH1: Boolean,
+    isCompactFocus: Boolean,
     showMultiItemInHeight: RemoteBoolean,
     renderContext: ListRenderContext,
 ) {
-    if (collapseExtraRowsInH1 && isFirstContent && index == 0) {
-        item.Content(renderContext, isFirstContent = true)
+    if (isCompactFocus && index == 0) {
+        item.Content(renderContext, isFirstContent = isFirstContent)
         return
     }
     val topPad =
         when {
-            collapseExtraRowsInH1 && isFirstContent ->
-                showMultiItemInHeight.select(ListDefaults.Spacing.rdp, 0.rdp)
+            isCompactFocus -> showMultiItemInHeight.select(ListDefaults.Spacing.rdp, 0.rdp)
             index > 0 -> ListDefaults.Spacing.rdp
             else -> 0.rdp
         }
     val rowModifier =
         RemoteModifier.fillMaxWidth().padding(top = topPad).let { mod ->
-            if (collapseExtraRowsInH1 && !isFirstContent) {
+            if (!isCompactFocus) {
                 mod.collapseHeightWhenNot(showMultiItemInHeight)
             } else {
                 mod
@@ -232,7 +240,7 @@ private fun ScrollableListRow(
 @Composable
 private fun SingleItemListContent(
     items: List<ListItem>,
-    firstContentIdx: Int,
+    anchorIdx: Int,
     renderContext: ListRenderContext,
 ) {
     RemoteColumn(
@@ -240,7 +248,7 @@ private fun SingleItemListContent(
         horizontalAlignment = RemoteAlignment.Start,
     ) {
         items
-            .getOrNull(firstContentIdx)
+            .getOrNull(anchorIdx)
             ?.Content(
                 renderContext = renderContext,
                 isFirstContent = true,
@@ -256,37 +264,39 @@ private fun CollapsibleListContent(
     firstContentIdx: Int,
     renderContext: ListRenderContext,
 ) {
-    val collapseLeadingDividersInH1 =
-        firstContentIdx > 0 && items.getOrNull(firstContentIdx) !is ListItem.Checkbox
+    val compactAnchorIdx = firstCompactHeightIndex(items)
+    val collapseLeadingItemsInH1 = compactAnchorIdx > 0
     val showMultiItemInHeight =
-        if (collapseLeadingDividersInH1) {
+        if (collapseLeadingItemsInH1) {
             RemoteConfiguration.windowHeight.isGreaterThanOrEqualTo(
                 RemoteComposeTierBreakpoints.H2_MIN_HEIGHT_DP.rdp
             )
         } else {
             null
         }
-    // Keep the first content row anchored so compact heights never blank out the list, collapse
-    // leading dividers on live shrink to H1, and place trailing items in a weighted
+    // Keep the compact-focus row anchored (skipping leading dividers and an uncontained heading
+    // followed by a content row) so compact heights keep an actionable item visible, collapse items
+    // ahead of it on live shrink to H1, and place trailing items in a weighted
     // RemoteCollapsibleColumn so non-fitting rows hide cleanly from the bottom up.
     RemoteColumn(
         modifier = RemoteModifier.fillMaxSize().clip(),
         horizontalAlignment = RemoteAlignment.Start,
     ) {
-        for (i in 0 until firstContentIdx.coerceAtMost(items.size)) {
-            LeadingListDivider(
+        for (i in 0 until compactAnchorIdx.coerceAtMost(items.size)) {
+            LeadingCollapsibleItem(
                 item = items[i],
+                isFirstContent = i == firstContentIdx,
                 renderContext = renderContext,
                 showInCompactHeight = showMultiItemInHeight,
             )
         }
-        if (firstContentIdx < items.size) {
-            items[firstContentIdx].Content(
+        if (compactAnchorIdx < items.size) {
+            items[compactAnchorIdx].Content(
                 renderContext = renderContext,
-                isFirstContent = true,
+                isFirstContent = compactAnchorIdx == firstContentIdx,
             )
         }
-        if (firstContentIdx + 1 < items.size) {
+        if (compactAnchorIdx + 1 < items.size) {
             // Host RemoteCollapsibleColumn inside a weighted RemoteBox so an OVERRIDE_GONE pass at
             // compact height cannot cause the parent ColumnLayout to skip its weight when the
             // widget grows back.
@@ -295,7 +305,7 @@ private fun CollapsibleListContent(
                     modifier = RemoteModifier.fillMaxSize(),
                     horizontalAlignment = RemoteAlignment.Start,
                 ) {
-                    for (i in (firstContentIdx + 1) until items.size) {
+                    for (i in (compactAnchorIdx + 1) until items.size) {
                         RemoteBox(
                             modifier =
                                 RemoteModifier.fillMaxWidth()
@@ -311,13 +321,15 @@ private fun CollapsibleListContent(
 }
 
 /**
- * Renders a leading divider before `firstContentIdx`, owning the trailing [ListDefaults.Spacing]
- * gap so both divider and gap collapse cleanly together on live shrink into `H1`.
+ * Renders an item before `compactAnchorIdx` (such as a leading divider or uncontained heading),
+ * owning the trailing [ListDefaults.Spacing] gap so both item and gap collapse cleanly together on
+ * live shrink into `H1`.
  */
 @RemoteComposable
 @Composable
-private fun LeadingListDivider(
+private fun LeadingCollapsibleItem(
     item: ListItem,
+    isFirstContent: Boolean,
     renderContext: ListRenderContext,
     showInCompactHeight: RemoteBoolean?,
 ) {
@@ -328,7 +340,7 @@ private fun LeadingListDivider(
         } else {
             baseModifier
         }
-    RemoteBox(modifier = modifier) { item.Content(renderContext, isFirstContent = false) }
+    RemoteBox(modifier = modifier) { item.Content(renderContext, isFirstContent = isFirstContent) }
 }
 
 @RemoteComposable
@@ -346,10 +358,16 @@ private fun ListItem.Content(
                 isFirstContent = isFirstContent,
                 expand = expand,
             )
-        is ListItem.Checkbox -> CheckboxContent(taps = renderContext.taps)
+        is ListItem.Checkbox ->
+            CheckboxContent(
+                taps = renderContext.taps,
+                tiers = renderContext.tiers,
+                expand = expand,
+            )
         is ListItem.DetailCard ->
             DetailCardContent(
                 taps = renderContext.taps,
+                tiers = renderContext.tiers,
                 expand = expand,
             )
         // ListItem is not sealed, so new item types can be added without breaking callers; this
@@ -410,6 +428,8 @@ private fun ListItem.Compact.CompactContent(
             expand -> RemoteModifier.fillMaxSize()
             isRowTappable ->
                 RemoteModifier.fillMaxWidth().heightIn(min = ListDefaults.MinTappableRowHeight.rdp)
+            !rowStyle.isUncontained ->
+                RemoteModifier.fillMaxWidth().heightIn(min = ListDefaults.MinCompactRowHeight.rdp)
             else -> RemoteModifier.fillMaxWidth()
         }
     val backgroundModifier =
@@ -429,12 +449,15 @@ private fun ListItem.Compact.CompactContent(
     val showAccessoriesInWidth = !isNarrowWidth
     val titleMaxLines =
         when {
+            expand && subtitle != null -> 1
             rowStyle.isFocused && narrow -> 3
             rowStyle.isUncontained ||
                 expand ||
                 (rowStyle.isFocused && renderContext.tiers.width == WidthTier.W2) -> 2
             else -> 1
         }
+
+    val inlineMetaChip = rowStyle.stackedText && subtitle != null && trailingChip != null
 
     CompactRowContainer(
         surfaceModifier = surfaceModifier,
@@ -458,13 +481,15 @@ private fun ListItem.Compact.CompactContent(
             showTertiary = isFirstContent && renderContext.showTertiaryText,
             isNarrowWidth = isNarrowWidth,
             showAccessoriesInWidth = showAccessoriesInWidth,
+            metaChip = trailingChip.takeIf { inlineMetaChip },
         )
+        val trailingSlotChip = trailingChip.takeUnless { inlineMetaChip }
         val renderedTrailingIcon = trailingIcon?.takeIf {
             !it.contained || rowStyle.hasContainedTrailing
         }
-        if (trailingChip != null || renderedTrailingIcon != null) {
+        if (trailingSlotChip != null || renderedTrailingIcon != null) {
             CompactTrailingSlot(
-                chip = trailingChip,
+                chip = trailingSlotChip,
                 icon = renderedTrailingIcon,
                 contentColor = rowStyle.contentColor,
                 visible = showAccessoriesInWidth,
@@ -605,6 +630,7 @@ private fun ListItem.Compact.CompactTextColumn(
     showTertiary: Boolean,
     isNarrowWidth: RemoteBoolean,
     showAccessoriesInWidth: RemoteBoolean,
+    metaChip: Badge?,
 ) {
     val titleSize =
         ListDefaults.compactTitleTextSize(
@@ -619,6 +645,8 @@ private fun ListItem.Compact.CompactTextColumn(
             StackedCompactText(
                 title = title,
                 subtitle = subtitle,
+                metaChip = metaChip,
+                showAccessoriesInWidth = showAccessoriesInWidth,
                 titleSize = titleSize,
                 subtitleSize = subtitleSize,
                 titleMaxLines = titleMaxLines,
@@ -656,6 +684,8 @@ private fun ListItem.Compact.CompactTextColumn(
 private fun StackedCompactText(
     title: TemplateText,
     subtitle: TemplateText?,
+    metaChip: Badge?,
+    showAccessoriesInWidth: RemoteBoolean,
     titleSize: TextUnit,
     subtitleSize: TextUnit,
     titleMaxLines: Int,
@@ -663,14 +693,37 @@ private fun StackedCompactText(
     secondaryColor: RemoteColor,
 ) {
     subtitle?.let {
-        SlotText(
-            text = it.value,
-            fontSize = subtitleSize,
-            fontWeight = RemoteComposeFonts.Medium,
-            color = secondaryColor,
-            modifier = RemoteModifier.padding(bottom = ITEM_TEXT_SPACING_DP.rdp),
-            textDecoration = it.remoteTextDecoration(),
-        )
+        if (metaChip != null) {
+            RemoteRow(
+                modifier = RemoteModifier.fillMaxWidth().padding(bottom = ITEM_TEXT_SPACING_DP.rdp),
+                verticalAlignment = RemoteAlignment.CenterVertically,
+            ) {
+                SlotText(
+                    text = it.value,
+                    fontSize = subtitleSize,
+                    fontWeight = RemoteComposeFonts.Medium,
+                    color = secondaryColor,
+                    modifier = RemoteModifier.weight(1f.rf),
+                    textDecoration = it.remoteTextDecoration(),
+                )
+                RemoteBox(
+                    modifier =
+                        RemoteModifier.padding(start = ListDefaults.MetaChipGap.rdp)
+                            .collapseWhenNot(showAccessoriesInWidth)
+                ) {
+                    ListStatusChip(metaChip)
+                }
+            }
+        } else {
+            SlotText(
+                text = it.value,
+                fontSize = subtitleSize,
+                fontWeight = RemoteComposeFonts.Medium,
+                color = secondaryColor,
+                modifier = RemoteModifier.padding(bottom = ITEM_TEXT_SPACING_DP.rdp),
+                textDecoration = it.remoteTextDecoration(),
+            )
+        }
     }
     SlotText(
         text = title.value,
@@ -796,7 +849,7 @@ private fun CompactTrailingSlot(
         modifier = RemoteModifier.padding(start = ITEM_TRAILING_GAP_DP.rdp).collapseWhenNot(visible)
     ) {
         if (chip != null) {
-            chip.Content()
+            ListStatusChip(chip)
         } else if (icon != null) {
             val iconTextSemantics =
                 mergedIconSemantics(icon.contentDescription, mergeIconIntoRowText)
@@ -830,43 +883,133 @@ private fun CompactTrailingSlot(
 
 @RemoteComposable
 @Composable
-private fun ListItem.Checkbox.CheckboxContent(taps: RemoteComposeActions) {
+private fun ListStatusChip(chip: Badge) {
+    RemoteBox(
+        modifier =
+            RemoteModifier.clip(RemoteRoundedCornerShape(ListDefaults.ChipCornerRadius.rdp))
+                .background(RemoteComposePalette.tertiaryContainer)
+                .padding(
+                    horizontal = ListDefaults.ChipHorizontalPadding.rdp,
+                    vertical = ListDefaults.ChipVerticalPadding.rdp,
+                ),
+        contentAlignment = RemoteAlignment.Center,
+    ) {
+        SlotText(
+            text = chip.label,
+            fontSize = ListDefaults.ChipTextSize,
+            fontWeight = RemoteComposeFonts.SemiBold,
+            color = RemoteComposePalette.onTertiaryContainer,
+        )
+    }
+}
+
+@RemoteComposable
+@Composable
+private fun ListItem.Checkbox.CheckboxContent(
+    taps: RemoteComposeActions,
+    tiers: SizeTiers,
+    expand: Boolean,
+) {
     val stateLabel = checkboxStateLabel(LocalResources.current, isChecked)
     val isRowTappable = taps.isTappable(action)
+    val isNarrow = !expand && tiers.width == WidthTier.W1
     // Apply checkbox semantics AFTER widgetClickable so CoreSemantics overwrites
     // ClickModifierOperation's default Button role, and merge descendants so inert checkboxes
     // still expose a single Checkbox node containing their label and state.
-    CheckboxRowContent(
-        text = title,
-        isChecked = isChecked,
-        checkboxSize = ListDefaults.CheckboxSize,
-        iconGap = CHECKBOX_TEXT_GAP_DP,
-        textSize = ListDefaults.CheckboxTextSize,
-        uncheckedIconTint = RemoteComposePalette.onSecondaryContainer,
-        uncheckedTextColor = RemoteComposePalette.onSecondaryContainer,
-        uncheckedFontWeight = RemoteComposeFonts.Medium,
-        modifier =
-            RemoteModifier.fillMaxWidth()
-                .let { mod ->
-                    if (isRowTappable) {
-                        mod.heightIn(min = ListDefaults.MinTappableRowHeight.rdp)
-                    } else {
-                        mod
-                    }
-                }
-                .run { with(taps) { widgetClickable(action) } }
-                .semantics(mergeDescendants = true) {
-                    role = RemoteRole.Checkbox
-                    stateDescription = stateLabel.rs
-                }
-                .padding(ListDefaults.UncontainedPadding.rdp),
-    )
+    val outerModifier =
+        when {
+                expand -> RemoteModifier.fillMaxSize()
+                isRowTappable ->
+                    RemoteModifier.fillMaxWidth()
+                        .heightIn(min = ListDefaults.MinTappableRowHeight.rdp)
+                else -> RemoteModifier.fillMaxWidth()
+            }
+            .run { with(taps) { widgetClickable(action) } }
+            .semantics(mergeDescendants = true) {
+                role = RemoteRole.Checkbox
+                stateDescription = stateLabel.rs
+            }
+
+    if (isNarrow) {
+        val iconRes =
+            if (isChecked) {
+                R.drawable.glance_adaptive_appwidget_ic_checkbox_checked
+            } else {
+                R.drawable.glance_adaptive_appwidget_ic_checkbox_unchecked
+            }
+        val iconTint =
+            if (isChecked) RemoteComposePalette.primary
+            else RemoteComposePalette.onSecondaryContainer
+        val textColor =
+            if (isChecked) RemoteComposePalette.onSurfaceVariant
+            else RemoteComposePalette.onSecondaryContainer
+        val fontWeight = if (isChecked) RemoteComposeFonts.Regular else RemoteComposeFonts.SemiBold
+        RemoteBox(modifier = outerModifier, contentAlignment = RemoteAlignment.Center) {
+            RemoteColumn(
+                modifier =
+                    RemoteModifier.fillMaxWidth()
+                        .clip(RemoteRoundedCornerShape(ListDefaults.SubItemCornerRadius.rdp))
+                        .background(RemoteComposePalette.secondaryContainer)
+                        .padding(CHECKBOX_NARROW_INNER_PADDING_DP.rdp),
+                horizontalAlignment = RemoteAlignment.CenterHorizontally,
+            ) {
+                RemoteVectorGlyph(
+                    icon = iconRes,
+                    size = ListDefaults.CheckboxSize,
+                    tint = iconTint,
+                    modifier = RemoteModifier.padding(bottom = CHECKBOX_NARROW_ICON_GAP_DP.rdp),
+                )
+                SlotText(
+                    text = title.value,
+                    fontSize = ListDefaults.CheckboxTextSize,
+                    fontWeight = fontWeight,
+                    color = textColor,
+                    modifier = RemoteModifier.fillMaxWidth(),
+                    maxLines = 2,
+                    textAlign = RemoteTextAlign.Center,
+                    textDecoration = title.remoteTextDecoration(),
+                )
+            }
+        }
+        return
+    }
+
+    val pillCornerRadiusDp = resolveItemCornerRadiusDp()
+    val pillModifier =
+        (if (expand) {
+                RemoteModifier.fillMaxSize()
+            } else {
+                RemoteModifier.fillMaxWidth().heightIn(min = ListDefaults.CheckboxPillMinHeight.rdp)
+            })
+            .clip(RemoteRoundedCornerShape(pillCornerRadiusDp.rdp))
+            .background(RemoteComposePalette.secondaryContainer)
+            .padding(
+                start = CHECKBOX_PILL_START_PADDING_DP.rdp,
+                top = CHECKBOX_PILL_VERTICAL_PADDING_DP.rdp,
+                end = CHECKBOX_PILL_END_PADDING_DP.rdp,
+                bottom = CHECKBOX_PILL_VERTICAL_PADDING_DP.rdp,
+            )
+    RemoteBox(modifier = outerModifier, contentAlignment = RemoteAlignment.CenterStart) {
+        CheckboxRowContent(
+            text = title,
+            isChecked = isChecked,
+            checkboxSize = ListDefaults.CheckboxSize,
+            iconGap = CHECKBOX_TEXT_GAP_DP,
+            textSize = ListDefaults.CheckboxTextSize,
+            uncheckedIconTint = RemoteComposePalette.onSecondaryContainer,
+            uncheckedTextColor = RemoteComposePalette.onSecondaryContainer,
+            uncheckedFontWeight = RemoteComposeFonts.Medium,
+            maxLines = if (expand) 2 else 1,
+            modifier = pillModifier,
+        )
+    }
 }
 
 @RemoteComposable
 @Composable
 private fun ListItem.DetailCard.DetailCardContent(
     taps: RemoteComposeActions,
+    tiers: SizeTiers,
     expand: Boolean,
 ) {
     val (containerColor, contentColor) = itemColors(style)
@@ -923,31 +1066,24 @@ private fun ListItem.DetailCard.DetailCardContent(
                 fontWeight = RemoteComposeFonts.Regular,
                 color = bodyColor,
                 modifier = RemoteModifier.padding(top = DETAIL_CARD_INNER_GAP_DP.rdp),
-                maxLines = if (expand) 4 else 3,
+                maxLines = if (expand || tiers.height <= HeightTier.H2) 2 else 3,
                 textDecoration = bodyText.remoteTextDecoration(),
             )
         }
         if (checklistItems.isNotEmpty()) {
-            InlineChecklistPreview(
-                entries = checklistItems,
-                contentColor = contentColor,
-                bodyColor = bodyColor,
-            )
+            InlineChecklistPreview(entries = checklistItems)
         }
     }
 }
 
 @RemoteComposable
 @Composable
-private fun InlineChecklistPreview(
-    entries: List<ListItem.DetailCard.ChecklistEntry>,
-    contentColor: RemoteColor,
-    bodyColor: RemoteColor,
-) {
+private fun InlineChecklistPreview(entries: List<ListItem.DetailCard.ChecklistEntry>) {
     val resources = LocalResources.current
     val count = entries.size.coerceAtMost(ListDefaults.MAX_INLINE_CHECKLIST_ENTRIES)
     RemoteColumn(
-        modifier = RemoteModifier.fillMaxWidth().padding(top = DETAIL_CARD_INNER_GAP_DP.rdp),
+        modifier =
+            RemoteModifier.fillMaxWidth().padding(top = DETAIL_CARD_CHECKLIST_TOP_GAP_DP.rdp),
         horizontalAlignment = RemoteAlignment.Start,
     ) {
         for (i in 0 until count) {
@@ -963,20 +1099,33 @@ private fun InlineChecklistPreview(
             // stateDescription) keeps each entry paired with its state in document order when a
             // clickable card merges descendants, without shadowing card title text or claiming an
             // interactive Checkbox role.
-            CheckboxRowContent(
-                text = entry.text,
-                isChecked = entry.isChecked,
-                checkboxSize = ListDefaults.InlineCheckboxSize,
-                iconGap = INLINE_CHECK_GAP_DP,
-                textSize = ListDefaults.DetailCardBodyTextSize,
-                uncheckedIconTint = contentColor,
-                uncheckedTextColor = bodyColor,
-                uncheckedFontWeight = RemoteComposeFonts.Regular,
+            RemoteBox(
                 modifier =
                     RemoteModifier.fillMaxWidth()
-                        .clearAndSetSemantics { text = entryDescription.rs }
-                        .padding(top = if (i > 0) INLINE_CHECK_ROW_GAP_DP.rdp else 0.rdp),
-            )
+                        .padding(top = if (i > 0) INLINE_CHECK_ROW_GAP_DP.rdp else 0.rdp)
+            ) {
+                CheckboxRowContent(
+                    text = entry.text,
+                    isChecked = entry.isChecked,
+                    checkboxSize = ListDefaults.InlineCheckboxSize,
+                    iconGap = INLINE_CHECK_GAP_DP,
+                    textSize = ListDefaults.DetailCardBodyTextSize,
+                    uncheckedIconTint = RemoteComposePalette.onSecondaryContainer,
+                    uncheckedTextColor = RemoteComposePalette.onSecondaryContainer,
+                    uncheckedFontWeight = RemoteComposeFonts.Medium,
+                    modifier =
+                        RemoteModifier.fillMaxWidth()
+                            .clip(RemoteRoundedCornerShape(ListDefaults.SubItemCornerRadius.rdp))
+                            .background(RemoteComposePalette.widgetBackground)
+                            .clearAndSetSemantics { text = entryDescription.rs }
+                            .padding(
+                                start = INLINE_CHECK_START_PADDING_DP.rdp,
+                                top = INLINE_CHECK_VERTICAL_PADDING_DP.rdp,
+                                end = INLINE_CHECK_END_PADDING_DP.rdp,
+                                bottom = INLINE_CHECK_VERTICAL_PADDING_DP.rdp,
+                            ),
+                )
+            }
         }
     }
 }
@@ -993,6 +1142,7 @@ private fun CheckboxRowContent(
     uncheckedTextColor: RemoteColor,
     uncheckedFontWeight: RemoteFontWeight,
     modifier: RemoteModifier,
+    maxLines: Int = 1,
 ) {
     val iconRes =
         if (isChecked) {
@@ -1016,6 +1166,7 @@ private fun CheckboxRowContent(
             fontWeight = fontWeight,
             color = textColor,
             modifier = RemoteModifier.weight(1f.rf),
+            maxLines = maxLines,
             textDecoration = text.remoteTextDecoration(),
         )
     }
@@ -1048,6 +1199,17 @@ private fun firstContentIndex(items: List<ListItem>): Int {
         if (items[i] !is ListItem.Divider) return i
     }
     return 0
+}
+
+private fun firstCompactHeightIndex(items: List<ListItem>): Int {
+    val firstIdx = firstContentIndex(items)
+    val first = items.getOrNull(firstIdx)
+    if (first is ListItem.Compact && first.style == ListItemStyle.Uncontained) {
+        for (i in (firstIdx + 1) until items.size) {
+            if (items[i] !is ListItem.Divider) return i
+        }
+    }
+    return firstIdx
 }
 
 @Composable

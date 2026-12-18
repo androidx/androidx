@@ -31,7 +31,7 @@
         style="@style/GlanceAdaptiveAppwidgetRemoteviews.ListText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:alpha="0.8"
         android:gravity="start"
         android:maxLines="3"
@@ -43,7 +43,7 @@
         android:id="@+id/glance_adaptive_appwidget_remoteviews_list_detail_card_checklist"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -51,15 +51,20 @@
             android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_row_0"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_check_subrow_background"
             android:gravity="center_vertical"
             android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
             android:visibility="gone">
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_0"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="8dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
@@ -73,8 +78,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:alpha="0.8"
                 android:gravity="start"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
                 android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
         </LinearLayout>
 
@@ -82,16 +87,21 @@
             android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_row_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_check_subrow_background"
             android:gravity="center_vertical"
             android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
             android:visibility="gone">
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_1"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="8dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
@@ -105,8 +115,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:alpha="0.8"
                 android:gravity="start"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
                 android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
         </LinearLayout>
 
@@ -114,16 +124,21 @@
             android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_row_2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_check_subrow_background"
             android:gravity="center_vertical"
             android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
             android:visibility="gone">
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_2"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="8dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
@@ -137,8 +152,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:alpha="0.8"
                 android:gravity="start"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
                 android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
         </LinearLayout>
 
@@ -146,16 +161,21 @@
             android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_row_3"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_check_subrow_background"
             android:gravity="center_vertical"
             android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
             android:visibility="gone">
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_3"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="8dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
@@ -169,8 +189,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:alpha="0.8"
                 android:gravity="start"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
                 android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
         </LinearLayout>
     </LinearLayout>

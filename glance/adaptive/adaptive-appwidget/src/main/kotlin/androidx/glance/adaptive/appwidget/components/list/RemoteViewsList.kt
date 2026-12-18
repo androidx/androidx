@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
 import androidx.glance.adaptive.appwidget.components.addChild
-import androidx.glance.adaptive.appwidget.components.badge.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.checkboxItemDescription
 import androidx.glance.adaptive.appwidget.components.density
 import androidx.glance.adaptive.appwidget.components.icon.buildRemoteViews
@@ -45,8 +44,10 @@ import androidx.glance.adaptive.appwidget.components.tappableStableId
 import androidx.glance.adaptive.appwidget.components.toPx
 import androidx.glance.adaptive.appwidget.components.visibility
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
+import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
+import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.ItemList
 import androidx.glance.adaptive.core.slots.ItemListLayoutMode
 import androidx.glance.adaptive.core.slots.ListItem
@@ -197,10 +198,16 @@ internal fun ListItem.toRemoteViews(
                 expand = expand,
             )
         is ListItem.Checkbox ->
-            buildCheckboxRemoteViews(taps = taps, useFillInIntent = useFillInIntent)
+            buildCheckboxRemoteViews(
+                taps = taps,
+                tiers = tiers,
+                useFillInIntent = useFillInIntent,
+                expand = expand,
+            )
         is ListItem.DetailCard ->
             buildDetailCardRemoteViews(
                 taps = taps,
+                tiers = tiers,
                 useFillInIntent = useFillInIntent,
                 expand = expand,
             )
@@ -336,12 +343,13 @@ private fun ListItem.Compact.buildCompactRemoteViews(
         rightPadPx,
         vertPadPx,
     )
-    // Always set minimumHeight so ListView recycling and API 31+ reapply reset 48dp back to 0.
+    // Always set minimumHeight so ListView recycling and API 31+ reapply reset stale floors.
     val minHeightPx =
-        if (pendingIntent != null && !stretchHeight) {
-            ListDefaults.MinTappableRowHeight.toPx(density)
-        } else {
-            0
+        when {
+            stretchHeight -> 0
+            pendingIntent != null -> ListDefaults.MinTappableRowHeight.toPx(density)
+            !isUncontained -> ListDefaults.MinCompactRowHeight.toPx(density)
+            else -> 0
         }
     views.setInt(
         R.id.glance_adaptive_appwidget_remoteviews_list_item,
@@ -358,6 +366,7 @@ private fun ListItem.Compact.buildCompactRemoteViews(
             )
             .value
     val subtitleSizeSp = ListDefaults.compactSubtitleTextSize().value
+    val inlineMetaChip = if (stackedText && subtitle != null && !narrow) trailingChip else null
     views.setText(
         R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
         title.styledText(),
@@ -368,7 +377,23 @@ private fun ListItem.Compact.buildCompactRemoteViews(
         subtitle?.styledText(),
         subtitleSizeSp,
     )
-    if (!stackedText && subtitle != null) {
+    if (stackedText) {
+        views.setViewVisibility(
+            R.id.glance_adaptive_appwidget_remoteviews_list_item_meta_row,
+            visibility(subtitle != null),
+        )
+        views.setViewVisibility(
+            R.id.glance_adaptive_appwidget_remoteviews_list_item_meta_chip,
+            visibility(inlineMetaChip != null),
+        )
+        if (inlineMetaChip != null) {
+            views.setText(
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_meta_chip,
+                inlineMetaChip.label,
+                ListDefaults.ChipTextSize.value,
+            )
+        }
+    } else if (subtitle != null) {
         views.setInt(
             R.id.glance_adaptive_appwidget_remoteviews_list_item_subtitle,
             "setMaxWidth",
@@ -415,6 +440,7 @@ private fun ListItem.Compact.buildCompactRemoteViews(
         R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
         "setMaxLines",
         when {
+            expand && subtitle != null -> 1
             isFocused && narrow -> 3
             isUncontained || expand || (isFocused && tiers.width == WidthTier.W2) -> 2
             else -> 1
@@ -437,7 +463,9 @@ private fun ListItem.Compact.buildCompactRemoteViews(
         if (narrow) {
             null
         } else {
-            trailingChip?.buildRemoteViews(context)
+            trailingChip
+                ?.takeUnless { inlineMetaChip != null }
+                ?.let { buildListChipRemoteViews(context, it) }
                 ?: trailingIcon?.let { icon ->
                     icon.buildRemoteViews(
                         context,
@@ -464,21 +492,44 @@ private fun ListItem.Compact.buildCompactRemoteViews(
     return views
 }
 
+private fun buildListChipRemoteViews(context: Context, chip: Badge): RemoteViews {
+    val views =
+        RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_list_chip)
+    views.setText(
+        R.id.glance_adaptive_appwidget_remoteviews_list_chip,
+        chip.label,
+        ListDefaults.ChipTextSize.value,
+    )
+    return views
+}
+
 private fun ListItem.Checkbox.buildCheckboxRemoteViews(
     taps: RemoteViewsActions,
+    tiers: SizeTiers,
     useFillInIntent: Boolean,
+    expand: Boolean,
 ): RemoteViews {
     val context = taps.context
     val pendingIntent = taps.pendingIntentFor(action)
+    val narrow = tiers.width == WidthTier.W1
+    val tappableFillIn = useFillInIntent && pendingIntent != null
+    val stretchHeight = expand && !useFillInIntent
     val layoutRes =
-        if (useFillInIntent && pendingIntent != null) {
-            R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox_tappable
-        } else {
-            R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox
+        when {
+            stretchHeight -> R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox_expanded
+            narrow && tappableFillIn ->
+                R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox_narrow_tappable
+            narrow -> R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox_narrow
+            tappableFillIn -> R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox_tappable
+            else -> R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox
         }
     val views = RemoteViews(context.packageName, layoutRes)
     val minHeightPx =
-        if (pendingIntent != null) ListDefaults.MinTappableRowHeight.toPx(context.density) else 0
+        if (pendingIntent != null && !stretchHeight) {
+            ListDefaults.MinTappableRowHeight.toPx(context.density)
+        } else {
+            0
+        }
     views.setInt(
         R.id.glance_adaptive_appwidget_remoteviews_list_item,
         "setMinimumHeight",
@@ -511,6 +562,7 @@ private fun ListItem.Checkbox.buildCheckboxRemoteViews(
 
 private fun ListItem.DetailCard.buildDetailCardRemoteViews(
     taps: RemoteViewsActions,
+    tiers: SizeTiers,
     useFillInIntent: Boolean,
     expand: Boolean,
 ): RemoteViews {
@@ -550,7 +602,7 @@ private fun ListItem.DetailCard.buildDetailCardRemoteViews(
         if (style == ListItemStyle.Uncontained) {
             ListDefaults.UncontainedPadding.toPx(density)
         } else {
-            8.dp.toPx(density)
+            6.dp.toPx(density)
         }
     views.setViewPadding(
         R.id.glance_adaptive_appwidget_remoteviews_list_item,
@@ -602,7 +654,7 @@ private fun ListItem.DetailCard.buildDetailCardRemoteViews(
         views.setInt(
             R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body,
             "setMaxLines",
-            if (expand) 4 else 3,
+            if (expand || tiers.height <= HeightTier.H2) 2 else 3,
         )
     }
 
@@ -625,7 +677,8 @@ private fun ListItem.DetailCard.buildDetailCardRemoteViews(
                 text = entry.text,
                 isChecked = entry.isChecked,
                 textSizeSp = checkTextSizeSp,
-                uncheckedColorRes = textColorRes,
+                uncheckedColorRes =
+                    R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container,
                 defaultColorRes = defaultTextColorRes,
             )
             // Inline checklist entries are read-only previews inside a DetailCard that is often

@@ -20,20 +20,20 @@ import android.content.Context
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetReceiver
 
 /**
- * Side-by-side RemoteViews Keep Notes widget enabled on API 37+ so it can be compared against
- * [KeepNotesListWidgetReceiver]'s RemoteCompose output. Registered with `RemoteViewsMatrixRenderer`
- * in [SamplesApplication].
+ * Side-by-side RemoteViews Notes widget enabled on API 37+ so it can be compared against
+ * [NotesListWidgetReceiver]'s RemoteCompose output. Registered with `RemoteViewsMatrixRenderer` in
+ * [SamplesApplication].
  */
-class KeepNotesListRemoteViewsWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
+class NotesListRemoteViewsWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
     override val widgetName: String = WIDGET_NAME
 
     override suspend fun onUpdate(context: Context) {
         ListSample.pushListUpdate(context, widgetName) { isScrollable ->
-            KeepNotesListSample.keepNotesPayload(isScrollable = isScrollable)
+            NotesListSample.notesPayload(isScrollable = isScrollable)
         }
     }
 
     internal companion object {
-        const val WIDGET_NAME = "keep_notes_list_remoteviews_widget"
+        const val WIDGET_NAME = "notes_list_remoteviews_widget"
     }
 }

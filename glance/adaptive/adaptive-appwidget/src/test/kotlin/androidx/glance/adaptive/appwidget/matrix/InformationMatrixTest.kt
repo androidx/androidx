@@ -705,9 +705,10 @@ class InformationMatrixTest {
         assertThat(lockedFirst.style).isEqualTo(ListItemStyle.Focused)
         val lockedCheckbox = lockedList.items[2] as ListItem.Checkbox
         assertThat(lockedCheckbox.title.value).isEqualTo("Task")
-        // Redacted checkable items reset isChecked so completion state is not leaked.
+        // Redacted checkable items reset isChecked and drop action so obscured lock-screen boxes
+        // neither leak completion state nor toggle real state while locked.
         assertThat(lockedCheckbox.isChecked).isFalse()
-        assertThat(lockedCheckbox.action).isEqualTo(ACTION)
+        assertThat(lockedCheckbox.action).isNull()
 
         val lockedCard = lockedList.items[3] as ListItem.DetailCard
         assertThat(lockedCard.title.value).isEqualTo("Note")
@@ -866,17 +867,20 @@ class InformationMatrixTest {
             )
         }
 
-        // When hideHeader = false, rail width + spacing is deducted from header budgets.
+        // When hideHeader = false, the header sits full-width above the rail split so it keeps
+        // the full card width budget while heroHeight deducts the header above the body+rail.
         val railWithHeaderCard =
             MatrixCardContent(
                 primary = TemplateText("Notes"),
                 secondary = TemplateText("Updated"),
+                hero = ItemList(listOf(ListItem.Compact(TemplateText("Note")))),
                 quickActions =
                     CardQuickActions.AdaptiveRail(listOf(primary, secondary), hideHeader = false),
                 padding = 12.dp,
             )
         val unlockedRailWithHeader = resolve(railWithHeaderCard, at(264, 264))
         assertThat(unlockedRailWithHeader.contentHeight).isEqualTo(240.dp)
+        assertThat(unlockedRailWithHeader.heroHeight!!.value).isLessThan(240f)
         assertThat(unlockedRailWithHeader.quickActions)
             .isSameInstanceAs(railWithHeaderCard.quickActions)
 
@@ -889,8 +893,17 @@ class InformationMatrixTest {
                 ),
                 at(264, 264),
             )
-        assertThat(unlockedRailWithHeader.secondaryMaxWidth!!.value)
-            .isLessThan(noRail.secondaryMaxWidth!!.value)
+        assertThat(unlockedRailWithHeader.secondaryMaxWidth).isEqualTo(noRail.secondaryMaxWidth)
+
+        // Optional topPadding overrides only the top edge and updates contentHeight accordingly.
+        val customTopPadding =
+            resolve(MatrixCardContent(padding = 12.dp, topPadding = 4.dp), at(264, 264))
+        assertThat(customTopPadding.padding).isEqualTo(12.dp)
+        assertThat(customTopPadding.topPadding).isEqualTo(4.dp)
+        assertThat(customTopPadding.contentHeight).isEqualTo(248.dp)
+        assertThrows(IllegalArgumentException::class.java) {
+            MatrixCardContent(topPadding = (-1).dp)
+        }
 
         // When hideHeader = true (default), heroHeight gets full content height (no header
         // deducted).

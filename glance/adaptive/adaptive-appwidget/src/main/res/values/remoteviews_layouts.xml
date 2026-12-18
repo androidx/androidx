@@ -19,5 +19,6 @@
     <item name="glance_adaptive_appwidget_remoteviews_list_item_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_item</item>
     <item name="glance_adaptive_appwidget_remoteviews_list_item_focused_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_item_focused</item>
     <item name="glance_adaptive_appwidget_remoteviews_list_checkbox_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_checkbox</item>
+    <item name="glance_adaptive_appwidget_remoteviews_list_checkbox_narrow_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_checkbox_narrow</item>
     <item name="glance_adaptive_appwidget_remoteviews_list_detail_card_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_detail_card</item>
 </resources>

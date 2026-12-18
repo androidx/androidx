@@ -20,18 +20,18 @@ import android.content.Context
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetReceiver
 
 /**
- * Side-by-side RemoteViews Keep Checklist widget enabled on API 37+ so it can be compared against
- * [KeepChecklistListWidgetReceiver]'s RemoteCompose output. Registered with
+ * Side-by-side RemoteViews Checklist widget enabled on API 37+ so it can be compared against
+ * [ChecklistListWidgetReceiver]'s RemoteCompose output. Registered with
  * `RemoteViewsMatrixRenderer.forWidget` in [SamplesApplication].
  */
-class KeepChecklistListRemoteViewsWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
+class ChecklistListRemoteViewsWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
     override val widgetName: String = WIDGET_NAME
 
     override suspend fun onUpdate(context: Context) {
-        KeepChecklistListSample.pushLatestUpdate(context, widgetName)
+        ChecklistListSample.pushLatestUpdate(context, widgetName)
     }
 
     internal companion object {
-        const val WIDGET_NAME = "keep_checklist_list_remoteviews_widget"
+        const val WIDGET_NAME = "checklist_list_remoteviews_widget"
     }
 }

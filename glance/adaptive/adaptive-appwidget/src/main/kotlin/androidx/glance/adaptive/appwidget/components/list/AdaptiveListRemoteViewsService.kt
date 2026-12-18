@@ -35,9 +35,10 @@ import androidx.glance.adaptive.appwidget.R
 
 /**
  * Distinct item layout count across scrollable `ListView` items: divider, compact (inert/tappable),
- * focused (inert/tappable), checkbox (inert/tappable), and detail-card (inert/tappable).
+ * focused (inert/tappable), checkbox (inert/tappable), narrow checkbox (inert/tappable), and
+ * detail-card (inert/tappable).
  */
-internal const val LIST_VIEW_TYPE_COUNT: Int = 9
+internal const val LIST_VIEW_TYPE_COUNT: Int = 11
 
 internal const val ACTION_LIST_ITEM_CLICK: String =
     "androidx.glance.adaptive.appwidget.action.LIST_ITEM_CLICK"

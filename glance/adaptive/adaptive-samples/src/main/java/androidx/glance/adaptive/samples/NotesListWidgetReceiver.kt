@@ -20,20 +20,20 @@ import android.content.Context
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetReceiver
 
 /**
- * Sample Keep Notes widget built with `listTemplate` detail cards and adaptive quick actions,
- * rendered by the default backend (`RemoteComposeMatrixRenderer` on API 37+,
- * `RemoteViewsMatrixRenderer` below).
+ * Sample Notes widget built with `listTemplate` detail cards and adaptive quick actions, rendered
+ * by the default backend (`RemoteComposeMatrixRenderer` on API 37+, `RemoteViewsMatrixRenderer`
+ * below).
  */
-class KeepNotesListWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
+class NotesListWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
     override val widgetName: String = WIDGET_NAME
 
     override suspend fun onUpdate(context: Context) {
         ListSample.pushListUpdate(context, widgetName) { isScrollable ->
-            KeepNotesListSample.keepNotesPayload(isScrollable = isScrollable)
+            NotesListSample.notesPayload(isScrollable = isScrollable)
         }
     }
 
     internal companion object {
-        const val WIDGET_NAME = "keep_notes_list_widget"
+        const val WIDGET_NAME = "notes_list_widget"
     }
 }

@@ -21,11 +21,11 @@ import androidx.glance.adaptive.core.templates.list.ListTemplate
 import androidx.glance.adaptive.core.templates.list.listTemplate
 
 /**
- * Shared Keep Notes [listTemplate] data pushed by [KeepNotesListWidgetReceiver] and
- * [KeepNotesListRemoteViewsWidgetReceiver] so RemoteCompose and RemoteViews can be compared side by
+ * Shared Notes [listTemplate] data pushed by [NotesListWidgetReceiver] and
+ * [NotesListRemoteViewsWidgetReceiver] so RemoteCompose and RemoteViews can be compared side by
  * side.
  */
-internal object KeepNotesListSample {
+internal object NotesListSample {
 
     private data class InlineCheckEntry(val label: String, val isChecked: Boolean = false)
 
@@ -35,13 +35,13 @@ internal object KeepNotesListSample {
         val checklist: List<InlineCheckEntry> = emptyList(),
     )
 
-    private fun keepNotes(): List<NoteItem> =
+    private fun notes(): List<NoteItem> =
         listOf(
             NoteItem(
-                title = "Material Next",
+                title = "Design System",
                 body =
-                    "GM3 (previously called Next) is Google's new design language for apps and " +
-                        "system UI.",
+                    "Adaptive design tokens unify typography, spacing, and color roles across " +
+                        "screen sizes.",
             ),
             NoteItem(
                 title = "Low-Knead Bread",
@@ -65,11 +65,12 @@ internal object KeepNotesListSample {
             ),
         )
 
-    fun keepNotesPayload(isScrollable: Boolean = true): ListTemplate = listTemplate {
+    fun notesPayload(isScrollable: Boolean = true): ListTemplate = listTemplate {
         scrollable(isScrollable)
-        title { text("Keep") }
+        leading { icon(TemplateIcon.fromResource(R.drawable.ic_notes)) }
+        title { text("Notes") }
         actions {
-            ListSample.keepQuickActions().forEach { quickAction ->
+            ListSample.notesQuickActions().forEach { quickAction ->
                 action(TemplateIcon.fromResource(quickAction.iconRes), quickAction.label) {
                     sensitive(quickAction.sensitiveLabel)
                     onClick(ListSample.action(quickAction.label))
@@ -77,7 +78,7 @@ internal object KeepNotesListSample {
             }
         }
         items {
-            keepNotes().forEach { note ->
+            notes().forEach { note ->
                 detailCard(note.title) {
                     sensitive("Note")
                     note.body?.let { text -> body(text) { sensitive("Hidden note") } }
