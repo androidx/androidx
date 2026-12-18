@@ -2694,6 +2694,34 @@ class DurationPickerTest {
         }
     }
 
+    @Test
+    fun durationPicker_fadeInAnimation_doesNotRecompose() {
+        val initialDuration = Duration.ofMinutes(5)
+
+        rule.verifyPickerFadeInDoesNotRecompose("DurationPicker.kt") {
+            DurationPicker(initialDuration = initialDuration, onDurationPicked = {})
+        }
+    }
+
+    @Test
+    fun durationPicker_fadeInAnimation_updatesAlphaPixels() {
+        val initialDuration = Duration.ofMinutes(5)
+
+        val expectedColor = Color.Green
+
+        rule.verifyPickerFadeInUpdatesAlphaPixels(expectedColor = expectedColor) {
+            DurationPicker(
+                initialDuration = initialDuration,
+                onDurationPicked = {},
+                colors =
+                    DurationPickerDefaults.colors(
+                        selectedPickerContentColor = expectedColor,
+                        confirmButtonContainerColor = expectedColor,
+                    ),
+            )
+        }
+    }
+
     private fun SemanticsNodeInteractionsProvider.confirmButton(): SemanticsNodeInteraction =
         onAllNodesWithContentDescription(
                 InstrumentationRegistry.getInstrumentation()

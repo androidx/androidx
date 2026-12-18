@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -830,6 +831,34 @@ class TimePickerTest {
 
         // Verify no heading exists
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun timePicker_fade_in_animation_does_not_recompose() {
+        val initialTime = LocalTime.of(/* hour= */ 14, /* minute= */ 23, /* second= */ 31)
+
+        rule.verifyPickerFadeInDoesNotRecompose("TimePicker.kt") {
+            TimePicker(initialTime = initialTime, onTimePicked = {})
+        }
+    }
+
+    @Test
+    fun timePicker_fade_in_animation_updates_alpha_pixels() {
+        val initialTime = LocalTime.of(/* hour= */ 14, /* minute= */ 23, /* second= */ 31)
+
+        val expectedColor = Color.Green
+
+        rule.verifyPickerFadeInUpdatesAlphaPixels(expectedColor = expectedColor) {
+            TimePicker(
+                initialTime = initialTime,
+                onTimePicked = {},
+                colors =
+                    TimePickerDefaults.timePickerColors(
+                        selectedPickerContentColor = expectedColor,
+                        confirmButtonContainerColor = expectedColor,
+                    ),
+            )
+        }
     }
 
     private fun SemanticsNodeInteractionsProvider.onNodeWithContentDescription(
