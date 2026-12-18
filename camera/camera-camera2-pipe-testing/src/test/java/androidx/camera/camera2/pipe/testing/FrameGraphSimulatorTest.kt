@@ -18,21 +18,27 @@ package androidx.camera.camera2.pipe.testing
 
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureResult
 import android.util.Size
 import android.view.Surface
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.FrameGraph
+import androidx.camera.camera2.pipe.Result3A
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
 @Config(sdk = [Config.ALL_SDKS])
 class FrameGraphSimulatorTest {
@@ -69,6 +75,8 @@ class FrameGraphSimulatorTest {
 
     @After
     fun tearDown() {
+        frameGraphSimulator.close()
+        cameraPipe.close()
         fakeSurfaces.close()
     }
 
@@ -100,6 +108,43 @@ class FrameGraphSimulatorTest {
 
         assertThat(frameGraphSimulator.isClosed).isTrue()
         assertThat(cameraPipe.cameraGraphs.first().isClosed).isTrue()
+    }
+
+    @Test
+    fun lock3AForCaptureAndUnlock3APostCapture_completeWithStatusOK() = testScope.runTest {
+        frameGraphSimulator.start()
+        frameGraphSimulator.initializeSurfaces()
+        frameGraphSimulator.simulateCameraStarted()
+        val stream = checkNotNull(frameGraphSimulator.streams[streamConfig]).id
+        frameGraphSimulator.captureWith(setOf(stream)).use {
+            advanceUntilIdle()
+            frameGraphSimulator.simulateNextFrame().simulateTotalCaptureResult()
+
+            frameGraphSimulator.acquireSession().use { session ->
+                val lockDeferred = session.lock3AForCapture()
+                advanceUntilIdle()
+                frameGraphSimulator.simulateNextFrame().simulateTotalCaptureResult()
+                advanceUntilIdle()
+
+                val lockResult = lockDeferred.await()
+                assertThat(lockResult.status).isEqualTo(Result3A.Status.OK)
+                assertThat(checkNotNull(lockResult.frameMetadata)[CaptureResult.CONTROL_AF_STATE])
+                    .isEqualTo(CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED)
+                assertThat(checkNotNull(lockResult.frameMetadata)[CaptureResult.CONTROL_AE_STATE])
+                    .isEqualTo(CaptureResult.CONTROL_AE_STATE_CONVERGED)
+
+                val unlockDeferred = session.unlock3APostCapture()
+                advanceUntilIdle()
+                frameGraphSimulator.simulateNextFrame().simulateTotalCaptureResult()
+                frameGraphSimulator.simulateNextFrame().simulateTotalCaptureResult()
+                advanceUntilIdle()
+
+                val unlockResult = unlockDeferred.await()
+                assertThat(unlockResult.status).isEqualTo(Result3A.Status.OK)
+                assertThat(checkNotNull(unlockResult.frameMetadata)[CaptureResult.CONTROL_AF_STATE])
+                    .isEqualTo(CaptureResult.CONTROL_AF_STATE_INACTIVE)
+            }
+        }
     }
 
     companion object {
