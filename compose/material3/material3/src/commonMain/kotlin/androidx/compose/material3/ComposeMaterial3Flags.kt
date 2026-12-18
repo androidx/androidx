@@ -66,19 +66,6 @@ public object ComposeMaterial3Flags {
     public var isPrecisionPointerComponentSizingEnabled: Boolean = false
 
     /**
-     * This flag affects [TimePicker].
-     *
-     * When true (default), TimePicker AM/PM toggle buttons will use shape morph buttons and bold
-     * the text of the selected button.
-     *
-     * When false, the legacy AM/PM toggle items are displayed.
-     */
-    // TODO: b/521427342
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isUpdatedTimepickerToggleEnabled: Boolean = true
-
-    /**
      * This flag affects overloads of [ListItem] and [SegmentedListItem] that use expressive
      * styling.
      *
