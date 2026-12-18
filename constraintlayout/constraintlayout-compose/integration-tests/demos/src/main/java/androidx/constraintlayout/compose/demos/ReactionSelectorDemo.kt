@@ -86,7 +86,7 @@ fun ReactionSelectorDemo() {
                 }
             }
         }
-        ends.mapIndexed { index, end -> transition(start1, end, "transition$index") {} }
+        val _ = ends.mapIndexed { index, end -> transition(start1, end, "transition$index") {} }
     }
     val progress = remember { Animatable(0f) }
     val selectedFlow = snapshotFlow { selected }
