@@ -576,10 +576,17 @@ class ProcessingNodeDeviceTest {
                 .isEqualTo(ColorSpace.DISPLAY_P3)
             assertThat(imageOut.imageInfo.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
             outputBitmap = imageOut.toBitmap()
-            assertThat(outputBitmap.colorSpace)
-                .isEqualTo(
-                    android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
-                )
+            // ImageUtil.ensureBitmapColorSpace relabels untagged JPEG decodes on API 29+ via
+            // Bitmap.setColorSpace(); some API 26-27 OEM JPEG encoders omit the Display P3 ICC
+            // profile during Bitmap.compress(JPEG) (b/598381582).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                assertThat(outputBitmap.colorSpace)
+                    .isEqualTo(
+                        android.graphics.ColorSpace.get(
+                            android.graphics.ColorSpace.Named.DISPLAY_P3
+                        )
+                    )
+            }
         } finally {
             outputBitmap?.recycle()
             imageOut?.close()
