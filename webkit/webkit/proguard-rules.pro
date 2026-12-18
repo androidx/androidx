@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# Prevent WebChromeClientCompat from being renamed, since chromium depends on this name.
+-keepnames public class androidx.webkit.WebChromeClientCompat
+
 # Prevent WebViewClientCompat from being renamed, since chromium depends on this name.
 -keepnames public class androidx.webkit.WebViewClientCompat
 

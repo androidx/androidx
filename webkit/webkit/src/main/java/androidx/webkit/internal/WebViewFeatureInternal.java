@@ -19,6 +19,7 @@ package androidx.webkit.internal;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.PackageInfo;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.CancellationSignal;
@@ -60,6 +61,7 @@ import androidx.webkit.SharedArrayBuffer;
 import androidx.webkit.SpeculativeLoadingConfig;
 import androidx.webkit.TracingConfig;
 import androidx.webkit.TracingController;
+import androidx.webkit.WebChromeClientCompat;
 import androidx.webkit.WebDownload;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebMessagePortCompat;
@@ -1179,6 +1181,15 @@ public class WebViewFeatureInternal {
             new ApiFeature.NoFramework(
                     WebViewFeature.NAVIGATION_LISTENER_NAVIGATION_VISIBLE,
                     Features.WEB_VIEW_NAVIGATION_LISTENER_NAVIGATION_VISIBLE);
+
+    /**
+     * Feature for {@link WebViewFeature#isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebChromeClientCompat#onReceivedThemeColor(WebView, Color)}
+     */
+    public static final ApiFeature.NoFramework THEME_COLOR_CALLBACK =
+            new ApiFeature.NoFramework(WebViewFeature.THEME_COLOR_CALLBACK,
+                    Features.THEME_COLOR_CALLBACK);
 
     /**
      * Feature for {@link WebViewFeature#isFeatureSupported(String)}.
