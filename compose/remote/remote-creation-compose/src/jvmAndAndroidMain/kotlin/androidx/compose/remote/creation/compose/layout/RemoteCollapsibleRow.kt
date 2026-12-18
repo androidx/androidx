@@ -59,20 +59,19 @@ internal class RemoteCollapsibleRowNode : RemoteLayoutNode() {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         val spacedBy = (horizontalArrangement as? RemoteSpaced)?.getSpacing(scope) ?: 0f.mvf
-        creationState.document.startCollapsibleRow(
+        creationState.document.collapsibleRow(
             horizontalArrangement.toRemote(layoutDirection),
             verticalAlignment.toRemote(),
             spacedBy,
             componentId = writeModifiers.componentId,
+            modifiers = { writeModifiers(creationState.document) },
         ) {
-            writeModifiers(creationState.document)
+            recordChildren(
+                creationState,
+                remoteCanvas,
+                reversed = shouldReverse(horizontalArrangement, layoutDirection),
+            )
         }
-        recordChildren(
-            creationState,
-            remoteCanvas,
-            reversed = shouldReverse(horizontalArrangement, layoutDirection),
-        )
-        creationState.document.endCollapsibleRow()
     }
 }
 

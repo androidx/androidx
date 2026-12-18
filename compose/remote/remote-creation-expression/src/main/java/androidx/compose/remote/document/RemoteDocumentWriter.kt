@@ -1863,26 +1863,25 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a horizontal row container that drops lower-priority children when space is tight.
+     * Emits a collapsible horizontal row container, always closing it when [content] exits.
      *
-     * Pair every call with [endCollapsibleRow].
+     * Drops lower-priority children when space is tight.
      *
      * @param horizontalAlignment horizontal arrangement (`1`, `2`, `3`, `6`, `7`, `8`)
      * @param verticalAlignment vertical child alignment (`4` = top, `2` = center, `5` = bottom)
      * @param spacedBy horizontal gap between visible children in pixels
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startCollapsibleRow(
+    public fun collapsibleRow(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat = 0f.mvf,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the collapsible row container opened by [startCollapsibleRow]. */
-    public fun endCollapsibleRow()
 
     /**
      * Opens a vertical column container that drops lower-priority children when space is tight.
