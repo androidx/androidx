@@ -38,5 +38,25 @@
             android:exported="true"
             android:enabled="true"
             android:directBootAware="false"/>
+        <service
+            android:name="androidx.work.impl.utils.TestIsolatedWorkerJobService"
+            android:process=":isolated_worker"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"
+            android:enabled="true"
+            android:directBootAware="false"/>
+        <service
+            android:name="androidx.work.impl.utils.TestDisabledIsolatedJobService"
+            android:process=":isolated_disabled"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"
+            android:enabled="false"
+            android:directBootAware="false"/>
+        <service
+            android:name="androidx.work.impl.utils.TestMainOverrideIsolatedJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"
+            android:enabled="false"
+            android:directBootAware="false"/>
     </application>
 </manifest>
