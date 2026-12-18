@@ -46,7 +46,7 @@ dependencies {
     implementation(project(":benchmark:benchmark-macro-junit4"))
     implementation(project(":compose:integration-tests:hero:sysui:sysui-macrobenchmark-implementation"))
     implementation(project(":compose:integration-tests:hero:hero-common:hero-common-macrobenchmark"))
-    implementation("androidx.compose.ui:ui-unit:1.9.5")
+    implementation("androidx.compose.ui:ui-unit:1.13.1")
     implementation("androidx.compose.material3:material3-window-size-class:1.4.0")
     implementation(project(":internal-testutils-benchmark-macro"))
     implementation(libs.testRules)

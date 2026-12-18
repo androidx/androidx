@@ -28,7 +28,7 @@ dependencies {
     implementation(project(":photopicker:photopicker-activity"))
 
     // Compose dependencies
-    def compose_version = "1.11.4"
+    def compose_version = "1.13.1"
     implementation("androidx.compose.runtime:runtime:$compose_version")
     implementation("androidx.compose.ui:ui:$compose_version")
     implementation("androidx.compose.material3:material3:1.5.0")

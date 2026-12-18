@@ -23,7 +23,7 @@ plugins {
 }
 
 dependencies {
-    def composeVersion = "1.13.0"
+    def composeVersion = "1.13.1"
 
     compileOnly(project(":annotation:annotation-sampled"))
 

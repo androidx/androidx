@@ -173,7 +173,7 @@ fun ClHeroStyleImageGridLayout(
                 .background(GlanceTheme.colors.widgetBackground)
                 .then(cornerRadiusModifier)
         ) {
-            ScrollableHeroGrid(items = items, titleBar = { TitleBar(filledActionButtons = true) })
+            ScrollableHeroGrid(items = items) { TitleBar(filledActionButtons = true) }
         }
     }
 
@@ -185,7 +185,7 @@ fun ClHeroStyleImageGridLayout(
 }
 
 @Composable
-private fun ScrollableHeroGrid(items: List<ClImageGridItemData>, titleBar: @Composable () -> Unit) {
+private fun ScrollableHeroGrid(items: List<ClImageGridItemData>, content: @Composable () -> Unit) {
     val heroItem = items.first()
     val gridItems = items.subList(1, items.size)
     var gridItemIndex = 0
@@ -205,7 +205,7 @@ private fun ScrollableHeroGrid(items: List<ClImageGridItemData>, titleBar: @Comp
             Box(
                 modifier =
                     GlanceModifier.padding(ClHeroStyleImageGridLayoutDimensions.contentPadding),
-                content = titleBar,
+                content = content,
             )
         }
     }

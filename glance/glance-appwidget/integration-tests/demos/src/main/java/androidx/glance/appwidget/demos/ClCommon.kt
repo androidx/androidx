@@ -190,14 +190,14 @@ internal fun TwoRowGrid(
 
 @Composable
 internal fun SideBarTwoRowGrid(
-    sideBarItem: @Composable () -> Unit,
     items: List<@Composable () -> Unit>,
     sideBarWidth: Dp,
     spacing: Dp,
     modifier: GlanceModifier = GlanceModifier.fillMaxSize(),
+    content: @Composable () -> Unit,
 ) {
     Row(modifier = modifier) {
-        Box(modifier = GlanceModifier.fillMaxHeight().width(sideBarWidth), content = sideBarItem)
+        Box(modifier = GlanceModifier.fillMaxHeight().width(sideBarWidth), content = content)
         Spacer(modifier = GlanceModifier.fillMaxHeight().width(spacing))
         TwoRowGrid(
             items = items,
@@ -209,14 +209,14 @@ internal fun SideBarTwoRowGrid(
 
 @Composable
 internal fun HeaderTwoRowGrid(
-    headerItem: @Composable () -> Unit,
     items: List<@Composable () -> Unit>,
     headerHeight: Dp,
     spacing: Dp,
     modifier: GlanceModifier = GlanceModifier.fillMaxSize(),
+    content: @Composable () -> Unit,
 ) {
     Column(modifier = modifier) {
-        Box(modifier = GlanceModifier.height(headerHeight).fillMaxWidth(), content = headerItem)
+        Box(modifier = GlanceModifier.height(headerHeight).fillMaxWidth(), content = content)
         Spacer(modifier = GlanceModifier.fillMaxWidth().height(spacing))
         TwoRowGrid(
             items = items,
@@ -391,10 +391,10 @@ fun ClRoundedScrollingLazyColumn(
 @Composable
 fun <T> ClRoundedScrollingLazyColumn(
     items: List<T>,
-    itemContentProvider: @Composable (item: T) -> Unit,
     modifier: GlanceModifier = GlanceModifier,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     verticalItemsSpacing: Dp = 4.dp,
+    itemContentProvider: @Composable (item: T) -> Unit,
 ) {
     val lastIndex = items.size - 1
 
@@ -430,10 +430,10 @@ fun ClRoundedScrollingLazyVerticalGrid(
 fun <T> ClRoundedScrollingLazyVerticalGrid(
     gridCells: Int,
     items: List<T>,
-    itemContentProvider: @Composable (item: T) -> Unit,
     modifier: GlanceModifier = GlanceModifier,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     cellSpacing: Dp = 12.dp,
+    itemContentProvider: @Composable (item: T) -> Unit,
 ) {
     val numRows = ceil(items.size.toDouble() / gridCells).toInt()
 

@@ -28,7 +28,7 @@ dependencies {
     compileOnly(project(":annotation:annotation-sampled"))
     implementation(project(":appstate:statestore:statestore-datastore"))
     implementation(project(":appstate:statestore:statestore"))
-    implementation("androidx.compose.runtime:runtime:1.6.0")
+    implementation("androidx.compose.runtime:runtime:1.13.1")
     implementation(libs.kotlinSerializationCore)
     implementation(libs.kotlinSerializationJson)
 }

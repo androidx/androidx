@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.reference.CallRepository
 import androidx.core.telecom.reference.viewModel.DialerViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 /**
  * Composable function that displays the main Dialer UI.
@@ -226,7 +227,7 @@ fun DialerScreenPreview() {
 
     MaterialTheme {
         DialerScreen(
-            dialerViewModel = DialerViewModel(previewContext, CallRepository()),
+            dialerViewModel = viewModel { DialerViewModel(previewContext, CallRepository()) },
             onNavigateToSettings = { println("Preview: Settings icon clicked!") },
             onStartCall = { println("Preview: Call button clicked!") },
         )

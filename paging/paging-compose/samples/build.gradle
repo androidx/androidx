@@ -32,9 +32,9 @@ plugins {
 dependencies {
 
     compileOnly(project(":annotation:annotation-sampled"))
-    implementation("androidx.compose.foundation:foundation:1.10.0")
-    implementation("androidx.compose.material:material:1.10.0")
-    implementation("androidx.compose.ui:ui-tooling:1.10.0")
+    implementation("androidx.compose.foundation:foundation:1.13.1")
+    implementation("androidx.compose.material:material:1.13.1")
+    implementation("androidx.compose.ui:ui-tooling:1.13.1")
     implementation(project(":paging:paging-compose"))
 }
 
@@ -46,6 +46,6 @@ androidx {
 }
 
 android {
-    compileSdk { version = release(37) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     namespace = "androidx.paging.compose.samples"
 }

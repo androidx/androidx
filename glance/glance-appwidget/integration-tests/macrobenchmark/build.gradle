@@ -20,7 +20,7 @@ plugins {
 }
 
 android {
-    compileSdk { version = release(37) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     namespace = "androidx.glance.appwidget.macrobenchmark"
     targetProjectPath = ":glance:glance-appwidget:integration-tests:macrobenchmark-target"
     experimentalProperties["android.experimental.self-instrumenting"] = true
@@ -32,7 +32,7 @@ android.buildTypes { release {} }
 androidComponents { beforeVariants(selector().all()) { enabled = buildType == "release" } }
 
 dependencies {
-    implementation("androidx.compose.ui:ui-unit:1.2.1")
+    implementation("androidx.compose.ui:ui-unit:1.13.1")
     implementation(project(":benchmark:benchmark-macro"))
     implementation(project(":benchmark:benchmark-common"))
     implementation(project(":benchmark:benchmark-macro-junit4"))

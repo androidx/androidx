@@ -33,7 +33,7 @@ dependencies {
     compileOnly(project(":annotation:annotation-sampled"))
 
     implementation(project(":lifecycle:lifecycle-runtime-compose"))
-    implementation "androidx.compose.material:material:1.0.1"
+    implementation "androidx.compose.material:material:1.13.1"
 }
 
 androidx {

@@ -25,7 +25,7 @@ plugins {
 
 android {
     namespace = "androidx.wear.tiles.samples"
-    compileSdk { version = release(35) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "androidx.wear.tiles.samples"
@@ -50,8 +50,8 @@ dependencies {
     implementation(project(":wear:protolayout:protolayout-material3"))
     implementation(project(":wear:protolayout:protolayout-expression"))
     implementation(project(":wear:tiles:tiles"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui:1.13.1")
+    implementation("androidx.compose.ui:ui-graphics:1.13.1")
     implementation("androidx.wear.compose:compose-material:1.2.1")
     implementation("androidx.wear.compose:compose-foundation:1.2.1")
     implementation("androidx.activity:activity-compose:1.9.3")
@@ -60,7 +60,7 @@ dependencies {
 
     // Older versions of lifecycle-runtime and animation-core lint checks use deleted lint APIs
     implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
-    implementation("androidx.compose.animation:animation-core:1.6.8")
+    implementation("androidx.compose.animation:animation-core:1.13.1")
 }
 
 androidx {

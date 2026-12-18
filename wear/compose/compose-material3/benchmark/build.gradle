@@ -47,7 +47,7 @@ dependencies {
     androidTestImplementation(project(":compose:benchmark-utils"))
     androidTestImplementation(project(":wear:compose:compose-foundation"))
     androidTestImplementation(project(":wear:compose:compose-material3"))
-    androidTestImplementation("androidx.compose.material:material-icons-core:1.6.7")
+    androidTestImplementation("androidx.compose.material:material-icons-core:1.7.8")
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.kotlinReflect)

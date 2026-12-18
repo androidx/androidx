@@ -30,12 +30,12 @@ plugins {
 }
 
 dependencies {
-    implementation("androidx.compose.animation:animation:1.13.0")
-    implementation("androidx.compose.foundation:foundation:1.13.0")
-    implementation("androidx.compose.foundation:foundation-layout:1.13.0")
-    implementation("androidx.compose.runtime:runtime:1.13.0")
-    implementation("androidx.compose.ui:ui:1.13.0")
-    implementation("androidx.compose.ui:ui-text:1.13.0")
+    implementation("androidx.compose.animation:animation:1.13.1")
+    implementation("androidx.compose.foundation:foundation:1.13.1")
+    implementation("androidx.compose.foundation:foundation-layout:1.13.1")
+    implementation("androidx.compose.runtime:runtime:1.13.1")
+    implementation("androidx.compose.ui:ui:1.13.1")
+    implementation("androidx.compose.ui:ui-text:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
 
@@ -44,7 +44,7 @@ dependencies {
     implementation(project(":wear:compose:compose-navigation"))
     implementation(project(":wear:compose:compose-material3-samples"))
     implementation(project(":wear:compose:integration-tests:demos:common"))
-    implementation("androidx.compose.material:material-icons-core:1.6.7")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
 }
 
 androidx {

@@ -54,10 +54,10 @@ dependencies {
     implementation(project(":xr:arcore:arcore"))
 
     // Compose projects (replacing binary references to fix conflicts)
-    implementation("androidx.compose.ui:ui:1.13.0")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.13.0")
-    implementation("androidx.compose.runtime:runtime:1.13.0")
-    implementation("androidx.compose.foundation:foundation:1.13.0")
+    implementation("androidx.compose.ui:ui:1.13.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
+    implementation("androidx.compose.runtime:runtime:1.13.1")
+    implementation("androidx.compose.foundation:foundation:1.13.1")
     implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("androidx.fragment:fragment-compose:1.9.1")
 
@@ -79,8 +79,8 @@ dependencies {
     compileOnly(libs.androidExtensionsXr)
 
     // Test dependencies
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.0")
-    androidTestImplementation("androidx.compose.ui:ui-test:1.13.0")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.1")
+    androidTestImplementation("androidx.compose.ui:ui-test:1.13.1")
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.testExtJunit)
     androidTestImplementation(libs.testRules)

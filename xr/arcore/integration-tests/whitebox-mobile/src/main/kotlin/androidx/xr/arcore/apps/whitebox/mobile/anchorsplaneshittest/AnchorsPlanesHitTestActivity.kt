@@ -370,18 +370,19 @@ class AnchorsPlanesHitTestActivity : ComponentActivity(), SampleRender.Companion
                 modifier =
                     Modifier.background(color = Color.White).fillMaxWidth().padding(innerPadding)
             ) {
-                planesAndHitsInfo()
+                PlanesAndHitsInfo()
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { _ -> surfaceView })
             }
         }
     }
 
     @Composable
-    private fun planesAndHitsInfo() {
+    private fun PlanesAndHitsInfo() {
+        val hits by foundHits.collectAsStateWithLifecycle()
         Column(
             modifier = Modifier.background(color = Color.White).fillMaxWidth().fillMaxHeight(.15f)
         ) {
-            for (hitResult in foundHits.value) {
+            for (hitResult in hits) {
                 Text(
                     text =
                         "Hit Result: ${hitResult.trackable.hashCode()} - ${hitResult.hitPose.translation}",
@@ -389,9 +390,10 @@ class AnchorsPlanesHitTestActivity : ComponentActivity(), SampleRender.Companion
                 )
             }
             for (plane in foundPlanes) {
+                val planeState by plane.state.collectAsStateWithLifecycle()
                 Text(
                     text =
-                        "Tracking Plane: ${plane.hashCode()} - ${plane.state.value.trackingState} - ${plane.type} - ${plane.state.value.label}",
+                        "Tracking Plane: ${plane.hashCode()} - ${planeState.trackingState} - ${plane.type} - ${planeState.label}",
                     fontSize = 14.sp,
                 )
             }

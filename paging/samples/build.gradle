@@ -30,7 +30,7 @@ plugins {
 }
 
 android {
-    compileSdk { version = release(35) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     namespace = "androidx.paging.samples"
 }
 
@@ -46,9 +46,9 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.2.0")
     implementation("androidx.room:room-ktx:2.6.1")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-    implementation("androidx.compose.foundation:foundation:1.10.0")
-    implementation("androidx.compose.material:material:1.10.0")
-    implementation("androidx.compose.ui:ui-tooling:1.10.0")
+    implementation("androidx.compose.foundation:foundation:1.13.1")
+    implementation("androidx.compose.material:material:1.13.1")
+    implementation("androidx.compose.ui:ui-tooling:1.13.1")
 
     implementation(project(":paging:paging-guava"))
     implementation(project(":paging:paging-runtime"))
