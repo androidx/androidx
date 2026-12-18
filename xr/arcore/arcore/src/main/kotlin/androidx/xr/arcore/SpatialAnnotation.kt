@@ -33,11 +33,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
 
 /**
- * Base class for all tracked Spatial Annotations (Quads, Points, Masks, etc.).
+ * A tracked spatial annotation in 3D physical space, such as a [Quad].
  *
  * @property id the caller-defined unique [SpatialAnnotationId] associated with this annotation
- * @property quadAlignment the runtime alignment configuration bound to this [SpatialAnnotation], it
- *   will only have a value when the spatial tracking mode is set to quad
+ * @property quadAlignment the runtime alignment configuration bound to this annotation; only set
+ *   when [SpatialAnnotationTrackingMode] is [SpatialAnnotationTrackingMode.QUAD]
  */
 @SuppressWarnings("HiddenSuperclass")
 @ExperimentalSpatialAnnotationsApi
@@ -247,8 +247,8 @@ internal constructor(internal val runtimeSpatialAnnotation: RuntimeSpatialAnnota
      *   local +Z axis relative to the [pose] is equivalent to the surface normal, with the quad
      *   residing on the local XY plane
      * @property quad the physical spatial geometry (in meters) residing on the local XY plane
-     *   relative to the [pose], this will only have a value when the spatial tracking mode is set
-     *   to quad
+     *   relative to the [pose]; only set when [SpatialAnnotationTrackingMode] is
+     *   [SpatialAnnotationTrackingMode.QUAD]
      * @property owner the [SpatialAnnotation] that owns this state
      */
     public class State
