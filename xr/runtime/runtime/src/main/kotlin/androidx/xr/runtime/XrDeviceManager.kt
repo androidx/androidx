@@ -270,6 +270,7 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
             context: Context,
             coroutineContext: CoroutineContext = EmptyCoroutineContext,
         ): XrDeviceManager {
+            @OptIn(ExperimentalXrFlagsApi::class) XrFlags.freezeAndPublish()
             val tracker = DeviceTracker.getInstance(context)
             return XrDeviceManager(tracker, coroutineContext).also { manager ->
                 tracker.registerManager()

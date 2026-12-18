@@ -247,6 +247,7 @@ public constructor(
                 return SessionCreateSuccess(existingSession)
             }
 
+            @OptIn(ExperimentalXrFlagsApi::class) XrFlags.freezeAndPublish()
             val features = getDeviceContextFeatures(context)
 
             val runtimes = mutableListOf<JxrRuntime>()

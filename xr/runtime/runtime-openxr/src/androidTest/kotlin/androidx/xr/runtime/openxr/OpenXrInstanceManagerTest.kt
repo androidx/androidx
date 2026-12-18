@@ -21,9 +21,12 @@ import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.filters.SdkSuppress
+import androidx.xr.runtime.interfaces.XrFlags
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeNoException
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -38,6 +41,16 @@ class OpenXrInstanceManagerTest {
         init {
             System.loadLibrary("androidx.xr.runtime.openxr.test")
         }
+    }
+
+    @Before
+    fun setUp() {
+        XrFlags.instance = createTestXrFlags()
+    }
+
+    @After
+    fun tearDown() {
+        XrFlags.instance = createTestXrFlags()
     }
 
     @Test
@@ -55,12 +68,14 @@ class OpenXrInstanceManagerTest {
 
     @Test
     fun initialize_withActivityBinding_setsXrInstanceHandleAndInstanceProcAddrToNonZero() {
+        // Enable activity binding (default: false) to test Activity-bound OpenXR init.
+        XrFlags.instance = createTestXrFlags(isActivityBindingEnabled = true)
         val provider = OpenXrInstanceManager()
         var unsupported: Throwable? = null
 
         activityRule.scenario.onActivity { activity ->
             try {
-                provider.initialize(activity, emptyList(), bindActivity = true)
+                provider.initialize(activity, emptyList())
             } catch (e: UnsatisfiedLinkError) {
                 // The prebuilt native library predates the Activity binding.
                 unsupported = e
@@ -81,11 +96,13 @@ class OpenXrInstanceManagerTest {
 
     @Test
     fun initialize_withActivityBindingAndNonActivityContext_throwsIllegalArgumentException() {
+        // Enable activity binding (default: false) to test rejecting a non-Activity context.
+        XrFlags.instance = createTestXrFlags(isActivityBindingEnabled = true)
         val context = ApplicationProvider.getApplicationContext<Context>()
         val provider = OpenXrInstanceManager()
 
         assertThrows(IllegalArgumentException::class.java) {
-            provider.initialize(context, emptyList(), bindActivity = true)
+            provider.initialize(context, emptyList())
         }
     }
 }

@@ -173,6 +173,9 @@ package androidx.xr.runtime {
   @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental API for Spatial Annotations. It may be changed or removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD}) public @interface ExperimentalSpatialAnnotationsApi {
   }
 
+  @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental Jetpack XR feature flag API. Individual flags are temporary and may be changed or removed without notice.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD}) public @interface ExperimentalXrFlagsApi {
+  }
+
   public final class EyeTrackingMode {
     method @InaccessibleFromKotlin public int getMode();
     property public int mode;
@@ -462,6 +465,22 @@ package androidx.xr.runtime {
     method public androidx.xr.runtime.XrDevice getCurrentDevice(android.content.Context context, optional kotlin.coroutines.CoroutineContext coroutineContext);
     method @BytecodeOnly public static androidx.xr.runtime.XrDevice! getCurrentDevice$default(androidx.xr.runtime.XrDevice.Companion!, android.content.Context!, kotlin.coroutines.CoroutineContext!, int, Object!);
     method public boolean isProjectedServiceAvailable(android.content.Context context);
+  }
+
+  @SuppressCompatibility @androidx.xr.runtime.ExperimentalXrFlagsApi public final class XrFlags {
+    method @InaccessibleFromKotlin public boolean isActivityBindingEnabled();
+    method @InaccessibleFromKotlin public boolean isForceOpenXrEnabled();
+    method @InaccessibleFromKotlin public boolean isLegacyOpenXrEnabled();
+    method @InaccessibleFromKotlin public boolean isSpatialEntitiesEnabled();
+    method @InaccessibleFromKotlin public void setActivityBindingEnabled(boolean);
+    method @InaccessibleFromKotlin public void setForceOpenXrEnabled(boolean);
+    method @InaccessibleFromKotlin public void setLegacyOpenXrEnabled(boolean);
+    method @InaccessibleFromKotlin public void setSpatialEntitiesEnabled(boolean);
+    property public boolean isActivityBindingEnabled;
+    property public boolean isForceOpenXrEnabled;
+    property public boolean isLegacyOpenXrEnabled;
+    property public boolean isSpatialEntitiesEnabled;
+    field public static final androidx.xr.runtime.XrFlags INSTANCE;
   }
 
 }

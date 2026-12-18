@@ -29,6 +29,7 @@ import androidx.xr.runtime.internal.PerceptionRuntimeFactory
 import androidx.xr.runtime.manifest.FEATURE_XR_API_OPENXR
 import androidx.xr.runtime.manifest.FEATURE_XR_API_SPATIAL
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -37,8 +38,15 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowSystemProperties
 
+@OptIn(ExperimentalXrFlagsApi::class)
 @RunWith(AndroidJUnit4::class)
 class ServiceLoaderExtTest {
+
+    @After
+    fun tearDown() {
+        ShadowSystemProperties.reset()
+        XrFlags.resetForTesting()
+    }
 
     @Test
     fun loadProviders_loadsProviders() {
@@ -94,6 +102,7 @@ class ServiceLoaderExtTest {
     fun getDeviceContextFeatures_withForceOpenXrPropOne_addsOpenXr() {
         ShadowBuild.setFingerprint("a_real_device")
         ShadowSystemProperties.override(FORCE_OPENXR_PROPERTY, "1")
+        XrFlags.resetForTesting()
 
         assertThat(getDeviceContextFeatures(ApplicationProvider.getApplicationContext()))
             .contains(Feature.OPEN_XR)
@@ -103,6 +112,7 @@ class ServiceLoaderExtTest {
     fun getDeviceContextFeatures_withForceOpenXrPropTrue_addsOpenXr() {
         ShadowBuild.setFingerprint("a_real_device")
         ShadowSystemProperties.override(FORCE_OPENXR_PROPERTY, "true")
+        XrFlags.resetForTesting()
 
         assertThat(getDeviceContextFeatures(ApplicationProvider.getApplicationContext()))
             .contains(Feature.OPEN_XR)
@@ -112,9 +122,19 @@ class ServiceLoaderExtTest {
     fun getDeviceContextFeatures_withForceOpenXrPropDisabled_doesNotAddOpenXr() {
         ShadowBuild.setFingerprint("a_real_device")
         ShadowSystemProperties.override(FORCE_OPENXR_PROPERTY, "0")
+        XrFlags.resetForTesting()
 
         assertThat(getDeviceContextFeatures(ApplicationProvider.getApplicationContext()))
             .doesNotContain(Feature.OPEN_XR)
+    }
+
+    @Test
+    fun getDeviceContextFeatures_withXrFlagsForceOpenXrEnabled_addsOpenXr() {
+        ShadowBuild.setFingerprint("a_real_device")
+        XrFlags.isForceOpenXrEnabled = true
+
+        assertThat(getDeviceContextFeatures(ApplicationProvider.getApplicationContext()))
+            .contains(Feature.OPEN_XR)
     }
 
     @Test
@@ -219,5 +239,9 @@ class ServiceLoaderExtTest {
         val result = isProjectedActivity(activity)
 
         assertThat(result).isFalse()
+    }
+
+    private companion object {
+        const val FORCE_OPENXR_PROPERTY = "androidx.xr.force_openxr"
     }
 }
