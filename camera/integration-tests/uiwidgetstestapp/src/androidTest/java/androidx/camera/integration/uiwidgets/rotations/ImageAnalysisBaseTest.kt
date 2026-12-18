@@ -50,17 +50,24 @@ import org.junit.Rule
  */
 abstract class ImageAnalysisBaseTest<A : CameraActivity> {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val postTestCameraAvailability =
+        CameraUtil.PostTestCameraAvailability(
+            listOf(CameraSelector.LENS_FACING_BACK, CameraSelector.LENS_FACING_FRONT)
+        )
+
+    @get:Rule(order = 1)
     val requireForegroundRule = RequireForegroundRule { CoreAppTestUtil.assumeCompatibleDevice() }
 
-    @get:Rule
+    @get:Rule(order = 2)
     val useCameraRule =
         CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
             testCameraRule,
             CameraUtil.PreTestCameraIdList(Camera2Config.defaultConfig()),
+            /* postTestCameraAvailability= */ null,
         )
 
-    @get:Rule
+    @get:Rule(order = 3)
     val cameraActivityRules: GrantPermissionRule =
         GrantPermissionRule.grant(*CameraActivity.PERMISSIONS)
 
