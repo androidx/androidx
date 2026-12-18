@@ -154,7 +154,7 @@ class PokedexTransitionBenchmark(
     ) {
         trace("Home -> Details ($pokemonName)") {
             device.findObjectOrThrow(By.text(pokemonName)).click()
-            device.waitForTransitionStatus(name = "details", active = false, 1500)
+            device.waitForTransitionStatus(name = "details", active = false)
 
             if (waitForProgressBarAnimation) {
                 trace("Wait for Progress Bar Animations") {
@@ -168,7 +168,7 @@ class PokedexTransitionBenchmark(
 
             device.pressBack()
 
-            device.waitForTransitionStatus("home", active = false, 1500)
+            device.waitForTransitionStatus(name = "home", active = false)
             trace("Wait for $pokemonName on home screen") {
                 // Wait until we're back on the pokedex list/home screen
                 device.waitOrThrow(Until.hasObject(By.text(pokemonName)), 1_000)
@@ -179,7 +179,9 @@ class PokedexTransitionBenchmark(
     private fun UiDevice.waitForTransitionStatus(
         name: String,
         active: Boolean,
-        timeoutMs: Long = 2_000L,
+        // Extra margin for slower devices during memory profiling, where starting the screen and
+        // running the transition takes longer.
+        timeoutMs: Long = 4_000L,
     ) {
         trace("waitForTransition $name $active") {
             waitOrThrow(
