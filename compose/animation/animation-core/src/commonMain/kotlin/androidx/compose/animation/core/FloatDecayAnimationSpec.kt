@@ -23,9 +23,9 @@ import kotlin.math.ln
 import kotlin.math.max
 
 /**
- * This animation interface is intended to be stateless, just like Animation<T>. But unlike
- * Animation<T>, DecayAnimation does not have an end value defined. The end value is a result of the
- * animation rather than an input.
+ * This animation interface is intended to be stateless, just like [Animation]. But unlike
+ * [Animation], [DecayAnimation] does not have an end value defined. The end value is a result of
+ * the animation rather than an input.
  */
 public interface FloatDecayAnimationSpec {
     /**

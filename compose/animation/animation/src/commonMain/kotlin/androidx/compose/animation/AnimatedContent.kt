@@ -90,12 +90,12 @@ private inline fun animatedContentDebug(message: () -> String) {
  * changes. Its [content] for different target states is defined in a mapping between a target state
  * and a composable function.
  *
- * **IMPORTANT**: The targetState parameter for the [content] lambda should *always* be taken into
+ * **IMPORTANT**: The `targetState` parameter for the [content] lambda should *always* be taken into
  * account in deciding what composable function to return as the content for that state. This is
  * critical to ensure a successful lookup of all the incoming and outgoing content during content
  * transform.
  *
- * When [targetState] changes, content for both new and previous targetState will be looked up
+ * When [targetState] changes, content for both new and previous [targetState] will be looked up
  * through the [content] lambda. They will go through a [ContentTransform] so that the new target
  * content can be animated in while the initial content animates out. Meanwhile the container will
  * animate its size as needed to accommodate the new content, unless [SizeTransform] is set to
@@ -105,7 +105,7 @@ private inline fun animatedContentDebug(message: () -> String) {
  * target state change, consider defining a mapping between [targetState] and a key in [contentKey].
  * As a result, transitions will be triggered when the resulting key changes. In other words, there
  * will be no animation when switching between [targetState]s that share the same key. By default,
- * the key will be the same as the targetState object.
+ * the key will be the same as the [targetState] object.
  *
  * By default, the [ContentTransform] will be a delayed [fadeIn] of the target content and a delayed
  * [scaleIn] [togetherWith] a [fadeOut] of the initial content, using a [SizeTransform] to animate
@@ -120,7 +120,7 @@ private inline fun animatedContentDebug(message: () -> String) {
  * and [zOrder][ContentTransform.targetContentZIndex]. By default, [contentAlignment] aligns all
  * content to [Alignment.TopStart], and the `zIndex` for all the content is 0f. __Note__: The target
  * content will always be placed last, therefore it will be on top of all the other content unless
- * zIndex is specified.
+ * `zIndex` is specified.
  *
  * Different content in [AnimatedContent] will have access to their own [AnimatedContentScope]. This
  * allows content to define more local enter/exit transitions via
@@ -213,9 +213,9 @@ public class ContentTransform(
     sizeTransform: SizeTransform? = AnimatedContentDefaults.SizeTransform,
 ) {
     /**
-     * This describes the zIndex of the new target content as it enters the container. It defaults
-     * to 0f. Content with higher zIndex will be drawn over lower `zIndex`ed content. Among content
-     * with the same index, the target content will be placed on top.
+     * This describes the `zIndex` of the new target content as it enters the container. It defaults
+     * to 0f. Content with higher `zIndex` will be drawn over lower `zIndex`ed content. Among
+     * content with the same index, the target content will be placed on top.
      */
     public var targetContentZIndex: Float by mutableFloatStateOf(targetContentZIndex)
 
@@ -938,12 +938,12 @@ internal constructor(animatedVisibilityScope: AnimatedVisibilityScope) :
  * [Transition.targetState] changes. Its [content] for different target states is defined in a
  * mapping between a target state and a composable function.
  *
- * **IMPORTANT**: The targetState parameter for the [content] lambda should *always* be taken into
+ * **IMPORTANT**: The `targetState` parameter for the [content] lambda should *always* be taken into
  * account in deciding what composable function to return as the content for that state. This is
  * critical to ensure a successful lookup of all the incoming and outgoing content during content
  * transform.
  *
- * When [Transition.targetState] changes, content for both new and previous targetState will be
+ * When [Transition.targetState] changes, content for both new and previous [targetState] will be
  * looked up through the [content] lambda. They will go through a [ContentTransform] so that the new
  * target content can be animated in while the initial content animates out. Meanwhile the container
  * will animate its size as needed to accommodate the new content, unless [SizeTransform] is set to
@@ -953,7 +953,7 @@ internal constructor(animatedVisibilityScope: AnimatedVisibilityScope) :
  * treated as target state change, consider defining a mapping between [Transition.targetState] and
  * a key in [contentKey]. As a result, transitions will be triggered when the resulting key changes.
  * In other words, there will be no animation when switching between [Transition.targetState]s that
- * share the same key. By default, the key will be the same as the targetState object.
+ * share the same key. By default, the key will be the same as the [targetState] object.
  *
  * By default, the [ContentTransform] will be a delayed [fadeIn] of the target content and a delayed
  * [scaleIn] [togetherWith] a [fadeOut] of the initial content, using a [SizeTransform] to animate
@@ -968,7 +968,7 @@ internal constructor(animatedVisibilityScope: AnimatedVisibilityScope) :
  * [contentAlignment] and [zOrder][ContentTransform.targetContentZIndex]. By default,
  * [contentAlignment] aligns all content to [Alignment.TopStart], and the `zIndex` for all the
  * content is 0f. __Note__: The target content will always be placed last, therefore it will be on
- * top of all the other content unless zIndex is specified.
+ * top of all the other content unless `zIndex` is specified.
  *
  * Different content in [AnimatedContent] will have access to their own [AnimatedContentScope]. This
  * allows content to define more local enter/exit transitions via
@@ -1014,12 +1014,12 @@ public fun <S> Transition<S>.AnimatedContent(
  * [Transition.targetState] changes. Its [content] for different target states is defined in a
  * mapping between a target state and a composable function.
  *
- * **IMPORTANT**: The targetState parameter for the [content] lambda should *always* be taken into
+ * **IMPORTANT**: The `targetState` parameter for the [content] lambda should *always* be taken into
  * account in deciding what composable function to return as the content for that state. This is
  * critical to ensure a successful lookup of all the incoming and outgoing content during content
  * transform.
  *
- * When [Transition.targetState] changes, content for both new and previous targetState will be
+ * When [Transition.targetState] changes, content for both new and previous [targetState] will be
  * looked up through the [content] lambda. They will go through a [ContentTransform] so that the new
  * target content can be animated in while the initial content animates out. Meanwhile the container
  * will animate its size as needed to accommodate the new content, unless [SizeTransform] is set to
@@ -1029,7 +1029,7 @@ public fun <S> Transition<S>.AnimatedContent(
  * treated as target state change, consider defining a mapping between [Transition.targetState] and
  * a key in [contentKey]. As a result, transitions will be triggered when the resulting key changes.
  * In other words, there will be no animation when switching between [Transition.targetState]s that
- * share the same key. By default, the key will be the same as the targetState object.
+ * share the same key. By default, the key will be the same as the [targetState] object.
  *
  * @param modifier is applied to the Layout created by [AnimatedContent], which houses all the
  *   animating contents.

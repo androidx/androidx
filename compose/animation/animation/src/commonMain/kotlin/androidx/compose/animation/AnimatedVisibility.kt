@@ -85,7 +85,7 @@ import kotlin.math.max
  * __Note__: Once the exit transition is finished, the [content] composable will be removed from the
  * tree, and disposed. If there's a need to observe the state change of the enter/exit transition
  * and follow up additional action (e.g. remove data, sequential animation, etc), consider the
- * AnimatedVisibility API variant that takes a [MutableTransitionState] parameter.
+ * [AnimatedVisibility] API variant that takes a [MutableTransitionState] parameter.
  *
  * By default, the enter transition will be a combination of [fadeIn] and [expandIn] of the content
  * from the bottom end. And the exit transition will be shrinking the content towards the bottom end
@@ -106,9 +106,9 @@ import kotlin.math.max
  * @sample androidx.compose.animation.samples.AnimatedVisibilityWithBooleanVisibleParamNoReceiver
  * @param visible defines whether the content should be visible
  * @param modifier modifier for the [Layout] created to contain the [content]
- * @param enter EnterTransition(s) used for the appearing animation, fading in while expanding by
+ * @param enter [EnterTransition]s used for the appearing animation, fading in while expanding by
  *   default
- * @param exit ExitTransition(s) used for the disappearing animation, fading out while shrinking by
+ * @param exit [ExitTransition]s used for the disappearing animation, fading out while shrinking by
  *   default
  * @param label A label to differentiate from other animations in Android Studio animation preview.
  * @param content Content to appear or disappear based on the value of [visible]
@@ -172,16 +172,16 @@ public fun AnimatedVisibility(
  * __Note__: Once the exit transition is finished, the [content] composable will be removed from the
  * tree, and disposed. If there's a need to observe the state change of the enter/exit transition
  * and follow up additional action (e.g. remove data, sequential animation, etc), consider the
- * AnimatedVisibility API variant that takes a [MutableTransitionState] parameter.
+ * [AnimatedVisibility] API variant that takes a [MutableTransitionState] parameter.
  *
  * Here's an example of using [RowScope.AnimatedVisibility] in a [Row]:
  *
  * @sample androidx.compose.animation.samples.AnimatedFloatingActionButton
  * @param visible defines whether the content should be visible
  * @param modifier modifier for the [Layout] created to contain the [content]
- * @param enter EnterTransition(s) used for the appearing animation, fading in while expanding
+ * @param enter [EnterTransition]s used for the appearing animation, fading in while expanding
  *   horizontally by default
- * @param exit ExitTransition(s) used for the disappearing animation, fading out while shrinking
+ * @param exit [ExitTransition]s used for the disappearing animation, fading out while shrinking
  *   horizontally by default
  * @param label A label to differentiate from other animations in Android Studio animation preview.
  * @param content Content to appear or disappear based on the value of [visible]
@@ -246,16 +246,16 @@ public fun RowScope.AnimatedVisibility(
  * __Note__: Once the exit transition is finished, the [content] composable will be removed from the
  * tree, and disposed. If there's a need to observe the state change of the enter/exit transition
  * and follow up additional action (e.g. remove data, sequential animation, etc), consider the
- * AnimatedVisibility API variant that takes a [MutableTransitionState] parameter.
+ * [AnimatedVisibility] API variant that takes a [MutableTransitionState] parameter.
  *
  * Here's an example of using [ColumnScope.AnimatedVisibility] in a [Column]:
  *
  * @sample androidx.compose.animation.samples.ColumnAnimatedVisibilitySample
  * @param visible defines whether the content should be visible
  * @param modifier modifier for the [Layout] created to contain the [content]
- * @param enter EnterTransition(s) used for the appearing animation, fading in while expanding
+ * @param enter [EnterTransition]s used for the appearing animation, fading in while expanding
  *   vertically by default
- * @param exit ExitTransition(s) used for the disappearing animation, fading out while shrinking
+ * @param exit [ExitTransition]s used for the disappearing animation, fading out while shrinking
  *   vertically by default
  * @param label A label to differentiate from other animations in Android Studio animation preview.
  * @param content Content to appear or disappear based on the value of [visible]
@@ -351,9 +351,9 @@ public enum class EnterExitState {
  * @sample androidx.compose.animation.samples.AnimatedVisibilityLazyColumnSample
  * @param visibleState defines whether the content should be visible
  * @param modifier modifier for the [Layout] created to contain the [content]
- * @param enter EnterTransition(s) used for the appearing animation, fading in while expanding by
+ * @param enter [EnterTransition]s used for the appearing animation, fading in while expanding by
  *   default
- * @param exit ExitTransition(s) used for the disappearing animation, fading out while shrinking by
+ * @param exit [ExitTransition]s used for the disappearing animation, fading out while shrinking by
  *   default
  * @param label A label to differentiate from other animations in Android Studio animation preview.
  * @param content Content to appear or disappear based on the value of [visibleState]
@@ -423,9 +423,9 @@ public fun AnimatedVisibility(
  *
  * @param visibleState defines whether the content should be visible
  * @param modifier modifier for the [Layout] created to contain the [content]
- * @param enter EnterTransition(s) used for the appearing animation, fading in while expanding
+ * @param enter [EnterTransition]s used for the appearing animation, fading in while expanding
  *   vertically by default
- * @param exit ExitTransition(s) used for the disappearing animation, fading out while shrinking
+ * @param exit [ExitTransition]s used for the disappearing animation, fading out while shrinking
  *   vertically by default
  * @param label A label to differentiate from other animations in Android Studio animation preview.
  * @param content Content to appear or disappear based on the value of [visibleState]
@@ -497,9 +497,9 @@ public fun RowScope.AnimatedVisibility(
  * @sample androidx.compose.animation.samples.AVColumnScopeWithMutableTransitionState
  * @param visibleState defines whether the content should be visible
  * @param modifier modifier for the [Layout] created to contain the [content]
- * @param enter EnterTransition(s) used for the appearing animation, fading in while expanding
+ * @param enter [EnterTransition]s used for the appearing animation, fading in while expanding
  *   vertically by default
- * @param exit ExitTransition(s) used for the disappearing animation, fading out while shrinking
+ * @param exit [ExitTransition]s used for the disappearing animation, fading out while shrinking
  *   vertically by default
  * @param label A label to differentiate from other animations in Android Studio animation preview.
  * @param content Content to appear or disappear based on of [visibleState]
@@ -529,7 +529,7 @@ public fun ColumnScope.AnimatedVisibility(
 /**
  * This extension function creates an [AnimatedVisibility] composable as a child Transition of the
  * given Transition. This means: 1) the enter/exit transition is now triggered by the provided
- * [Transition]'s [targetState][Transition.targetState] change. When the targetState changes, the
+ * [Transition]'s [targetState][Transition.targetState] change. When the `targetState` changes, the
  * visibility will be derived using the [visible] lambda and [Transition.targetState]. 2) The
  * enter/exit transitions, as well as any custom enter/exit animations defined in
  * [AnimatedVisibility] are now hoisted to the parent Transition. The parent Transition will wait
@@ -570,9 +570,9 @@ public fun ColumnScope.AnimatedVisibility(
  * @sample androidx.compose.animation.samples.AddAnimatedVisibilityToGenericTransitionSample
  * @param visible defines whether the content should be visible based on transition state T
  * @param modifier modifier for the [Layout] created to contain the [content]
- * @param enter EnterTransition(s) used for the appearing animation, fading in while expanding
+ * @param enter [EnterTransition]s used for the appearing animation, fading in while expanding
  *   vertically by default
- * @param exit ExitTransition(s) used for the disappearing animation, fading out while shrinking
+ * @param exit [ExitTransition]s used for the disappearing animation, fading out while shrinking
  *   vertically by default
  * @param content Content to appear or disappear based on the visibility derived from the
  *   [Transition.targetState] and the provided [visible] lambda
@@ -611,10 +611,10 @@ public fun <T> Transition<T>.AnimatedVisibility(
  *
  * [modifier] modifier for the [Layout] created to contain the [content]
  *
- * [enter] EnterTransition(s) used for the appearing animation, fading in while expanding vertically
+ * [enter] [EnterTransition]s used for the appearing animation, fading in while expanding vertically
  * by default
  *
- * [exit] ExitTransition(s) used for the disappearing animation, fading out while shrinking
+ * [exit] [ExitTransition]s used for the disappearing animation, fading out while shrinking
  * vertically by default
  *
  * [mutableTransform] A block to control the visual transformations during the deferred phase (e.g.,

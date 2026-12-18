@@ -444,7 +444,7 @@ public fun Animatable(
 
 // TODO: Consider some version of @Composable fun<T, V: AnimationVector> Animatable<T, V>.animateTo
 /**
- * AnimationResult contains information about an animation at the end of the animation. [endState]
+ * [AnimationResult] contains information about an animation at the end of the animation. [endState]
  * captures the value/velocity/frame time, etc of the animation at its last frame. It can be useful
  * for starting another animation to continue the velocity from the previously interrupted
  * animation. [endReason] describes why the animation ended, it could be either of the following:

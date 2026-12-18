@@ -80,7 +80,7 @@ public annotation class ExperimentalAnimationApi
 
 /**
  * [EnterTransition] defines how an [AnimatedVisibility] Composable appears on screen as it becomes
- * visible. The 4 categories of EnterTransitions available are:
+ * visible. The 4 categories of [EnterTransition]s available are:
  * 1. fade: [fadeIn]
  * 2. scale: [scaleIn]
  * 3. slide: [slideIn], [slideInHorizontally], [slideInVertically]
@@ -902,7 +902,8 @@ public fun slideOutVertically(
 /**
  * Configuration parameters for the fade effect of an [EnterTransition] or [ExitTransition].
  *
- * @property alpha The initial value for EnterTransition, or the target value for ExitTransition.
+ * @property alpha The initial value for [EnterTransition], or the target value for
+ *   [ExitTransition].
  * @property animationSpec The [FiniteAnimationSpec] used for the fade animation.
  * @sample androidx.compose.animation.samples.EnterExitTransitionConfigSample
  */
@@ -971,8 +972,8 @@ internal constructor(
  * [ExitTransition].
  *
  * @property alignment The [Alignment] used to align the content inside the changing boundary.
- * @property size Lambda that calculates the initial size for EnterTransition, or target size for
- *   ExitTransition based on the full container size.
+ * @property size Lambda that calculates the initial size for [EnterTransition], or target size for
+ *   [ExitTransition] based on the full container size.
  * @property animationSpec The [FiniteAnimationSpec] used for the size animation.
  * @property clip If true, the content will be clipped to the animated size boundary.
  * @sample androidx.compose.animation.samples.EnterExitTransitionConfigSample
@@ -1016,8 +1017,8 @@ internal constructor(
 /**
  * Configuration parameters for the scale effect of an [EnterTransition] or [ExitTransition].
  *
- * @property scale The initial scale value for EnterTransition, or the target scale value for
- *   ExitTransition.
+ * @property scale The initial scale value for [EnterTransition], or the target scale value for
+ *   [ExitTransition].
  * @property transformOrigin The pivot point as a [TransformOrigin] for the scale transformation.
  * @property animationSpec The [FiniteAnimationSpec] used for the scale animation.
  * @sample androidx.compose.animation.samples.EnterExitTransitionConfigSample

@@ -39,15 +39,16 @@ import androidx.compose.ui.graphics.Color
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the target value changes
- * when the [Transition] already reached its [targetState][Transition.targetState], the [Transition]
- * will run an animation to ensure the new target value is reached smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes when the [Transition] already reached its
+ * [targetState][Transition.targetState], the [Transition] will run an animation to ensure the new
+ * target value is reached smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animations for
- * each pair of initialState and targetState. [FiniteAnimationSpec] can be used to describe such
- * animations, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] can be used to describe such animations, such as [tween], [spring],
+ * [keyframes] and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec]
+ * uses a [spring] animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *

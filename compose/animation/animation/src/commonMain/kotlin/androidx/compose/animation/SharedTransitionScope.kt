@@ -138,7 +138,7 @@ public fun SharedTransitionLayout(
  *
  * **IMPORTANT**: It is important to set the [Modifier] provided to the [content] on the first and
  * top-most child, as the [Modifier] both obtains the root coordinates and creates an overlay. If
- * the first child layout in [content] isn't the child with the highest zIndex, consider using
+ * the first child layout in [content] isn't the child with the highest `zIndex`, consider using
  * [SharedTransitionLayout] instead.
  *
  * @param content The children composable to be laid out.
@@ -293,8 +293,8 @@ public fun interface BoundsTransform {
 public interface SharedTransitionScope : LookaheadScope {
 
     /**
-     * PlaceholderSize defines the size of the space that was or will be occupied by the exiting or
-     * entering [sharedElement]/[sharedBounds].
+     * [PlaceholderSize] defines the size of the space that was or will be occupied by the exiting
+     * or entering [sharedElement]/[sharedBounds].
      */
     public fun interface PlaceholderSize {
         public companion object {
@@ -532,8 +532,8 @@ public interface SharedTransitionScope : LookaheadScope {
         /**
          * Creates a clip path based on current animated [bounds] of the [sharedBounds] or
          * [sharedElement], their [sharedContentState] (to query parent state's bounds if needed),
-         * and [layoutDirection] and [density]. The topLeft of the [bounds] is the local position of
-         * the sharedElement/sharedBounds in the [SharedTransitionScope].
+         * and [layoutDirection] and [density]. The `topLeft` of the [bounds] is the local position
+         * of the sharedElement/sharedBounds in the [SharedTransitionScope].
          *
          * **Important**: The returned [Path] needs to be offset-ed as needed such that it is in
          * [SharedTransitionScope.lookaheadScopeCoordinates]'s coordinate space. For example, if the
@@ -558,7 +558,7 @@ public interface SharedTransitionScope : LookaheadScope {
      * shared element. The animation for the bounds can be customized using [boundsTransform].
      * During the bounds transform, [sharedElement] will re-measure and relayout its child layout
      * using fixed constraints derived from its animated size, similar to [RemeasureToBounds]
-     * resizeMode in [sharedBounds].
+     * `resizeMode` in [sharedBounds].
      *
      * In contrast to [sharedBounds], [sharedElement] is designed for shared content that has the
      * exact match in terms of visual content and layout when the measure constraints are the same.
@@ -895,7 +895,7 @@ public interface SharedTransitionScope : LookaheadScope {
          *
          * _Caveat_: [isMatchFound] is only set to true _after_ a new [sharedElement]/[sharedBounds]
          * of the same [key] has been composed. If the new [sharedBounds]/[sharedElement] is
-         * declared in subcomposition (e.g. a LazyList) where the composition happens as a part of
+         * declared in subcomposition (e.g. a `LazyList`) where the composition happens as a part of
          * the measure/layout pass, that's when [isMatchFound] will become true.
          */
         public val isMatchFound: Boolean
@@ -908,7 +908,7 @@ public interface SharedTransitionScope : LookaheadScope {
          * animation frame to ensure a smooth velocity handoff.
          *
          * The velocity will used for both incoming and outgoing shared content defined with the
-         * same key once shared element transition starts. The animationSpec used to animate the
+         * same key once shared element transition starts. The `animationSpec` used to animate the
          * momentum will be the same as what is used by the incoming shared element's bounds
          * transform to keep consistent motion. If the incoming shared element uses a duration-based
          * animation, a default spring will be used instead.
@@ -1821,9 +1821,10 @@ public object SharedTransitionDefaults {
     public val ResizeMode: ResizeMode = ScaleToBoundsImpl(ContentScale.FillWidth, Center)
 
     /**
-     * Default SharedContentConfig used in [SharedTransitionScope.rememberSharedContentState]. This
-     * default [SharedTransitionScope.SharedContentConfig] enables shared elements and bounds, and
-     * keeps them enabled while the animation is in-flight. It also sets the
+     * Default [SharedTransitionScope.SharedContentConfig] used in
+     * [SharedTransitionScope.rememberSharedContentState]. This default
+     * [SharedTransitionScope.SharedContentConfig] enables shared elements and bounds, and keeps
+     * them enabled while the animation is in-flight. It also sets the
      * [alternativeTargetBoundsInTransitionScopeAfterRemoval] to null, ensuring the shared element
      * transition is canceled immediately if the incoming shared element is removed during the
      * animation.
