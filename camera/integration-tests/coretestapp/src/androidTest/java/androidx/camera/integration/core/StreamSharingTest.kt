@@ -22,21 +22,32 @@ import android.util.Size
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraEffect.IMAGE_CAPTURE
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.impl.CameraInfoInternal
+import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.internal.CameraUseCaseAdapter
+import androidx.camera.core.processing.util.GlSurfaceLimits
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.streamsharing.StreamSharing
 import androidx.camera.lifecycle.LifecycleCamera
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CameraUtil.PreTestCameraIdList
 import androidx.camera.testing.impl.IgnoreVideoRecordingProblematicDeviceRule
+import androidx.camera.testing.impl.StreamSharingForceEnabledEffect
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.SurfaceTextureProvider.SurfaceTextureCallback
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
@@ -50,6 +61,7 @@ import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.testutils.fail
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
@@ -214,6 +226,130 @@ class StreamSharingTest(private val implName: String, private val cameraConfig: 
 
         val finalizeError = startAndVerifyVideoRecording(videoCapture)
         assertThat(finalizeError).isEqualTo(VideoRecordEvent.Finalize.ERROR_NONE)
+    }
+
+    @Test
+    fun streamSharingWithHighestResolutionImageCapture_selectsResolutionWithinGlLimits() {
+        val cameraInfo = cameraProvider.getCameraInfo(defaultCameraSelector)
+        val hasVideoCapabilities =
+            Recorder.getVideoCapabilities(cameraInfo)
+                .getSupportedQualities(DynamicRange.SDR)
+                .isNotEmpty()
+        val videoCapture =
+            if (hasVideoCapabilities) {
+                VideoCapture.withOutput(Recorder.Builder().build())
+            } else {
+                null
+            }
+        val resolutionSelector =
+            ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                .build()
+        verifyStreamSharingWithinGlLimits(
+            imageCaptureResolutionSelector = resolutionSelector,
+            videoCapture = videoCapture,
+            includeHighResPrivSizes = false,
+        )
+    }
+
+    @Test
+    fun streamSharingWithHighResImageCapture_selectsResolutionWithinGlLimits() {
+        val cameraInfoInternal =
+            cameraProvider.getCameraInfo(defaultCameraSelector) as CameraInfoInternal
+        assumeTrue(
+            cameraInfoInternal
+                .getSupportedHighResolutions(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE)
+                .isNotEmpty()
+        )
+        val resolutionSelector =
+            ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                .setAllowedResolutionMode(
+                    ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE
+                )
+                .build()
+        verifyStreamSharingWithinGlLimits(
+            imageCaptureResolutionSelector = resolutionSelector,
+            videoCapture = null,
+            includeHighResPrivSizes = true,
+        )
+    }
+
+    private fun verifyStreamSharingWithinGlLimits(
+        imageCaptureResolutionSelector: ResolutionSelector,
+        videoCapture: VideoCapture<Recorder>?,
+        includeHighResPrivSizes: Boolean,
+    ) {
+        val preview = Preview.Builder().build()
+        val imageCapture =
+            ImageCapture.Builder().setResolutionSelector(imageCaptureResolutionSelector).build()
+        val useCaseGroupBuilder =
+            UseCaseGroup.Builder()
+                .addUseCase(preview)
+                .addUseCase(imageCapture)
+                .addEffect(StreamSharingForceEnabledEffect(IMAGE_CAPTURE))
+        videoCapture?.let { useCaseGroupBuilder.addUseCase(it) }
+        val useCaseGroup = useCaseGroupBuilder.build()
+
+        lateinit var camera: Camera
+        instrumentation.runOnMainSync {
+            preview.surfaceProvider = getSurfaceProvider()
+            val lifecycleOwner = FakeLifecycleOwner().apply { startAndResume() }
+            camera =
+                cameraProvider.bindToLifecycle(lifecycleOwner, defaultCameraSelector, useCaseGroup)
+        }
+
+        val cameraUseCaseAdapter = (camera as LifecycleCamera).cameraUseCaseAdapter
+        val streamSharing =
+            requireNotNull(retrieveStreamSharing(cameraUseCaseAdapter.cameraUseCases))
+
+        val maxGlDim = GlSurfaceLimits.getMaxSurfaceDimension()
+        assertThat(maxGlDim).isGreaterThan(0)
+        val cameraInfoInternal = camera.cameraInfo as CameraInfoInternal
+        val supportedPrivSizes =
+            cameraInfoInternal.getSupportedResolutions(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE) +
+                if (includeHighResPrivSizes) {
+                    cameraInfoInternal.getSupportedHighResolutions(
+                        INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
+                    )
+                } else {
+                    emptyList()
+                }
+        if (supportedPrivSizes.any { GlSurfaceLimits.isSizeSupported(it, maxGlDim) }) {
+            val boundResolution = requireNotNull(streamSharing.attachedSurfaceResolution)
+            assertWithMessage("boundResolution=$boundResolution, maxGlDim=$maxGlDim")
+                .that(GlSurfaceLimits.isSizeSupported(boundResolution, maxGlDim))
+                .isTrue()
+        }
+
+        // Verify preview streams frames, still capture succeeds, and video records cleanly.
+        verifyPreviewStreaming()
+        verifyImageCaptureSucceeds(imageCapture)
+        videoCapture?.let {
+            assertThat(startAndVerifyVideoRecording(it))
+                .isEqualTo(VideoRecordEvent.Finalize.ERROR_NONE)
+        }
+    }
+
+    private fun verifyImageCaptureSucceeds(imageCapture: ImageCapture) {
+        val latch = CountDownLatch(1)
+        var capturedError: Throwable? = null
+        imageCapture.takePicture(
+            mainThreadExecutor(),
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    image.use {}
+                    latch.countDown()
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    capturedError = exception
+                    latch.countDown()
+                }
+            },
+        )
+        assertThat(latch.await(VIDEO_TIMEOUT_SEC, TimeUnit.SECONDS)).isTrue()
+        assertThat(capturedError).isNull()
     }
 
     private fun checkStreamSharingSupportAndRetrieveCameraUseCaseAdapter(
