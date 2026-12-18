@@ -21,6 +21,10 @@
 
     <application android:label="JXR ARCore Projected Tests">
         <meta-data android:name="com.google.ar.core" android:value="optional" />
+        <!-- TODO: b/598691952 - Remove once Vitreous no longer relies on experimental OpenXR features. -->
+        <meta-data
+            android:name="com.android.extensions.xr.uses_experimental_openxr_feature"
+            android:value="true" />
         <activity
             android:name=".GeospatialProjectedActivity"
             android:exported="true"
