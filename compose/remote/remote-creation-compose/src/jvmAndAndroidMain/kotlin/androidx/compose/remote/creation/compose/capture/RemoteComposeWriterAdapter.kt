@@ -934,21 +934,23 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startFitBox(
+    override fun fitBox(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startFitBox(
             buildRecordingModifier(componentId, modifiers = modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
-    }
-
-    override fun endFitBox() {
-        delegate.endFitBox()
+        try {
+            content()
+        } finally {
+            delegate.endFitBox()
+        }
     }
 
     override fun startRow(

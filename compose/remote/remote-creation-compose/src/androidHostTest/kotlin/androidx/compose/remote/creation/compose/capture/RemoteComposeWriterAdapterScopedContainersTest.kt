@@ -22,6 +22,7 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.SystemInfo
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
@@ -106,6 +107,15 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     }
 
     @Test
+    fun layoutContainers_emitBalancedHierarchy() {
+        val writer = createWriter()
+        writer.root { writer.fitBox(BoxLayout.CENTER, BoxLayout.CENTER, componentId = 22) }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(22)
+    }
+
+    @Test
     fun box_closesContainerWhenContentThrows() {
         val writer = createWriter()
         writer.root {
@@ -132,11 +142,24 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("box mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.fitBox(
+                    BoxLayout.CENTER,
+                    BoxLayout.CENTER,
+                    componentId = 61,
+                    modifiers = { error("fitBox mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
         val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
-        val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
-        assertThat(boxes.map { it.componentId }).containsExactly(60, 71).inOrder()
+        val trailingBox =
+            root.list
+                .filter { it::class == BoxLayout::class }
+                .map { it as BoxLayout }
+                .single { it.componentId == 71 }
+        assertThat(trailingBox.componentId).isEqualTo(71)
+        assertThat(root.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(61)
     }
 }

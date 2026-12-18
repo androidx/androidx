@@ -1804,24 +1804,23 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a fit-box container that displays only the child fitting the available space.
+     * Emits a fit-box layout container, always closing it when [content] exits.
      *
-     * Pair every call with [endFitBox].
+     * Displays only the child that fits the available space.
      *
      * @param horizontalAlignment horizontal child alignment (`1` = start, `2` = center, `3` = end)
      * @param verticalAlignment vertical child alignment (`4` = top, `2` = center, `5` = bottom)
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startFitBox(
+    public fun fitBox(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the fit-box layout container opened by [startFitBox]. */
-    public fun endFitBox()
 
     /**
      * Opens a horizontal row layout container.
