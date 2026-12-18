@@ -28,7 +28,6 @@ import android.view.Window
 import androidx.annotation.FloatRange
 import androidx.annotation.IntDef
 import androidx.annotation.RequiresApi
-import androidx.core.util.Consumer
 import androidx.graphics.lowlatency.FrontBufferUtils
 import androidx.graphics.utils.JniVisible
 import androidx.hardware.DataSpace
@@ -245,38 +244,6 @@ public class SurfaceControlCompat internal constructor(internal val scImpl: Surf
         @JniVisible public fun onTransactionCommitted()
     }
 
-    /**
-     * Transaction stats given to the listener registered in
-     * [SurfaceControlCompat.Transaction.addTransactionCompletedListener].
-     *
-     * This instance is only valid for the duration of the listener callback and is closed once
-     * [Consumer.accept] returns, after which [getPresentFence] returns an invalid
-     * [SyncFenceCompat]. Callers should read [latchTimeNanos] and call [getPresentFence] before
-     * returning from the listener; any [SyncFenceCompat] returned during the callback remains owned
-     * by the caller until closed by calling [SyncFenceCompat.close].
-     */
-    public class TransactionStats internal constructor(private val mImpl: TransactionStatsImpl) {
-
-        /**
-         * Returns the timestamp (in `CLOCK_MONOTONIC`) in nanoseconds of when the frame was latched
-         * by the framework and queued for presentation. This corresponds to [System.nanoTime].
-         */
-        public val latchTimeNanos: Long
-            get() = mImpl.latchTimeNanos
-
-        /**
-         * Returns a new [SyncFenceCompat] that signals when the transaction has been presented. The
-         * caller takes ownership of the fence and is responsible for closing it by calling
-         * [SyncFenceCompat.close]. If a device does not support present fences, an invalid
-         * [SyncFenceCompat] (for which [SyncFenceCompat.isValid] returns `false`) will be returned.
-         */
-        public fun getPresentFence(): SyncFenceCompat = mImpl.getPresentFence()
-
-        internal fun close() {
-            mImpl.close()
-        }
-    }
-
     /** An atomic set of changes to a set of [SurfaceControlCompat]. */
     @RequiresApi(Build.VERSION_CODES.Q)
     public class Transaction : AutoCloseable {
@@ -426,30 +393,6 @@ public class SurfaceControlCompat internal constructor(internal val scImpl: Surf
             listener: TransactionCommittedListener,
         ): Transaction {
             mImpl.addTransactionCommittedListener(executor, listener)
-            return this
-        }
-
-        /**
-         * Request to add a listener that is invoked when the transaction has been presented.
-         *
-         * The listener is invoked when the transaction is presented, and never again. Multiple
-         * listeners can be added to the same transaction, however the order in which the listeners
-         * will be called is not guaranteed.
-         *
-         * @param executor [Executor] to provide the thread the callback is invoked on.
-         * @param listener [Consumer] that is invoked with [TransactionStats] when the transaction
-         *   has been completed.
-         * @return this [Transaction] instance
-         * @throws IllegalStateException if called on a closed [Transaction] on API 34 or higher.
-         * @throws UnsupportedOperationException if called on API levels below 34.
-         */
-        @Suppress("PairedRegistration")
-        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-        public fun addTransactionCompletedListener(
-            executor: Executor,
-            listener: Consumer<TransactionStats>,
-        ): Transaction {
-            mImpl.addTransactionCompletedListener(executor, listener)
             return this
         }
 

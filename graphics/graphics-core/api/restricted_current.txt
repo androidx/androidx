@@ -457,7 +457,6 @@ package androidx.graphics.surface {
   @RequiresApi(android.os.Build.VERSION_CODES.Q) public static final class SurfaceControlCompat.Transaction implements java.lang.AutoCloseable {
     ctor public SurfaceControlCompat.Transaction();
     method @RequiresApi(android.os.Build.VERSION_CODES.S) public androidx.graphics.surface.SurfaceControlCompat.Transaction addTransactionCommittedListener(java.util.concurrent.Executor executor, androidx.graphics.surface.SurfaceControlCompat.TransactionCommittedListener listener);
-    method @RequiresApi(android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) public androidx.graphics.surface.SurfaceControlCompat.Transaction addTransactionCompletedListener(java.util.concurrent.Executor executor, androidx.core.util.Consumer<androidx.graphics.surface.SurfaceControlCompat.TransactionStats> listener);
     method public androidx.graphics.surface.SurfaceControlCompat.Transaction clearFrameRate(androidx.graphics.surface.SurfaceControlCompat surfaceControl);
     method public void close();
     method public void commit();
@@ -484,12 +483,6 @@ package androidx.graphics.surface {
 
   public static interface SurfaceControlCompat.TransactionCommittedListener {
     method public void onTransactionCommitted();
-  }
-
-  public static final class SurfaceControlCompat.TransactionStats {
-    method @InaccessibleFromKotlin public long getLatchTimeNanos();
-    method public androidx.hardware.SyncFenceCompat getPresentFence();
-    property public long latchTimeNanos;
   }
 
 }

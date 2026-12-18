@@ -26,10 +26,8 @@ import android.view.SurfaceControl
 import android.view.SurfaceControl.Transaction
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
-import androidx.core.util.Consumer
 import androidx.hardware.SyncFenceCompat
 import androidx.hardware.SyncFenceImpl
-import androidx.hardware.SyncFenceV19
 import androidx.hardware.SyncFenceV33
 import java.util.concurrent.Executor
 
@@ -77,7 +75,6 @@ internal class SurfaceControlV33 internal constructor(internal val surfaceContro
     class Transaction : SurfaceControlImpl.Transaction {
 
         private val mTransaction = SurfaceControl.Transaction()
-        @Volatile private var mIsClosed = false
 
         /** See [SurfaceControlImpl.Transaction.setOpaque] */
         override fun setOpaque(
@@ -157,36 +154,6 @@ internal class SurfaceControlV33 internal constructor(internal val surfaceContro
         ): SurfaceControlImpl.Transaction {
             mTransaction.addTransactionCommittedListener(executor) {
                 listener.onTransactionCommitted()
-            }
-            return this
-        }
-
-        /** See [SurfaceControlImpl.Transaction.addTransactionCompletedListener] */
-        override fun addTransactionCompletedListener(
-            executor: Executor,
-            listener: Consumer<SurfaceControlCompat.TransactionStats>,
-        ): SurfaceControlImpl.Transaction {
-            when {
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
-                    throw UnsupportedOperationException(
-                        "Adding a transaction completed listener is only available on Android U+"
-                    )
-                mIsClosed ->
-                    throw IllegalStateException(
-                        "Cannot add transaction completed listener to a closed Transaction"
-                    )
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ->
-                    SurfaceControlTransactionVerificationHelperV35.addTransactionCompletedListener(
-                        mTransaction,
-                        executor,
-                        listener,
-                    )
-                else ->
-                    SurfaceControlTransactionVerificationHelperV34.addTransactionCompletedListener(
-                        mTransaction,
-                        executor,
-                        listener,
-                    )
             }
             return this
         }
@@ -333,7 +300,6 @@ internal class SurfaceControlV33 internal constructor(internal val surfaceContro
 
         /** See [SurfaceControlImpl.Transaction.close] */
         override fun close() {
-            mIsClosed = true
             mTransaction.close()
         }
 
@@ -362,48 +328,6 @@ internal class SurfaceControlV33 internal constructor(internal val surfaceContro
     }
 }
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-private object SurfaceControlTransactionVerificationHelperV35 {
-
-    fun addTransactionCompletedListener(
-        transaction: Transaction,
-        executor: Executor,
-        listener: Consumer<SurfaceControlCompat.TransactionStats>,
-    ) {
-        transaction.addTransactionCompletedListener(executor) { sdkStats ->
-            listener.accept(SurfaceControlCompat.TransactionStats(TransactionStatsV35(sdkStats)))
-        }
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-private class TransactionStatsV35(private val sdkStats: SurfaceControl.TransactionStats) :
-    TransactionStatsImpl {
-
-    override val latchTimeNanos: Long
-        get() = sdkStats.latchTimeNanos
-
-    override fun getPresentFence(): SyncFenceCompat = SyncFenceCompat(sdkStats.presentFence)
-
-    override fun close() {
-        // The platform closes SurfaceControl.TransactionStats automatically when the listener
-        // returns.
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-internal class TransactionStatsV34(
-    override val latchTimeNanos: Long,
-    private val presentFence: SyncFenceV19,
-) : TransactionStatsImpl {
-
-    override fun getPresentFence(): SyncFenceCompat = SyncFenceCompat(presentFence.duplicate())
-
-    override fun close() {
-        presentFence.close()
-    }
-}
-
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 private object SurfaceControlTransactionVerificationHelperV34 {
 
@@ -414,42 +338,6 @@ private object SurfaceControlTransactionVerificationHelperV34 {
         desiredRatio: Float,
     ) {
         transaction.setExtendedRangeBrightness(surfaceControl, currentBufferRatio, desiredRatio)
-    }
-
-    fun addTransactionCompletedListener(
-        transaction: Transaction,
-        executor: Executor,
-        listener: Consumer<SurfaceControlCompat.TransactionStats>,
-    ) {
-        val completedListener =
-            object : SurfaceControlCompat.TransactionCompletedListener {
-                override fun onTransactionCompleted(transactionStats: Long) {
-                    // Extract stats synchronously because ASurfaceTransactionStats is only valid
-                    // for the duration of this NDK callback.
-                    val latchTimeNanos = JniBindings.nGetLatchTime(transactionStats)
-                    val presentFenceFd = JniBindings.nGetPresentFenceFd(transactionStats)
-                    val stats =
-                        SurfaceControlCompat.TransactionStats(
-                            TransactionStatsV34(latchTimeNanos, SyncFenceV19(presentFenceFd))
-                        )
-                    var scheduled = false
-                    try {
-                        executor.execute {
-                            try {
-                                listener.accept(stats)
-                            } finally {
-                                stats.close()
-                            }
-                        }
-                        scheduled = true
-                    } finally {
-                        if (!scheduled) {
-                            stats.close()
-                        }
-                    }
-                }
-            }
-        JniBindings.nTransactionSetOnCompleteFromJava(transaction, completedListener)
     }
 }
 
