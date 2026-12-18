@@ -215,7 +215,9 @@ public object Camera2InteropUtil {
     }
 
     public class CaptureCallback(
-        private val _timeout: Long = TimeUnit.SECONDS.toMillis(5),
+        // Use a 10s default so cold-start opens and initial captures on slow LEGACY devices
+        // do not time out prematurely.
+        private val _timeout: Long = TimeUnit.SECONDS.toMillis(10),
         private val _numOfCaptures: Int = 30,
     ) : CameraCaptureSession.CaptureCallback() {
 
