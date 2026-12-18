@@ -16,8 +16,6 @@
 
 package androidx.ink.authoring
 
-import androidx.annotation.RestrictTo
-
 /**
  * Marks declarations that are part of the **experimental** Ink Authoring API that offers advanced
  * control of handoff between rendering of "wet" in-progress strokes and rendering of "dry" finished
@@ -45,6 +43,5 @@ import androidx.annotation.RestrictTo
     AnnotationTarget.PROPERTY_SETTER,
     AnnotationTarget.TYPEALIAS,
 )
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
 public annotation class ExperimentalInkHandoffApi

@@ -10,6 +10,9 @@ package androidx.ink.authoring {
   @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkGestureHandlingApi {
   }
 
+  @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkHandoffApi {
+  }
+
   public interface InProgressShape<ShapeSpecT, CompletedShapeT> {
     method public void cancel();
     method public boolean changesWithTime();
@@ -59,6 +62,9 @@ package androidx.ink.authoring {
     method public boolean finishShape(android.view.MotionEvent event, int pointerId);
     method public void finishShape(android.view.MotionEvent event, int pointerId, androidx.ink.authoring.InProgressStrokeId shapeId);
     method public void finishShape(androidx.ink.strokes.StrokeInput input, androidx.ink.authoring.InProgressStrokeId shapeId);
+    method @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkHandoffApi public boolean flush(long timeout, java.util.concurrent.TimeUnit timeoutUnit);
+    method @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkHandoffApi public boolean flush(long timeout, java.util.concurrent.TimeUnit timeoutUnit, optional boolean cancelAllInProgress);
+    method @BytecodeOnly @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkHandoffApi public static boolean flush$default(androidx.ink.authoring.InProgressShapesView!, long, java.util.concurrent.TimeUnit!, boolean, int, Object!);
     method public java.util.Map<androidx.ink.authoring.InProgressStrokeId,CompletedShapeT> getCompletedShapes();
     method @InaccessibleFromKotlin public androidx.ink.authoring.ShapeWorkflow<ShapeSpecT,InProgressShapeT,CompletedShapeT>? getCustomShapeWorkflow();
     method @InaccessibleFromKotlin public androidx.test.espresso.idling.CountingIdlingResource? getInProgressShapeCounter();
@@ -81,6 +87,7 @@ package androidx.ink.authoring {
     method public androidx.ink.authoring.InProgressStrokeId startShape(androidx.ink.strokes.StrokeInput input, ShapeSpecT shapeSpec, optional android.graphics.Matrix shapeToViewTransform);
     method @BytecodeOnly public static androidx.ink.authoring.InProgressStrokeId! startShape$default(androidx.ink.authoring.InProgressShapesView!, android.view.MotionEvent!, int, Object!, android.graphics.Matrix!, android.graphics.Matrix!, int, Object!);
     method @BytecodeOnly public static androidx.ink.authoring.InProgressStrokeId! startShape$default(androidx.ink.authoring.InProgressShapesView!, androidx.ink.strokes.StrokeInput!, Object!, android.graphics.Matrix!, int, Object!);
+    method @SuppressCompatibility @VisibleForTesting @androidx.ink.authoring.ExperimentalInkHandoffApi public void sync(long timeout, java.util.concurrent.TimeUnit timeoutUnit);
     property public androidx.ink.authoring.ShapeWorkflow<ShapeSpecT,InProgressShapeT,CompletedShapeT>? customShapeWorkflow;
     property @VisibleForTesting public androidx.test.espresso.idling.CountingIdlingResource? inProgressShapeCounter;
     property public android.graphics.Path? maskPath;
@@ -121,6 +128,9 @@ package androidx.ink.authoring {
     method public boolean finishStroke(android.view.MotionEvent event, int pointerId);
     method public void finishStroke(android.view.MotionEvent event, int pointerId, androidx.ink.authoring.InProgressStrokeId strokeId);
     method public void finishStroke(androidx.ink.strokes.StrokeInput input, androidx.ink.authoring.InProgressStrokeId strokeId);
+    method @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkHandoffApi public boolean flush(long timeout, java.util.concurrent.TimeUnit timeoutUnit);
+    method @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkHandoffApi public boolean flush(long timeout, java.util.concurrent.TimeUnit timeoutUnit, optional boolean cancelAllInProgress);
+    method @BytecodeOnly @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkHandoffApi public static boolean flush$default(androidx.ink.authoring.InProgressStrokesView!, long, java.util.concurrent.TimeUnit!, boolean, int, Object!);
     method public java.util.Map<androidx.ink.authoring.InProgressStrokeId,androidx.ink.strokes.Stroke> getFinishedStrokes();
     method @InaccessibleFromKotlin public androidx.test.espresso.idling.CountingIdlingResource? getInProgressStrokeCounter();
     method @InaccessibleFromKotlin public android.graphics.Path? getMaskPath();
@@ -143,6 +153,7 @@ package androidx.ink.authoring {
     method public androidx.ink.authoring.InProgressStrokeId startStroke(androidx.ink.strokes.StrokeInput input, androidx.ink.brush.Brush brush, optional android.graphics.Matrix strokeToViewTransform);
     method @BytecodeOnly public static androidx.ink.authoring.InProgressStrokeId! startStroke$default(androidx.ink.authoring.InProgressStrokesView!, android.view.MotionEvent!, int, androidx.ink.brush.Brush!, android.graphics.Matrix!, android.graphics.Matrix!, int, Object!);
     method @BytecodeOnly public static androidx.ink.authoring.InProgressStrokeId! startStroke$default(androidx.ink.authoring.InProgressStrokesView!, androidx.ink.strokes.StrokeInput!, androidx.ink.brush.Brush!, android.graphics.Matrix!, int, Object!);
+    method @SuppressCompatibility @VisibleForTesting @androidx.ink.authoring.ExperimentalInkHandoffApi public void sync(long timeout, java.util.concurrent.TimeUnit timeoutUnit);
     property @VisibleForTesting public androidx.test.espresso.idling.CountingIdlingResource? inProgressStrokeCounter;
     property public android.graphics.Path? maskPath;
     property public android.graphics.Matrix motionEventToViewTransform;
