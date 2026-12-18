@@ -16,8 +16,6 @@
 
 package androidx.ink.authoring
 
-import androidx.annotation.RestrictTo
-
 /**
  * Marks declarations that are part of the **experimental** Ink Authoring API for dynamically
  * transforming the coordinate space of rendered in-progress ("wet") and pending completed strokes
@@ -43,6 +41,5 @@ import androidx.annotation.RestrictTo
     AnnotationTarget.PROPERTY_SETTER,
     AnnotationTarget.TYPEALIAS,
 )
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
 public annotation class ExperimentalInkViewTransformApi
