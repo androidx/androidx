@@ -901,12 +901,13 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startPatternForEach(collectionId: Int, itemId: Int) {
+    override fun patternForEach(collectionId: Int, itemId: Int, content: () -> Unit) {
         delegate.buffer.addPatternForEach(collectionId, itemId)
-    }
-
-    override fun endPatternForEach() {
-        delegate.buffer.endPatternForEach()
+        try {
+            content()
+        } finally {
+            delegate.buffer.endPatternForEach()
+        }
     }
 
     // ---- 9. Layout Containers ----

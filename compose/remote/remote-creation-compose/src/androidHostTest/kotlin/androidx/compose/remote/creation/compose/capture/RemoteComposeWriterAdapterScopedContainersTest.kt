@@ -378,6 +378,8 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     fun patternBlocks_closeContainersWhenContentThrows() {
         val writer = createWriter()
         val patternId = writer.allocateId()
+        val listId = writer.addIdList(intArrayOf(writer.addIntConstant(1).id)).id
+        val itemId = writer.allocateId()
         writer.root {
             writer.canvas(componentId = 90) {
                 assertFailsWith<IllegalStateException> {
@@ -390,6 +392,12 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     writer.inflatePattern(patternId, intArrayOf()) { error("boom") }
                 }
                 writer.inflatePattern(patternId, intArrayOf())
+                assertFailsWith<IllegalStateException> {
+                    writer.patternForEach(listId, itemId) { error("boom") }
+                }
+                writer.patternForEach(listId, itemId) {
+                    writer.inflatePattern(patternId, intArrayOf())
+                }
             }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 91)
         }

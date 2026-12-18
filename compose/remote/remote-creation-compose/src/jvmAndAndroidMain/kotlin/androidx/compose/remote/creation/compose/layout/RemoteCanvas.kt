@@ -1448,9 +1448,9 @@ public class RemoteCanvas(
                         ids[i] = creationState.getId(items[i])
                     }
                     val collectionId = writer.addIdList(ids).id
-                    writer.startPatternForEach(collectionId, localItemId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(collectionId, localItemId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         for (i in items.indices) {
@@ -1474,9 +1474,9 @@ public class RemoteCanvas(
                 CanvasOp.Draw { writer ->
                     // RemoteFloatArray requires an ID list so PatternForEach can map elements.
                     val collectionId = array.getIdListForCreationState(creationState)
-                    writer.startPatternForEach(collectionId, localItemId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(collectionId, localItemId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         buffer.addRoots(op, array)
@@ -1497,9 +1497,9 @@ public class RemoteCanvas(
             buffer.recordRenderingOp(
                 CanvasOp.Draw { writer ->
                     val collectionId = creationState.getId(array)
-                    writer.startPatternForEach(collectionId, localItemId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(collectionId, localItemId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         buffer.addRoots(op, array)
@@ -1520,9 +1520,9 @@ public class RemoteCanvas(
             buffer.recordRenderingOp(
                 CanvasOp.Draw { writer ->
                     val collectionId = creationState.getId(array)
-                    writer.startPatternForEach(collectionId, localItemId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(collectionId, localItemId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         buffer.addRoots(op, array)
@@ -1577,9 +1577,9 @@ public class RemoteCanvas(
                                 .id
                     }
                     val outerListId = writer.addIdList(tupleIds).id
-                    writer.startPatternForEach(outerListId, localTupleId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(outerListId, localTupleId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         for (i in items1.indices) buffer.addRoots(op, items1[i])
@@ -1645,9 +1645,9 @@ public class RemoteCanvas(
                                 .id
                     }
                     val outerListId = writer.addIdList(tupleIds).id
-                    writer.startPatternForEach(outerListId, localTupleId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(outerListId, localTupleId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         for (i in items1.indices) buffer.addRoots(op, items1[i])
@@ -1722,9 +1722,9 @@ public class RemoteCanvas(
                                 .id
                     }
                     val outerListId = writer.addIdList(tupleIds).id
-                    writer.startPatternForEach(outerListId, localTupleId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(outerListId, localTupleId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         for (i in items1.indices) buffer.addRoots(op, items1[i])
@@ -1807,9 +1807,9 @@ public class RemoteCanvas(
                                 .id
                     }
                     val outerListId = writer.addIdList(tupleIds).id
-                    writer.startPatternForEach(outerListId, localTupleId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(outerListId, localTupleId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         for (i in items1.indices) buffer.addRoots(op, items1[i])
@@ -1900,9 +1900,9 @@ public class RemoteCanvas(
                                 .id
                     }
                     val outerListId = writer.addIdList(tupleIds).id
-                    writer.startPatternForEach(outerListId, localTupleId)
-                    childSpan.record(writer, creationState)
-                    writer.endPatternForEach()
+                    writer.patternForEach(outerListId, localTupleId) {
+                        childSpan.record(writer, creationState)
+                    }
                 }
             )
         for (i in items1.indices) buffer.addRoots(op, items1[i])

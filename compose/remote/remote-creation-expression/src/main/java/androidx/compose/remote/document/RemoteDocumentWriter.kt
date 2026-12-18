@@ -1727,17 +1727,14 @@ public interface RemoteDocumentWriter {
     public fun inflatePattern(patternId: Int, argIds: IntArray, modifiers: () -> Unit = {})
 
     /**
-     * Opens a pattern iteration container over each entry of [collectionId].
-     *
-     * Pair every call with [endPatternForEach].
+     * Emits a pattern iteration container over each entry of [collectionId], always closing it when
+     * [content] exits.
      *
      * @param collectionId ID of the array or list collection to iterate
      * @param itemId local variable ID receiving the current element on each iteration
+     * @param content operations emitted for each element
      */
-    public fun startPatternForEach(collectionId: Int, itemId: Int)
-
-    /** Closes the pattern iteration container opened by [startPatternForEach]. */
-    public fun endPatternForEach()
+    public fun patternForEach(collectionId: Int, itemId: Int, content: () -> Unit)
 
     // ---- 9. Layout Containers ----
 
