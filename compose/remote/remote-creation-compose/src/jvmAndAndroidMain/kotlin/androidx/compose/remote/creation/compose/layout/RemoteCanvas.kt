@@ -1145,9 +1145,9 @@ public class RemoteCanvas(
             }
             buffer.recordRenderingOp(
                 CanvasOp.Draw { writer ->
-                    writer.inflatePattern(patternId, intArrayOf())
-                    modifier?.let { writeRemoteModifier(it, writer) }
-                    writer.endPatternInflation()
+                    writer.inflatePattern(patternId, intArrayOf()) {
+                        modifier?.let { writeRemoteModifier(it, writer) }
+                    }
                 }
             )
         }
@@ -1186,9 +1186,9 @@ public class RemoteCanvas(
                         writer.inflatePattern(
                             patternId,
                             intArrayOf(arg1.getPatternArgId(creationState)),
-                        )
-                        modifier?.let { writeRemoteModifier(it, writer) }
-                        writer.endPatternInflation()
+                        ) {
+                            modifier?.let { writeRemoteModifier(it, writer) }
+                        }
                     }
                 )
             buffer.addRoots(opInflate, arg1)
@@ -1235,9 +1235,9 @@ public class RemoteCanvas(
                                 arg1.getPatternArgId(creationState),
                                 arg2.getPatternArgId(creationState),
                             ),
-                        )
-                        modifier?.let { writeRemoteModifier(it, writer) }
-                        writer.endPatternInflation()
+                        ) {
+                            modifier?.let { writeRemoteModifier(it, writer) }
+                        }
                     }
                 )
             buffer.addRoots(opInflate, arg1, arg2)
@@ -1289,9 +1289,9 @@ public class RemoteCanvas(
                                 arg2.getPatternArgId(creationState),
                                 arg3.getPatternArgId(creationState),
                             ),
-                        )
-                        modifier?.let { writeRemoteModifier(it, writer) }
-                        writer.endPatternInflation()
+                        ) {
+                            modifier?.let { writeRemoteModifier(it, writer) }
+                        }
                     }
                 )
             buffer.addRoots(opInflate, arg1, arg2, arg3)
@@ -1349,9 +1349,9 @@ public class RemoteCanvas(
                                 arg3.getPatternArgId(creationState),
                                 arg4.getPatternArgId(creationState),
                             ),
-                        )
-                        modifier?.let { writeRemoteModifier(it, writer) }
-                        writer.endPatternInflation()
+                        ) {
+                            modifier?.let { writeRemoteModifier(it, writer) }
+                        }
                     }
                 )
             buffer.addRoots(opInflate, arg1, arg2, arg3, arg4)
@@ -1413,9 +1413,9 @@ public class RemoteCanvas(
                                 arg4.getPatternArgId(creationState),
                                 arg5.getPatternArgId(creationState),
                             ),
-                        )
-                        modifier?.let { writeRemoteModifier(it, writer) }
-                        writer.endPatternInflation()
+                        ) {
+                            modifier?.let { writeRemoteModifier(it, writer) }
+                        }
                     }
                 )
             buffer.addRoots(opInflate, arg1, arg2, arg3, arg4, arg5)
@@ -1483,9 +1483,9 @@ public class RemoteCanvas(
                                 arg5.getPatternArgId(creationState),
                                 arg6.getPatternArgId(creationState),
                             ),
-                        )
-                        modifier?.let { writeRemoteModifier(it, writer) }
-                        writer.endPatternInflation()
+                        ) {
+                            modifier?.let { writeRemoteModifier(it, writer) }
+                        }
                     }
                 )
             buffer.addRoots(opInflate, arg1, arg2, arg3, arg4, arg5, arg6)
