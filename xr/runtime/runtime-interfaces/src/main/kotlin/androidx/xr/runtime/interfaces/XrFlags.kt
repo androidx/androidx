@@ -30,6 +30,8 @@ import androidx.annotation.RestrictTo
 public class XrFlags(
     public val isLegacyOpenXrEnabled: Boolean,
     public val isSpatialEntitiesEnabled: Boolean,
+    public val isForceOpenXrEnabled: Boolean,
+    public val isActivityBindingEnabled: Boolean,
 ) {
     public companion object {
         /**

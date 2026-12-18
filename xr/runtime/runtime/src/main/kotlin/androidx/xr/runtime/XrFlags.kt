@@ -74,6 +74,36 @@ public object XrFlags {
         )
 
     /**
+     * Forces Jetpack XR to treat the device as supporting OpenXR even when it does not advertise
+     * the OpenXR system feature (for example, on devices without the system feature). Defaults to
+     * `false`.
+     */
+    // TODO: b/548083314 - Remove once OpenXR version checks are supported.
+    public var isForceOpenXrEnabled: Boolean by
+        Flag(
+            systemPropertyKey = "androidx.xr.force_openxr",
+            defaultValue = false,
+        )
+
+    /**
+     * Binds the OpenXR instance to the [android.app.Activity] context instead of the application
+     * context. Must be set before the first OpenXR instance is created. Defaults to `false`.
+     *
+     * Enabling this flag requires [isLegacyOpenXrEnabled] to be `false` (the legacy OpenXR instance
+     * manager does not support activity binding and throws an [IllegalStateException] during
+     * initialization) and requires passing an [android.app.Activity] context on the first call that
+     * creates the OpenXR instance (passing a non-`Activity` context throws an
+     * [IllegalArgumentException]). The runtime retains that `Activity` for the lifetime of the
+     * OpenXR instance.
+     */
+    // TODO: b/571521407 - Remove once the OpenXR runtime takes Activity separately.
+    public var isActivityBindingEnabled: Boolean by
+        Flag(
+            systemPropertyKey = "debug.androidx.xr.openxr.activity_binding",
+            defaultValue = false,
+        )
+
+    /**
      * Freezes future flag writes and publishes a snapshot of the current effective flag values into
      * [androidx.xr.runtime.interfaces.XrFlags] for lower-level runtime modules (such as
      * `:xr:runtime:runtime-openxr`).
@@ -90,6 +120,8 @@ public object XrFlags {
                 XrFlagsInterface(
                     isLegacyOpenXrEnabled = isLegacyOpenXrEnabled,
                     isSpatialEntitiesEnabled = isSpatialEntitiesEnabled,
+                    isForceOpenXrEnabled = isForceOpenXrEnabled,
+                    isActivityBindingEnabled = isActivityBindingEnabled,
                 )
             isFrozen = true
         }

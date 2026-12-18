@@ -41,12 +41,18 @@ class XrFlagsTest {
             .isEqualTo(XrFlags.isLegacyOpenXrEnabled)
         assertThat(XrFlagsInterface.instance.isSpatialEntitiesEnabled)
             .isEqualTo(XrFlags.isSpatialEntitiesEnabled)
+        assertThat(XrFlagsInterface.instance.isForceOpenXrEnabled)
+            .isEqualTo(XrFlags.isForceOpenXrEnabled)
+        assertThat(XrFlagsInterface.instance.isActivityBindingEnabled)
+            .isEqualTo(XrFlags.isActivityBindingEnabled)
     }
 
     @Test
     fun freezeAndPublish_copiesUpdatedFlagValues() {
         XrFlags.isLegacyOpenXrEnabled = false
         XrFlags.isSpatialEntitiesEnabled = true
+        XrFlags.isForceOpenXrEnabled = true
+        XrFlags.isActivityBindingEnabled = true
 
         XrFlags.freezeAndPublish()
 
@@ -54,6 +60,10 @@ class XrFlagsTest {
             .isEqualTo(XrFlags.isLegacyOpenXrEnabled)
         assertThat(XrFlagsInterface.instance.isSpatialEntitiesEnabled)
             .isEqualTo(XrFlags.isSpatialEntitiesEnabled)
+        assertThat(XrFlagsInterface.instance.isForceOpenXrEnabled)
+            .isEqualTo(XrFlags.isForceOpenXrEnabled)
+        assertThat(XrFlagsInterface.instance.isActivityBindingEnabled)
+            .isEqualTo(XrFlags.isActivityBindingEnabled)
     }
 
     @Test
@@ -96,5 +106,30 @@ class XrFlagsTest {
         XrFlags.isSpatialEntitiesEnabled = true
 
         assertThat(XrFlags.isSpatialEntitiesEnabled).isTrue()
+    }
+
+    @Test
+    fun isForceOpenXrEnabled_whenSetToTrue_returnsTrue() {
+        XrFlags.isForceOpenXrEnabled = true
+
+        assertThat(XrFlags.isForceOpenXrEnabled).isTrue()
+    }
+
+    @Test
+    fun isActivityBindingEnabled_whenSetToTrue_returnsTrue() {
+        XrFlags.isActivityBindingEnabled = true
+
+        assertThat(XrFlags.isActivityBindingEnabled).isTrue()
+    }
+
+    @Test
+    fun isActivityBindingEnabled_systemPropertyOverride_overridesAppWrite() {
+        XrFlags.resetForTesting { key ->
+            if (key == "debug.androidx.xr.openxr.activity_binding") "true" else null
+        }
+
+        XrFlags.isActivityBindingEnabled = false
+
+        assertThat(XrFlags.isActivityBindingEnabled).isTrue()
     }
 }

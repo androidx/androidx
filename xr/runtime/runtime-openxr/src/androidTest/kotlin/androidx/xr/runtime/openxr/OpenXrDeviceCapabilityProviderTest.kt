@@ -26,6 +26,7 @@ import androidx.xr.runtime.interfaces.EyeTrackingMode
 import androidx.xr.runtime.interfaces.GeospatialMode
 import androidx.xr.runtime.interfaces.HandTrackingMode
 import androidx.xr.runtime.interfaces.RenderingMode
+import androidx.xr.runtime.interfaces.XrFlags
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.Test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +52,7 @@ class OpenXrDeviceCapabilityProviderTest {
 
     @Before
     fun setUp() {
+        XrFlags.instance = createTestXrFlags()
         context = ApplicationProvider.getApplicationContext()
         val instanceManager = OpenXrInstanceManager()
         instanceManager.initialize(context)
