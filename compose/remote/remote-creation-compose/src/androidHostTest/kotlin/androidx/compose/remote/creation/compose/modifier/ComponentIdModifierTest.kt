@@ -306,11 +306,10 @@ class ComponentIdModifierTest {
                         config = "canvas_custom",
                         modifier = RemoteModifier.componentId(401).size(20.rdp),
                     )
-                    remoteCanvas.startStateLayout(
+                    remoteCanvas.stateLayout(
                         modifier = RemoteModifier.componentId(402),
                         currentStateId = 0,
                     )
-                    remoteCanvas.endStateLayout()
                 }
             }
 

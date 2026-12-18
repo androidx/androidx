@@ -1057,15 +1057,21 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startStateLayout(indexId: Int, componentId: Int, modifiers: () -> Unit) {
+    override fun stateLayout(
+        indexId: Int,
+        componentId: Int,
+        modifiers: () -> Unit,
+        content: () -> Unit,
+    ) {
         delegate.startStateLayout(
             buildRecordingModifier(componentId, modifiers = modifiers),
             indexId,
         )
-    }
-
-    override fun endStateLayout() {
-        delegate.endStateLayout()
+        try {
+            content()
+        } finally {
+            delegate.endStateLayout()
+        }
     }
 
     override fun startCanvas(componentId: Int, modifiers: () -> Unit): Int {

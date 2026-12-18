@@ -1928,22 +1928,21 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a state-switching layout that transitions between its child layouts by index.
+     * Emits a state-switching layout container, always closing it when [content] exits.
      *
-     * Pair every call with [endStateLayout].
+     * Transitions between its child layouts by [indexId].
      *
      * @param indexId integer variable ID selecting the active child state (0-based)
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child state layouts emitted inside this container
      */
-    public fun startStateLayout(
+    public fun stateLayout(
         indexId: Int,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the state layout container opened by [startStateLayout]. */
-    public fun endStateLayout()
 
     /**
      * Opens a canvas component for imperative 2D drawing commands.

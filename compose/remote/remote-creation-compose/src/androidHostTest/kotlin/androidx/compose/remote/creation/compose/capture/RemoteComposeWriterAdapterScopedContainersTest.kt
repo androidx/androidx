@@ -28,6 +28,7 @@ import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.managers.StateLayout
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
@@ -114,6 +115,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     @Test
     fun layoutContainers_emitBalancedHierarchy() {
         val writer = createWriter()
+        val stateVar = writer.addIntConstant(0)
         writer.root {
             writer.row(RowLayout.START, RowLayout.TOP, componentId = 20) {
                 writer.column(ColumnLayout.START, ColumnLayout.TOP, componentId = 21) {
@@ -122,6 +124,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                 writer.collapsibleRow(RowLayout.START, RowLayout.TOP, componentId = 23)
                 writer.collapsibleColumn(ColumnLayout.START, ColumnLayout.TOP, componentId = 24)
                 writer.flow(RowLayout.START, ColumnLayout.TOP, componentId = 25)
+                writer.stateLayout(indexId = stateVar.id, componentId = 26)
             }
         }
 
@@ -136,6 +139,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         assertThat(row.list.filterIsInstance<CollapsibleColumnLayout>().single().componentId)
             .isEqualTo(24)
         assertThat(row.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(25)
+        assertThat(row.list.filterIsInstance<StateLayout>().single().componentId).isEqualTo(26)
     }
 
     @Test
@@ -156,6 +160,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     @Test
     fun modifiersThrowing_closesContainerWithoutOverClosing() {
         val writer = createWriter()
+        val stateVar = writer.addIntConstant(0)
         writer.root {
             assertFailsWith<IllegalStateException> {
                 writer.box(
@@ -213,6 +218,13 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("flow mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.stateLayout(
+                    indexId = stateVar.id,
+                    componentId = 67,
+                    modifiers = { error("state mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -239,5 +251,6 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         assertThat(root.list.filterIsInstance<CollapsibleColumnLayout>().single().componentId)
             .isEqualTo(65)
         assertThat(root.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(66)
+        assertThat(root.list.filterIsInstance<StateLayout>().single().componentId).isEqualTo(67)
     }
 }
