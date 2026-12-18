@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+// ConcurrentHashMap's lost-update bug only affects Lollipop, which is below this library's minSdk.
+@file:Suppress("BanConcurrentHashMap")
+
 package androidx.xr.runtime
 
 import android.companion.virtual.VirtualDeviceManager
@@ -26,7 +29,9 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory
 import androidx.xr.runtime.internal.XrInstanceManager
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
@@ -70,7 +75,27 @@ internal constructor(private val applicationContext: Context) {
     // mutual exclusion across suspension points.
     private val mutex = Mutex()
 
-    private val devices = HashMap<Int, XrDevice>()
+    private val devices = ConcurrentHashMap<Int, XrDevice>()
+
+    private val activeManagerCount = AtomicInteger(0)
+
+    /** Registers an open [XrDeviceManager] instance with this tracker. */
+    fun registerManager() {
+        activeManagerCount.incrementAndGet()
+    }
+
+    /**
+     * Unregisters a closed [XrDeviceManager] instance. When no open instances remain, closes all
+     * cached [XrDevice]s and clears the cache.
+     */
+    fun unregisterManager() {
+        val previousCount = activeManagerCount.getAndUpdate { (it - 1).coerceAtLeast(0) }
+        if (previousCount == 1) {
+            for (deviceId in devices.keys) {
+                devices.remove(deviceId)?.close()
+            }
+        }
+    }
 
     /**
      * Returns the [XrDevice] of the device with [deviceId], creating it if needed.
@@ -102,8 +127,14 @@ internal constructor(private val applicationContext: Context) {
     suspend fun getAvailableDevices(creationContext: CoroutineContext): List<XrDevice> =
         mutex.withLock {
             val deviceIds = withContext(creationContext.minusKey(Job)) { getAvailableDeviceIds() }
-            // Forget disconnected devices, so a device that reconnects gets a new XrDevice.
-            devices.keys.retainAll(deviceIds.toSet())
+            val availableIdSet = deviceIds.toSet()
+            // Forget and close disconnected devices, so a device that reconnects gets a new
+            // XrDevice.
+            for (deviceId in devices.keys) {
+                if (deviceId !in availableIdSet) {
+                    devices.remove(deviceId)?.close()
+                }
+            }
             deviceIds.mapNotNull { deviceId ->
                 try {
                     getOrCreateDevice(deviceId, creationContext)
@@ -133,12 +164,24 @@ internal constructor(private val applicationContext: Context) {
     private suspend fun getOrCreateDevice(
         deviceId: Int,
         creationContext: CoroutineContext,
-    ): XrDevice =
-        devices.getOrPut(deviceId) {
-            // The XrDevice outlives the request, so its runtime doesn't get the request's Job.
-            val context = creationContext.minusKey(Job)
-            withContext(context) { createDevice(deviceId, context) }
+    ): XrDevice {
+        devices[deviceId]?.let {
+            return it
         }
+        // The XrDevice outlives the request, so its runtime doesn't get the request's Job.
+        val context = creationContext.minusKey(Job)
+        return withContext(context) {
+            val createdDevice = createDevice(deviceId, context)
+            // Cache or close immediately inside withContext so a pending cancellation doesn't
+            // throw before createdDevice is handled.
+            if (activeManagerCount.get() == 0) {
+                createdDevice.close()
+            } else {
+                devices[deviceId] = createdDevice
+            }
+            createdDevice
+        }
+    }
 
     /**
      * Returns a flow that emits when the available devices might have changed: once it starts

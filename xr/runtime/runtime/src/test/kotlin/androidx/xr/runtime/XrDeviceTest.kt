@@ -25,6 +25,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -108,6 +109,16 @@ class XrDeviceTest {
         activityController.destroy()
 
         assertThrows(IllegalStateException::class.java) { XrDevice.getCurrentDevice(activity) }
+    }
+
+    @Test
+    fun getCurrentDevice_whenActivityDestroyed_closesCapabilityProvider() {
+        activityController.create()
+        val device = XrDevice.getCurrentDevice(activity)
+
+        activityController.destroy()
+
+        assertThat(device.getLifecycle().currentState).isEqualTo(Lifecycle.State.DESTROYED)
     }
 
     @Test

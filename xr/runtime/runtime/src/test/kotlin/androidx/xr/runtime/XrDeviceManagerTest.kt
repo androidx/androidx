@@ -22,6 +22,8 @@ import android.os.Build
 import android.os.Looper
 import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.kruth.assertThrows
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -425,16 +427,27 @@ class XrDeviceManagerTest {
         }
 
     @Test
-    fun addPreferredDeviceChangedListener_alreadyCancelledParentJob_doesNotCallListener() =
+    fun create_withAlreadyCancelledParentJob_isClosed() {
+        val job = Job().apply { cancel() }
+
+        val manager = XrDeviceManager.create(application, testDispatcher + job)
+
+        assertThrows<IllegalStateException> {
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) {}
+        }
+    }
+
+    @Test
+    fun create_withAlreadyCancelledParentJob_releasesTrackerReference() =
         runTest(testDispatcher) {
+            val openManager = XrDeviceManager.create(application, testDispatcher)
+            val device = openManager.getAvailableDevices().single()
             val job = Job().apply { cancel() }
-            val manager = XrDeviceManager.create(application, testDispatcher + job)
-            val devices = mutableListOf<XrDevice?>()
+            XrDeviceManager.create(application, testDispatcher + job)
 
-            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
-            testDispatcher.scheduler.advanceUntilIdle()
+            openManager.close()
 
-            assertThat(devices).isEmpty()
+            assertThat(device.getLifecycle().currentState).isEqualTo(Lifecycle.State.DESTROYED)
         }
 
     @Test
@@ -943,6 +956,238 @@ class XrDeviceManagerTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertThat(callback.events).hasSize(1)
+        }
+
+    @Test
+    fun parentJobCancelled_lastOpenManager_closesManagerAndDevices() =
+        runTest(testDispatcher) {
+            val job = Job()
+            val manager = XrDeviceManager.create(application, testDispatcher + job)
+            val device = manager.getAvailableDevices().single()
+            check(device.getLifecycle().currentState != Lifecycle.State.DESTROYED)
+
+            job.cancel()
+
+            assertThat(device.getLifecycle().currentState).isEqualTo(Lifecycle.State.DESTROYED)
+            assertThrows<IllegalStateException> { manager.getAvailableDevices() }
+            assertThrows<IllegalStateException> {
+                manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) {}
+            }
+        }
+
+    @Test
+    fun close_skipsQueuedListenerAndCallbackCalls() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+            val callback = RecordingConnectionCallback()
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
+            manager.addXrDeviceConnectionCallback(callback)
+
+            manager.close()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices).isEmpty()
+            assertThat(callback.events).isEmpty()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun close_stopsListenerAndCallbackUpdates() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val devices = mutableListOf<XrDevice?>()
+            val callback = RecordingConnectionCallback()
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(devices.size == 1)
+            check(callback.events.size == 1)
+
+            manager.close()
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices).hasSize(1)
+            assertThat(callback.events).hasSize(1)
+        }
+
+    @Test
+    fun close_lastOpenManager_closesDevices() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val device = manager.getAvailableDevices().single()
+            check(device.getLifecycle().currentState != Lifecycle.State.DESTROYED)
+
+            manager.close()
+
+            assertThat(device.getLifecycle().currentState).isEqualTo(Lifecycle.State.DESTROYED)
+        }
+
+    @Test
+    fun close_lastOpenManager_nextManagerCreatesNewDevices() =
+        runTest(testDispatcher) {
+            val manager1 = XrDeviceManager.create(application, testDispatcher)
+            val device1 = manager1.getAvailableDevices().single()
+
+            manager1.close()
+            val manager2 = XrDeviceManager.create(application, testDispatcher)
+            val device2 = manager2.getAvailableDevices().single()
+
+            assertThat(device2).isNotSameInstanceAs(device1)
+            assertThat(device2.getLifecycle().currentState).isNotEqualTo(Lifecycle.State.DESTROYED)
+        }
+
+    @Test
+    fun close_whileOtherManagerOpen_keepsDevicesAlive() =
+        runTest(testDispatcher) {
+            val manager1 = XrDeviceManager.create(application, testDispatcher)
+            val manager2 = XrDeviceManager.create(application, testDispatcher)
+            val device = manager1.getAvailableDevices().single()
+
+            manager1.close()
+
+            assertThat(device.getLifecycle().currentState).isNotEqualTo(Lifecycle.State.DESTROYED)
+            assertThat(manager2.getAvailableDevices().single()).isSameInstanceAs(device)
+        }
+
+    @Test
+    fun close_lastOfMultipleManagers_closesDevices() =
+        runTest(testDispatcher) {
+            val manager1 = XrDeviceManager.create(application, testDispatcher)
+            val manager2 = XrDeviceManager.create(application, testDispatcher)
+            val device = manager1.getAvailableDevices().single()
+            manager1.close()
+            check(device.getLifecycle().currentState != Lifecycle.State.DESTROYED)
+
+            manager2.close()
+
+            assertThat(device.getLifecycle().currentState).isEqualTo(Lifecycle.State.DESTROYED)
+        }
+
+    @Test
+    fun close_doesNotCancelParentJob() {
+        val job = Job()
+        val manager = XrDeviceManager.create(application, testDispatcher + job)
+
+        manager.close()
+
+        assertThat(job.isActive).isTrue()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun close_doesNotAffectOtherInstances() =
+        runTest(testDispatcher) {
+            val manager1 = XrDeviceManager.create(application, testDispatcher)
+            val manager2 = XrDeviceManager.create(application, testDispatcher)
+            val devices1 = mutableListOf<XrDevice?>()
+            val devices2 = mutableListOf<XrDevice?>()
+            manager1.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices1.add(it) }
+            manager2.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices2.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(devices1.size == 1)
+            check(devices2.size == 1)
+
+            manager1.close()
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices1).hasSize(1)
+            assertThat(devices2).hasSize(2)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun close_fromConnectionCallback_skipsRemainingCallbacks() =
+        runTest(testDispatcher) {
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val connectedDevices = mutableListOf<XrDevice>()
+            val callback =
+                object : XrDeviceConnectionCallback {
+                    override fun onAvailableDeviceConnected(device: XrDevice) {
+                        connectedDevices.add(device)
+                        manager.close()
+                    }
+                }
+
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(connectedDevices).hasSize(1)
+        }
+
+    @Test
+    fun close_calledMultipleTimes_hasNoEffect() =
+        runTest(testDispatcher) {
+            val manager1 = XrDeviceManager.create(application, testDispatcher)
+            val manager2 = XrDeviceManager.create(application, testDispatcher)
+            val device = manager1.getAvailableDevices().single()
+
+            manager1.close()
+            manager1.close()
+
+            // Double-closing manager1 doesn't decrement manager2's reference.
+            assertThat(device.getLifecycle().currentState).isNotEqualTo(Lifecycle.State.DESTROYED)
+            assertThat(manager2.getAvailableDevices().single()).isSameInstanceAs(device)
+        }
+
+    @Test
+    fun close_thenRemoveListenerAndCallback_hasNoEffect() {
+        val manager = XrDeviceManager.create(application, testDispatcher)
+        val listener: (XrDevice?) -> Unit = {}
+        val callback = RecordingConnectionCallback()
+        manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD, listener)
+        manager.addXrDeviceConnectionCallback(callback)
+
+        manager.close()
+        manager.removePreferredDeviceChangedListener(listener)
+        manager.removeXrDeviceConnectionCallback(callback)
+    }
+
+    @Test
+    fun close_thenAddPreferredDeviceChangedListener_throwsIllegalStateException() {
+        val manager = XrDeviceManager.create(application, testDispatcher)
+        manager.close()
+
+        assertThrows<IllegalStateException> {
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) {}
+        }
+    }
+
+    @Test
+    fun close_thenAddXrDeviceConnectionCallback_throwsIllegalStateException() {
+        val manager = XrDeviceManager.create(application, testDispatcher)
+        manager.close()
+
+        assertThrows<IllegalStateException> {
+            manager.addXrDeviceConnectionCallback(RecordingConnectionCallback())
+        }
+    }
+
+    @Test
+    fun close_thenGetAvailableDevices_throwsIllegalStateException() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            manager.close()
+
+            assertThrows<IllegalStateException> { manager.getAvailableDevices() }
+        }
+
+    @Test
+    fun close_thenGetPreferredDevice_throwsIllegalStateException() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            manager.close()
+
+            assertThrows<IllegalStateException> { manager.getPreferredDevice(FormFactor.HANDHELD) }
         }
 
     /** A call to an [XrDeviceConnectionCallback]. */

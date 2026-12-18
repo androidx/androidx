@@ -36,4 +36,7 @@ public interface XrDeviceCapabilityProvider : LifecycleOwner {
     public fun isDepthEstimationModeSupported(mode: DepthEstimationMode): Boolean
 
     public fun isRenderingModeSupported(mode: RenderingMode): Boolean
+
+    /** Releases resources held by this capability provider. */
+    public fun close() {}
 }
