@@ -85,7 +85,7 @@ public class CapabilitiesByQuality {
             mSupportedProfilesMap.put(quality, validatedProfiles);
         }
         if (mSupportedProfilesMap.isEmpty()) {
-            Logger.e(TAG, "No supported EncoderProfiles");
+            Logger.w(TAG, "No supported EncoderProfiles");
             mLowestProfiles = null;
             mHighestProfiles = null;
         } else {
