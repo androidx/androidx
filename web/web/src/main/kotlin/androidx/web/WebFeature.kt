@@ -28,6 +28,10 @@ public object WebFeature {
     @Retention(AnnotationRetention.SOURCE)
     public annotation class WebFeatures
 
+    @StringDef(value = [Features.WEB_SURFACE_ASYNC_SCROLLING])
+    @Retention(AnnotationRetention.SOURCE)
+    internal annotation class InternalWebFeatures
+
     /** Feature for [WebContent]. */
     public const val WEB_CONTENT: String = "WEB_CONTENT"
 
@@ -65,6 +69,9 @@ public object WebFeature {
             }
         return Features.containsFeature(supportedFeatures, internalFeature)
     }
+
+    internal fun isInternalFeatureSupported(@InternalWebFeatures feature: String): Boolean =
+        Features.containsFeature(supportedFeatures, feature)
 
     internal fun checkSupported(@WebFeatures feature: String) {
         if (!isFeatureSupported(feature)) {

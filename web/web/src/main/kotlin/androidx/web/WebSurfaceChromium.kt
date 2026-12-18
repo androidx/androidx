@@ -25,6 +25,7 @@ import androidx.web.WebGlueCommunicator.asProxy
 import java.util.function.BiConsumer
 import org.chromium.support_lib_boundary.web.WebSurfaceBoundaryInterface
 import org.chromium.support_lib_boundary.web.WebSurfaceEvent
+import org.chromium.support_lib_boundary.web.util.WebFeatures
 import org.chromium.support_lib_boundary.web.util.WebSurfaceEventPacker
 
 /** Internal adapter wrapping the Chromium [WebSurfaceBoundaryInterface]. */
@@ -71,6 +72,17 @@ private constructor(private val boundary: WebSurfaceBoundaryInterface) {
 
     public fun onTouchEvent(event: MotionEvent): Boolean {
         return boundary.onTouchEvent(event)
+    }
+
+    /**
+     * Enables or disables asynchronous scrolling for this surface.
+     *
+     * No-op on WebView versions that do not support asynchronous scrolling.
+     */
+    public fun setAsyncScrollingEnabled(enabled: Boolean) {
+        if (WebFeature.isInternalFeatureSupported(WebFeatures.WEB_SURFACE_ASYNC_SCROLLING)) {
+            boundary.setAsyncScrollingEnabled(enabled)
+        }
     }
 
     public fun destroy() {
