@@ -906,17 +906,13 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
 
     // ---- 9. Layout Containers ----
 
-    override fun startRoot(componentId: Int): Int {
-        delegate.startRoot()
-        return delegate.buffer.lastComponentId
-    }
-
-    override fun endRoot() {
-        delegate.endRoot()
-    }
-
     override fun root(componentId: Int, content: () -> Unit) {
-        delegate.root(content)
+        delegate.startRoot()
+        try {
+            content()
+        } finally {
+            delegate.endRoot()
+        }
     }
 
     override fun startBox(

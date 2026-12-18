@@ -1779,32 +1779,12 @@ public interface RemoteDocumentWriter {
     // ---- 9. Layout Containers ----
 
     /**
-     * Opens the document's root layout container.
-     *
-     * Pair every call with [endRoot], or use [root] for automatic closing.
-     *
-     * @param componentId explicit component ID, or `-1` to auto-generate one
-     * @return resolved component ID assigned to the root layout
-     */
-    public fun startRoot(componentId: Int = -1): Int
-
-    /** Closes the root layout container opened by [startRoot]. */
-    public fun endRoot()
-
-    /**
-     * Emits a scoped root layout container, always closing it with [endRoot].
+     * Emits the document's root layout container, always closing it when [content] exits.
      *
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param content child components and operations emitted inside the root container
      */
-    public fun root(componentId: Int = -1, content: () -> Unit) {
-        startRoot(componentId)
-        try {
-            content()
-        } finally {
-            endRoot()
-        }
-    }
+    public fun root(componentId: Int = -1, content: () -> Unit = {})
 
     /**
      * Opens a stacked box layout container.
