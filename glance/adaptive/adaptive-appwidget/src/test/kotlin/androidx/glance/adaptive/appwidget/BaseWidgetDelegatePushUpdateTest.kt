@@ -32,6 +32,7 @@ import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.GlanceAdaptiveUpdateException
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -472,7 +473,7 @@ class BaseWidgetDelegatePushUpdateTest {
         return error as GlanceAdaptiveUpdateException
     }
 
-    private enum class TestArchetype {
+    private enum class TestArchetype : SelectedLayoutPlan<DimensionAwareTemplate> {
         COMPACT_HERO,
         SPLIT_ROW,
     }

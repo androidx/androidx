@@ -20,34 +20,34 @@ import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
- * Resolves which layout archetype of type [A] a template of type [T] should use on a surface of
+ * Resolves which [SelectedLayoutPlan] of type [A] a template of type [T] should use on a surface of
  * type [S], at the [GlanceSurface.dimensions] of the placement.
  *
  * Selection is data in, data out: it maps a payload plus a size and surface to a semantic layout
  * choice, and never touches a rendering API. That is why this contract lives in core alongside
- * [SizeTiers] while rendering does not — and it is what makes archetype resolution assertable in a
- * plain unit test, with no composition and no host runtime.
+ * [SizeTiers] while rendering does not — and it is what makes layout plan resolution assertable in
+ * a plain unit test, with no composition and no host runtime.
  *
  * Implementations must be pure and free of side effects.
  *
  * @param T The template type implementing [GlanceAdaptiveTemplate].
  * @param S The surface type implementing [GlanceSurface].
- * @param A The archetype type produced by [select], typically an enum.
+ * @param A The [SelectedLayoutPlan] produced by [select] for [T].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun interface ArchetypeSelector<
     in T : GlanceAdaptiveTemplate,
     in S : GlanceSurface,
-    out A : Any,
+    out A : SelectedLayoutPlan<T>,
 > {
 
     /**
-     * Selects the optimal archetype for [template] on [surface].
+     * Selects the optimal [SelectedLayoutPlan] for [template] on [surface].
      *
      * @param template Declarative template data payload.
      * @param surface Target placement: the host surface, carrying its container size as
      *   [GlanceSurface.dimensions].
-     * @return The resolved archetype.
+     * @return The resolved [SelectedLayoutPlan].
      */
     public fun select(template: T, surface: S): A
 }

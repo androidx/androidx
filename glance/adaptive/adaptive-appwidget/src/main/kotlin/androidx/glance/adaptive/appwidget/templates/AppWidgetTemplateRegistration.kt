@@ -28,6 +28,7 @@ import androidx.glance.adaptive.core.renderer.DefaultRendererRegistration
 import androidx.glance.adaptive.core.renderer.defaultRenderer
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -57,7 +58,7 @@ internal class AppWidgetTemplateRegistration<T : GlanceAdaptiveTemplate>(
  *
  * @throws IllegalArgumentException if both [remoteViews] and [remoteCompose] are `null`.
  */
-internal fun <T : GlanceAdaptiveTemplate, A : Any> selectBackendRenderer(
+internal fun <T : GlanceAdaptiveTemplate, A : SelectedLayoutPlan<T>> selectBackendRenderer(
     remoteViews: RemoteViewsTemplateRenderer<T, AppWidgetSurface, A>? = null,
     remoteCompose: RemoteComposeTemplateRenderer<T, AppWidgetSurface, A>? = null,
 ): ArchetypeRenderer<T, AppWidgetSurface, A, AppWidgetRenderResult> {

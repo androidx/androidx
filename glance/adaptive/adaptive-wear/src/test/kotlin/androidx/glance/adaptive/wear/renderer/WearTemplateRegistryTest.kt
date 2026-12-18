@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.list.ListTemplate
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
@@ -41,13 +42,10 @@ class WearTemplateRegistryTest {
 
     private data class OtherTemplate(val label: String) : GlanceAdaptiveTemplate(templateId = 2)
 
-    private enum class DummyArchetype {
+    private enum class DummyArchetype : SelectedLayoutPlan<DummyTemplate> {
         SMALL_PILL,
         LARGE_CARD,
     }
-
-    private val noArchetype =
-        ArchetypeSelector<GlanceAdaptiveTemplate, WearWidgetSurface, Unit> { _, _ -> }
 
     private val surface = WearWidgetSurface.LARGE
 
@@ -112,14 +110,11 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            templateRenderer(
-                noArchetype,
-                WearRemoteComposeTemplateRenderer { template, _, placedSurface ->
-                    observedTemplate = template
-                    observedSurface = placedSurface
-                    expectedContent
-                },
-            ),
+            { template, placedSurface ->
+                observedTemplate = template
+                observedSurface = placedSurface
+                WearWidgetRenderOutput(content = expectedContent)
+            },
         )
 
         val dummy = DummyTemplate("Test")

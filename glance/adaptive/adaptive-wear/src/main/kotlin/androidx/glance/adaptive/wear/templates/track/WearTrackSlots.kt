@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.selection.SizeTiers
+import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.wear.core.ContainerInfo
 
 /**
@@ -55,7 +57,7 @@ internal constructor(
     public val leadingSpacing: Dp,
     /** Vertical spacing between the primary header row and the bottom supporting line. */
     public val verticalSpacing: Dp,
-) {
+) : SelectedLayoutPlan<TrackTemplate> {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is WearTrackSlots) return false

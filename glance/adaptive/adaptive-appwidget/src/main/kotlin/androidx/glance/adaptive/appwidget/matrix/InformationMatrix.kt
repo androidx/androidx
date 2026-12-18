@@ -28,6 +28,7 @@ import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.from
 import androidx.glance.adaptive.core.selection.HeightTier
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.ActionComponent
@@ -46,6 +47,7 @@ import androidx.glance.adaptive.core.slots.PrimaryComponent
 import androidx.glance.adaptive.core.slots.SecondaryComponent
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.slots.TrailingComponent
+import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /*
  * The Information Matrix, independent of any rendering backend.
@@ -185,10 +187,11 @@ internal object MatrixDefaults {
 /**
  * What a template's selector puts in the matrix at a size: a card or a bulb.
  *
- * The archetype a matrix selector hands to a matrix renderer.
+ * The [SelectedLayoutPlan] a matrix selector hands to a matrix renderer.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public sealed interface MatrixContent : AppWidgetSelectionResult {
+public sealed interface MatrixContent :
+    AppWidgetSelectionResult, SelectedLayoutPlan<GlanceAdaptiveTemplate> {
     /**
      * Whether any non-blank optional template slot was omitted from this matrix content due to
      * responsive container size compaction.
