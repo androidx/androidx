@@ -1905,9 +1905,7 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a wrapping flow layout container.
-     *
-     * Pair every call with [endFlow].
+     * Emits a wrapping flow layout container, always closing it when [content] exits.
      *
      * @param positioning horizontal arrangement within each row (`1`, `2`, `3`, `6`, `7`, `8`)
      * @param verticalAlignment vertical arrangement across rows (`4`, `2`, `5`, `6`, `7`, `8`)
@@ -1916,8 +1914,9 @@ public interface RemoteDocumentWriter {
      * @param spacedBy gap between children in pixels
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startFlow(
+    public fun flow(
         positioning: Int,
         verticalAlignment: Int,
         maxItemsInEachRow: Int = Int.MAX_VALUE,
@@ -1925,10 +1924,8 @@ public interface RemoteDocumentWriter {
         spacedBy: MaybeVariableFloat = 0f.mvf,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the flow layout container opened by [startFlow]. */
-    public fun endFlow()
 
     /**
      * Opens a state-switching layout that transitions between its child layouts by index.

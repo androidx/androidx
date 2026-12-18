@@ -1033,7 +1033,7 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startFlow(
+    override fun flow(
         positioning: Int,
         verticalAlignment: Int,
         maxItemsInEachRow: Int,
@@ -1041,6 +1041,7 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         spacedBy: MaybeVariableFloat,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startFlow(
             buildRecordingModifier(componentId, spacedBy, modifiers),
@@ -1049,10 +1050,11 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
             maxItemsInEachRow,
             maxLines,
         )
-    }
-
-    override fun endFlow() {
-        delegate.endFlow()
+        try {
+            content()
+        } finally {
+            delegate.endFlow()
+        }
     }
 
     override fun startStateLayout(indexId: Int, componentId: Int, modifiers: () -> Unit) {

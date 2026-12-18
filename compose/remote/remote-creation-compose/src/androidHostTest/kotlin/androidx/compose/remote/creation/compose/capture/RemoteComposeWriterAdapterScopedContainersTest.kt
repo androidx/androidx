@@ -26,6 +26,7 @@ import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumn
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
+import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
@@ -120,6 +121,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                 }
                 writer.collapsibleRow(RowLayout.START, RowLayout.TOP, componentId = 23)
                 writer.collapsibleColumn(ColumnLayout.START, ColumnLayout.TOP, componentId = 24)
+                writer.flow(RowLayout.START, ColumnLayout.TOP, componentId = 25)
             }
         }
 
@@ -133,6 +135,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
             .isEqualTo(23)
         assertThat(row.list.filterIsInstance<CollapsibleColumnLayout>().single().componentId)
             .isEqualTo(24)
+        assertThat(row.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(25)
     }
 
     @Test
@@ -202,6 +205,14 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("collapsibleColumn mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.flow(
+                    RowLayout.START,
+                    ColumnLayout.TOP,
+                    componentId = 66,
+                    modifiers = { error("flow mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -227,5 +238,6 @@ class RemoteComposeWriterAdapterScopedContainersTest {
             .isEqualTo(64)
         assertThat(root.list.filterIsInstance<CollapsibleColumnLayout>().single().componentId)
             .isEqualTo(65)
+        assertThat(root.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(66)
     }
 }
