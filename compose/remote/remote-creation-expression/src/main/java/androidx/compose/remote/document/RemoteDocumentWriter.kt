@@ -1843,9 +1843,7 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a vertical column layout container.
-     *
-     * Pair every call with [endColumn].
+     * Emits a vertical column layout container, always closing it when [content] exits.
      *
      * @param horizontalAlignment horizontal child alignment (`1` = start, `2` = center, `3` = end)
      * @param verticalAlignment vertical arrangement (`4` = top, `2` = center, `5` = bottom, `6` =
@@ -1853,17 +1851,16 @@ public interface RemoteDocumentWriter {
      * @param spacedBy vertical gap between consecutive children in pixels
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startColumn(
+    public fun column(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat = 0f.mvf,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the column layout container opened by [startColumn]. */
-    public fun endColumn()
 
     /**
      * Opens a horizontal row container that drops lower-priority children when space is tight.

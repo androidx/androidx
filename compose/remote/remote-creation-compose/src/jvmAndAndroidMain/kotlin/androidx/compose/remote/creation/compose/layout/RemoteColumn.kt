@@ -56,16 +56,15 @@ internal class RemoteColumnNode : RemoteLayoutNode() {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         val spacedBy = (verticalArrangement as? RemoteSpaced)?.getSpacing(scope) ?: 0f.mvf
-        creationState.document.startColumn(
+        creationState.document.column(
             horizontalAlignment.toRemote(layoutDirection),
             verticalArrangement.toRemote(),
             spacedBy,
             componentId = writeModifiers.componentId,
+            modifiers = { writeModifiers(creationState.document) },
         ) {
-            writeModifiers(creationState.document)
+            recordChildren(creationState, remoteCanvas)
         }
-        recordChildren(creationState, remoteCanvas)
-        creationState.document.endColumn()
     }
 }
 
