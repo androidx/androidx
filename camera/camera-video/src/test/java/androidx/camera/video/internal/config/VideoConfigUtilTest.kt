@@ -723,6 +723,8 @@ class VideoConfigUtilTest {
                 Triple("motorola", "motorola", "motorola edge 30"),
                 Triple("xiaomi", "Xiaomi", "Redmi Note 8"),
                 Triple("Redmi", "Xiaomi", "Redmi Note 8"),
+                Triple("Redmi", "Xiaomi", "M2101K7AG"),
+                Triple("POCO", "Xiaomi", "M2102J20SG"),
             )
         for ((brand, manufacturer, model) in affectedDevices) {
             ShadowBuild.reset()
