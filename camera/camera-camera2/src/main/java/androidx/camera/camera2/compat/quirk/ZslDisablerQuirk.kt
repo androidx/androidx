@@ -19,20 +19,22 @@ package androidx.camera.camera2.compat.quirk
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.camera.camera2.compat.quirk.Device.isMotorolaDevice
+import androidx.camera.camera2.compat.quirk.Device.isOnePlusDevice
 import androidx.camera.camera2.compat.quirk.Device.isSamsungDevice
 import androidx.camera.camera2.compat.quirk.Device.isXiaomiDevice
 import androidx.camera.core.impl.Quirk
 
 /**
  * QuirkSummary
- * - Bug Id: 252818931, 261744070, 319913852, 361328838, 579702854, 582678183, 590009631
+ * - Bug Id: 252818931, 261744070, 319913852, 361328838, 579702854, 582678183, 590009631, 598383764
  * - Description: On certain devices, the captured image has color or zoom freezing issue for
  *   reprocessing, the HAL outputs swapped U/V chroma planes on YUV streams in a reprocessable
  *   session, or the HAL stops delivering capture results when switching zoom across physical
  *   lenses. We need to disable zero-shutter lag and return false for
  *   [androidx.camera.core.CameraInfo.isZslSupported].
  * - Device(s): Samsung Fold4, Flip4, Flip5, SM-F971, Samsung S6/S22/S24/A05 series, Xiaomi Mi 8,
- *   Redmi Note 11, Redmi Note 12 (tapas/topaz), Redmi Note 13, Motorola Razr+ 2024, Honor 90
+ *   Redmi Note 11, Redmi Note 12 (tapas/topaz), Redmi Note 13, Motorola Razr+ 2024, Honor 90,
+ *   OnePlus 12 (CPH2583)
  */
 @SuppressLint("CameraXQuirksClassDetector")
 // TODO(b/270421716): enable when kotlin is supported.
@@ -64,11 +66,14 @@ public class ZslDisablerQuirk : Quirk {
 
         private val AFFECTED_HONOR_MODEL = listOf("REA-NX9")
 
+        private val AFFECTED_ONEPLUS_MODEL = listOf("CPH2583")
+
         public fun load(): Boolean {
             return isAffectedSamsungDevices() ||
                 isAffectedXiaoMiDevices() ||
                 isAffectedMotorolaDevices() ||
-                isAffectedHonorDevices()
+                isAffectedHonorDevices() ||
+                isAffectedOnePlusDevices()
         }
 
         private fun isAffectedSamsungDevices(): Boolean {
@@ -86,6 +91,10 @@ public class ZslDisablerQuirk : Quirk {
 
         private fun isAffectedHonorDevices(): Boolean {
             return isAffectedModel(AFFECTED_HONOR_MODEL)
+        }
+
+        private fun isAffectedOnePlusDevices(): Boolean {
+            return isOnePlusDevice() && isAffectedModel(AFFECTED_ONEPLUS_MODEL)
         }
 
         private fun isAffectedModel(modelList: List<String>): Boolean {

@@ -110,6 +110,51 @@ class ZslDisablerQuirkTest {
     }
 
     @Test
+    fun onePlus12Cph2583_loadsQuirk() {
+        ShadowBuild.setManufacturer("OnePlus")
+        ShadowBuild.setBrand("OnePlus")
+        ShadowBuild.setModel("CPH2583")
+
+        assertThat(DeviceQuirks[ZslDisablerQuirk::class.java]).isNotNull()
+    }
+
+    @Test
+    fun onePlus12Cph2583CaseInsensitive_loadsQuirk() {
+        ShadowBuild.setManufacturer("oneplus")
+        ShadowBuild.setBrand("oneplus")
+        ShadowBuild.setModel("cph2583")
+
+        assertThat(DeviceQuirks[ZslDisablerQuirk::class.java]).isNotNull()
+    }
+
+    @Test
+    fun onePlusBrandWithOppoManufacturerCph2583_loadsQuirk() {
+        ShadowBuild.setManufacturer("OPPO")
+        ShadowBuild.setBrand("OnePlus")
+        ShadowBuild.setModel("CPH2583")
+
+        assertThat(DeviceQuirks[ZslDisablerQuirk::class.java]).isNotNull()
+    }
+
+    @Test
+    fun onePlusUnaffectedModel_doesNotLoadQuirk() {
+        ShadowBuild.setManufacturer("OnePlus")
+        ShadowBuild.setBrand("OnePlus")
+        ShadowBuild.setModel("CPH2581")
+
+        assertThat(DeviceQuirks[ZslDisablerQuirk::class.java]).isNull()
+    }
+
+    @Test
+    fun nonOnePlusCph2583_doesNotLoadQuirk() {
+        ShadowBuild.setManufacturer("Google")
+        ShadowBuild.setBrand("Google")
+        ShadowBuild.setModel("CPH2583")
+
+        assertThat(DeviceQuirks[ZslDisablerQuirk::class.java]).isNull()
+    }
+
+    @Test
     fun xiaomiUnaffectedDevice_doesNotLoadQuirk() {
         ShadowBuild.setManufacturer("Xiaomi")
         ShadowBuild.setBrand("Redmi")
