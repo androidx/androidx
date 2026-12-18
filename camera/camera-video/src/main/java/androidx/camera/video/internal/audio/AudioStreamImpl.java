@@ -71,6 +71,14 @@ public class AudioStreamImpl implements AudioStream {
     private static final long DIFF_LIMIT_FROM_SYSTEM_TIME_NS = MILLISECONDS.toNanos(500L);
     // The default field dimension of AudioRecord.setPreferredMicrophoneFieldDimension().
     private static final float DEFAULT_MICROPHONE_FIELD_DIMENSION = 0f;
+    // Conservative cap matching the highest sample rate documented as supported by AudioFormat
+    // (192 kHz for AudioRecord on API 23+, see
+    // https://developer.android.com/reference/android/media/AudioFormat#sample-rate).
+    // AudioRecord.getMinBufferSize() does not enforce an upper cap, and some OEM ROMs raise
+    // AudioFormat.SAMPLE_RATE_HZ_MAX (e.g. to 384 kHz for Hi-Res playback) while
+    // AudioRecord.Builder.build() still rejects those rates with UnsupportedOperationException
+    // (b/598383603).
+    private static final int MAX_SUPPORTED_SAMPLE_RATE_HZ = 192000;
 
     private volatile @NonNull AudioRecord mAudioRecord;
     private final AudioSettings mSettings;
@@ -580,9 +588,14 @@ public class AudioStreamImpl implements AudioStream {
         }
     }
 
-    /** Check if the combination of sample rate, channel count and audio format is supported. */
+    /**
+     * Checks if the combination of sample rate, channel count and audio format is supported.
+     *
+     * <p>Sample rates above 192 kHz are conservatively rejected to stay within the highest sample
+     * rate documented as supported by {@link AudioFormat}.
+     */
     public static boolean isSettingsSupported(int sampleRate, int channelCount, int audioFormat) {
-        if (sampleRate <= 0 || channelCount <= 0) {
+        if (sampleRate <= 0 || sampleRate > MAX_SUPPORTED_SAMPLE_RATE_HZ || channelCount <= 0) {
             return false;
         }
         if (getMinBufferSize(sampleRate, channelCount, audioFormat) <= 0) {

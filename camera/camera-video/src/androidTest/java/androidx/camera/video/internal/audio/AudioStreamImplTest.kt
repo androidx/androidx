@@ -20,6 +20,7 @@ import android.Manifest
 import android.media.AudioFormat
 import android.media.MediaRecorder
 import android.os.Build
+import android.util.Rational
 import androidx.camera.core.Logger
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.ioExecutor
 import androidx.camera.testing.impl.AndroidUtil.isEmulator
@@ -29,6 +30,8 @@ import androidx.camera.testing.impl.mocks.MockConsumer
 import androidx.camera.testing.impl.mocks.helpers.ArgumentCaptor
 import androidx.camera.testing.impl.mocks.helpers.CallTimes
 import androidx.camera.testing.impl.mocks.helpers.CallTimesAtLeast
+import androidx.camera.video.AudioSpec
+import androidx.camera.video.internal.config.AudioConfigUtil
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
@@ -99,6 +102,42 @@ class AudioStreamImplTest {
     fun tearDown() {
         if (this::audioStream.isInitialized) {
             audioStream.release()
+        }
+    }
+
+    @RequiresDevice // b/264902324
+    @Test
+    fun canResolveAndCreateAudioStream_whenScaledSampleRateExceeds192kHz() {
+        assertThat(AudioStreamImpl.isSettingsSupported(384000, CHANNEL_COUNT, AUDIO_FORMAT))
+            .isFalse()
+
+        // Release the default stream created in setUp() so single-mic devices do not reject a
+        // concurrent AudioRecord instance on the same audio source.
+        audioStream.release()
+
+        val audioSpec =
+            AudioSpec.builder()
+                .setSource(AUDIO_SOURCE)
+                .setSourceFormat(AUDIO_FORMAT)
+                .setChannelCount(CHANNEL_COUNT)
+                .setSampleRate(48000)
+                .build()
+        val resolvedSettings =
+            AudioConfigUtil.resolveAudioSettings(
+                audioSpec = audioSpec,
+                captureToEncodeRatio = Rational(240, 30),
+            )
+
+        assertThat(resolvedSettings.captureSampleRate).isAtMost(192000)
+
+        val scaledStream = AudioStreamImpl(resolvedSettings, /* attributionContext= */ null)
+        try {
+            scaledStream.start()
+            byteBuffer.clear()
+            val packetInfo = scaledStream.read(byteBuffer)
+            assertThat(packetInfo.sizeInBytes).isGreaterThan(0)
+        } finally {
+            scaledStream.release()
         }
     }
 
