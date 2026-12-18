@@ -228,7 +228,7 @@ internal class SlotTableReader(val table: SlotTable) {
         val current = current
         parent = current
         val groups = groups
-        if (current + SLOT_TABLE_GROUP_SIZE > groups.size) return
+        if (current < 0 || current > groups.size - SLOT_TABLE_GROUP_SIZE) return
         this.current = groups.groupChild(current)
         previousSibling = NULL_ADDRESS
         previousSlotCurrentOffset.push(slotEnd - slotCurrent)
@@ -252,7 +252,7 @@ internal class SlotTableReader(val table: SlotTable) {
     fun endGroup() {
         val parent = parent
         val array = groups
-        if (parent + SLOT_TABLE_GROUP_SIZE > array.size) return
+        if (parent < 0 || parent > array.size - SLOT_TABLE_GROUP_SIZE) return
         val newCurrent = array.groupNext(parent)
         val newParent = array.groupParent(parent)
         this.parent = newParent
@@ -266,7 +266,7 @@ internal class SlotTableReader(val table: SlotTable) {
     fun skipGroup(): Int {
         val current = current
         val groups = groups
-        if (current + SLOT_TABLE_GROUP_SIZE > groups.size) return 0
+        if (current < 0 || current > groups.size - SLOT_TABLE_GROUP_SIZE) return 0
         val nodes = groupFlagsNodeCount(groups.groupFlags(current))
         this.current = groups.groupNext(current)
         this.previousSibling = current

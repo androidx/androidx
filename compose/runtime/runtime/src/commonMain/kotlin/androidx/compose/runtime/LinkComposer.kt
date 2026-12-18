@@ -35,6 +35,7 @@ import androidx.compose.runtime.composer.gapbuffer.BitVector
 import androidx.compose.runtime.composer.linkbuffer.GroupAddress
 import androidx.compose.runtime.composer.linkbuffer.GroupHandle
 import androidx.compose.runtime.composer.linkbuffer.HasMovableContentFlag
+import androidx.compose.runtime.composer.linkbuffer.HasObjectKeyFlag
 import androidx.compose.runtime.composer.linkbuffer.HasRecompositionRequiredFlag
 import androidx.compose.runtime.composer.linkbuffer.HasSubcompositionContextFlag
 import androidx.compose.runtime.composer.linkbuffer.IsMovableContentFlag
@@ -70,6 +71,7 @@ import androidx.compose.runtime.composer.linkbuffer.groupParent
 import androidx.compose.runtime.composer.linkbuffer.makeGroupHandle
 import androidx.compose.runtime.composer.linkbuffer.traceForGroup
 import androidx.compose.runtime.internal.IntRef
+import androidx.compose.runtime.internal.NoInline
 import androidx.compose.runtime.internal.invokeComposable
 import androidx.compose.runtime.internal.persistentCompositionLocalHashMapOf
 import androidx.compose.runtime.internal.trace
@@ -931,7 +933,24 @@ internal class LinkComposer(
     }
 
     /** See [Composer.rememberedValue] */
-    override fun rememberedValue(): Any? = nextSlotForCache().unwrapRememberObserverHolder()
+    override fun rememberedValue(): Any? =
+        if (inserting) {
+            validateNodeNotExpected()
+            Composer.Empty
+        } else
+            reader.next().let {
+                if (reusing && it !is ReusableRememberObserverHolder) Composer.Empty
+                else if (it is LinkRememberObserverHolder) {
+                    unwrapReadRememberObserverHolder(it)
+                } else it
+            }
+
+    // Make sure R8 does not inline this cold path into rememberedValue.
+    @NoInline
+    private fun unwrapReadRememberObserverHolder(holder: LinkRememberObserverHolder): Any? {
+        changeListWriter.updateRememberOrdering(holder = holder, after = lastPlacedChildAnchor())
+        return holder.wrapped
+    }
 
     /** See [Composer.shouldExecute] */
     @InternalComposeApi
@@ -1328,24 +1347,6 @@ internal class LinkComposer(
             reader.next().let {
                 if (reusing && it !is ReusableRememberObserverHolder) Composer.Empty else it
             }
-
-    internal fun nextSlotForCache(): Any? {
-        return if (inserting) {
-            validateNodeNotExpected()
-            Composer.Empty
-        } else
-            reader.next().let {
-                if (reusing && it !is ReusableRememberObserverHolder) Composer.Empty
-                else if (it is RememberObserverHolder) {
-                    it.apply {
-                        changeListWriter.updateRememberOrdering(
-                            holder = it.asLinkRememberObserverHolder(),
-                            after = lastPlacedChildAnchor(),
-                        )
-                    }
-                } else it
-            }
-    }
 
     @PublishedApi
     @OptIn(InternalComposeApi::class)
@@ -2099,111 +2100,12 @@ internal class LinkComposer(
 
         reader.traverseChildrenConditionally(
             group = parent,
-            enter = { group ->
-                // Enter the group if one or more of the children need to be recomposed.
-                val recomposeRequired = reader.hasRecomposeRequired(group)
-                if (recomposeRequired) {
-                    val dataKey = reader.groupObjectKey(group)
-                    if (dataKey is MovableContent<*>)
-                        compositeKeyHashCode = CompositeKeyHashCode(movableContentKey)
-                    else {
-                        updateCompositeKeyWhenWeEnterGroup(
-                            groupKey = reader.groupKey(group),
-                            rGroupIndex = rGroupIndex,
-                            dataKey = reader.groupObjectKey(group),
-                            data = reader.groupAux(group),
-                        )
-                    }
-                    parentStateStack.push(nodeIndex)
-                    parentStateStack.push(rGroupIndex)
-                    if (reader.isNode(group)) {
-                        changeListWriter.moveDown(reader.node(group))
-                        nodeIndex = 0
-                    }
-                    rGroupIndex = 0
-                } else {
-                    // We are not entering the group so need to record we are skipping the
-                    // nodes in the group
-                    nodeIndex +=
-                        if (reader.isNode(group)) 1 else updatedNodeCount(group.toGroupHandle())
-                    if (!reader.hasObjectKey(group)) rGroupIndex++
-                }
-                recomposeRequired
-            },
+            enter = { group -> recomposeEnterGroup(reader, group) },
             block = { group ->
-                // Recompose this group if it requires recomposition
-                if (reader.recomposeRequired(group)) {
-                    reader.reposition(group)
-                    val scope = requireRecomposeScope(group)
-                    val invalidation = invalidations.remove(scope)
-
-                    if (scope.isInvalidFor(invalidation)) {
-                        recomposed = true
-
-                        // We have moved so the cached lookup of the provider is invalid
-                        providerCache = null
-
-                        debugRuntimeCheck(rGroupIndex == rGroupIndexOf(group)) {
-                            "rGroupIndex was not tracked correctly"
-                        }
-
-                        // Invoke the function with the same parameters as the last composition
-                        // (which were captured in the lambda set into the scope).
-                        scope.compose(this)
-
-                        // We could have moved out of a provider so the provider cache is
-                        // invalid.
-                        providerCache = null
-
-                        // Let the iteration know we used the group
-                        true
-                    } else {
-                        // If the invalidation is not used restore the reads that were removed
-                        // when the invalidation was recorded. This happens, for example, when on of
-                        // a derived state's dependencies changed but the derived state itself was
-                        // not changed.
-                        invalidateStack.push(scope)
-                        val observer = observerHolder.current()
-                        if (observer != null) {
-                            try {
-                                observer.onScopeEnter(scope)
-                                scope.rereadTrackedInstances()
-                            } finally {
-                                observer.onScopeExit(scope)
-                            }
-                        } else {
-                            scope.rereadTrackedInstances()
-                        }
-                        invalidateStack.pop()
-
-                        // Let the iteration know we are skipping the group
-                        false
-                    }
-                } else false
+                recomposeGroupIfInvalid(reader, group).also { recomposed = recomposed or it }
             },
-            exit = { group ->
-                if (reader.isNode(group)) changeListWriter.moveUp()
-                rGroupIndex = parentStateStack.pop()
-                nodeIndex =
-                    parentStateStack.pop() +
-                        if (reader.isNode(group)) 1 else updatedNodeCount(group.toGroupHandle())
-                updateCompositeKeyWhenWeExitGroup(
-                    groupKey = reader.groupKey(group),
-                    rGroupIndex = rGroupIndex,
-                    dataKey = reader.groupObjectKey(group),
-                    data = reader.groupAux(group),
-                )
-                if (!reader.hasObjectKey(group)) rGroupIndex++
-            },
-            skip = { group ->
-                // If a group has no children and is not used by block above then  skip is called
-                // instead of enter. In this case we still need to update the nodeIndex
-                nodeIndex +=
-                    if (reader.isNode(group)) 1 else updatedNodeCount(group.toGroupHandle())
-
-                // If we are skipping the group we need the rGroupIndex to account for the group
-                if (!reader.hasObjectKey(group)) rGroupIndex++
-            },
+            exit = { group -> recomposeExitGroup(reader, group) },
+            skip = { group -> recomposeSkipGroup(reader, group) },
         )
 
         // Restore the parent of the reader to the previous parent
@@ -2225,6 +2127,123 @@ internal class LinkComposer(
         compositeKeyHashCode = recomposeCompositeKey
 
         isComposing = wasComposing
+    }
+
+    // Make sure R8 does not inline into recomposeToGroupEnd.
+    @NoInline
+    private fun recomposeEnterGroup(reader: SlotTableReader, group: GroupAddress): Boolean {
+        // Enter the group if one or more of the children need to be recomposed.
+        val flags = reader.flagsOf(group)
+        val recomposeRequired =
+            ((HasRecompositionRequiredFlag or IsRecompositionRequiredFlag) and flags) != 0
+        if (recomposeRequired) {
+            val dataKey = reader.groupObjectKey(group)
+            if (dataKey is MovableContent<*>)
+                compositeKeyHashCode = CompositeKeyHashCode(movableContentKey)
+            else {
+                updateCompositeKeyWhenWeEnterGroup(
+                    groupKey = reader.groupKey(group),
+                    rGroupIndex = rGroupIndex,
+                    dataKey = reader.groupObjectKey(group),
+                    data = reader.groupAux(group),
+                )
+            }
+            parentStateStack.push(nodeIndex)
+            parentStateStack.push(rGroupIndex)
+            if (IsNodeFlag in flags) {
+                changeListWriter.moveDown(reader.node(group))
+                nodeIndex = 0
+            }
+            rGroupIndex = 0
+        } else {
+            // We are not entering the group so need to record we are skipping the
+            // nodes in the group
+            nodeIndex += if (IsNodeFlag in flags) 1 else updatedNodeCount(group.toGroupHandle())
+            if (HasObjectKeyFlag !in flags) rGroupIndex++
+        }
+        return recomposeRequired
+    }
+
+    // Make sure R8 does not inline into recomposeToGroupEnd.
+    @NoInline
+    private fun recomposeGroupIfInvalid(reader: SlotTableReader, group: GroupAddress): Boolean {
+        // Recompose this group if it requires recomposition
+        if (!reader.recomposeRequired(group)) return false
+
+        reader.reposition(group)
+        val scope = requireRecomposeScope(group)
+        val invalidation = invalidations.remove(scope)
+
+        return if (scope.isInvalidFor(invalidation)) {
+            // We have moved so the cached lookup of the provider is invalid
+            providerCache = null
+
+            debugRuntimeCheck(rGroupIndex == rGroupIndexOf(group)) {
+                "rGroupIndex was not tracked correctly"
+            }
+
+            // Invoke the function with the same parameters as the last composition
+            // (which were captured in the lambda set into the scope).
+            scope.compose(this)
+
+            // We could have moved out of a provider so the provider cache is
+            // invalid.
+            providerCache = null
+
+            // Let the iteration know we used the group
+            true
+        } else {
+            // If the invalidation is not used restore the reads that were removed
+            // when the invalidation was recorded. This happens, for example, when on of
+            // a derived state's dependencies changed but the derived state itself was
+            // not changed.
+            invalidateStack.push(scope)
+            val observer = observerHolder.current()
+            if (observer != null) {
+                try {
+                    observer.onScopeEnter(scope)
+                    scope.rereadTrackedInstances()
+                } finally {
+                    observer.onScopeExit(scope)
+                }
+            } else {
+                scope.rereadTrackedInstances()
+            }
+            invalidateStack.pop()
+
+            // Let the iteration know we are skipping the group
+            false
+        }
+    }
+
+    // Make sure R8 does not inline into recomposeToGroupEnd.
+    @NoInline
+    private fun recomposeExitGroup(reader: SlotTableReader, group: GroupAddress) {
+        val flags = reader.flagsOf(group)
+        val isNode = IsNodeFlag in flags
+        if (isNode) changeListWriter.moveUp()
+        rGroupIndex = parentStateStack.pop()
+        nodeIndex =
+            parentStateStack.pop() + if (isNode) 1 else updatedNodeCount(group.toGroupHandle())
+        updateCompositeKeyWhenWeExitGroup(
+            groupKey = reader.groupKey(group),
+            rGroupIndex = rGroupIndex,
+            dataKey = reader.groupObjectKey(group),
+            data = reader.groupAux(group),
+        )
+        if (HasObjectKeyFlag !in flags) rGroupIndex++
+    }
+
+    // Make sure R8 does not inline into recomposeToGroupEnd.
+    @NoInline
+    private fun recomposeSkipGroup(reader: SlotTableReader, group: GroupAddress) {
+        // If a group has no children and is not used by block above then  skip is called
+        // instead of enter. In this case we still need to update the nodeIndex
+        val flags = reader.flagsOf(group)
+        nodeIndex += if (IsNodeFlag in flags) 1 else updatedNodeCount(group.toGroupHandle())
+
+        // If we are skipping the group we need the rGroupIndex to account for the group
+        if (HasObjectKeyFlag !in flags) rGroupIndex++
     }
 
     private fun recordDelete() {
@@ -2826,9 +2845,6 @@ internal class LinkComposer(
         }
         return groupFlagsChildNodeCount(readerTable.addressSpace.groups.groupFlags(group))
     }
-
-    private fun Any?.unwrapRememberObserverHolder(): Any? =
-        if (this is RememberObserverHolder) this.wrapped else this
 
     private inline fun <R> withReader(reader: SlotTableReader, block: () -> R): R {
         val savedReader = this.reader

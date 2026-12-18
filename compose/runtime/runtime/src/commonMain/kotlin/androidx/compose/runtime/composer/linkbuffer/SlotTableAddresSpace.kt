@@ -211,7 +211,7 @@ internal class SlotTableAddressSpace(
 
     private fun freeGroup(address: GroupAddress) {
         val groups = groups
-        if (address + SLOT_TABLE_GROUP_SIZE > groups.size) {
+        if (address < 0 || address > groups.size - SLOT_TABLE_GROUP_SIZE) {
             // This early return ensures the code generator that an ArrayIndexOutOfBoundsException
             // is impossible and prevents ART from inserting instructions to throw this exception.
             // The was determined to be the best code generation for this function using DEX2OAT.
@@ -231,7 +231,7 @@ internal class SlotTableAddressSpace(
         groups.groupSlotRange(address, NULL_ADDRESS)
         var child = groups.groupChild(address)
         while (child != NULL_ADDRESS) {
-            if (child + SLOT_TABLE_GROUP_SIZE > groups.size) {
+            if (child < 0 || child > groups.size - SLOT_TABLE_GROUP_SIZE) {
                 // An assertion for the code generator as above
                 return
             }
@@ -326,31 +326,19 @@ internal class SlotTableAddressSpace(
 
     private fun allocateSlots(size: Int): Int {
         // Prefer size at the end of the buffer
-        val unallocatedStart = unallocatedStart
-        val unallocatedEnd = unallocatedEnd
-        if (unallocatedStart + size <= unallocatedEnd) {
-            val newAddress = unallocatedStart
-            this.unallocatedStart = newAddress + size
-            if (isLargeSlotRangeSize(size)) {
-                largeSizes[newAddress] = size
-            }
-            slots.fill(Composer.Empty, newAddress, newAddress + size)
-            return slotRangeFromAddressAndSize(newAddress, size)
-        } else {
+        if (unallocatedStart + size > unallocatedEnd) {
             compactAndMaybeGrow(size)
-            val newUnallocatedStart = this.unallocatedStart
-            val newUnallocatedEnd = this.unallocatedEnd
-            if (newUnallocatedStart + size <= newUnallocatedEnd) {
-                val newAddress = newUnallocatedStart
-                this.unallocatedStart = newAddress + size
-                if (isLargeSlotRangeSize(size)) {
-                    largeSizes[newAddress] = size
-                }
-                slots.fill(Composer.Empty, newAddress, newAddress + size)
-                return slotRangeFromAddressAndSize(newAddress, size)
+            if (unallocatedStart + size > unallocatedEnd) {
+                composeRuntimeError("compactAndMaybeGrow did not grow enough")
             }
-            composeRuntimeError("compactAndMaybeGrow did not grow enough")
         }
+        val newAddress = unallocatedStart
+        this.unallocatedStart = newAddress + size
+        if (isLargeSlotRangeSize(size)) {
+            recordLargeBlock(newAddress, size)
+        }
+        slots.fill(Composer.Empty, newAddress, newAddress + size)
+        return slotRangeFromAddressAndSize(newAddress, size)
     }
 
     fun resizeSlotRangeAtGroup(group: GroupAddress, size: Int, newSize: Int): SlotRange {
@@ -704,15 +692,20 @@ internal class SlotTableAddressSpace(
     inline fun slotSize(slotRange: SlotRange): Int {
         if (slotRange == NULL_ADDRESS) return 0
         val smallSize = slotSmallSizeOf(slotRange)
-        return if (isLargeSlotRangeSize(smallSize)) largeSizes[slotAddressOf(slotRange)]
+        return if (isLargeSlotRangeSize(smallSize)) readLargeSlotSize(slotAddressOf(slotRange))
         else smallSize
     }
 
     inline fun <R> slotAddressAndSize(slotRange: Int, block: (address: Int, size: Int) -> R): R {
         val smallSize = slotSmallSizeOf(slotRange)
         val address = slotAddressOf(slotRange)
-        val size = if (isLargeSlotRangeSize(smallSize)) largeSizes[address] else smallSize
+        val size = if (isLargeSlotRangeSize(smallSize)) readLargeSlotSize(address) else smallSize
         return block(address, size)
+    }
+
+    internal fun readLargeSlotSize(address: SlotAddress): Int {
+        val map = _largeSizes ?: composeRuntimeError("Large slot size map wasn't present")
+        return map[address]
     }
 
     private fun freeSlots(slotRange: SlotRange) {
