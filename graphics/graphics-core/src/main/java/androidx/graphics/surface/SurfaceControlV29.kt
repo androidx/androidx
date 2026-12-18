@@ -24,6 +24,7 @@ import android.os.Build
 import android.view.AttachedSurfaceControl
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
+import androidx.core.util.Consumer
 import androidx.graphics.lowlatency.BufferTransformHintResolver.Companion.UNKNOWN_TRANSFORM
 import androidx.graphics.lowlatency.FrontBufferUtils
 import androidx.graphics.surface.SurfaceControlCompat.Companion.BUFFER_TRANSFORM_ROTATE_270
@@ -278,6 +279,16 @@ internal constructor(internal val surfaceControl: SurfaceControlWrapper) : Surfa
         ): SurfaceControlImpl.Transaction {
             transaction.addTransactionCompletedListener(listener)
             return this
+        }
+
+        /** See [SurfaceControlCompat.Transaction.addTransactionCompletedListener] */
+        override fun addTransactionCompletedListener(
+            executor: Executor,
+            listener: Consumer<SurfaceControlCompat.TransactionStats>,
+        ): SurfaceControlImpl.Transaction {
+            throw UnsupportedOperationException(
+                "Adding a transaction completed listener is only available on Android U+"
+            )
         }
 
         /** See [SurfaceControlWrapper.Transaction.setDamageRegion] */
