@@ -1707,17 +1707,14 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a reusable pattern (macro) definition parameterized by [paramIds].
-     *
-     * Pair every call with [endPatternDefine].
+     * Emits a reusable pattern (macro) definition parameterized by [paramIds], always closing it
+     * when [content] exits.
      *
      * @param patternId unique pattern identifier
      * @param paramIds local parameter variable IDs bound during [inflatePattern]
+     * @param content operations emitted inside the pattern body
      */
-    public fun definePattern(patternId: Int, paramIds: IntArray)
-
-    /** Closes the pattern definition opened by [definePattern]. */
-    public fun endPatternDefine()
+    public fun definePattern(patternId: Int, paramIds: IntArray, content: () -> Unit)
 
     /**
      * Opens an inflation site invoking a pattern defined by [definePattern].
