@@ -238,6 +238,7 @@ public interface OutputStream {
                         size,
                         format,
                         camera,
+                        outputType,
                         mirrorMode,
                         timestampBase,
                         dynamicRangeProfile,
@@ -273,6 +274,7 @@ public interface OutputStream {
             size: Size,
             format: StreamFormat,
             camera: CameraId?,
+            internal val outputType: OutputType = OutputType.SURFACE,
             mirrorMode: MirrorMode?,
             timestampBase: TimestampBase?,
             dynamicRangeProfile: DynamicRangeProfile?,
@@ -380,8 +382,9 @@ public interface OutputStream {
         /**
          * Checks whether this [OutputType] supports lazy surface configuration on the current SDK.
          *
-         * - [SURFACE_TEXTURE] and [SURFACE_VIEW] support lazy configuration.
-         * - [MEDIA_CODEC] and [MEDIA_RECORDER] support lazy configuration on API 35 and above.
+         * Only [SURFACE_TEXTURE] and [SURFACE_VIEW] support deferring their [android.view.Surface]
+         * until after capture session creation via
+         * [android.hardware.camera2.CameraCaptureSession.finalizeOutputConfigurations].
          *
          * @return `true` if this [OutputType] can be configured before its [android.view.Surface]
          *   is available
@@ -390,8 +393,6 @@ public interface OutputStream {
             return when (this) {
                 SURFACE_TEXTURE,
                 SURFACE_VIEW -> true
-                MEDIA_CODEC,
-                MEDIA_RECORDER -> Build.VERSION.SDK_INT >= 35
                 else -> false
             }
         }
