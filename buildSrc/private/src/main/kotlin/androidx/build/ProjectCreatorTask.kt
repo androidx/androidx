@@ -79,6 +79,16 @@ abstract class ProjectCreatorTask : DefaultTask() {
     )
     abstract val cliProjectDir: Property<String>
 
+    @get:Input
+    @get:Optional
+    @get:Option(option = "owners", description = "Comma-separated owner emails for OWNERS")
+    abstract val cliOwners: Property<String>
+
+    @get:Input
+    @get:Optional
+    @get:Option(option = "bug-component-id", description = "Child Buganizer ID under 82590")
+    abstract val cliBugComponentId: Property<String>
+
     @TaskAction
     fun exec() {
         val spec: ProjectSpec = promptForProjectSpec()
@@ -96,52 +106,75 @@ abstract class ProjectCreatorTask : DefaultTask() {
         printTodoList(spec)
     }
 
-    private fun promptForProjectSpec(): ProjectSpec {
+    @VisibleForTesting
+    internal fun promptForProjectSpec(): ProjectSpec {
 
         // Check if the script non-interactive mode was used and fully specified
         if (
             listOf(
-                    cliProjectType.orNull,
-                    cliGroupId.orNull,
-                    cliArtifactId.orNull,
-                    cliProjectDescription.orNull,
+                    cliProjectType,
+                    cliGroupId,
+                    cliArtifactId,
+                    cliProjectDescription,
+                    cliProjectDir,
+                    cliOwners,
+                    cliBugComponentId,
                 )
-                .any { it != null }
+                .any { it.isPresent }
         ) {
+            val projectType = cliProjectType.orNull?.let(::getAndValidateProjectType)
+            val isTestApp = projectType == ProjectType.TEST_APP
+            val groupId = cliGroupId.orNull
+            val artifactId = cliArtifactId.orNull
+            val needsOwners =
+                !isTestApp &&
+                    (groupId == null || !groupDir(supportDir, groupId).resolve("OWNERS").exists())
+            val owners = if (isTestApp) emptyList() else parseOwners(cliOwners.orNull.orEmpty())
+            val bugComponentId = if (isTestApp) "" else cliBugComponentId.orNull.orEmpty().trim()
+            val missing = buildList {
+                if (projectType == null) add("--type")
+                if (groupId == null) add("--group-id")
+                if (artifactId == null) add("--artifact-id")
+                if (!isTestApp && !cliProjectDescription.isPresent) add("--description")
+                if (needsOwners && owners.isEmpty()) add("--owners")
+                if (needsOwners && bugComponentId.isEmpty()) add("--bug-component-id")
+            }
             if (
-                listOf(
-                        cliProjectType.orNull,
-                        cliGroupId.orNull,
-                        cliArtifactId.orNull,
-                        cliProjectDescription.orNull,
-                    )
-                    .all { it != null }
+                projectType == null || groupId == null || artifactId == null || missing.isNotEmpty()
             ) {
-                val projectType = getAndValidateProjectType(cliProjectType.get())
-                if (!isGroupIdValid(cliGroupId.get())) {
-                    error(
-                        "Group id must start with 'androidx', e.g. androidx.core or androidx.compose"
-                    )
-                }
-                if (!isArtifactIdValid(cliGroupId.get(), cliArtifactId.get(), projectType)) {
-                    error("Artifact ID must start with the last segment of the Group ID")
-                }
-                val projectDir =
-                    cliProjectDir.orNull
-                        ?: """${cliGroupId.get().removePrefix("androidx.").replace(".", "/")}/integration-tests/${cliArtifactId.get()}"""
-                return ProjectSpec(
-                    cliGroupId.get(),
-                    cliArtifactId.get(),
-                    projectType,
-                    cliProjectDescription.get(),
-                    projectDir,
-                    supportDir,
-                )
-            } else {
                 error(
-                    "When using the non-interactive mode, project type, group id, artifact id, and description must all be specified. For example, --type=ANDROID_LIBRARY --group-id=\"androidx.newlib\" --artifact-id=\"newlib-artifact\" --description=\"description to put in build.gradle\""
+                    "When using non-interactive mode, the following options must be specified: " +
+                        "${missing.joinToString(", ")}. For example: --type=ANDROID_LIBRARY " +
+                        "--group-id=\"androidx.newlib\" --artifact-id=\"newlib-artifact\" " +
+                        "--description=\"description to put in build.gradle\" " +
+                        "--owners=\"alice@google.com,bob@google.com\" --bug-component-id=\"461355\""
                 )
             }
+            if (!isGroupIdValid(groupId)) error("Invalid --group-id: $groupId")
+            if (!isArtifactIdValid(groupId, artifactId, projectType)) {
+                error("Artifact ID must start with the last segment of the Group ID")
+            }
+            if (!isTestApp && cliProjectDir.isPresent) {
+                error("--project-dir is only supported for TEST_APP")
+            }
+            if (bugComponentId.isNotEmpty() && !isBugComponentIdValid(bugComponentId)) {
+                error("Invalid --bug-component-id: $bugComponentId")
+            }
+            val projectDir =
+                if (isTestApp) {
+                    cliProjectDir.orNull
+                        ?: "${groupId.removePrefix("androidx.").replace(".", "/")}/integration-tests/$artifactId"
+                } else null
+            return ProjectSpec(
+                groupId,
+                artifactId,
+                projectType,
+                cliProjectDescription.orNull ?: "",
+                projectDir,
+                supportDir,
+                owners,
+                bugComponentId,
+            )
         }
 
         // This println here is intentional, it allows any error messages from groupIdIsValid() and
@@ -208,6 +241,23 @@ abstract class ProjectCreatorTask : DefaultTask() {
                 ""
             }
 
+        var owners = emptyList<String>()
+        var bugComponentId = ""
+        if (
+            projectType != ProjectType.TEST_APP &&
+                !groupDir(supportDir, groupId).resolve("OWNERS").exists()
+        ) {
+            fun ask(q: String) =
+                userInput.askUser { u: UserQuestions -> u.askQuestion(q, "none") }.get()
+            do {
+                owners = parseOwners(ask("Enter owner email(s) for OWNERS (comma-separated):"))
+            } while (owners.isEmpty() || owners == listOf("none"))
+            do {
+                bugComponentId =
+                    ask("Enter Buganizer component ID under 82590 (e.g. 461355):").trim()
+            } while (!isBugComponentIdValid(bugComponentId))
+        }
+
         val projectDir: String? =
             if (projectType == ProjectType.TEST_APP) {
                 userInput
@@ -230,6 +280,8 @@ abstract class ProjectCreatorTask : DefaultTask() {
             projectDescription,
             projectDir,
             supportDir,
+            owners,
+            bugComponentId,
         )
     }
 
@@ -251,7 +303,9 @@ abstract class ProjectCreatorTask : DefaultTask() {
     private fun printTodoList(projectSpec: ProjectSpec) {
         val buildGradlePath = projectSpec.fullArtifactPath.resolve("build.gradle")
         if (projectSpec.projectType != ProjectType.TEST_APP) {
-            val ownersFilePath = projectSpec.fullArtifactPath.resolve("OWNERS")
+            val ownersFilePath =
+                projectSpec.groupPath.resolve("OWNERS").takeIf(File::exists)
+                    ?: projectSpec.fullArtifactPath.resolve("OWNERS")
             val packageDocsPath =
                 getPackageDocumentationFileDir(projectSpec)
                     .resolve(
@@ -268,15 +322,13 @@ abstract class ProjectCreatorTask : DefaultTask() {
 
             1. Check that the OWNERS file is in the correct place. It is currently at:
                ${ownersFilePath.path}
-            2. Add your name (and others) to the OWNERS file:
-               ${ownersFilePath.path}
-            3. Check that the correct library version is assigned in the build.gradle:
+            2. Check that the correct library version is assigned in the build.gradle:
                ${buildGradlePath.path}
-            4. Fill out the project/module name in the build.gradle:
+            3. Fill out the project/module name in the build.gradle:
                ${buildGradlePath.path}
-            5. Update the project/module package documentation:
+            4. Update the project/module package documentation:
                ${packageDocsPath.path}
-            6. Check the libraryversions.toml file:
+            5. Check the libraryversions.toml file:
                ${supportDir.resolve("libraryversions.toml").path}
             """
                     .trimIndent()
@@ -501,15 +553,25 @@ internal class DocsTotBuildGradleEditor(val docsTotBuildGradleFile: File) {
 @VisibleForTesting
 internal class ProjectGenerator {
     fun createDirectories(spec: ProjectSpec, isGroupIdAtomic: Boolean) {
+        val groupExisted = spec.groupPath.exists()
         spec.fullArtifactPath.mkdirs()
 
         // create src dir
         createSrcDir(spec)
 
         if (spec.projectType != ProjectType.TEST_APP) {
-            // create OWNERS file
-            val ownersFile = File(spec.fullArtifactPath, "OWNERS")
-            ownersFile.writeText("# example@google.com\n")
+            // create OWNERS files when owners or bug component ID are provided
+            val ownersLines = buildList {
+                if (spec.bugComponentId.isNotEmpty()) add("# Bug component: ${spec.bugComponentId}")
+                addAll(spec.owners)
+            }
+            if (ownersLines.isNotEmpty()) {
+                val ownersText = ownersLines.joinToString("\n", postfix = "\n")
+                File(spec.fullArtifactPath, "OWNERS").writeText(ownersText)
+                if (!groupExisted) {
+                    File(spec.groupPath, "OWNERS").writeText(ownersText)
+                }
+            }
 
             // Write current.txt, res-current.txt, and restricted_current.txt
             for (signatureFileName: String in
@@ -835,17 +897,31 @@ internal data class ProjectSpec(
     val description: String,
     val projectDir: String?, // used for testapps
     val supportRoot: File,
+    val owners: List<String> = emptyList(),
+    val bugComponentId: String = "",
 ) {
     val groupId = groupIdWithPrefix.removePrefix("androidx.")
+    val groupPath = groupDir(supportRoot, groupIdWithPrefix)
 
     val fullArtifactPath =
         if (projectDir != null && projectType == ProjectType.TEST_APP) {
             File(supportRoot, projectDir)
         } else {
-            File(supportRoot, groupId.replace('.', '/'))
-                .resolve(artifactId.removePrefix("compose-"))
+            groupPath.resolve(artifactId.removePrefix("compose-"))
         }
 }
+
+private fun groupDir(supportRoot: File, groupIdWithPrefix: String) =
+    File(supportRoot, groupIdWithPrefix.removePrefix("androidx.").replace('.', '/'))
+
+private fun parseOwners(raw: String): List<String> =
+    raw.split(Regex("[,\\s]+")).filter { it.isNotEmpty() }.distinct()
+
+@VisibleForTesting
+internal fun isBugComponentIdValid(id: String): Boolean =
+    (Regex("^[1-9][0-9]*$").matches(id) && id != "82590").also { valid ->
+        if (!valid) println("Enter a child Buganizer component ID under 82590 (e.g. 461355).")
+    }
 
 @VisibleForTesting
 internal fun isGroupIdValid(groupId: String): Boolean {
