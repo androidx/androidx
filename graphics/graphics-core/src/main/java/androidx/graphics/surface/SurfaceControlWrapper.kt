@@ -61,14 +61,6 @@ internal class JniBindings {
 
         @JvmStatic
         @JniVisible
-        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-        external fun nTransactionSetOnCompleteFromJava(
-            surfaceTransaction: SurfaceControl.Transaction,
-            listener: SurfaceControlCompat.TransactionCompletedListener,
-        )
-
-        @JvmStatic
-        @JniVisible
         external fun nTransactionSetOnCommit(
             surfaceTransaction: Long,
             listener: SurfaceControlCompat.TransactionCommittedListener,
@@ -179,10 +171,6 @@ internal class JniBindings {
         @JvmStatic
         @JniVisible
         external fun nGetPreviousReleaseFenceFd(surfaceControl: Long, transactionStats: Long): Int
-
-        @JvmStatic @JniVisible external fun nGetLatchTime(transactionStats: Long): Long
-
-        @JvmStatic @JniVisible external fun nGetPresentFenceFd(transactionStats: Long): Int
 
         @JvmStatic
         @JniVisible

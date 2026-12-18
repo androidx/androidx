@@ -1,7 +1,0 @@
-// Baseline format: 1.0
-AddedClass: androidx.graphics.surface.SurfaceControlCompat.TransactionStats:
-    Added class androidx.graphics.surface.SurfaceControlCompat.TransactionStats
-
-
-AddedMethod: androidx.graphics.surface.SurfaceControlCompat.Transaction#addTransactionCompletedListener(java.util.concurrent.Executor, androidx.core.util.Consumer<androidx.graphics.surface.SurfaceControlCompat.TransactionStats>):
-    Added method androidx.graphics.surface.SurfaceControlCompat.Transaction.addTransactionCompletedListener(java.util.concurrent.Executor,androidx.core.util.Consumer<androidx.graphics.surface.SurfaceControlCompat.TransactionStats>)

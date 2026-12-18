@@ -25,21 +25,10 @@ import android.view.Surface
 import android.view.SurfaceControl
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
-import androidx.core.util.Consumer
 import androidx.graphics.surface.SurfaceControlCompat.TransactionCommittedListener
-import androidx.graphics.surface.SurfaceControlCompat.TransactionStats
 import androidx.hardware.SyncFenceCompat
 import androidx.hardware.SyncFenceImpl
 import java.util.concurrent.Executor
-
-/** Interface that abstracts the implementation of [TransactionStats] depending on API level. */
-internal interface TransactionStatsImpl {
-    val latchTimeNanos: Long
-
-    fun getPresentFence(): SyncFenceCompat
-
-    fun close()
-}
 
 /**
  * Interface that abstracts the implementation of the [SurfaceControl] APIs depending on API level
@@ -216,12 +205,6 @@ internal interface SurfaceControlImpl {
         fun addTransactionCommittedListener(
             executor: Executor,
             listener: TransactionCommittedListener,
-        ): Transaction
-
-        /** See [SurfaceControlCompat.Transaction.addTransactionCompletedListener] */
-        fun addTransactionCompletedListener(
-            executor: Executor,
-            listener: Consumer<TransactionStats>,
         ): Transaction
 
         /**
