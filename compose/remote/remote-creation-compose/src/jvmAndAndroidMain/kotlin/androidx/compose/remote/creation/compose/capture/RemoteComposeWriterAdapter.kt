@@ -1094,12 +1094,13 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startCanvasOperations() {
+    override fun canvasOperations(content: () -> Unit) {
         delegate.startCanvasOperations()
-    }
-
-    override fun endCanvasOperations() {
-        delegate.endCanvasOperations()
+        try {
+            content()
+        } finally {
+            delegate.endCanvasOperations()
+        }
     }
 
     override fun imageComponent(

@@ -1955,14 +1955,12 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a standalone canvas-operations block inside a modifier or draw hook.
+     * Emits a standalone canvas-operations block inside a modifier or draw hook, always closing it
+     * when [content] exits.
      *
-     * Pair every call with [endCanvasOperations].
+     * @param content drawing commands emitted inside the canvas-operations block
      */
-    public fun startCanvasOperations()
-
-    /** Closes the canvas-operations block opened by [startCanvasOperations]. */
-    public fun endCanvasOperations()
+    public fun canvasOperations(content: () -> Unit)
 
     /**
      * Emits a self-contained image layout component.

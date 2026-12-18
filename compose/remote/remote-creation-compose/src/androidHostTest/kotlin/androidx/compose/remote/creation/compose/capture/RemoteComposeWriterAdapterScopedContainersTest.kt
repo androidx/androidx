@@ -36,6 +36,7 @@ import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.document.RemoteDocumentWriter
+import androidx.compose.remote.document.mvf
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Test
@@ -333,5 +334,21 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         writer.root { writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 60) }
         val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
         assertThat(root.list.filterIsInstance<BoxLayout>().single().componentId).isEqualTo(60)
+    }
+
+    @Test
+    fun canvasOperations_closesBlockWhenContentThrows() {
+        val writer = createWriter()
+        writer.root {
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 70) {
+                assertFailsWith<IllegalStateException> { writer.canvasOperations { error("boom") } }
+                writer.canvasOperations { writer.drawCircle(10f.mvf, 10f.mvf, 5f.mvf) }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
+        assertThat(boxes.map { it.componentId }).containsExactly(70, 71).inOrder()
     }
 }
