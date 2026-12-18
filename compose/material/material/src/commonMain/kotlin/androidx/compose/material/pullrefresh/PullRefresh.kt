@@ -38,6 +38,15 @@ import androidx.compose.ui.unit.Velocity
  * @param enabled If not enabled, all scroll delta and fling velocity will be ignored.
  */
 // TODO(b/244423199): Move pullRefresh into its own material library similar to material-ripple.
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.pulltorefresh.PullToRefreshBox (for the standard " +
+            "container with an indicator) or " +
+            "androidx.compose.material3.pulltorefresh.pullToRefresh (for custom layouts). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public fun Modifier.pullRefresh(state: PullRefreshState, enabled: Boolean = true): Modifier =
     pullRefresh(state::onPull, state::onRelease, enabled)
@@ -63,6 +72,17 @@ public fun Modifier.pullRefresh(state: PullRefreshState, enabled: Boolean = true
  * @param enabled If not enabled, all scroll delta and fling velocity will be ignored and neither
  *   [onPull] nor [onRelease] will be invoked.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.pulltorefresh.PullToRefreshBox (for the standard " +
+            "container with an indicator), " +
+            "androidx.compose.material3.pulltorefresh.pullToRefresh (with a custom " +
+            "PullToRefreshState for custom animations), or " +
+            "androidx.compose.ui.input.nestedscroll.nestedScroll for custom scroll handling. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public fun Modifier.pullRefresh(
     onPull: (pullDelta: Float) -> Float,

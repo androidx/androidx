@@ -16,6 +16,13 @@
 
 package androidx.compose.material
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. Remove this opt-in annotation when migrating " +
+            "to Material 3. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @RequiresOptIn(
     "This material API is experimental and is likely to change or to be removed in" + " the future."
 )

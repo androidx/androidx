@@ -43,6 +43,14 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 
 /** The directions in which a [SwipeToDismiss] can be dismissed. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SwipeToDismissBoxValue (with " +
+            "enableDismissFromStartToEnd and enableDismissFromEndToStart on SwipeToDismissBox). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public enum class DismissDirection {
     /** Can be dismissed by swiping in the reading direction. */
     StartToEnd,
@@ -52,6 +60,13 @@ public enum class DismissDirection {
 }
 
 /** Possible values of [DismissState]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SwipeToDismissBoxValue. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public enum class DismissValue {
     /** Indicates the component has not been dismissed yet. */
     Default,
@@ -69,6 +84,15 @@ public enum class DismissValue {
  * @param initialValue The initial value of the state.
  * @param confirmStateChange Optional callback invoked to confirm or veto a pending state change.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SwipeToDismissBoxState (handle dismissal via " +
+            "SwipeToDismissBox's onDismiss callback and enableDismissFromStartToEnd / " +
+            "enableDismissFromEndToStart instead of confirmStateChange). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public class DismissState(
     initialValue: DismissValue,
@@ -130,6 +154,15 @@ public class DismissState(
  * @param initialValue The initial value of the state.
  * @param confirmStateChange Optional callback invoked to confirm or veto a pending state change.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.rememberSwipeToDismissBoxState (handle dismissal via " +
+            "SwipeToDismissBox's onDismiss callback and enableDismissFromStartToEnd / " +
+            "enableDismissFromEndToStart instead of confirmStateChange). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 @ExperimentalMaterialApi
 public fun rememberDismissState(
@@ -153,9 +186,15 @@ public fun rememberDismissState(
  *   is swiped. You can/should use the [state] to have different backgrounds on each side.
  * @param dismissContent The content that can be dismissed.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SwipeToDismissBox. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 @ExperimentalMaterialApi
-@Suppress("ReferencesDeprecated")
 public fun SwipeToDismiss(
     state: DismissState,
     modifier: Modifier = Modifier,

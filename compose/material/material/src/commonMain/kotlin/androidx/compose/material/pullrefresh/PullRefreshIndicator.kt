@@ -70,10 +70,18 @@ import kotlin.math.pow
  * @param contentColor The color of the indicator's arc and arrow.
  * @param scale A boolean controlling whether the indicator's size scales with pull progress or not.
  */
-@Composable
-@ExperimentalMaterialApi
 // TODO(b/244423199): Consider whether the state parameter should be replaced with lambdas to
 //  enable people to use this indicator with custom pull-to-refresh components.
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator " +
+            "(PullToRefreshBox renders this indicator by default). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
+@Composable
+@ExperimentalMaterialApi
 public fun PullRefreshIndicator(
     refreshing: Boolean,
     state: PullRefreshState,

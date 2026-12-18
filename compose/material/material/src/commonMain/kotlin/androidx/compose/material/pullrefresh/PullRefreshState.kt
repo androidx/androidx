@@ -54,6 +54,15 @@ import kotlinx.coroutines.launch
  * @param refreshingOffset The offset at which the indicator will be drawn while refreshing. This
  *   offset corresponds to the position of the bottom of the indicator.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.pulltorefresh.rememberPullToRefreshState (takes no " +
+            "parameters; pass isRefreshing, onRefresh, and threshold to PullToRefreshBox or " +
+            "Modifier.pullToRefresh). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 @ExperimentalMaterialApi
 public fun rememberPullRefreshState(
@@ -99,6 +108,14 @@ public fun rememberPullRefreshState(
  *
  * Should be created using [rememberPullRefreshState].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.pulltorefresh.PullToRefreshState (progress was renamed " +
+            "to distanceFraction). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public class PullRefreshState
 internal constructor(
@@ -220,6 +237,15 @@ internal constructor(
 }
 
 /** Default parameter values for [rememberPullRefreshState]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.pulltorefresh.PullToRefreshDefaults (RefreshThreshold " +
+            "was renamed to PositionalThreshold; RefreshingOffset was replaced by " +
+            "IndicatorMaxDistance / maxDistance). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public object PullRefreshDefaults {
     /**

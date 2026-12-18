@@ -34,8 +34,18 @@ import androidx.compose.ui.util.fastCoerceIn
  * @param state The [PullRefreshState] which determines the position of the indicator.
  * @param scale A boolean controlling whether the indicator's size scales with pull progress or not.
  */
-@ExperimentalMaterialApi
 // TODO: Consider whether the state parameter should be replaced with lambdas.
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.pulltorefresh.PullToRefreshBox (for standard " +
+            "pull-to-refresh) or " +
+            "androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.IndicatorBox (for a " +
+            "custom indicator). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
+@ExperimentalMaterialApi
 public fun Modifier.pullRefreshIndicatorTransform(
     state: PullRefreshState,
     scale: Boolean = false,
