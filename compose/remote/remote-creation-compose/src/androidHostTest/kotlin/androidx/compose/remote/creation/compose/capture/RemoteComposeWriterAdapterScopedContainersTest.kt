@@ -351,4 +351,26 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
         assertThat(boxes.map { it.componentId }).containsExactly(70, 71).inOrder()
     }
+
+    @Test
+    fun loop_closesContainerWhenContentThrows() {
+        val writer = createWriter()
+        val idx = writer.addFloatConstant(0f)
+        writer.root {
+            writer.canvas(componentId = 80) {
+                assertFailsWith<IllegalStateException> {
+                    writer.loop(idx.id, 0f.mvf, 1f.mvf, 3f.mvf) { error("boom") }
+                }
+                writer.loop(idx.id, 0f.mvf, 1f.mvf, 3f.mvf) {
+                    writer.drawCircle(10f.mvf, 10f.mvf, 2f.mvf)
+                }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 81)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(80)
+        val box = root.list.filter { it::class == BoxLayout::class }.single() as BoxLayout
+        assertThat(box.componentId).isEqualTo(81)
+    }
 }

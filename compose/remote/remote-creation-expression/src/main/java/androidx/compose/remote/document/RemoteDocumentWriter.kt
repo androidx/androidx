@@ -1690,27 +1690,7 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a player-side numeric loop container.
-     *
-     * Pair every call with [endLoop], or prefer [loop] for scoped closure.
-     *
-     * @param indexId float variable ID updated on each iteration, or `0` for an anonymous counter
-     * @param from starting loop value
-     * @param step positive increment added after each iteration
-     * @param until exclusive upper loop bound (runs while the loop variable is `< until`)
-     */
-    public fun startLoop(
-        indexId: Int,
-        from: MaybeVariableFloat,
-        step: MaybeVariableFloat,
-        until: MaybeVariableFloat,
-    )
-
-    /** Closes the loop container opened by [startLoop]. */
-    public fun endLoop()
-
-    /**
-     * Emits a scoped player-side loop container, always closing it with [endLoop].
+     * Emits a scoped player-side numeric loop container, always closing it when [content] exits.
      *
      * @param indexId float variable ID updated on each iteration, or `0` for an anonymous counter
      * @param from starting loop value
@@ -1724,14 +1704,7 @@ public interface RemoteDocumentWriter {
         step: MaybeVariableFloat,
         until: MaybeVariableFloat,
         content: () -> Unit,
-    ) {
-        startLoop(indexId, from, step, until)
-        try {
-            content()
-        } finally {
-            endLoop()
-        }
-    }
+    )
 
     /**
      * Opens a reusable pattern (macro) definition parameterized by [paramIds].

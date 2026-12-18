@@ -868,17 +868,19 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         delegate.conditionalOperations(type.toByte(), a.floatValue, b.floatValue, content)
     }
 
-    override fun startLoop(
+    override fun loop(
         indexId: Int,
         from: MaybeVariableFloat,
         step: MaybeVariableFloat,
         until: MaybeVariableFloat,
+        content: () -> Unit,
     ) {
         delegate.startLoop(indexId, from.floatValue, step.floatValue, until.floatValue)
-    }
-
-    override fun endLoop() {
-        delegate.endLoop()
+        try {
+            content()
+        } finally {
+            delegate.endLoop()
+        }
     }
 
     override fun definePattern(patternId: Int, paramIds: IntArray) {
