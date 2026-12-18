@@ -42,6 +42,7 @@ import androidx.work.Logger;
 import androidx.work.RunnableScheduler;
 import androidx.work.WorkInfo;
 import androidx.work.impl.ForegroundListener;
+import androidx.work.impl.IsolationInternalBridge;
 import androidx.work.impl.Scheduler;
 import androidx.work.impl.WorkDatabase;
 import androidx.work.impl.model.SystemIdInfo;
@@ -102,9 +103,7 @@ public class SystemJobScheduler implements Scheduler, ForegroundListener {
                 workDatabase,
                 configuration,
                 getWmJobScheduler(context),
-                new SystemJobInfoConverter(context, configuration.getClock(),
-                        configuration.isMarkingJobsAsImportantWhileForeground(),
-                        configuration.isJobSchedulerPersistenceEffective(context)),
+                createJobInfoConverter(context, configuration),
                 new CoroutineRunnableScheduler(taskExecutor)
         );
     }
@@ -123,6 +122,38 @@ public class SystemJobScheduler implements Scheduler, ForegroundListener {
         mWorkDatabase = workDatabase;
         mConfiguration = configuration;
         mRunnableScheduler = runnableScheduler;
+    }
+
+    private static @NonNull SystemJobInfoConverter createJobInfoConverter(
+            @NonNull Context context,
+            @NonNull Configuration configuration) {
+        if (!IsolationInternalBridge.isProcessIsolationEnabled(configuration)) {
+            return new SystemJobInfoConverter(
+                    context,
+                    configuration.getClock(),
+                    configuration.isMarkingJobsAsImportantWhileForeground(),
+                    configuration.isJobSchedulerPersistenceEffective(context));
+        }
+        // Non-isolated runs persist COMPONENT_ENABLED_STATE_ENABLED on SystemJobService, which
+        // overrides manifest android:enabled="false". Clear any stale runtime ENABLED override
+        // back to DEFAULT before discovery runs so upgraded installs behave like fresh installs.
+        IsolationInternalBridge.clearStaleLegacySystemJobServiceOverride(context);
+        ComponentName workServiceComponent =
+                IsolationInternalBridge.resolveCurrentProcessJobService(context);
+        return new SystemJobInfoConverter(
+                workServiceComponent,
+                configuration.getClock(),
+                configuration.isMarkingJobsAsImportantWhileForeground(),
+                configuration.isJobSchedulerPersistenceEffective(context));
+    }
+
+    /**
+     * Returns the {@link ComponentName} of the {@link android.app.job.JobService} targeted by jobs
+     * scheduled through this {@link SystemJobScheduler}.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public @NonNull ComponentName getWorkServiceComponent() {
+        return mSystemJobInfoConverter.getWorkServiceComponent();
     }
 
     @Override

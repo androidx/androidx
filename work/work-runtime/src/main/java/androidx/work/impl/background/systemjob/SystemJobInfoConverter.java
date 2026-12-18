@@ -55,13 +55,31 @@ class SystemJobInfoConverter {
     private final boolean mIsJobSchedulerPersistenceEnabled;
 
     SystemJobInfoConverter(@NonNull Context context,
-            Clock clock, boolean markImportantWhileForeground,
+            @NonNull Clock clock, boolean markImportantWhileForeground,
             boolean isJobSchedulerPersistenceEnabled) {
+        this(defaultWorkServiceComponent(context),
+                clock, markImportantWhileForeground, isJobSchedulerPersistenceEnabled);
+    }
+
+    SystemJobInfoConverter(
+            @NonNull ComponentName workServiceComponent,
+            @NonNull Clock clock,
+            boolean markImportantWhileForeground,
+            boolean isJobSchedulerPersistenceEnabled) {
+        mWorkServiceComponent = workServiceComponent;
         mClock = clock;
-        Context appContext = context.getApplicationContext();
-        mWorkServiceComponent = new ComponentName(appContext, SystemJobService.class);
         mMarkImportantWhileForeground = markImportantWhileForeground;
         mIsJobSchedulerPersistenceEnabled = isJobSchedulerPersistenceEnabled;
+    }
+
+    private static @NonNull ComponentName defaultWorkServiceComponent(@NonNull Context context) {
+        Context appContext = context.getApplicationContext();
+        return new ComponentName(
+                appContext != null ? appContext : context, SystemJobService.class);
+    }
+
+    @NonNull ComponentName getWorkServiceComponent() {
+        return mWorkServiceComponent;
     }
 
     /**

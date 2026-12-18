@@ -26,7 +26,9 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.impl.utils.ComponentResolutionHelper
 import androidx.work.impl.utils.SynchronousExecutor
+import androidx.work.impl.utils.clearManifestDefaultCache
 import androidx.work.impl.utils.taskexecutor.WorkManagerTaskExecutor
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.ExecutorService
@@ -77,6 +79,8 @@ class WorkManagerImplInitializationTest {
     fun setUp() {
         initializationException = null
         WorkManagerImpl.resetInstanceForTesting()
+        ComponentResolutionHelper.clearCacheForTesting()
+        clearManifestDefaultCache()
         context = ApplicationProvider.getApplicationContext()
         shadowUserManager = shadowOf(context.getSystemService(UserManager::class.java))
         shadowUserManager.setUserUnlocked(true)
@@ -104,7 +108,12 @@ class WorkManagerImplInitializationTest {
                 WorkManagerImpl.resetInstanceForTesting()
             }
         } finally {
-            taskExecutor.shutdownNow()
+            try {
+                taskExecutor.shutdownNow()
+            } finally {
+                clearManifestDefaultCache()
+                ComponentResolutionHelper.clearCacheForTesting()
+            }
         }
     }
 

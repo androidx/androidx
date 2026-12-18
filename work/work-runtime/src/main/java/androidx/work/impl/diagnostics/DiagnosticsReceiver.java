@@ -24,6 +24,7 @@ import androidx.annotation.RestrictTo;
 import androidx.work.Logger;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
+import androidx.work.impl.ProcessIsolationConfigurationException;
 import androidx.work.impl.workers.DiagnosticsWorker;
 
 import org.jspecify.annotations.NonNull;
@@ -46,6 +47,8 @@ public class DiagnosticsReceiver extends BroadcastReceiver {
         try {
             WorkManager workManager = WorkManager.getInstance(context);
             workManager.enqueue(OneTimeWorkRequest.from(DiagnosticsWorker.class));
+        } catch (ProcessIsolationConfigurationException exception) {
+            throw exception;
         } catch (IllegalStateException exception) {
             Logger.get().error(TAG, "WorkManager is not initialized", exception);
         }
