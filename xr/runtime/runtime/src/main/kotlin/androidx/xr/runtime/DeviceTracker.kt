@@ -24,7 +24,6 @@ import android.hardware.display.DisplayManager.EVENT_TYPE_DISPLAY_REMOVED
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
-import androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory
 import androidx.xr.runtime.internal.XrInstanceManager
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
@@ -174,12 +173,9 @@ internal constructor(private val applicationContext: Context) {
             }
         val features = getDeviceContextFeatures(deviceContext)
         val factory =
-            selectProvider(
-                loadProviders(
-                    XrDeviceCapabilityProviderFactory::class.java,
-                    XrDevice.CAPABILITY_FACTORY_PROVIDERS,
-                ),
+            XrDevice.selectCapabilityProviderFactory(
                 features,
+                excludedFactory = XrDevice.DEPRECATED_PROJECTED_FACTORY,
             )
         val provider =
             factory?.createProvider(
