@@ -19,7 +19,6 @@ package androidx.compose.remote.creation.compose.state
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.ImageAttribute.IMAGE_HEIGHT
 import androidx.compose.remote.core.operations.ImageAttribute.IMAGE_WIDTH
-import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.document.RemoteBitmapId
 import androidx.compose.remote.document.floatArrayOf
@@ -149,11 +148,7 @@ public sealed interface RemoteImageBitmap : RemoteValue<Any> {
                 hasIntrinsicDimensions = width == 0 && height == 0,
                 idProvider = { creationState ->
                     val bitmapId = creationState.document.addBitmapUrl(url, width, height)
-                    creationState.document.setNamedVariable(
-                        bitmapId.id,
-                        domain.prefixed(name),
-                        NamedVariable.IMAGE_TYPE,
-                    )
+                    creationState.document.setNamedBitmap(bitmapId, domain.prefixed(name))
                     bitmapId
                 },
             )

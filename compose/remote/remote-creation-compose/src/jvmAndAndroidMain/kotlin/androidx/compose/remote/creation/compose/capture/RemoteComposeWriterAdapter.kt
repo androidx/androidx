@@ -22,6 +22,7 @@ import androidx.compose.remote.core.WireBuffer as CoreWireBuffer
 import androidx.compose.remote.core.operations.BitmapFontData
 import androidx.compose.remote.core.operations.ComponentValue
 import androidx.compose.remote.core.operations.DrawTextOnCircle
+import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.layout.managers.Custom.CustomProperty
 import androidx.compose.remote.core.operations.layout.modifiers.HostActionMetadataOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HostActionOperation
@@ -160,6 +161,10 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
     override fun addNamedFloat(name: String, initialValue: Float): RemoteFloatId =
         RemoteFloatId(NanEncoding.idFromNan(delegate.addNamedFloat(name, initialValue)))
 
+    override fun setNamedFloat(id: RemoteFloatId, name: String) {
+        delegate.setNamedVariable(id.id, name, NamedVariable.FLOAT_TYPE)
+    }
+
     override fun addFloatExpression(vararg values: Float): RemoteFloatId =
         RemoteFloatId(NanEncoding.idFromNan(delegate.floatExpression(*values)))
 
@@ -186,10 +191,6 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
     override fun addNamedLong(name: String, initialValue: Long): RemoteLongId =
         RemoteLongId(delegate.addNamedLong(name, initialValue))
 
-    override fun setNamedVariable(id: Int, name: String, type: Int) {
-        delegate.setNamedVariable(id, name, type)
-    }
-
     // ---- 4. Colors ----
 
     override fun addColorConstant(color: Int): RemoteColorId =
@@ -197,6 +198,10 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
 
     override fun addNamedColor(name: String, initialColor: Int): RemoteColorId =
         RemoteColorId(delegate.addNamedColor(name, initialColor))
+
+    override fun setNamedColor(id: RemoteColorId, name: String) {
+        delegate.setNamedVariable(id.id, name, NamedVariable.COLOR_TYPE)
+    }
 
     override fun addThemedColor(
         groupName: String,
@@ -343,6 +348,10 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
     override fun addFloatArray(values: FloatArray): RemoteArrayId =
         RemoteArrayId(NanEncoding.idFromNan(delegate.addFloatArray(values)))
 
+    override fun setNamedFloatArray(id: RemoteArrayId, name: String) {
+        delegate.setNamedVariable(id.id, name, NamedVariable.FLOAT_ARRAY_TYPE)
+    }
+
     override fun addDynamicFloatArray(size: MaybeVariableFloat): RemoteArrayId =
         RemoteArrayId(NanEncoding.idFromNan(delegate.addDynamicFloatArray(size.floatValue)))
 
@@ -368,6 +377,10 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
 
     override fun addNamedBitmap(name: String, image: Any): RemoteBitmapId =
         RemoteBitmapId(delegate.addNamedBitmap(name, image))
+
+    override fun setNamedBitmap(id: RemoteBitmapId, name: String) {
+        delegate.setNamedVariable(id.id, name, NamedVariable.IMAGE_TYPE)
+    }
 
     override fun addBitmapUrl(url: String, width: Int, height: Int): RemoteBitmapId =
         RemoteBitmapId(delegate.addBitmapUrl(url, width, height))

@@ -294,8 +294,36 @@ class RemoteExpressionJvmTest {
         ) { _, method, args ->
             when {
                 method.name == "allocateId" -> nextId++
-                method.name == "setNamedVariable" -> {
-                    rawBuffer.setNamedVariable(args[0] as Int, args[1] as String, args[2] as Int)
+                method.name.startsWith("setNamedFloatArray") -> {
+                    rawBuffer.setNamedVariable(
+                        args[0] as Int,
+                        args[1] as String,
+                        NamedVariable.FLOAT_ARRAY_TYPE,
+                    )
+                    Unit
+                }
+                method.name.startsWith("setNamedFloat") -> {
+                    rawBuffer.setNamedVariable(
+                        args[0] as Int,
+                        args[1] as String,
+                        NamedVariable.FLOAT_TYPE,
+                    )
+                    Unit
+                }
+                method.name.startsWith("setNamedColor") -> {
+                    rawBuffer.setNamedVariable(
+                        args[0] as Int,
+                        args[1] as String,
+                        NamedVariable.COLOR_TYPE,
+                    )
+                    Unit
+                }
+                method.name.startsWith("setNamedBitmap") -> {
+                    rawBuffer.setNamedVariable(
+                        args[0] as Int,
+                        args[1] as String,
+                        NamedVariable.IMAGE_TYPE,
+                    )
                     Unit
                 }
                 method.name.startsWith("addNamedFloat") -> {
