@@ -22,7 +22,7 @@ plugins {
 
 android {
     namespace = "androidx.core.telecom.testdialerapp"
-    compileSdk { version = release(37) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "androidx.core.telecom.testdialerapp"
         minSdk { version = release(29) }
@@ -51,9 +51,9 @@ dependencies {
     // Icons
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     // @Preview
-    implementation("androidx.compose.ui:ui-tooling-preview:1.6.8")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
     implementation("androidx.compose.material3:material3:1.2.1")
-    debugImplementation("androidx.compose.ui:ui-tooling:1.6.8")
+    debugImplementation("androidx.compose.ui:ui-tooling:1.13.1")
     // Navigation
     implementation("androidx.navigation:navigation-compose:2.7.7")
     // collectAsStateWithLifecycle

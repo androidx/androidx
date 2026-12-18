@@ -176,17 +176,17 @@ internal fun SearchToolBarLayout(
                 )
             SearchToolBarLayoutSize.SideBarTwoRowGrid ->
                 SideBarTwoRowGrid(
-                    sideBarItem = searchButtonItem,
                     items = trailingButtonItems.take(4),
                     sideBarWidth = SearchToolBarLayoutDimens.sideBarLeadingItemWidth,
                     spacing = SearchToolBarLayoutDimens.itemsSpacing,
+                    content = searchButtonItem,
                 )
             SearchToolBarLayoutSize.HeaderTwoRowGrid ->
                 HeaderTwoRowGrid(
-                    headerItem = searchButtonItem,
                     items = trailingButtonItems.take(4),
                     headerHeight = SearchToolBarLayoutDimens.headerItemHeight,
                     spacing = SearchToolBarLayoutDimens.itemsSpacing,
+                    content = searchButtonItem,
                 )
         }
     }

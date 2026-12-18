@@ -32,16 +32,16 @@ dependencies {
     implementation(libs.kotlinCoroutinesCore)
 
     compileOnly(project(":annotation:annotation-sampled"))
-    api("androidx.compose.foundation:foundation-layout:1.0.1")
-    api("androidx.compose.runtime:runtime:1.0.1")
-    implementation "androidx.compose.foundation:foundation:1.0.1"
+    api("androidx.compose.foundation:foundation-layout:1.13.1")
+    api("androidx.compose.runtime:runtime:1.13.1")
+    implementation "androidx.compose.foundation:foundation:1.13.1"
     implementation(project(":activity:activity-compose"))
     implementation(project(":activity:activity"))
-    implementation("androidx.compose.ui:ui-graphics:1.0.1")
-    implementation("androidx.compose.ui:ui-text:1.0.1")
-    implementation("androidx.compose.ui:ui:1.0.1")
+    implementation("androidx.compose.ui:ui-graphics:1.13.1")
+    implementation("androidx.compose.ui:ui-text:1.13.1")
+    implementation("androidx.compose.ui:ui:1.13.1")
     implementation("androidx.core:core-ktx:1.13.0")
-    implementation "androidx.compose.material:material:1.0.1"
+    implementation "androidx.compose.material:material:1.13.1"
     // old version of common-java8 conflicts with newer version, because both have
     // DefaultLifecycleEventObserver.
     // Outside of androidx this is resolved via constraint added to lifecycle-common,
@@ -58,8 +58,6 @@ androidx {
 }
 
 android {
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     namespace = "androidx.activity.compose.samples"
 }

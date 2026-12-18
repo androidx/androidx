@@ -30,9 +30,9 @@ plugins {
 
 dependencies {
     implementation("androidx.core:core:1.15.0")
-    implementation("androidx.compose.runtime:runtime:1.7.5")
-    implementation("androidx.compose.foundation:foundation-layout:1.7.5")
-    implementation("androidx.compose.ui:ui:1.7.5")
+    implementation("androidx.compose.runtime:runtime:1.13.1")
+    implementation("androidx.compose.foundation:foundation-layout:1.13.1")
+    implementation("androidx.compose.ui:ui:1.13.1")
     implementation(project(":compose:material:material"))
     implementation(project(":compose:material:material:material-samples"))
     implementation(project(":navigation:navigation-compose"))

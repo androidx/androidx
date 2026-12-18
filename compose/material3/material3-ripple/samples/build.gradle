@@ -26,13 +26,13 @@ dependencies {
     compileOnly(project(":annotation:annotation-sampled"))
 
     implementation(project(":compose:material3:material3-ripple"))
-    implementation("androidx.compose.foundation:foundation:1.11.4")
-    implementation("androidx.compose.foundation:foundation-layout:1.11.4")
-    implementation("androidx.compose.runtime:runtime:1.11.4")
-    implementation("androidx.compose.ui:ui:1.11.4")
-    implementation("androidx.compose.ui:ui-graphics:1.11.4")
-    implementation("androidx.compose.ui:ui-text:1.11.4")
-    implementation("androidx.compose.ui:ui-unit:1.11.4")
+    implementation("androidx.compose.foundation:foundation:1.13.1")
+    implementation("androidx.compose.foundation:foundation-layout:1.13.1")
+    implementation("androidx.compose.runtime:runtime:1.13.1")
+    implementation("androidx.compose.ui:ui:1.13.1")
+    implementation("androidx.compose.ui:ui-graphics:1.13.1")
+    implementation("androidx.compose.ui:ui-text:1.13.1")
+    implementation("androidx.compose.ui:ui-unit:1.13.1")
 }
 
 androidx {

@@ -45,7 +45,7 @@ android {
             }
         }
     }
-    compileSdk { version = release(36) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 }
 
 androidx {
@@ -68,10 +68,10 @@ dependencies {
     implementation(libs.kotlinCoroutinesGuava)
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.compose.foundation:foundation-layout:1.7.5")
+    implementation("androidx.compose.foundation:foundation-layout:1.13.1")
     implementation("androidx.compose.material3:material3:1.3.1")
-    implementation("androidx.compose.runtime:runtime:1.7.5")
-    implementation("androidx.compose.ui:ui:1.7.5")
+    implementation("androidx.compose.runtime:runtime:1.13.1")
+    implementation("androidx.compose.ui:ui:1.13.1")
     implementation("androidx.graphics:graphics-core:1.0.3")
     implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
     implementation("androidx.window:window:1.1.0")

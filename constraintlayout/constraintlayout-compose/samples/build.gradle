@@ -27,8 +27,8 @@ dependencies {
     compileOnly(project(":annotation:annotation-sampled"))
 
     implementation(project(":constraintlayout:constraintlayout-compose"))
-    implementation("androidx.compose.runtime:runtime:1.6.8")
-    implementation("androidx.compose.material:material:1.6.8")
+    implementation("androidx.compose.runtime:runtime:1.13.1")
+    implementation("androidx.compose.material:material:1.13.1")
 }
 
 androidx {

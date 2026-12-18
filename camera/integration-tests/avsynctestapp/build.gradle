@@ -22,7 +22,7 @@ plugins {
 
 android {
     namespace = "androidx.camera.integration.avsync"
-    compileSdk { version = release(37) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "androidx.camera.integration.avsync"
     }
@@ -44,10 +44,10 @@ dependencies {
     implementation(project(":camera:camera-video"))
 
     // Compose
-    def compose_version = "1.7.2"
+    def compose_version = "1.13.1"
     implementation("androidx.activity:activity-compose:1.5.0")
     implementation("androidx.compose.material:material:$compose_version")
-    implementation("androidx.compose.material:material-icons-core:1.6.7")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.compose.ui:ui:$compose_version")
     implementation("androidx.compose.ui:ui-tooling-preview:$compose_version")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
@@ -80,12 +80,12 @@ dependencies {
 
     // Transitive dependencies
     implementation "androidx.activity:activity:1.7.0"
-    implementation "androidx.compose.foundation:foundation-layout:1.7.2"
-    implementation "androidx.compose.foundation:foundation:1.7.2"
-    implementation "androidx.compose.material:material-ripple:1.7.2"
-    implementation "androidx.compose.runtime:runtime:1.7.2"
-    implementation "androidx.compose.ui:ui-graphics:1.7.2"
-    implementation "androidx.compose.ui:ui-unit:1.7.2"
+    implementation "androidx.compose.foundation:foundation-layout:1.13.1"
+    implementation "androidx.compose.foundation:foundation:1.13.1"
+    implementation "androidx.compose.material:material-ripple:1.13.1"
+    implementation "androidx.compose.runtime:runtime:1.13.1"
+    implementation "androidx.compose.ui:ui-graphics:1.13.1"
+    implementation "androidx.compose.ui:ui-unit:1.13.1"
     implementation "androidx.lifecycle:lifecycle-runtime-compose:2.10.0"
     implementation libs.androidx.core
     implementation libs.guavaAndroid

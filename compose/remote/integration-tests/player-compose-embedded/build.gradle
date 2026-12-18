@@ -55,10 +55,10 @@ dependencies {
     implementation("androidx.concurrent:concurrent-futures:1.3.0")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.3.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.compose.foundation:foundation:1.12.0")
+    implementation("androidx.compose.foundation:foundation:1.13.1")
     implementation("androidx.compose.material3:material3:1.3.1")
-    implementation("androidx.compose.ui:ui:1.12.0")
-    implementation("androidx.compose.ui:ui-text-google-fonts:1.12.0")
+    implementation("androidx.compose.ui:ui:1.13.1")
+    implementation("androidx.compose.ui:ui-text-google-fonts:1.13.1")
     implementation("androidx.tracing:tracing-ktx:1.3.0")
     implementation("androidx.activity:activity-compose:1.9.0")
 
@@ -73,6 +73,6 @@ dependencies {
     // Tooling/Creation dependencies (needed by the player and tests)
     implementation(project(":compose:remote:remote-creation"))
     implementation(project(":compose:remote:remote-creation-compose"))
-    implementation("androidx.compose.ui:ui-tooling:1.12.0")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.12.0")
+    implementation("androidx.compose.ui:ui-tooling:1.13.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
 }

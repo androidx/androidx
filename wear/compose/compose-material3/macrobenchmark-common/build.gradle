@@ -27,7 +27,7 @@ dependencies {
     implementation(project(":wear:compose:compose-material3-integration-tests"))
     implementation(project(":wear:compose:compose-navigation"))
     implementation(project(":wear:compose:compose-navigation3-samples"))
-    implementation("androidx.compose.material:material-icons-core:1.6.0")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation(libs.testCore)
 }
 

@@ -23,9 +23,9 @@ plugins {
 }
 
 dependencies {
-    api("androidx.compose.ui:ui:1.10.0")
-    api("androidx.compose.ui:ui-test:1.10.0")
-    api("androidx.compose.foundation:foundation:1.10.0")
+    api("androidx.compose.ui:ui:1.13.1")
+    api("androidx.compose.ui:ui-test:1.13.1")
+    api("androidx.compose.foundation:foundation:1.13.1")
     api(project(":compose:test-utils"))
     api(libs.junit)
     implementation(libs.testCore)

@@ -26,12 +26,12 @@ dependencies {
     compileOnly(project(":annotation:annotation-sampled"))
 
     implementation(project(":web:web-compose"))
-    implementation("androidx.compose.foundation:foundation-layout:1.10.0")
+    implementation("androidx.compose.foundation:foundation-layout:1.13.1")
 }
 
 android {
     namespace = "androidx.web.compose.samples"
-    compileSdk { version = release(35) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 }
 
 androidx {
