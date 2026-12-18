@@ -1074,13 +1074,23 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startCanvas(componentId: Int, modifiers: () -> Unit): Int {
-        delegate.startCanvas(buildRecordingModifier(componentId, modifiers = modifiers))
-        return delegate.buffer.lastComponentId
-    }
-
-    override fun endCanvas() {
-        delegate.endCanvas()
+    override fun canvas(
+        componentId: Int,
+        modifiers: () -> Unit,
+        content: (componentId: Int) -> Unit,
+    ) {
+        var resolvedId = componentId
+        delegate.startCanvas(
+            buildRecordingModifier(componentId) {
+                resolvedId = delegate.buffer.lastComponentId
+                modifiers()
+            }
+        )
+        try {
+            content(resolvedId)
+        } finally {
+            delegate.endCanvas()
+        }
     }
 
     override fun startCanvasOperations() {

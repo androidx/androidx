@@ -22,6 +22,7 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.SystemInfo
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.CanvasLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
@@ -143,6 +144,26 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     }
 
     @Test
+    fun canvas_passesActiveComponentIdToContent() {
+        val writer = createWriter()
+        var explicitSeenId = 0
+        var generatedSeenId = 0
+        writer.root {
+            writer.canvas(componentId = 30) { id -> explicitSeenId = id }
+            writer.canvas { id -> generatedSeenId = id }
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val canvases = root.list.filterIsInstance<CanvasLayout>()
+        assertThat(canvases).hasSize(2)
+        assertThat(canvases[0].componentId).isEqualTo(30)
+        assertThat(canvases[1].componentId).isLessThan(-1)
+        assertThat(explicitSeenId).isEqualTo(30)
+        assertThat(generatedSeenId).isEqualTo(canvases[1].componentId)
+        assertThat(generatedSeenId).isNotEqualTo(explicitSeenId)
+    }
+
+    @Test
     fun box_closesContainerWhenContentThrows() {
         val writer = createWriter()
         writer.root {
@@ -155,6 +176,22 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
         val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
         assertThat(boxes.map { it.componentId }).containsExactly(40, 41).inOrder()
+    }
+
+    @Test
+    fun canvas_closesContainerWhenContentThrows() {
+        val writer = createWriter()
+        writer.root {
+            assertFailsWith<IllegalStateException> {
+                writer.canvas(componentId = 50) { error("boom") }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 51)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(50)
+        val box = root.list.filter { it::class == BoxLayout::class }.single() as BoxLayout
+        assertThat(box.componentId).isEqualTo(51)
     }
 
     @Test
@@ -225,6 +262,9 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("state mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.canvas(componentId = 68, modifiers = { error("canvas mod boom") })
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -252,5 +292,6 @@ class RemoteComposeWriterAdapterScopedContainersTest {
             .isEqualTo(65)
         assertThat(root.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(66)
         assertThat(root.list.filterIsInstance<StateLayout>().single().componentId).isEqualTo(67)
+        assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(68)
     }
 }

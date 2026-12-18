@@ -1945,18 +1945,18 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a canvas component for imperative 2D drawing commands.
-     *
-     * Pair every call with [endCanvas].
+     * Emits a canvas container for 2D drawing commands, always closing it when [content] exits.
      *
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this canvas
-     * @return resolved component ID assigned to the canvas
+     * @param content drawing commands emitted inside this canvas, receiving the resolved component
+     *   ID assigned to the canvas
      */
-    public fun startCanvas(componentId: Int = -1, modifiers: () -> Unit = {}): Int
-
-    /** Closes the canvas component opened by [startCanvas]. */
-    public fun endCanvas()
+    public fun canvas(
+        componentId: Int = -1,
+        modifiers: () -> Unit = {},
+        content: (componentId: Int) -> Unit = {},
+    )
 
     /**
      * Opens a standalone canvas-operations block inside a modifier or draw hook.
