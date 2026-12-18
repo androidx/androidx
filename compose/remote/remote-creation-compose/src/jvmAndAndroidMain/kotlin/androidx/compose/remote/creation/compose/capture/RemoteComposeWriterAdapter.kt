@@ -1013,22 +1013,24 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         }
     }
 
-    override fun startCollapsibleColumn(
+    override fun collapsibleColumn(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startCollapsibleColumn(
             buildRecordingModifier(componentId, spacedBy, modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
-    }
-
-    override fun endCollapsibleColumn() {
-        delegate.endCollapsibleColumn()
+        try {
+            content()
+        } finally {
+            delegate.endCollapsibleColumn()
+        }
     }
 
     override fun startFlow(
