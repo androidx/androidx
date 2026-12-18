@@ -62,7 +62,7 @@ import kotlinx.coroutines.withContext
  *
  * @param coroutineDispatcher the dispatcher that blocking provider calls run on.
  *
- * TODO(b/562550480): Once the Android 37.2 SDK is in prebuilts, annotate with
+ * TODO(b/562550480): Once compiling against the Android 37.2 SDK, annotate with
  *   `@RequiresApi(Build.VERSION_CODES_FULL.<37.2>)` and replace each call that speaks the platform
  *   People Provider's wire protocol with the corresponding `android.provider.PeopleContract` call.
  */
@@ -300,15 +300,18 @@ internal class PlatformPeopleBackend(
          * `androidx.core.os.BuildCompat.isAtLeastB_1`.
          *
          * TODO(b/562550480): Replace with `Build.VERSION.SDK_INT_FULL >=
-         *   Build.VERSION_CODES_FULL.<37.2>` once the Android 37.2 SDK is in prebuilts.
+         *   Build.VERSION_CODES_FULL.<37.2>` once compiling against the Android 37.2 SDK.
          */
         private fun isAtLeastPeopleContract(): Boolean =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+            Build.VERSION.SDK_INT >= SDK_INT_CINNAMON_BUN &&
                 Build.VERSION.SDK_INT_FULL >= SDK_INT_FULL_CINNAMON_BUN_2
 
-        // TODO(b/562550480): Replace with Build.VERSION_CODES_FULL.CINNAMON_BUN_2 once available.
+        // TODO(b/562550480): Replace with Build.VERSION_CODES.CINNAMON_BUN and
+        //   Build.VERSION_CODES_FULL.CINNAMON_BUN_2 once compiling against the Android 37.2 SDK.
+        /** `Build.VERSION_CODES.CINNAMON_BUN` (Android 37), which the compile SDK predates. */
+        private const val SDK_INT_CINNAMON_BUN = 37
+
         /** `Build.VERSION.SDK_INT_FULL` of Android 37.2: `major * 100_000 + minor`. */
-        private const val SDK_INT_FULL_CINNAMON_BUN_2 =
-            Build.VERSION_CODES.CINNAMON_BUN * 100_000 + 2
+        private const val SDK_INT_FULL_CINNAMON_BUN_2 = SDK_INT_CINNAMON_BUN * 100_000 + 2
     }
 }
