@@ -54,7 +54,7 @@ dependencies {
 
 androidx {
     name = "Benchmark - JUnit4"
-    type = SoftwareType.PUBLISHED_LIBRARY
+    type = SoftwareType.PUBLISHED_TEST_LIBRARY
     inceptionYear = "2019"
     description = "Android Benchmark - JUnit4"
     deviceTests {
