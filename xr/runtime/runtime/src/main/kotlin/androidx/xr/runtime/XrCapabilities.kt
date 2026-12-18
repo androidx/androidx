@@ -701,7 +701,7 @@ public class SpatialAnnotationTrackingMode private constructor(public val mode: 
         private val POINT: SpatialAnnotationTrackingMode = SpatialAnnotationTrackingMode(1)
 
         /**
-         * Unlocks 3D quadrilateral tracking, and inherently includes POINT capabilities.
+         * Enables 3D quadrilateral tracking.
          *
          * Supported device types:
          * - Immersive

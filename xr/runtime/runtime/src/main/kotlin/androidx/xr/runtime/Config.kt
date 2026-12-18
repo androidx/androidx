@@ -163,6 +163,7 @@ private constructor(
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun getSceneSignalTypes(): Set<SceneSignalType> = sceneSignalTypes
 
+    /** Returns the [SpatialAnnotationTrackingMode] configured for this `Config`. */
     @ExperimentalSpatialAnnotationsApi
     public fun getSpatialAnnotationTracking(): SpatialAnnotationTrackingMode =
         spatialAnnotationTracking
