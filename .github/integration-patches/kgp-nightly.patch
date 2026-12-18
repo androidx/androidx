@@ -1,8 +1,29 @@
+diff --git a/binarycompatibilityvalidator/binarycompatibilityvalidator/src/jvmMain/kotlin/androidx/binarycompatibilityvalidator/BinaryCompatibilityChecker.kt b/binarycompatibilityvalidator/binarycompatibilityvalidator/src/jvmMain/kotlin/androidx/binarycompatibilityvalidator/BinaryCompatibilityChecker.kt
+index b6c7ccc7c2e..618188a901d 100644
+--- a/binarycompatibilityvalidator/binarycompatibilityvalidator/src/jvmMain/kotlin/androidx/binarycompatibilityvalidator/BinaryCompatibilityChecker.kt
++++ b/binarycompatibilityvalidator/binarycompatibilityvalidator/src/jvmMain/kotlin/androidx/binarycompatibilityvalidator/BinaryCompatibilityChecker.kt
+@@ -692,6 +692,16 @@ fun AbiType.asString(): String =
+             }
+             builder.toString()
+         }
++        is AbiType.Union -> {
++            val builder = StringBuilder()
++            this.types.forEachIndexed { index: Int, type: AbiType ->
++                if (index != 0) {
++                    builder.append(" | ")
++                }
++                builder.append(type.asString())
++            }
++            builder.toString()
++        }
+     }
+ 
+ private fun AbiVariance.asString(): String =
 diff --git a/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt b/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
-index 8674d7a1dc1..59788fb0509 100644
+index 1346e0903b7..b2d519cc8c6 100644
 --- a/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
 +++ b/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
-@@ -401,6 +401,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
+@@ -410,6 +410,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
          // to work, though.
          afterEvaluate { evaluatedProject ->
              evaluatedProject.kotlinExtensionOrNull?.let { kotlinExtension ->
