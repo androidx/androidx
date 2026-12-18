@@ -3,15 +3,23 @@
     <application>
         <service
             android:name="androidx.appfunctions.testing.TestAppFunctionService"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
             android:exported="false">
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="test_app_function_service.xml" />
             <intent-filter>
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
         </service>
         <service
             android:name="androidx.appfunctions.testing.DisabledAppFunctionService"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
             android:enabled="false"
             android:exported="false">
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="disabled_app_function_service.xml" />
             <intent-filter>
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
