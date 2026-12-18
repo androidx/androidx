@@ -77,12 +77,7 @@ import androidx.compose.ui.unit.Dp
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.ripple. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "ripple(bounded = bounded, radius = radius, color = color)",
-            imports = ["androidx.compose.material3.ripple"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Stable
 public fun ripple(
@@ -135,12 +130,7 @@ public fun ripple(
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.ripple. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "ripple(color = color, bounded = bounded, radius = radius)",
-            imports = ["androidx.compose.material3.ripple"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Stable
 public fun ripple(
@@ -222,12 +212,7 @@ public object RippleDefaults {
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.LocalRippleConfiguration. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "LocalRippleConfiguration",
-            imports = ["androidx.compose.material3.LocalRippleConfiguration"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 public val LocalRippleConfiguration: ProvidableCompositionLocal<RippleConfiguration?> =
     compositionLocalOf {

@@ -87,13 +87,7 @@ import kotlin.math.max
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.Checkbox. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled, colors = colors, interactionSource = interactionSource)",
-            imports = ["androidx.compose.material3.Checkbox"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun Checkbox(
@@ -148,13 +142,7 @@ public fun Checkbox(
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.TriStateCheckbox. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "TriStateCheckbox(state = state, onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, interactionSource = interactionSource)",
-            imports = ["androidx.compose.material3.TriStateCheckbox"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun TriStateCheckbox(

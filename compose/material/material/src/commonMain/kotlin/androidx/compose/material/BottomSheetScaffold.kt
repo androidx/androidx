@@ -138,8 +138,13 @@ public class BottomSheetState(
      * is in a settled state.
      */
     @Deprecated(
-        message = "Please use the progress function to query progress explicitly between targets.",
-        replaceWith = ReplaceWith("progress(from = , to = )"),
+        message =
+            "Please use the progress function to query progress explicitly between targets. " +
+                "Compose Material 2 (androidx.compose.material) is deprecated and no longer " +
+                "recommended; it has been superseded by Material 3. Migrate BottomSheetState " +
+                "to androidx.compose.material3.SheetState (use requireOffset() if offset-based " +
+                "progress is needed). " +
+                "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
     )
     @get:FloatRange(from = 0.0, to = 1.0)
     @ExperimentalMaterialApi

@@ -59,13 +59,7 @@ import androidx.compose.ui.unit.dp
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.IconButton (note that M3 IconButton clips content to a " +
             "40.dp circular container). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "IconButton(onClick = onClick, modifier = modifier, enabled = enabled, interactionSource = interactionSource, content = content)",
-            imports = ["androidx.compose.material3.IconButton"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun IconButton(
@@ -117,13 +111,7 @@ public fun IconButton(
             "androidx.compose.material3.IconToggleButton (configure checked colors via " +
             "IconButtonDefaults.iconToggleButtonColors; M3 defaults checkedContentColor to " +
             "primary and clips content to a 40.dp circular container). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "IconToggleButton(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled, interactionSource = interactionSource, content = content)",
-            imports = ["androidx.compose.material3.IconToggleButton"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun IconToggleButton(

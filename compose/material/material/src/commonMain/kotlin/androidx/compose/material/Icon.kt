@@ -64,13 +64,7 @@ import androidx.compose.ui.unit.dp
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.Icon. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "Icon(imageVector = imageVector, contentDescription = contentDescription, modifier = modifier, tint = tint)",
-            imports = ["androidx.compose.material3.Icon"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 @NonRestartableComposable
@@ -111,13 +105,7 @@ public fun Icon(
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.Icon. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "Icon(bitmap = bitmap, contentDescription = contentDescription, modifier = modifier, tint = tint)",
-            imports = ["androidx.compose.material3.Icon"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 @NonRestartableComposable
@@ -159,13 +147,7 @@ public fun Icon(
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.Icon. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "Icon(painter = painter, contentDescription = contentDescription, modifier = modifier, tint = tint)",
-            imports = ["androidx.compose.material3.Icon"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun Icon(
