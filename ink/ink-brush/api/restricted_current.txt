@@ -499,6 +499,9 @@ package androidx.ink.brush {
   @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkAnimationApi {
   }
 
+  @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkBarrelTwistApi {
+  }
+
   @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkCrossPlatformRenderingApi {
   }
 
@@ -918,8 +921,8 @@ package androidx.ink.brush.behavior {
     field public static final androidx.ink.brush.behavior.SourceNode.Source ACCELERATION_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED;
     field public static final androidx.ink.brush.behavior.SourceNode.Source ACCELERATION_Y_IN_CENTIMETERS_PER_SECOND_SQUARED;
     field public static final androidx.ink.brush.behavior.SourceNode.Source ACCELERATION_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED;
-    field @SuppressCompatibility public static final androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_ABOUT_ZERO_IN_RADIANS;
-    field @SuppressCompatibility public static final androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_IN_RADIANS;
+    field @SuppressCompatibility @androidx.ink.brush.ExperimentalInkBarrelTwistApi public static final androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_ABOUT_ZERO_IN_RADIANS;
+    field @SuppressCompatibility @androidx.ink.brush.ExperimentalInkBarrelTwistApi public static final androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_IN_RADIANS;
     field public static final androidx.ink.brush.behavior.SourceNode.Source.Companion Companion;
     field public static final androidx.ink.brush.behavior.SourceNode.Source DIRECTION_ABOUT_ZERO_IN_RADIANS;
     field public static final androidx.ink.brush.behavior.SourceNode.Source DIRECTION_IN_RADIANS;
@@ -961,8 +964,8 @@ package androidx.ink.brush.behavior {
     property public androidx.ink.brush.behavior.SourceNode.Source ACCELERATION_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED;
     property public androidx.ink.brush.behavior.SourceNode.Source ACCELERATION_Y_IN_CENTIMETERS_PER_SECOND_SQUARED;
     property public androidx.ink.brush.behavior.SourceNode.Source ACCELERATION_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED;
-    property @SuppressCompatibility public androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_ABOUT_ZERO_IN_RADIANS;
-    property @SuppressCompatibility public androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_IN_RADIANS;
+    property @SuppressCompatibility @androidx.ink.brush.ExperimentalInkBarrelTwistApi public androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_ABOUT_ZERO_IN_RADIANS;
+    property @SuppressCompatibility @androidx.ink.brush.ExperimentalInkBarrelTwistApi public androidx.ink.brush.behavior.SourceNode.Source BARREL_TWIST_IN_RADIANS;
     property public androidx.ink.brush.behavior.SourceNode.Source DIRECTION_ABOUT_ZERO_IN_RADIANS;
     property public androidx.ink.brush.behavior.SourceNode.Source DIRECTION_IN_RADIANS;
     property public androidx.ink.brush.behavior.SourceNode.Source DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH;
