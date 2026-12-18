@@ -543,17 +543,18 @@ public class PendingIntentHandler {
             }
 
             @JvmStatic
-            @Suppress("DEPRECATION")
             public fun setGetCredentialResponse(
                 intent: Intent,
                 response: GetCredentialResponse,
                 request: ProviderGetCredentialRequest?,
             ) {
+                val responseBundle = GetCredentialResponse.asBundle(response)
+                // Size the bundle that is actually written, so the inline limit matches Api34Impl.
                 // If the response is small enough, set it directly on the intent. This is
                 // consistent with the ResultReceiver == null case below to ensure that
                 // existing flows are not impacted.
-                if (!response.credential.data.isLargerThan200Kb()) {
-                    setGetCredentialResponseExtra(intent, GetCredentialResponse.asBundle(response))
+                if (!responseBundle.isLargerThan200Kb()) {
+                    setGetCredentialResponseExtra(intent, responseBundle)
                     return
                 }
                 val resultReceiver =
@@ -572,11 +573,11 @@ public class PendingIntentHandler {
                 // directly. This ensures that existing flows are not impacted if the
                 // ResultReceiver optimization is not available.
                 if (resultReceiver == null) {
-                    setGetCredentialResponseExtra(intent, GetCredentialResponse.asBundle(response))
+                    setGetCredentialResponseExtra(intent, responseBundle)
                     return
                 }
                 // If the response is too large, use the ResultReceiver to pass the data.
-                val data = delegateBundleToFd(GetCredentialResponse.asBundle(response))
+                val data = delegateBundleToFd(responseBundle)
                 val passIntent: Intent = intent.clone() as Intent
                 setGetCredentialResponseExtra(passIntent, data)
                 intent.putExtra(EXTRA_PASS_IT_BY_RESULT_RECEIVER, true)
@@ -860,6 +861,9 @@ public class PendingIntentHandler {
                 response: GetCredentialResponse,
                 request: ProviderGetCredentialRequest?,
             ) {
+                // A single credential must stay as its raw data: on API 34+ the platform forwards
+                // Credential.data unchanged to RPs, which parse it with Credential.createFrom. Only
+                // multi-credential responses (read via retrieveGetCredentialResponse) use asBundle.
                 val responseBundle =
                     if (response.credentials.size > 1) {
                         GetCredentialResponse.asBundle(response)
