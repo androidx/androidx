@@ -41,9 +41,10 @@ import androidx.credentials.registry.provider.playservices.LargeResponseSupport.
 import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.EXTRA_LARGE_RESPONSE_MECHANISMS
 import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.EXTRA_LARGE_RESPONSE_PAYLOAD
 import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.EXTRA_LARGE_RESPONSE_SIZE
-import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.MECHANISM_BIT_SLICE
-import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.MECHANISM_SLICE
+import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.MECHANISM_BIT_SLICE_CALLBACK
+import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.MECHANISM_SLICE_CALLBACK
 import androidx.credentials.registry.provider.playservices.LargeResponseSupport.Companion.TYPE_LARGE_RESPONSE_MARKER
+import androidx.credentials.registry.provider.playservices.SliceBinder.Companion.DEFAULT_TTL_MILLIS
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.gms.identitycredentials.CallingAppInfoParcelable as GmsCallingAppInfoParcelable
@@ -60,12 +61,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class LargeResponseSupportTest {
 
@@ -83,12 +87,14 @@ class LargeResponseSupportTest {
             LargeResponseSupport::measureParceledSize,
         credentialsMarshaller: (List<GmsCredential>) -> ByteArray? =
             LargeResponseSupport::marshalCredentials,
+        sliceTtlMillis: Long = DEFAULT_TTL_MILLIS,
     ): LargeResponseSupport =
         LargeResponseSupport(
             deliveryDispatcher = deliveryDispatcher,
             maxIpcSizeBytesProvider = maxIpcSizeBytesProvider,
             parcelSizeMeasurer = parcelSizeMeasurer,
             credentialsMarshaller = credentialsMarshaller,
+            sliceTtlMillis = sliceTtlMillis,
         )
 
     private fun failingDispatcher(error: RuntimeException): CoroutineDispatcher =
@@ -156,26 +162,28 @@ class LargeResponseSupportTest {
     fun capabilityFromRequestData_parsesSliceBitAndMaxSize() {
         val valid =
             LargeResponseCapability.fromRequestData(
-                capabilityBundle(MECHANISM_BIT_SLICE, maxSize = 33_554_432)
+                capabilityBundle(MECHANISM_BIT_SLICE_CALLBACK, maxSize = 33_554_432)
             )
         assertThat(valid.sliceSupported).isTrue()
         assertThat(valid.maxResponseBytes).isEqualTo(33_554_432)
         assertThat(
-                LargeResponseCapability.fromRequestData(capabilityBundle(0b11, maxSize = 1024))
+                LargeResponseCapability.fromRequestData(capabilityBundle(0b111, maxSize = 1024))
                     .sliceSupported
             )
             .isTrue()
 
         assertThat(LargeResponseCapability.fromRequestData(null).sliceSupported).isFalse()
         assertThat(LargeResponseCapability.fromRequestData(Bundle.EMPTY).sliceSupported).isFalse()
-        // Bit 0 instead of bit 1: unsupported, and the advertised budget is ignored.
-        val wrongBit =
-            LargeResponseCapability.fromRequestData(capabilityBundle(1, maxSize = 33_554_432))
-        assertThat(wrongBit.sliceSupported).isFalse()
-        assertThat(wrongBit.maxResponseBytes).isEqualTo(0)
+        // Without the slice callback bit: unsupported, and the advertised budget is ignored.
+        val noSliceBit =
+            LargeResponseCapability.fromRequestData(
+                capabilityBundle(MECHANISM_BIT_SLICE_CALLBACK.inv(), maxSize = 33_554_432)
+            )
+        assertThat(noSliceBit.sliceSupported).isFalse()
+        assertThat(noSliceBit.maxResponseBytes).isEqualTo(0)
         assertThat(
                 LargeResponseCapability.fromRequestData(
-                        capabilityBundle(MECHANISM_BIT_SLICE, maxSize = 0)
+                        capabilityBundle(MECHANISM_BIT_SLICE_CALLBACK, maxSize = 0)
                     )
                     .sliceSupported
             )
@@ -346,21 +354,63 @@ class LargeResponseSupportTest {
     }
 
     @Test
-    fun deliverResponse_sliceRejectedOrNotPulledByReceiver_clearsBufferInFinally() {
-        var clearedDuringCallback: Boolean? = null
-        val callback =
-            RecordingCallback(
-                onSuccessAction = { clearedDuringCallback = it.sliceBinder()?.isCleared() }
-            )
+    fun deliverResponse_markerDelivered_keepsBufferForAsyncPullAfterOnSuccessReturns() {
+        val dispatcher = StandardTestDispatcher()
+        val credential = createCredential("type.async.pull", sizeBytes = 150 * 1024)
+        val callback = RecordingCallback()
 
-        createSupport()
+        createSupport(dispatcher).deliverResponse(listOf(credential), sliceCapability, callback)
+        dispatcher.scheduler.runCurrent()
+
+        val marker = callback.successResponse!!
+        val sliceBinder = marker.sliceBinder()!!
+        assertThat(sliceBinder.isCleared()).isFalse()
+        val raw =
+            SliceBinderTest.pullAllChunks(
+                sliceBinder,
+                marker.credential.data.getInt(EXTRA_LARGE_RESPONSE_SIZE),
+                drain = dispatcher.scheduler::runCurrent,
+            )
+        assertThat(unmarshalCredentials(raw).single().data.getByteArray(BLOB_KEY))
+            .isEqualTo(credential.data.getByteArray(BLOB_KEY))
+        assertThat(sliceBinder.isCleared()).isTrue()
+    }
+
+    @Test
+    fun deliverResponse_markerDeliveredButNeverPulled_clearsBufferAfterTtl() {
+        val dispatcher = StandardTestDispatcher()
+        val callback = RecordingCallback()
+
+        createSupport(dispatcher)
             .deliverResponse(
                 listOf(createCredential("type.unpulled", sizeBytes = 100 * 1024)),
                 sliceCapability,
                 callback,
             )
+        dispatcher.scheduler.runCurrent()
 
-        assertThat(clearedDuringCallback).isFalse()
+        val sliceBinder = callback.successResponse!!.sliceBinder()!!
+        dispatcher.scheduler.advanceTimeBy(DEFAULT_TTL_MILLIS - 1)
+        assertThat(sliceBinder.isCleared()).isFalse()
+        dispatcher.scheduler.advanceTimeBy(1)
+        dispatcher.scheduler.runCurrent()
+        assertThat(sliceBinder.isCleared()).isTrue()
+    }
+
+    @Test
+    fun deliverResponse_customSliceTtl_isApplied() {
+        val dispatcher = StandardTestDispatcher()
+        val callback = RecordingCallback()
+
+        createSupport(dispatcher, sliceTtlMillis = 100)
+            .deliverResponse(
+                listOf(createCredential("type.short.ttl", sizeBytes = 100 * 1024)),
+                sliceCapability,
+                callback,
+            )
+        dispatcher.scheduler.advanceTimeBy(100)
+        dispatcher.scheduler.runCurrent()
+
         assertThat(callback.successResponse!!.sliceBinder()!!.isCleared()).isTrue()
     }
 
@@ -549,7 +599,7 @@ class LargeResponseSupportTest {
             service,
             createSupport(),
             callback,
-            requestData = capabilityBundle(MECHANISM_BIT_SLICE, maxSize = 4 * 1024 * 1024),
+            requestData = capabilityBundle(MECHANISM_BIT_SLICE_CALLBACK, maxSize = 4 * 1024 * 1024),
         )
 
         callback.assertSliced(listOf(expected))
@@ -615,8 +665,8 @@ class LargeResponseSupportTest {
         assertThat(marker.reflectCredentialList()).isNull()
         assertThat(marker.credential.type).isEqualTo(TYPE_LARGE_RESPONSE_MARKER)
         assertThat(marker.credential.data.getInt(EXTRA_LARGE_RESPONSE_MECHANISM))
-            .isEqualTo(MECHANISM_SLICE)
-        // SliceBinder frees the buffer as soon as the last chunk is served, before finally runs.
+            .isEqualTo(MECHANISM_SLICE_CALLBACK)
+        // SliceBinder frees the buffer as soon as the last chunk is delivered.
         assertThat(clearedAfterLastChunk).isTrue()
         assertThat(marker.sliceBinder()!!.isCleared()).isTrue()
         assertThat(sliceChunks.size).isGreaterThan(1)
@@ -701,25 +751,29 @@ class LargeResponseSupportTest {
 
     /**
      * Runs dispatched blocks inline on the caller thread, recording whether code is executing
-     * inside a dispatched coroutine. Deterministic replacement for `Dispatchers.IO` + latches.
+     * inside a dispatched coroutine (including nested dispatches such as the slice TTL and chunk
+     * delivery). Deterministic replacement for `Dispatchers.IO` + latches.
      */
     private class TrackingDispatcher : CoroutineDispatcher() {
-        var isDispatching = false
-            private set
+        private var depth = 0
+
+        val isDispatching: Boolean
+            get() = depth > 0
 
         override fun dispatch(context: CoroutineContext, block: Runnable) {
-            isDispatching = true
+            depth++
             try {
                 block.run()
             } finally {
-                isDispatching = false
+                depth--
             }
         }
     }
 
     /**
      * Records the outcome delivered to the callback. When [pullSlice] is set, drains the
-     * [SliceBinder] inside `onSuccess` (before `LargeResponseSupport` clears it in `finally`).
+     * [SliceBinder] over the oneway protocol inside `onSuccess`; deliveries run inline on the
+     * [TrackingDispatcher].
      */
     private class RecordingCallback(
         private val tracker: TrackingDispatcher? = null,

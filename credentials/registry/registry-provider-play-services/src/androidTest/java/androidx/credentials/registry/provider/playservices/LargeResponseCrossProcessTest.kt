@@ -20,6 +20,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -43,9 +44,9 @@ import com.google.android.gms.identitycredentials.provider.IDelegatedCredentialS
 import com.google.android.gms.identitycredentials.provider.IGetCredentialCallbacks
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Before
@@ -160,9 +161,8 @@ class LargeResponseCrossProcessTest {
 
     @Test
     fun capabilityOn_oneMegabyteAndThreeMegabyteMultiCredential_transferIntactWithoutBlockingRemoteMainThread() {
-        // 1) Single-credential 1 MB: pingRemoteMainLooper() runs synchronously inside non-oneway
-        // IGetCredentialCallbacks.onSuccess(), so if delivery ever blocked the remote main thread
-        // it would deadlock deterministically until the 5s latch timeout.
+        // 1) Single-credential 1 MB: pingRemoteMainLooper() runs mid-pull, so if chunk delivery
+        // ever blocked the remote main thread the ping would time out after 5s.
         val oneMbBytes = 1 * 1024 * 1024
         val mainLooperPingSucceeded = AtomicBoolean(false)
         val pingTriggered = AtomicBoolean(false)
@@ -246,6 +246,94 @@ class LargeResponseCrossProcessTest {
         }
     }
 
+    @Test
+    fun cancel_midTransfer_releasesSliceSoLaterPullReportsError() {
+        val sliceBinder = requestUnpulledSlice()
+        val receiver = QueueingChunkReceiver()
+
+        sendPull(sliceBinder, offset = 0, receiver)
+        val first = receiver.next<ChunkEvent.Chunk>()
+        sendCancel(sliceBinder)
+        sendPull(sliceBinder, offset = first.bytes.size, receiver)
+
+        val error = receiver.next<ChunkEvent.Error>()
+        assertThat(error.offset).isEqualTo(first.bytes.size)
+        assertThat(error.message).contains("released")
+    }
+
+    @Test
+    fun hungChunkCallback_doesNotBlockRemoteProviderAndCancelStillReleases() {
+        val sliceBinder = requestUnpulledSlice()
+        val enteredCallback = CountDownLatch(1)
+        val releaseCallback = CountDownLatch(1)
+        val hungReceiver =
+            QueueingChunkReceiver(
+                onChunk = {
+                    enteredCallback.countDown()
+                    releaseCallback.await(10, TimeUnit.SECONDS)
+                }
+            )
+        try {
+            sendPull(sliceBinder, offset = 0, hungReceiver)
+            assertThat(enteredCallback.await(5, TimeUnit.SECONDS)).isTrue()
+
+            // The remote delivery thread is stuck inside our ON_CHUNK, yet the remote main thread
+            // and Binder threads keep serving calls, including the oneway CANCEL.
+            assertThat(
+                    pingRemoteMainLooper(pingId = 202)
+                        .getBoolean(LargeResponseRemoteProviderService.EXTRA_IS_MAIN_THREAD)
+                )
+                .isTrue()
+            assertThat(sliceBinder.pingBinder()).isTrue()
+            sendCancel(sliceBinder)
+        } finally {
+            releaseCallback.countDown()
+        }
+
+        val first = hungReceiver.next<ChunkEvent.Chunk>()
+        val receiver = QueueingChunkReceiver()
+        sendPull(sliceBinder, offset = first.bytes.size, receiver)
+        val error = receiver.next<ChunkEvent.Error>()
+        assertThat(error.message).contains("released")
+    }
+
+    @Test
+    fun pullWithWrongInterfaceToken_isIgnoredAndSliceStillServesValidPull() {
+        val sliceBinder = requestUnpulledSlice()
+        val receiver = QueueingChunkReceiver()
+        val data = Parcel.obtain()
+        try {
+            data.writeInterfaceToken("com.example.NotSliceBinder")
+            data.writeInt(0)
+            data.writeStrongBinder(receiver)
+            assertThat(
+                    sliceBinder.transact(SliceBinder.PULL_SLICE, data, null, IBinder.FLAG_ONEWAY)
+                )
+                .isTrue()
+        } finally {
+            data.recycle()
+        }
+        assertThat(receiver.events.poll(500, TimeUnit.MILLISECONDS)).isNull()
+
+        sendPull(sliceBinder, offset = 0, receiver)
+        assertThat(receiver.events.poll(5, TimeUnit.SECONDS))
+            .isInstanceOf(ChunkEvent.Chunk::class.java)
+        sendCancel(sliceBinder)
+    }
+
+    private fun requestUnpulledSlice(): IBinder {
+        val outcome =
+            executeCrossProcessRequest(
+                payloadSizeBytes = 1 * 1024 * 1024,
+                credentialCount = 1,
+                advertiseSlice = true,
+                maxResponseBytes = BUDGET_32_MIB,
+                pullSlice = false,
+            )
+        assertThat(outcome.wasSliced).isTrue()
+        return outcome.sliceBinder!!
+    }
+
     private data class RequestOutcome(
         val credentials: List<GmsCredential>?,
         val wasSliced: Boolean,
@@ -253,6 +341,7 @@ class LargeResponseCrossProcessTest {
         val chunkCount: Int,
         val failureType: String?,
         val failureMessage: String?,
+        val sliceBinder: IBinder? = null,
     )
 
     private fun executeCrossProcessRequest(
@@ -262,6 +351,7 @@ class LargeResponseCrossProcessTest {
         maxResponseBytes: Int,
         seed: Int = 1,
         onMidPull: ((Int) -> Unit)? = null,
+        pullSlice: Boolean = true,
     ): RequestOutcome {
         val requestData =
             Bundle().apply {
@@ -274,7 +364,7 @@ class LargeResponseCrossProcessTest {
                 if (advertiseSlice) {
                     putInt(
                         LargeResponseSupport.EXTRA_LARGE_RESPONSE_MECHANISMS,
-                        LargeResponseSupport.MECHANISM_BIT_SLICE,
+                        LargeResponseSupport.MECHANISM_BIT_SLICE_CALLBACK,
                     )
                     putInt(LargeResponseSupport.EXTRA_LARGE_RESPONSE_MAX_SIZE, maxResponseBytes)
                 }
@@ -304,56 +394,16 @@ class LargeResponseCrossProcessTest {
             )
 
         val latch = CountDownLatch(1)
-        val credentialsRef = AtomicReference<List<GmsCredential>>()
-        val wasSliced = AtomicBoolean(false)
-        val declaredSizeRef = AtomicInteger(0)
-        val chunkCountRef = AtomicInteger(0)
+        val responseRef = AtomicReference<GmsGetCredentialResponse>()
         val failureTypeRef = AtomicReference<String>()
         val failureMsgRef = AtomicReference<String>()
-        val unexpectedErrorRef = AtomicReference<Throwable>()
 
+        // Like GMS, onSuccess only records the marker; chunks are pulled after it returns.
         val callback =
             object : IGetCredentialCallbacks.Stub() {
                 override fun onSuccess(response: GmsGetCredentialResponse) {
-                    try {
-                        val marker = response.credential
-                        if (marker.type == LargeResponseSupport.TYPE_LARGE_RESPONSE_MARKER) {
-                            wasSliced.set(true)
-                            assertThat(
-                                    response.javaClass
-                                        .getMethod("getCredentialList")
-                                        .invoke(response)
-                                )
-                                .isNull()
-                            assertThat(
-                                    marker.data.getInt(
-                                        LargeResponseSupport.EXTRA_LARGE_RESPONSE_MECHANISM
-                                    )
-                                )
-                                .isEqualTo(LargeResponseSupport.MECHANISM_SLICE)
-                            val declaredSize =
-                                marker.data.getInt(LargeResponseSupport.EXTRA_LARGE_RESPONSE_SIZE)
-                            declaredSizeRef.set(declaredSize)
-                            val sliceBinder =
-                                marker.data.getBinder(
-                                    LargeResponseSupport.EXTRA_LARGE_RESPONSE_PAYLOAD
-                                )!!
-                            val (rawBytes, chunks) =
-                                pullAllChunks(
-                                    sliceBinder,
-                                    declaredSize,
-                                    onMidPull,
-                                )
-                            chunkCountRef.set(chunks)
-                            credentialsRef.set(unmarshalCredentials(rawBytes))
-                        } else {
-                            credentialsRef.set(response.credentials)
-                        }
-                    } catch (t: Throwable) {
-                        unexpectedErrorRef.set(t)
-                    } finally {
-                        latch.countDown()
-                    }
+                    responseRef.set(response)
+                    latch.countDown()
                 }
 
                 override fun onFailure(errorType: String, message: String) {
@@ -365,55 +415,126 @@ class LargeResponseCrossProcessTest {
 
         fulfillmentService.onGetCredentialRequest(gmsRequest, callingAppInfo, callback)
         assertThat(latch.await(30, TimeUnit.SECONDS)).isTrue()
-        unexpectedErrorRef.get()?.let { throw it }
 
+        val response: GmsGetCredentialResponse? = responseRef.get()
+        if (
+            response == null ||
+                response.credential.type != LargeResponseSupport.TYPE_LARGE_RESPONSE_MARKER
+        ) {
+            return RequestOutcome(
+                credentials = response?.credentials,
+                wasSliced = false,
+                declaredSliceSize = 0,
+                chunkCount = 0,
+                failureType = failureTypeRef.get(),
+                failureMessage = failureMsgRef.get(),
+            )
+        }
+        val marker = response.credential
+        assertThat(response.javaClass.getMethod("getCredentialList").invoke(response)).isNull()
+        assertThat(marker.data.getInt(LargeResponseSupport.EXTRA_LARGE_RESPONSE_MECHANISM))
+            .isEqualTo(LargeResponseSupport.MECHANISM_SLICE_CALLBACK)
+        val declaredSize = marker.data.getInt(LargeResponseSupport.EXTRA_LARGE_RESPONSE_SIZE)
+        val sliceBinder = marker.data.getBinder(LargeResponseSupport.EXTRA_LARGE_RESPONSE_PAYLOAD)!!
+        if (!pullSlice) {
+            return RequestOutcome(
+                credentials = null,
+                wasSliced = true,
+                declaredSliceSize = declaredSize,
+                chunkCount = 0,
+                failureType = null,
+                failureMessage = null,
+                sliceBinder = sliceBinder,
+            )
+        }
+        val (rawBytes, chunkCount) = pullAllChunks(sliceBinder, declaredSize, onMidPull)
         return RequestOutcome(
-            credentials = credentialsRef.get(),
-            wasSliced = wasSliced.get(),
-            declaredSliceSize = declaredSizeRef.get(),
-            chunkCount = chunkCountRef.get(),
-            failureType = failureTypeRef.get(),
-            failureMessage = failureMsgRef.get(),
+            credentials = unmarshalCredentials(rawBytes),
+            wasSliced = true,
+            declaredSliceSize = declaredSize,
+            chunkCount = chunkCount,
+            failureType = null,
+            failureMessage = null,
         )
     }
 
+    /** Pulls every chunk over the oneway `PULL_SLICE` + synchronous chunk callback protocol. */
     private fun pullAllChunks(
         binder: IBinder,
         declaredSize: Int,
         onMidPull: ((Int) -> Unit)?,
     ): Pair<ByteArray, Int> {
         val result = ByteArray(declaredSize)
+        val receiver = QueueingChunkReceiver()
         var offset = 0
         var chunkCount = 0
-        val data = Parcel.obtain()
-        val reply = Parcel.obtain()
-        try {
-            while (offset < declaredSize) {
-                data.setDataPosition(0)
-                data.setDataSize(0)
-                data.writeInt(offset)
-                data.setDataPosition(0)
-                reply.setDataPosition(0)
-                reply.setDataSize(0)
+        while (offset < declaredSize) {
+            sendPull(binder, offset, receiver)
+            val chunk = receiver.next<ChunkEvent.Chunk>()
+            assertThat(chunk.offset).isEqualTo(offset)
+            assertThat(chunk.bytes.size).isGreaterThan(0)
+            assertThat(chunk.bytes.size).isAtMost(declaredSize - offset)
+            chunk.bytes.copyInto(result, offset)
+            offset += chunk.bytes.size
+            chunkCount++
 
-                val handled = binder.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0)
-                assertThat(handled).isTrue()
-                reply.setDataPosition(0)
-                reply.readException()
-                val chunk = reply.createByteArray()!!
-                assertThat(chunk.size).isGreaterThan(0)
-                assertThat(chunk.size).isAtMost(declaredSize - offset)
-                chunk.copyInto(result, offset)
-                offset += chunk.size
-                chunkCount++
-
-                onMidPull?.invoke(chunkCount)
-            }
-        } finally {
-            reply.recycle()
-            data.recycle()
+            onMidPull?.invoke(chunkCount)
         }
         return result to chunkCount
+    }
+
+    private sealed interface ChunkEvent {
+        class Chunk(val offset: Int, val bytes: ByteArray) : ChunkEvent
+
+        class Error(val offset: Int, val message: String?) : ChunkEvent
+    }
+
+    /** Polls the next event, failing with a Truth message on timeout or an unexpected type. */
+    private inline fun <reified T : ChunkEvent> QueueingChunkReceiver.next(): T {
+        val event = events.poll(5, TimeUnit.SECONDS)
+        assertThat(event).isInstanceOf(T::class.java)
+        return event as T
+    }
+
+    /** GMS-side chunk callback: queues each chunk or error and accepts it. */
+    private class QueueingChunkReceiver(private val onChunk: () -> Unit = {}) : Binder() {
+        val events = LinkedBlockingQueue<ChunkEvent>()
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            when (code) {
+                SliceBinder.ON_CHUNK -> {
+                    data.enforceInterface(SliceBinder.CALLBACK_DESCRIPTOR)
+                    events.add(ChunkEvent.Chunk(data.readInt(), data.createByteArray()!!))
+                    onChunk()
+                }
+                SliceBinder.ON_ERROR -> {
+                    data.enforceInterface(SliceBinder.CALLBACK_DESCRIPTOR)
+                    events.add(ChunkEvent.Error(data.readInt(), data.readString()))
+                }
+                else -> return super.onTransact(code, data, reply, flags)
+            }
+            reply?.writeNoException()
+            return true
+        }
+    }
+
+    private fun sendPull(binder: IBinder, offset: Int, callback: IBinder) =
+        transactOneway(binder, SliceBinder.PULL_SLICE) {
+            writeInt(offset)
+            writeStrongBinder(callback)
+        }
+
+    private fun sendCancel(binder: IBinder) = transactOneway(binder, SliceBinder.CANCEL) {}
+
+    private fun transactOneway(binder: IBinder, code: Int, writeArgs: Parcel.() -> Unit) {
+        val data = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(SliceBinder.DESCRIPTOR)
+            data.writeArgs()
+            assertThat(binder.transact(code, data, null, IBinder.FLAG_ONEWAY)).isTrue()
+        } finally {
+            data.recycle()
+        }
     }
 
     private fun unmarshalCredentials(rawBytes: ByteArray): List<GmsCredential> {
