@@ -783,16 +783,12 @@ private fun LazyStaggeredGridMeasureContext.measure(
         if (beforeContentPadding > mainAxisSpacing) {
             for (laneIndex in measuredItems.indices) {
                 val laneItems = measuredItems[laneIndex]
-                for (i in laneItems.indices) {
+                for (i in 0 until laneItems.size - 1) {
                     val item = laneItems[i]
                     val gaps = laneInfo.getGaps(item.index)
                     val size =
                         item.mainAxisSizeWithSpacings + if (gaps == null) 0 else gaps[laneIndex]
-                    if (
-                        i != laneItems.lastIndex &&
-                            firstItemOffsets[laneIndex] != 0 &&
-                            firstItemOffsets[laneIndex] >= size
-                    ) {
+                    if (firstItemOffsets[laneIndex] != 0 && firstItemOffsets[laneIndex] >= size) {
                         firstItemOffsets[laneIndex] -= size
                         firstItemIndices[laneIndex] = laneItems[i + 1].index
                     } else {

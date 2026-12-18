@@ -318,13 +318,9 @@ internal fun LazyLayoutMeasureScope.measurePager(
         // even if we compose pages to fill before content padding we should ignore pages fully
         // located there for the state's scroll position calculation (first page + first offset)
         if (beforeContentPadding > 0 || spaceBetweenPages < 0) {
-            for (i in visiblePages.indices) {
+            for (i in 0 until visiblePages.size - 1) {
                 val size = pageSizeWithSpacing
-                if (
-                    currentFirstPageScrollOffset != 0 &&
-                        size <= currentFirstPageScrollOffset &&
-                        i != visiblePages.lastIndex
-                ) {
+                if (currentFirstPageScrollOffset != 0 && size <= currentFirstPageScrollOffset) {
                     currentFirstPageScrollOffset -= size
                     firstPage = visiblePages[i + 1]
                 } else {
@@ -674,12 +670,10 @@ private fun LazyLayoutMeasureScope.calculatePagesOffsets(
             }
         }
 
-        val reverseAwareOffsetIndices =
-            if (!reverseLayout) offsets.indices else offsets.indices.reversed()
-        for (index in reverseAwareOffsetIndices) {
-            val absoluteOffset = offsets[index]
+        for (i in 0 until pagesCount) {
             // when reverseLayout == true, offsets are stored in the reversed order to pages
-            val page = pages[index.reverseAware()]
+            val absoluteOffset = offsets[i.reverseAware()]
+            val page = pages[i]
             val relativeOffset =
                 if (reverseLayout) {
                     // inverse offset to align with scroll direction for positioning
