@@ -26,6 +26,8 @@ import androidx.xr.scenecore.runtime.GltfFeature
 import androidx.xr.scenecore.runtime.MeshFeature
 import androidx.xr.scenecore.runtime.NodeHolder
 import androidx.xr.scenecore.runtime.ReformAffordanceFlag
+import androidx.xr.scenecore.runtime.RotateEvent
+import androidx.xr.scenecore.runtime.RotateEventListener
 import androidx.xr.scenecore.runtime.Space
 import androidx.xr.scenecore.testing.FakeScheduledExecutorService
 import com.android.extensions.xr.node.InputEvent
@@ -35,6 +37,7 @@ import com.android.extensions.xr.node.ShadowNode
 import com.android.extensions.xr.node.Vec3
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.TruthJUnit
+import com.google.common.util.concurrent.MoreExecutors
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Before
@@ -762,5 +765,122 @@ class RotatableComponentImplTest {
             createMeshEntity(boundingBox),
             boundingBox.center,
         )
+    }
+
+    @Test
+    fun rotationGesture_emitsStartOngoingEndRotateEvents() {
+        val entity = createGltfEntity(BoundingBox.fromMinMax(Vector3.Zero, Vector3.Zero))
+        val component = createRotatableComponent()
+        val receivedEvents = mutableListOf<RotateEvent>()
+        var rotationDuringOngoing: Quaternion? = null
+        component.addRotateEventListener(MoreExecutors.directExecutor()) { event ->
+            receivedEvents.add(event)
+            if (event.rotateState == RotateEvent.ROTATE_STATE_ONGOING) {
+                rotationDuringOngoing = entity.getPose(Space.PARENT).rotation
+            }
+        }
+        assertThat(entity.addComponent(component)).isTrue()
+        val yaw = Quaternion.fromAxisAngle(Vector3.Up, 90f)
+
+        sendRotationInputEvent(
+            entity,
+            GeometryAffordanceState.ROTATION,
+            Quaternion.Identity,
+            InputEvent.ACTION_DOWN,
+        )
+        sendRotationInputEvent(entity, GeometryAffordanceState.ROTATION, yaw)
+        sendRotationInputEvent(entity, GeometryAffordanceState.IDLE, yaw, InputEvent.ACTION_UP)
+
+        assertThat(receivedEvents)
+            .containsExactly(
+                RotateEvent(RotateEvent.ROTATE_STATE_START),
+                RotateEvent(RotateEvent.ROTATE_STATE_ONGOING),
+                RotateEvent(RotateEvent.ROTATE_STATE_END),
+            )
+            .inOrder()
+        assertSameRotation(checkNotNull(rotationDuringOngoing), yaw)
+    }
+
+    @Test
+    fun addRotateEventListener_replacesExecutorWhenAlreadyRegistered() {
+        val entity = createGltfEntity(BoundingBox.fromMinMax(Vector3.Zero, Vector3.Zero))
+        val component = createRotatableComponent()
+        val firstExecutor = FakeScheduledExecutorService()
+        val secondExecutor = FakeScheduledExecutorService()
+        val receivedEvents = mutableListOf<RotateEvent>()
+        val listener = RotateEventListener { receivedEvents.add(it) }
+        component.addRotateEventListener(firstExecutor, listener)
+        component.addRotateEventListener(secondExecutor, listener)
+        assertThat(entity.addComponent(component)).isTrue()
+
+        sendRotationInputEvent(
+            entity,
+            GeometryAffordanceState.ROTATION,
+            Quaternion.Identity,
+            InputEvent.ACTION_DOWN,
+        )
+
+        firstExecutor.runAll()
+        assertThat(receivedEvents).isEmpty()
+        secondExecutor.runAll()
+        assertThat(receivedEvents).containsExactly(RotateEvent(RotateEvent.ROTATE_STATE_START))
+    }
+
+    @Test
+    fun removeRotateEventListener_stopsNotifications() {
+        val entity = createGltfEntity(BoundingBox.fromMinMax(Vector3.Zero, Vector3.Zero))
+        val component = createRotatableComponent()
+        val receivedEvents = mutableListOf<RotateEvent>()
+        val listener = RotateEventListener { receivedEvents.add(it) }
+        component.addRotateEventListener(MoreExecutors.directExecutor(), listener)
+        assertThat(entity.addComponent(component)).isTrue()
+
+        sendRotationInputEvent(
+            entity,
+            GeometryAffordanceState.ROTATION,
+            Quaternion.Identity,
+            InputEvent.ACTION_DOWN,
+        )
+        assertThat(receivedEvents).hasSize(1)
+
+        component.removeRotateEventListener(listener)
+        sendRotationInputEvent(
+            entity,
+            GeometryAffordanceState.ROTATION,
+            Quaternion.fromAxisAngle(Vector3.Up, 45f),
+        )
+        sendRotationInputEvent(
+            entity,
+            GeometryAffordanceState.IDLE,
+            Quaternion.fromAxisAngle(Vector3.Up, 45f),
+            InputEvent.ACTION_UP,
+        )
+        assertThat(receivedEvents).hasSize(1)
+    }
+
+    @Test
+    fun reset_duringRotationGesture_emitsEndEvent() {
+        val entity = createGltfEntity(BoundingBox.fromMinMax(Vector3.Zero, Vector3.Zero))
+        val component = createRotatableComponent()
+        val receivedEvents = mutableListOf<RotateEvent>()
+        component.addRotateEventListener(MoreExecutors.directExecutor()) { receivedEvents.add(it) }
+        assertThat(entity.addComponent(component)).isTrue()
+
+        sendRotationInputEvent(
+            entity,
+            GeometryAffordanceState.ROTATION,
+            Quaternion.Identity,
+            InputEvent.ACTION_DOWN,
+        )
+        sendRotationInputEvent(
+            entity,
+            GeometryAffordanceState.ROTATION,
+            Quaternion.fromAxisAngle(Vector3.Up, 45f),
+        )
+
+        component.reset()
+        fakeExecutor.runAll()
+
+        assertThat(receivedEvents.last()).isEqualTo(RotateEvent(RotateEvent.ROTATE_STATE_END))
     }
 }

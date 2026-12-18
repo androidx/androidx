@@ -17,6 +17,7 @@
 package androidx.xr.scenecore.runtime
 
 import androidx.annotation.RestrictTo
+import java.util.concurrent.Executor
 
 /**
  * Component that enables the user to rotate the attached geometry entity by grabbing and dragging
@@ -27,6 +28,26 @@ import androidx.annotation.RestrictTo
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface RotatableComponent : Component {
+    /**
+     * Adds a listener to receive [RotateEvent]s for rotation gestures on the attached entity.
+     *
+     * If [rotateEventListener] is already registered, its [Executor] is updated to [executor].
+     *
+     * @param executor the [Executor] on which to invoke [rotateEventListener]
+     * @param rotateEventListener the listener to add
+     */
+    @Suppress("ExecutorRegistration")
+    public fun addRotateEventListener(executor: Executor, rotateEventListener: RotateEventListener)
+
+    /**
+     * Removes a listener previously registered with [addRotateEventListener].
+     *
+     * Does nothing if [rotateEventListener] is not currently registered.
+     *
+     * @param rotateEventListener the listener to remove
+     */
+    public fun removeRotateEventListener(rotateEventListener: RotateEventListener)
+
     /**
      * Restores the orientation the entity had when this component was attached.
      *
