@@ -2088,16 +2088,11 @@ private class InteractiveListItemMeasurePolicy(
         val calculatedHeight =
             maxOf(leadingHeight, mainContentHeight, trailingHeight) + verticalPadding
 
-        @OptIn(ExperimentalMaterial3Api::class)
         val defaultMinHeight =
-            if (ComposeMaterial3Flags.isExpressiveListItemHeightBasedOnTextLinesFixEnabled) {
-                when (listItemType) {
-                    ListItemType.OneLine -> ListTokens.ItemOneLineContainerHeight
-                    ListItemType.TwoLine -> ListTokens.ItemTwoLineContainerHeight
-                    else /*ListItemType.ThreeLine*/ -> ListTokens.ItemThreeLineContainerHeight
-                }
-            } else {
-                ListTokens.ItemOneLineContainerHeight
+            when (listItemType) {
+                ListItemType.OneLine -> ListTokens.ItemOneLineContainerHeight
+                ListItemType.TwoLine -> ListTokens.ItemTwoLineContainerHeight
+                else /*ListItemType.ThreeLine*/ -> ListTokens.ItemThreeLineContainerHeight
             }
         // Same behavior as Modifier.defaultMinSize: only set min height if user hasn't set one.
         val minHeight =
