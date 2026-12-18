@@ -798,6 +798,27 @@ class LiveEditTests {
         key("item") { MarkAsTarget() }
         EnsureStatePreservedAndNotRecomposedInRestartable("sibling")
     }
+
+    @Test
+    fun testThrowing_removeNode_recoversCleanly() =
+        liveEditTest(reloadCount = 2) {
+            val recomposeCount = remember { IntArray(1) }
+            expectError("test error", 1)
+            addCheck { Assert.assertEquals(emptyList<Any>(), getCurrentCompositionErrors()) }
+
+            Linear {
+                RestartGroup {
+                    MarkAsTarget()
+                    Expect("test", compose = 3, onRememberd = 2, onForgotten = 1, onAbandoned = 1)
+
+                    if (++recomposeCount[0] == 2) {
+                        testError("test error")
+                    }
+
+                    Text("test")
+                }
+            }
+        }
 }
 
 @Composable

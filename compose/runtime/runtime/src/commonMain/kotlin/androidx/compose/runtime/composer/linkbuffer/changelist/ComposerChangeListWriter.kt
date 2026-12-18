@@ -93,7 +93,7 @@ internal class ComposerChangeListWriter(
     private var removeFromNodeIndex = -1
     private var moveFromNodeIndex = -1
     private var moveToNodeIndex = -1
-    private var moveCount = -1
+    private var moveCount = 0
     internal var addressMode = ComposerChangeListWriterAddressMode.AbsoluteAddressing
 
     /**
@@ -118,13 +118,7 @@ internal class ComposerChangeListWriter(
     }
 
     fun startComposition() {
-        pendingDownNodes.clear()
-        pendingUps = 0
-        removeFromNodeIndex = -1
-        moveFromNodeIndex = -1
-        moveToNodeIndex = -1
-        addressMode = ComposerChangeListWriterAddressMode.AbsoluteAddressing
-        editorCurrentPosition = NULL_GROUP_HANDLE
+        resetTransientState()
     }
 
     fun seekTo(handle: GroupHandle, resetRelativeAddressing: Boolean = false) {
@@ -461,7 +455,8 @@ internal class ComposerChangeListWriter(
         removeFromNodeIndex = -1
         moveFromNodeIndex = -1
         moveToNodeIndex = -1
-        moveCount = -1
+        moveCount = 0
+        addressMode = ComposerChangeListWriterAddressMode.AbsoluteAddressing
         editorCurrentPosition = NULL_GROUP_HANDLE
     }
 
