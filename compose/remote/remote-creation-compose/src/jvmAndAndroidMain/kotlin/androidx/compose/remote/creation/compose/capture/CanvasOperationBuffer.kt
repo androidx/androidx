@@ -534,9 +534,14 @@ internal sealed class CanvasOp {
                     // explicit componentId set on another component.
                     writer.allocateId()
                 }
-            writer.startCustom(config, corePropList, componentId) { writeModifiers(writer) }
-            childSpan?.record(writer, creationState)
-            writer.endCustom()
+            writer.custom(
+                config,
+                corePropList,
+                componentId,
+                modifiers = { writeModifiers(writer) },
+            ) {
+                childSpan?.record(writer, creationState)
+            }
         }
 
         override fun hasTransformsOrClips(): Boolean = childSpan?.hasTransformsOrClips() ?: false

@@ -49,7 +49,7 @@ public class RemoteBitmapGlyph(
 )
 
 /**
- * Typed key-value property passed to [RemoteDocumentWriter.startCustom].
+ * Typed key-value property passed to [RemoteDocumentWriter.custom].
  *
  * Construct instances with the companion [invoke] factories:
  * ```kotlin
@@ -2125,24 +2125,21 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a host-extensible custom layout component.
-     *
-     * Pair every call with [endCustom].
+     * Emits a host-extensible custom layout component, always closing it when [content] exits.
      *
      * @param config component type or configuration identifier string
      * @param properties typed input and return properties passed to the custom component
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this component
+     * @param content child components and operations emitted inside this component
      */
-    public fun startCustom(
+    public fun custom(
         config: String,
         properties: List<RemoteCustomProperty>,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the custom component opened by [startCustom]. */
-    public fun endCustom()
 
     /**
      * Opens a text input layout: a box whose content displays [textId], which the user can edit on

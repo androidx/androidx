@@ -26,6 +26,7 @@ import androidx.compose.remote.core.operations.layout.managers.CanvasLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.Custom
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
@@ -265,6 +266,14 @@ class RemoteComposeWriterAdapterScopedContainersTest {
             assertFailsWith<IllegalStateException> {
                 writer.canvas(componentId = 68, modifiers = { error("canvas mod boom") })
             }
+            assertFailsWith<IllegalStateException> {
+                writer.custom(
+                    config = "test_custom",
+                    properties = emptyList(),
+                    componentId = 69,
+                    modifiers = { error("custom mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -293,5 +302,6 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         assertThat(root.list.filterIsInstance<FlowLayout>().single().componentId).isEqualTo(66)
         assertThat(root.list.filterIsInstance<StateLayout>().single().componentId).isEqualTo(67)
         assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(68)
+        assertThat(root.list.filterIsInstance<Custom>().single().componentId).isEqualTo(69)
     }
 }

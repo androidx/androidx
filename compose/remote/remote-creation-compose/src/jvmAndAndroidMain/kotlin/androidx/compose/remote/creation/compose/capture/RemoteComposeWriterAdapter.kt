@@ -1249,11 +1249,12 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         delegate.endTextComponent()
     }
 
-    override fun startCustom(
+    override fun custom(
         config: String,
         properties: List<RemoteCustomProperty>,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         val coreProps = ArrayList<CustomProperty>(properties.size)
         for (i in properties.indices) {
@@ -1274,10 +1275,11 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
             config,
             coreProps,
         )
-    }
-
-    override fun endCustom() {
-        delegate.endCustom()
+        try {
+            content()
+        } finally {
+            delegate.endCustom()
+        }
     }
 
     override fun startTextInputLayout(
