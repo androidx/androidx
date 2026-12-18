@@ -37,9 +37,8 @@ internal object ButtonSmallTokens {
     inline val SelectedContainerShapeRound: ShapeToken
         get() = ShapeKeyTokens.CornerMedium
 
-    // TODO(b/588071802): This value is outdated, but updating it is a breaking visual change
     inline val SelectedContainerShapeSquare: ShapeToken
-        get() = ShapeKeyTokens.CornerMedium
+        get() = ShapeKeyTokens.CornerFull
 
     // Values
     inline val ContainerHeight: androidx.compose.ui.unit.Dp
