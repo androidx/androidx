@@ -209,6 +209,11 @@ final class FeaturesImpl implements Features {
                 // TODO(b/584870136) : Update when feature is ready in service-appsearch.
                 // fall through
                 return false;
+            case Features.GLOBAL_SEARCH_SESSION_GET_DOCUMENT_CHANGES:
+                // TODO(b/568469783): Update when the platform API is available in mainline.
+                // TODO(b/597007759): Keep gated on !mIsForEnterprise until enterprise support is
+                //  added.
+                return false;
 
             default:
                 return false;

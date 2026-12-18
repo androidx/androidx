@@ -33,12 +33,14 @@ import static org.junit.Assume.assumeTrue;
 import android.content.Context;
 import android.os.ParcelFileDescriptor;
 
+import androidx.annotation.OptIn;
 import androidx.appsearch.app.AppSearchBatchResult;
 import androidx.appsearch.app.AppSearchBlobHandle;
 import androidx.appsearch.app.AppSearchResult;
 import androidx.appsearch.app.AppSearchSchema;
 import androidx.appsearch.app.AppSearchSchema.PropertyConfig;
 import androidx.appsearch.app.AppSearchSession;
+import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.app.Features;
 import androidx.appsearch.app.GenericDocument;
 import androidx.appsearch.app.GetByDocumentIdRequest;
@@ -58,6 +60,7 @@ import androidx.appsearch.exceptions.AppSearchException;
 import androidx.appsearch.flags.Flags;
 import androidx.appsearch.observer.DocumentChangeInfo;
 import androidx.appsearch.observer.ObserverSpec;
+import androidx.appsearch.observer.OfflineObserverPaginationToken;
 import androidx.appsearch.observer.SchemaChangeInfo;
 import androidx.appsearch.testutil.AppSearchEmail;
 import androidx.appsearch.testutil.AppSearchTestUtils;
@@ -2323,6 +2326,22 @@ public abstract class GlobalSearchSessionCtsTestBase {
                 () -> mGlobalSearchSession.openBlobForReadAsync(ImmutableSet.of(handle)));
         assertThat(exception).hasMessageThat().contains(
                 Features.SCHEMA_BLOB_HANDLE
+                        + " is not available on this AppSearch implementation.");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    public void testGetDocumentChanges_unsupportedFeature_throws() {
+        assumeFalse(mGlobalSearchSession.getFeatures().isFeatureSupported(
+                Features.GLOBAL_SEARCH_SESSION_GET_DOCUMENT_CHANGES));
+        UnsupportedOperationException exception = assertThrows(UnsupportedOperationException.class,
+                () -> mGlobalSearchSession.getDocumentChangesAsync(
+                        mContext.getPackageName(),
+                        new ObserverSpec.Builder().build(),
+                        new OfflineObserverPaginationToken(/*lastSyncTimestampMillis=*/0)));
+        assertThat(exception).hasMessageThat().contains(
+                Features.GLOBAL_SEARCH_SESSION_GET_DOCUMENT_CHANGES
                         + " is not available on this AppSearch implementation.");
     }
 }

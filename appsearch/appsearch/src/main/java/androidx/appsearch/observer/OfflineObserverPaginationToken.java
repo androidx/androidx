@@ -35,11 +35,11 @@ import org.jspecify.annotations.Nullable;
 /**
  * <!--@exportToFramework:ifJetpack()-->
  * An opaque token used to retrieve a page of document changes from
- * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}.
+ * {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync}.
  * <!--@exportToFramework:else()
  * An opaque token used to retrieve a page of document changes
  * {@if (surface("hidden")) {
- *     from {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}.
+ *     from {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync}.
  * } else {
  *     from AppSearch.
  * }}
