@@ -34,7 +34,7 @@ androidXMultiplatform {
     sourceSets {
         commonMain.dependencies {
             api(project(":savedstate:savedstate"))
-            api("androidx.compose.runtime:runtime:1.11.0")
+            api("androidx.compose.runtime:runtime:1.11.4")
         }
 
         commonTest.dependencies {
@@ -49,8 +49,8 @@ androidXMultiplatform {
         }
 
         androidDeviceTest.dependencies {
-            implementation("androidx.compose.ui:ui-test-junit4:1.11.0")
-            implementation("androidx.compose.ui:ui-test-manifest:1.11.0")
+            implementation("androidx.compose.ui:ui-test-junit4:1.11.4")
+            implementation("androidx.compose.ui:ui-test-manifest:1.11.4")
             implementation(libs.espressoCore)
             implementation(libs.testExtJunit)
             implementation(libs.testRunner)
@@ -73,7 +73,7 @@ dependencies {
     constraints {
         // Prevents runtime resolution failures. Ensures the runtime provides
         // LocalHostDefaultProvider for resolving LocalSavedStateRegistryOwner.
-        androidMainImplementation("androidx.compose.ui:ui:1.11.0") {
+        androidMainImplementation("androidx.compose.ui:ui:1.11.4") {
             because "Requires Compose 1.11+ to resolve LocalSavedStateRegistryOwner via LocalHostDefaultProvider"
         }
 

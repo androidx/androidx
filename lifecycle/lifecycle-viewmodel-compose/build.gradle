@@ -53,8 +53,8 @@ androidXMultiplatform {
             api(project(":lifecycle:lifecycle-viewmodel"))
             api(project(":lifecycle:lifecycle-viewmodel-savedstate"))
             api("androidx.annotation:annotation:1.9.1")
-            api("androidx.compose.runtime:runtime:1.11.0")
-            api("androidx.compose.runtime:runtime-saveable:1.11.0")
+            api("androidx.compose.runtime:runtime:1.11.4")
+            api("androidx.compose.runtime:runtime-saveable:1.11.4")
             api(libs.kotlinSerializationCore)
             implementation(project(":lifecycle:lifecycle-runtime-compose"))
         }
@@ -73,8 +73,8 @@ androidXMultiplatform {
         }
 
         androidDeviceTest.dependencies {
-            implementation("androidx.compose.foundation:foundation:1.11.0")
-            implementation("androidx.compose.ui:ui:1.11.0")
+            implementation("androidx.compose.foundation:foundation:1.11.4")
+            implementation("androidx.compose.ui:ui:1.11.4")
             implementation(project(":compose:ui:ui-test-junit4"))
             implementation(project(":compose:test-utils"))
             implementation(libs.testRules)
@@ -104,7 +104,7 @@ dependencies.constraints {
 
     // Prevents runtime resolution failures. Ensures Compose UI provides LocalHostDefaultProvider
     // for LocalViewModelStoreOwner without adding a direct dependency on compose:ui:ui.
-    androidMainImplementation("androidx.compose.ui:ui:1.11.0") {
+    androidMainImplementation("androidx.compose.ui:ui:1.11.4") {
         because "Requires Compose 1.11+ to resolve LocalViewModelStoreOwner via LocalHostDefaultProvider"
     }
 }

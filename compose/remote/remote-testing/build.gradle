@@ -42,7 +42,7 @@ android {
 }
 
 dependencies {
-    def composeVersion = "1.13.0"
+    def composeVersion = "1.13.1"
 
     api("androidx.compose.runtime:runtime:$composeVersion")
     api("androidx.compose.ui:ui:$composeVersion")

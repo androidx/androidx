@@ -30,9 +30,9 @@ plugins {
 }
 
 dependencies {
-    api("androidx.compose.animation:animation:1.10.0")
-    api("androidx.compose.ui:ui:1.10.0")
-    api("androidx.compose.runtime:runtime:1.10.0")
+    api("androidx.compose.animation:animation:1.10.6")
+    api("androidx.compose.ui:ui:1.10.6")
+    api("androidx.compose.runtime:runtime:1.10.6")
     api("androidx.navigation:navigation-runtime:2.6.0")
     api(project(":wear:compose:compose-material"))
     api("androidx.activity:activity-compose:1.10.0")

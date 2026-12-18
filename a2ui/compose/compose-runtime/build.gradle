@@ -32,7 +32,7 @@ plugins {
 dependencies {
     api(project(":a2ui:a2ui-model"))
     api("androidx.collection:collection:1.6.0")
-    api("androidx.compose.runtime:runtime:1.13.0-alpha03")
+    api("androidx.compose.runtime:runtime:1.13.1")
 
     implementation(project(":a2ui:a2ui-engine"))
     implementation("androidx.annotation:annotation:1.10.0")
@@ -42,9 +42,9 @@ dependencies {
     testImplementation(libs.truth)
     testImplementation(libs.junit)
 
-    androidTestImplementation("androidx.compose.foundation:foundation:1.13.0-alpha03")
-    androidTestImplementation("androidx.compose.ui:ui-test:1.13.0-alpha03")
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.0-alpha03")
+    androidTestImplementation("androidx.compose.foundation:foundation:1.13.1")
+    androidTestImplementation("androidx.compose.ui:ui-test:1.13.1")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.1")
     androidTestImplementation(libs.kotlinTest)
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.testExtJunit)

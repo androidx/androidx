@@ -50,7 +50,7 @@ androidXMultiplatform {
         commonMain.dependencies {
             api(project(":lifecycle:lifecycle-runtime"))
             api("androidx.annotation:annotation:1.9.1")
-            api("androidx.compose.runtime:runtime:1.11.0")
+            api("androidx.compose.runtime:runtime:1.11.4")
         }
 
         commonTest.dependencies {
@@ -95,7 +95,7 @@ dependencies {
     constraints {
         // Prevents runtime resolution failures. Ensures the runtime provides
         // LocalHostDefaultProvider for resolving LocalLifecycleOwner.
-        androidMainImplementation("androidx.compose.ui:ui:1.11.0") {
+        androidMainImplementation("androidx.compose.ui:ui:1.11.4") {
             because "Requires Compose 1.11+ to resolve LocalLifecycleOwner via LocalHostDefaultProvider"
         }
 

@@ -34,7 +34,7 @@ dependencies {
     implementation("androidx.navigation3:navigation3-ui:1.0.0")
     implementation("androidx.navigation3:navigation3-runtime:1.0.0")
     implementation(project(":wear:compose:compose-material3"))
-    implementation("androidx.compose.animation:animation:1.9.3")
+    implementation("androidx.compose.animation:animation:1.9.5")
 
     androidTestImplementation(project(":compose:test-utils"))
     androidTestImplementation(project(":compose:ui:ui-test-junit4"))

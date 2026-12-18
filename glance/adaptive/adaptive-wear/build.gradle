@@ -34,7 +34,7 @@ dependencies {
     api(project(":glance:wear:wear-core"))
     api(project(":compose:remote:remote-creation-compose"))
     api("androidx.annotation:annotation:1.9.1")
-    api("androidx.compose.runtime:runtime:1.12.0")
+    api("androidx.compose.runtime:runtime:1.12.1")
     implementation(project(":wear:compose:remote:remote-material3"))
     implementation("androidx.collection:collection:1.6.0")
     implementation("androidx.core:core-ktx:1.17.0")

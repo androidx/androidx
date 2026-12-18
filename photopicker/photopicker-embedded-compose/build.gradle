@@ -27,7 +27,7 @@ dependencies {
     api(libs.kotlinCoroutinesAndroid)
 
     // Pin to the stable release of compose.
-    def compose_version = "1.8.1"
+    def compose_version = "1.8.3"
 
     implementation("androidx.compose.runtime:runtime:$compose_version")
     implementation("androidx.compose.ui:ui:$compose_version")

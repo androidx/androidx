@@ -37,8 +37,8 @@ dependencies {
         transitive = false
     }
     implementation(libs.kotlinCoroutinesCore)
-    api("androidx.compose.runtime:runtime:1.10.0")
-    api("androidx.compose.ui:ui:1.10.0")
+    api("androidx.compose.runtime:runtime:1.10.6")
+    api("androidx.compose.ui:ui:1.10.6")
     api(project(":navigation3:navigation3-runtime"))
 
     testImplementation(libs.junit)

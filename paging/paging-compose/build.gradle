@@ -51,7 +51,7 @@ androidXMultiplatform {
     sourceSets {
         commonMain.dependencies {
             api(project(":paging:paging-common"))
-            api("androidx.compose.runtime:runtime:1.9.0")
+            api("androidx.compose.runtime:runtime:1.9.5")
         }
 
         commonTest.dependencies {
@@ -59,7 +59,7 @@ androidXMultiplatform {
         }
 
         androidMain.dependencies {
-            implementation("androidx.compose.ui:ui:1.10.0")
+            implementation("androidx.compose.ui:ui:1.10.6")
             // Older versions of lifecycle-runtime lint checks use a deleted lint API
             implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
         }

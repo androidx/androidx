@@ -36,14 +36,14 @@ androidXMultiplatform {
             api(project(":ink:ink-brush"))
 
             implementation("androidx.annotation:annotation:1.8.0")
-            implementation("androidx.compose.ui:ui-graphics:1.0.0")
+            implementation("androidx.compose.ui:ui-graphics:1.0.5")
         }
 
         create("androidTest") {
             dependsOn(commonTest)
             dependencies {
                 implementation(project(":ink:ink-brush"))
-                implementation("androidx.compose.ui:ui-graphics:1.0.0")
+                implementation("androidx.compose.ui:ui-graphics:1.0.5")
 
                 implementation(libs.junit)
                 implementation(libs.kotlinTest)
