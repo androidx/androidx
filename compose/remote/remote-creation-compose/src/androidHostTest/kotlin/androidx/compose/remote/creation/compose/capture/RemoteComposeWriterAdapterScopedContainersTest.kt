@@ -22,6 +22,7 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.SystemInfo
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
@@ -116,6 +117,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                 writer.column(ColumnLayout.START, ColumnLayout.TOP, componentId = 21) {
                     writer.fitBox(BoxLayout.CENTER, BoxLayout.CENTER, componentId = 22)
                 }
+                writer.collapsibleRow(RowLayout.START, RowLayout.TOP, componentId = 23)
             }
         }
 
@@ -125,6 +127,8 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         val column = row.list.filter { it::class == ColumnLayout::class }.single() as ColumnLayout
         assertThat(column.componentId).isEqualTo(21)
         assertThat(column.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(22)
+        assertThat(row.list.filterIsInstance<CollapsibleRowLayout>().single().componentId)
+            .isEqualTo(23)
     }
 
     @Test
@@ -178,6 +182,14 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("column mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.collapsibleRow(
+                    RowLayout.START,
+                    RowLayout.TOP,
+                    componentId = 64,
+                    modifiers = { error("collapsibleRow mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -199,5 +211,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     .componentId
             )
             .isEqualTo(63)
+        assertThat(root.list.filterIsInstance<CollapsibleRowLayout>().single().componentId)
+            .isEqualTo(64)
     }
 }
