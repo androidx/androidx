@@ -1439,6 +1439,7 @@ internal class LinkComposer(
         groupNodeCount = 0
         compositeKeyHashCode = EmptyCompositeKeyHashCode
         nodeExpected = false
+        changeListWriter.resetTransientState()
         invalidateStack.clear()
         clearUpdatedNodeCounts()
     }
