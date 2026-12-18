@@ -474,8 +474,8 @@ public interface RemotePaintWriter {
  * Resource and expression methods allocate typed handles ([RemoteFloatId], [RemoteStringId],
  * [RemoteBitmapId], and peers). Variable-capable numeric parameters accept [MaybeVariableFloat] so
  * literal floats and dynamic variables stay type-safe. Drawing and layout operations emit
- * sequentially; delimit containers with paired `start*`/`end*` calls (or scoped helpers such as
- * [root] and [loop]), record paint deltas with [writePaint], and serialize with [toByteArray].
+ * sequentially; wrap layout containers with scoped blocks ([root], [box], [row], [column],
+ * [canvas], etc.), record paint deltas with [writePaint], and serialize with [toByteArray].
  *
  * ```kotlin
  * writer.root {
@@ -2142,10 +2142,10 @@ public interface RemoteDocumentWriter {
     )
 
     /**
-     * Opens a text input layout: a box whose content displays [textId], which the user can edit on
-     * players with text input support. Experimental; the player writes edits back into the string.
+     * Emits a text input layout container, always closing it when [content] exits.
      *
-     * Pair every call with [endTextInputLayout].
+     * Displays [textId] inside a box that users can edit on players with text input support.
+     * Experimental; the player writes edits back into the string.
      *
      * @param textId handle to the edited string; must be a plain mutable string
      * @param keyboardType keyboard to show (`TextInputLayout.KEYBOARD_*`)
@@ -2159,8 +2159,9 @@ public interface RemoteDocumentWriter {
      * @param contentType what the string holds, for autofill (`TextInputLayout.CONTENT_TYPE_*`)
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startTextInputLayout(
+    public fun textInputLayout(
         textId: RemoteStringId,
         keyboardType: Int,
         imeAction: Int,
@@ -2171,10 +2172,8 @@ public interface RemoteDocumentWriter {
         contentType: Int,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the text input layout opened by [startTextInputLayout]. */
-    public fun endTextInputLayout()
 
     // ---- 10. Actions ----
 

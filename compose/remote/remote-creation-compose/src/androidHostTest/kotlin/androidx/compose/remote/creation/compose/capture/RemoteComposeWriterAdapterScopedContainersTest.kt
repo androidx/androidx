@@ -31,6 +31,7 @@ import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.managers.StateLayout
+import androidx.compose.remote.core.operations.layout.managers.TextInputLayout
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
@@ -199,6 +200,7 @@ class RemoteComposeWriterAdapterScopedContainersTest {
     fun modifiersThrowing_closesContainerWithoutOverClosing() {
         val writer = createWriter()
         val stateVar = writer.addIntConstant(0)
+        val textId = writer.addText("hello")
         writer.root {
             assertFailsWith<IllegalStateException> {
                 writer.box(
@@ -274,6 +276,20 @@ class RemoteComposeWriterAdapterScopedContainersTest {
                     modifiers = { error("custom mod boom") },
                 )
             }
+            assertFailsWith<IllegalStateException> {
+                writer.textInputLayout(
+                    textId = textId,
+                    keyboardType = 0,
+                    imeAction = 0,
+                    inputFlags = 0,
+                    maxLength = 0,
+                    filter = 0,
+                    hintId = null,
+                    contentType = 0,
+                    componentId = 70,
+                    modifiers = { error("textInput mod boom") },
+                )
+            }
             writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
         }
 
@@ -303,5 +319,6 @@ class RemoteComposeWriterAdapterScopedContainersTest {
         assertThat(root.list.filterIsInstance<StateLayout>().single().componentId).isEqualTo(67)
         assertThat(root.list.filterIsInstance<CanvasLayout>().single().componentId).isEqualTo(68)
         assertThat(root.list.filterIsInstance<Custom>().single().componentId).isEqualTo(69)
+        assertThat(root.list.filterIsInstance<TextInputLayout>().single().componentId).isEqualTo(70)
     }
 }

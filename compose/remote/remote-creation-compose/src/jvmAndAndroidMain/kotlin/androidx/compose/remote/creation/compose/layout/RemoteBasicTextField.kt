@@ -207,7 +207,7 @@ internal class RemoteTextInputLayoutNode : RemoteLayoutNode() {
     override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
-        creationState.document.startTextInputLayout(
+        creationState.document.textInputLayout(
             RemoteStringId(creationState.getId(value)),
             keyboardType,
             imeAction,
@@ -217,10 +217,9 @@ internal class RemoteTextInputLayoutNode : RemoteLayoutNode() {
             hint?.let { RemoteStringId(creationState.getId(it)) },
             contentType,
             componentId = writeModifiers.componentId,
+            modifiers = { writeModifiers(creationState.document) },
         ) {
-            writeModifiers(creationState.document)
+            recordChildren(creationState, remoteCanvas)
         }
-        recordChildren(creationState, remoteCanvas)
-        creationState.document.endTextInputLayout()
     }
 }
