@@ -72,4 +72,33 @@ class FakeXrDeviceCapabilityProviderTest {
 
         assertThat(underTest.lifecycle.currentState).isEqualTo(testLifecycleState)
     }
+
+    @Test
+    fun close_fromInitialized_setsLifecycleStateToDestroyed() {
+        val underTest = FakeXrDeviceCapabilityProvider(activity)
+
+        underTest.close()
+
+        assertThat(underTest.lifecycle.currentState).isEqualTo(Lifecycle.State.DESTROYED)
+    }
+
+    @Test
+    fun close_fromStarted_setsLifecycleStateToDestroyed() {
+        val underTest = FakeXrDeviceCapabilityProvider(activity)
+        underTest.lifecycleState = Lifecycle.State.STARTED
+
+        underTest.close()
+
+        assertThat(underTest.lifecycle.currentState).isEqualTo(Lifecycle.State.DESTROYED)
+    }
+
+    @Test
+    fun close_calledMultipleTimes_hasNoEffect() {
+        val underTest = FakeXrDeviceCapabilityProvider(activity)
+
+        underTest.close()
+        underTest.close()
+
+        assertThat(underTest.lifecycle.currentState).isEqualTo(Lifecycle.State.DESTROYED)
+    }
 }

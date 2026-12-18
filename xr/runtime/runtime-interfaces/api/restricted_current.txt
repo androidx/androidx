@@ -107,6 +107,7 @@ package androidx.xr.runtime.interfaces {
   }
 
   @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public interface XrDeviceCapabilityProvider extends androidx.lifecycle.LifecycleOwner {
+    method public default void close();
     method @InaccessibleFromKotlin public android.content.Context getContext();
     method public androidx.xr.runtime.interfaces.DisplayBlendMode getPreferredDisplayBlendMode();
     method public boolean isDepthEstimationModeSupported(androidx.xr.runtime.interfaces.DepthEstimationMode mode);

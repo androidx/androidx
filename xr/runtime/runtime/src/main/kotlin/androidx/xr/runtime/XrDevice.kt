@@ -111,6 +111,10 @@ internal constructor(
         xrDeviceCapabilityProvider?.lifecycle
             ?: throw IllegalStateException("No lifecycle associated with this XrDevice.")
 
+    internal fun close() {
+        xrDeviceCapabilityProvider?.close()
+    }
+
     public companion object {
         /** Name of the virtual display that the system creates for a Projected device. */
         internal const val PROJECTED_DISPLAY_NAME = "ProjectionDisplay"
@@ -176,12 +180,14 @@ internal constructor(
                 CoroutineScope(mainDispatcher.immediate + NonCancellable).launch {
                     if (context.lifecycle.currentState == Lifecycle.State.DESTROYED) {
                         synchronized(deviceCache) { deviceCache.remove(context) }
+                        device.close()
                         return@launch
                     }
                     val observer =
                         object : DefaultLifecycleObserver {
                             override fun onDestroy(owner: LifecycleOwner) {
                                 synchronized(deviceCache) { deviceCache.remove(context) }
+                                device.close()
                                 owner.lifecycle.removeObserver(this)
                             }
                         }

@@ -79,4 +79,12 @@ internal class FakeXrDeviceCapabilityProvider(override val context: Context) :
     override fun isRenderingModeSupported(mode: InternalRenderingMode): Boolean {
         return supportedRenderingModes.contains(mode)
     }
+
+    override fun close() {
+        // LifecycleRegistry forbids moving directly from INITIALIZED to DESTROYED.
+        if (lifecycleState == Lifecycle.State.INITIALIZED) {
+            lifecycleState = Lifecycle.State.CREATED
+        }
+        lifecycleState = Lifecycle.State.DESTROYED
+    }
 }
