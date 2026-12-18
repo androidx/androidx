@@ -8,12 +8,21 @@
 -if class androidx.xr.arcore.Anchor
 -keep class androidx.xr.arcore.runtime.Anchor$PersistenceState$Companion { *; }
 
+-if class androidx.xr.arcore.Anchor
+-keep class androidx.xr.arcore.runtime.AnchorResourcesExhaustedException { *; }
+
 # androidx.xr.arcore.runtime.Geospatial is referenced by native code.
 -if class androidx.xr.arcore.Geospatial
 -keep class androidx.xr.arcore.runtime.Geospatial { *; }
 
 -if class androidx.xr.arcore.Geospatial
 -keep class androidx.xr.arcore.runtime.Geospatial$GeospatialPoseResult { *; }
+
+-if class androidx.xr.arcore.Geospatial
+-keep class androidx.xr.arcore.runtime.Geospatial$State { *; }
+
+-if class androidx.xr.arcore.Geospatial
+-keep class * extends androidx.xr.arcore.runtime.VpsAvailabilityResult { *; }
 
 # androidx.xr.arcore.runtime.Plane is referenced by native code.
 -if class androidx.xr.arcore.Plane
