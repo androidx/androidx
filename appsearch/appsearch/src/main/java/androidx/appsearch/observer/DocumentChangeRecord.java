@@ -58,10 +58,10 @@ import java.util.Map;
  * to use the returned document IDs to look up what has changed.
  *
  * <!--@exportToFramework:ifJetpack()-->
- * @see androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync
+ * @see androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync
  * <!--@exportToFramework:else()
  * @if (surface("hidden")) {
- *     :@see androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync
+ *     :@see androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync
  * }
  * -->
  */

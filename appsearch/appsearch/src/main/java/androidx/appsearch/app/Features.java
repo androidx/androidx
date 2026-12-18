@@ -420,7 +420,7 @@ public interface Features {
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers
-     * {@link ReadOnlyGlobalSearchSession#getDocumentChangesAsync}.
+     * {@link GlobalSearchSession#getDocumentChangesAsync}.
      */
     // TODO(b/568469783): unhide the API once offline observers are ready.
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

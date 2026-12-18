@@ -42,18 +42,18 @@ import java.util.List;
 /**
  * <!--@exportToFramework:ifJetpack()-->
  * The response of
- * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}, describing
+ * {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync}, describing
  * the documents that changed after a given point in time.
  *
  * <p>Results are paginated. If {@link #hasMoreChanges} is {@code true}, call
- * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync} again with
+ * {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync} again with
  * {@link #getNextPaginationToken} to retrieve the next page of changes. The
  * {@link #getNextPaginationToken} is always populated, and can be saved by the caller to later
  * retrieve changes that occur after this call.
  * <!--@exportToFramework:else()
  * The response
  * {@if (surface("hidden")) {
- *     of {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync},
+ *     of {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync},
  * } else {
  *     to an offline observer document-change query,
  * }}
@@ -61,7 +61,7 @@ import java.util.List;
  *
  * <p>Results are paginated. If {@link #hasMoreChanges} is {@code true},
  * {@if (surface("hidden")) {
- *     call {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}
+ *     call {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync}
  *     again
  * } else {
  *     query for document changes again
@@ -145,13 +145,13 @@ public final class DocumentChangeResponse implements SafeParcelable {
     /**
      * <!--@exportToFramework:ifJetpack()-->
      * Returns the token to pass to the next call of
-     * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync} to
+     * {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync} to
      * retrieve the next page of changes, or changes that happen after this call.
      * <!--@exportToFramework:else()
      * Returns the token to pass to the next
      * {@if (surface("hidden")) {
      *     call of
-     *     {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}
+     *     {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync}
      * } else {
      *     document-change query
      * }}
