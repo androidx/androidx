@@ -43,7 +43,14 @@ import java.time.LocalDateTime
 )
 abstract class BaseTestAppFunctionService :
     AppFunctionService(), CreateNoteAppFunction<CreateNoteParameters, CreateNoteResponse> {
-    @AppFunctionDeclaration(isDescribedByKDoc = false) fun add(num1: Long, num2: Long) = num1 + num2
+    /**
+     * Adds two numbers together.
+     *
+     * @param num1 The first number.
+     * @param num2 The second number.
+     * @return The sum of the two numbers.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true) fun add(num1: Long, num2: Long) = num1 + num2
 
     @AppFunctionDeclaration(isDescribedByKDoc = false)
     fun logLocalDateTime(dateTime: DateTime) {

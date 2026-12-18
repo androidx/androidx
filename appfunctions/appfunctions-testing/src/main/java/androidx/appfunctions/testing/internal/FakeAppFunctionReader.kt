@@ -41,7 +41,7 @@ import kotlinx.coroutines.flow.update
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 internal class FakeAppFunctionReader(
     val context: Context,
-    val inventory: FakeAppFunctionInventory,
+    val metadataProvider: XmlAppFunctionMetadataProvider,
 ) : AppFunctionReader {
 
     private val packageToFunctionMetadataMapState:
@@ -53,14 +53,14 @@ internal class FakeAppFunctionReader(
         MutableStateFlow(emptyMap())
 
     fun reloadAppFunctions() {
-        inventory.reloadInventories()
+        val snapshot = metadataProvider.reload()
 
         val currentFunctionMap = packageToFunctionMetadataMapState.value[context.packageName]
         val packageToFunctionMetadataMap =
             packageToFunctionMetadataMapState.value.toMutableMap().apply {
                 put(
                     context.packageName,
-                    inventory.functionIdToMetadataMap
+                    snapshot.functionIdToMetadataMap
                         .mapValues { (id, staticMetadata) ->
                             val existingRuntimeMetadata =
                                 currentFunctionMap?.get(id)?.runtimeMetadata
@@ -80,7 +80,7 @@ internal class FakeAppFunctionReader(
             packageToComponentsMetadataMapState.value.toMutableMap().apply {
                 put(
                     context.packageName,
-                    inventory.componentsMetadata,
+                    snapshot.componentsMetadata,
                 )
             }
 

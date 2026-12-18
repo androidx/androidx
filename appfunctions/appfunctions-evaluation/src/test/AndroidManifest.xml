@@ -3,7 +3,11 @@
     <application>
         <service
             android:name="androidx.appfunctions.evaluation.EvaluationTestAppFunctionService"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
             android:exported="false">
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="evaluation_test_app_function_service.xml" />
             <intent-filter>
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>

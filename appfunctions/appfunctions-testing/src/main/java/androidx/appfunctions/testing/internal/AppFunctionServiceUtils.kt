@@ -16,6 +16,7 @@
 
 package androidx.appfunctions.testing.internal
 
+import android.Manifest
 import android.app.appfunctions.AppFunctionException as PlatformAppFunctionException
 import android.app.appfunctions.ExecuteAppFunctionResponse as PlatformExecuteAppFunctionResponse
 import android.content.ComponentName
@@ -36,8 +37,6 @@ import androidx.appfunctions.ExecuteAppFunctionRequest
 import androidx.appfunctions.ExecuteAppFunctionResponse
 import androidx.appfunctions.ExecuteAppFunctionResponse.Success.Companion.toCompatExecuteAppFunctionResponse
 import androidx.appfunctions.ExperimentalAppFunctionsApi
-import androidx.appfunctions.internal.AppFunctionInventory
-import androidx.appfunctions.internal.AppFunctionInventoryResolver
 import androidx.appfunctions.internal.CallerAccessVerifier
 import androidx.appfunctions.metadata.AppFunctionMetadata
 import java.util.concurrent.atomic.AtomicReference
@@ -133,7 +132,8 @@ internal object AppFunctionServiceUtils {
         return resolveInfos
             .filter { resolveInfo ->
                 val serviceInfo = resolveInfo.serviceInfo ?: return@filter false
-                isServiceEnabled(context, serviceInfo)
+                serviceInfo.permission == Manifest.permission.BIND_APP_FUNCTION_SERVICE &&
+                    isServiceEnabled(context, serviceInfo)
             }
             .mapNotNull { resolveInfo ->
                 try {
@@ -157,22 +157,6 @@ internal object AppFunctionServiceUtils {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
             PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> serviceInfo.isEnabled
             else -> false
-        }
-    }
-
-    /** Resolves the [AppFunctionInventory] implementation corresponding to [serviceClass]. */
-    fun resolveInventory(serviceClass: Class<*>): AppFunctionInventory? {
-        if (!AppFunctionService::class.java.isAssignableFrom(serviceClass)) {
-            Log.w(TAG, "Failed to resolve inventory for service ${serviceClass.name}")
-            return null
-        }
-        return try {
-            val serviceInstance =
-                serviceClass.getDeclaredConstructor().newInstance() as AppFunctionService
-            AppFunctionInventoryResolver.resolveInventory(serviceInstance)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to resolve inventory for service ${serviceClass.name}", e)
-            null
         }
     }
 }

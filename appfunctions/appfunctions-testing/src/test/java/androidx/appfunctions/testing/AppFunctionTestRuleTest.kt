@@ -882,6 +882,32 @@ class AppFunctionTestRuleTest {
         }
 
     @Test(timeout = 5000)
+    fun returnedAppFunctionManagerCompat_searchAppFunctions_returnsDescriptionFromXml() =
+        runBlocking<Unit> {
+            val metadata =
+                appFunctionManager
+                    .searchAppFunctions(
+                        AppFunctionSearchSpec(
+                            functionNames =
+                                setOf(
+                                    AppFunctionName(
+                                        context.packageName,
+                                        "androidx.appfunctions.testing.BaseTestAppFunctionService#add",
+                                    )
+                                )
+                        )
+                    )
+                    .single()
+
+            assertThat(metadata.description).isEqualTo("Adds two numbers together.")
+            assertThat(metadata.parameters.single { it.name == "num1" }.description)
+                .isEqualTo("The first number.")
+            assertThat(metadata.parameters.single { it.name == "num2" }.description)
+                .isEqualTo("The second number.")
+            assertThat(metadata.response.description).isEqualTo("The sum of the two numbers.")
+        }
+
+    @Test(timeout = 5000)
     fun apply_correctlyOverridesTExtensionPropertyForTestBody() {
         val rule = AppFunctionTestRule(targetContext)
         // The class-level rule already set the property for this test method; reset it to a
