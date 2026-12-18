@@ -31,6 +31,7 @@ import org.w3c.dom.Element
 internal fun Document.createElementWithTextNode(elementName: String, text: String): Element =
     createElement(elementName).apply { appendChild(createTextNode(text)) }
 
+// LINT.IfChange(app_function_xml_schema)
 internal fun AppFunctionMetadataDocument.toXmlElement(doc: Document, elementName: String): Element =
     doc.createElement(elementName).apply {
         appendChild(doc.createElementWithTextNode("id", id))
@@ -220,3 +221,4 @@ private fun AppFunctionBehaviorHintsMetadataDocument.toXmlElement(
         appendChild(doc.createElementWithTextNode("isSelfConfirming", isSelfConfirming.toString()))
     }
 }
+// LINT.ThenChange(/appfunctions/appfunctions-testing/src/main/java/androidx/appfunctions/testing/internal/AppFunctionXmlParser.kt:app_function_xml_schema)
