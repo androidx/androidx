@@ -31,11 +31,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.xr.runtime.PackageManagerUtils.XR_PROJECTED_SYSTEM_FEATURE
 import androidx.xr.runtime.interfaces.Feature
+import androidx.xr.runtime.interfaces.XrFlags as XrFlagsInterface
 import androidx.xr.runtime.manifest.FEATURE_XR_API_SPATIAL
 import androidx.xr.runtime.testing.XrDeviceTestRule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Rule
@@ -69,6 +71,26 @@ class XrDeviceTest {
         StubPerceptionRuntime.TestPermissions.forEach { permission ->
             shadowApplication.grantPermissions(permission)
         }
+    }
+
+    @OptIn(ExperimentalXrFlagsApi::class)
+    @After
+    fun tearDown() {
+        XrFlags.resetForTesting()
+    }
+
+    @OptIn(ExperimentalXrFlagsApi::class)
+    @Test
+    fun getCurrentDevice_syncsAndFreezesXrFlags() {
+        XrFlags.isLegacyOpenXrEnabled = false
+        XrFlags.isSpatialEntitiesEnabled = true
+
+        XrDevice.getCurrentDevice(activity)
+
+        assertThat(XrFlagsInterface.instance.isLegacyOpenXrEnabled)
+            .isEqualTo(XrFlags.isLegacyOpenXrEnabled)
+        assertThat(XrFlagsInterface.instance.isSpatialEntitiesEnabled)
+            .isEqualTo(XrFlags.isSpatialEntitiesEnabled)
     }
 
     @Test

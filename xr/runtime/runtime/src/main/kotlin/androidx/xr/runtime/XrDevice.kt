@@ -151,6 +151,7 @@ internal constructor(
                     return it
                 }
             }
+            @OptIn(ExperimentalXrFlagsApi::class) XrFlags.freezeAndPublish()
             val features = getDeviceContextFeatures(context)
             val xrDeviceCapabilityProviderFactory: XrDeviceCapabilityProviderFactory? =
                 selectProvider(

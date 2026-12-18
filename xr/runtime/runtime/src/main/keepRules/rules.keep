@@ -32,3 +32,6 @@
 -keep class ** implements androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory { *; }
 -keep class androidx.xr.runtime.StateExtender { *; }
 -keep class ** implements androidx.xr.runtime.StateExtender { *; }
+
+# Native OpenXR libraries look up XrFlags via JNI.
+-keep class androidx.xr.runtime.XrFlags { *; }

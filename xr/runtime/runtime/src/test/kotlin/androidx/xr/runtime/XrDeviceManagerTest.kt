@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import androidx.xr.runtime.interfaces.XrFlags as XrFlagsInterface
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -57,9 +58,25 @@ class XrDeviceManagerTest {
         testDispatcher = StandardTestDispatcher()
     }
 
+    @OptIn(ExperimentalXrFlagsApi::class)
     @After
     fun tearDown() {
         DeviceTracker.resetForTesting()
+        XrFlags.resetForTesting()
+    }
+
+    @OptIn(ExperimentalXrFlagsApi::class)
+    @Test
+    fun create_syncsAndFreezesXrFlags() {
+        XrFlags.isLegacyOpenXrEnabled = false
+        XrFlags.isSpatialEntitiesEnabled = true
+
+        XrDeviceManager.create(application, testDispatcher)
+
+        assertThat(XrFlagsInterface.instance.isLegacyOpenXrEnabled)
+            .isEqualTo(XrFlags.isLegacyOpenXrEnabled)
+        assertThat(XrFlagsInterface.instance.isSpatialEntitiesEnabled)
+            .isEqualTo(XrFlags.isSpatialEntitiesEnabled)
     }
 
     @Test

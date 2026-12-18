@@ -25,6 +25,7 @@ import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.xr.runtime.interfaces.XrFlags as XrFlagsInterface
 import androidx.xr.runtime.internal.ApkCheckAvailabilityErrorException
 import androidx.xr.runtime.internal.ApkCheckAvailabilityInProgressException
 import androidx.xr.runtime.internal.JxrRuntime
@@ -78,11 +79,28 @@ class SessionTest {
         StubPerceptionRuntimeFactory.hasCreatePermission = true
     }
 
+    @OptIn(ExperimentalXrFlagsApi::class)
     @After
     fun tearDown() {
         if (activity.lifecycle.currentState != Lifecycle.State.DESTROYED) {
             activityController.destroy()
         }
+        XrFlags.resetForTesting()
+    }
+
+    @OptIn(ExperimentalXrFlagsApi::class)
+    @Test
+    fun create_syncsAndFreezesXrFlags() {
+        XrFlags.isLegacyOpenXrEnabled = false
+        XrFlags.isSpatialEntitiesEnabled = true
+        activityController.create()
+
+        runBlocking { Session.create(context = activity) }
+
+        assertThat(XrFlagsInterface.instance.isLegacyOpenXrEnabled)
+            .isEqualTo(XrFlags.isLegacyOpenXrEnabled)
+        assertThat(XrFlagsInterface.instance.isSpatialEntitiesEnabled)
+            .isEqualTo(XrFlags.isSpatialEntitiesEnabled)
     }
 
     @Test
