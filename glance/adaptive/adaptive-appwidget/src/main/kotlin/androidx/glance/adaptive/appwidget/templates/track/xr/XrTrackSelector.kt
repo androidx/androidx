@@ -20,6 +20,7 @@ import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.slots.ActionComponent
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Icon
@@ -67,7 +68,7 @@ public class XrTrackContent(
     public val secondary: TemplateText?,
     supporting: List<ActionComponent>,
     override val hasDroppedSlots: Boolean,
-) : AppWidgetSelectionResult {
+) : AppWidgetSelectionResult, SelectedLayoutPlan<TrackTemplate> {
     /** Up to 3 supporting [TemplateText] or [Badge] items shown in [XrTrackLayout.Expanded]. */
     public val supporting: List<ActionComponent> = List(supporting.size) { i -> supporting[i] }
 

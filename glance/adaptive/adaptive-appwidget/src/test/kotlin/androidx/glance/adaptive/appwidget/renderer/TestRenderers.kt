@@ -21,26 +21,21 @@ import android.widget.RemoteViews
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
-import androidx.glance.adaptive.core.renderer.templateRenderer
-import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
-/** A [RemoteViewsTemplateRenderer] paired with a selector that resolves no archetype. */
+/** Returns a renderer function producing [RemoteViews] with no layout plan selection step. */
 internal fun <T : GlanceAdaptiveTemplate> remoteViewsRenderer(
     render: (context: Context, template: T, surface: AppWidgetSurface) -> RemoteViews
-): (T, AppWidgetSurface) -> AppWidgetRenderResult =
-    templateRenderer(
-        ArchetypeSelector<T, AppWidgetSurface, Unit> { _, _ -> },
-        RemoteViewsTemplateRenderer { context, template, _, surface ->
-            render(context, template, surface)
-        },
-    )
+): (T, AppWidgetSurface) -> AppWidgetRenderResult = { template, surface ->
+    RemoteViewsRenderOutput { context, _ -> render(context, template, surface) }
+}
 
-/** A [RemoteComposeTemplateRenderer] paired with a selector that resolves no archetype. */
+/**
+ * Returns a renderer function producing `@RemoteComposable` content with no layout plan selection
+ * step.
+ */
 internal fun <T : GlanceAdaptiveTemplate> remoteComposeRenderer(
     render: (template: T, surface: AppWidgetSurface) -> (@RemoteComposable @Composable () -> Unit)
-): (T, AppWidgetSurface) -> AppWidgetRenderResult =
-    templateRenderer(
-        ArchetypeSelector<T, AppWidgetSurface, Unit> { _, _ -> },
-        RemoteComposeTemplateRenderer { template, _, surface -> render(template, surface) },
-    )
+): (T, AppWidgetSurface) -> AppWidgetRenderResult = { template, surface ->
+    RemoteComposeRenderOutput(render(template, surface))
+}

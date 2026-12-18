@@ -24,10 +24,12 @@ class ArchetypeSelectorTest {
 
     private class TestTemplate(val hasDetails: Boolean) : GlanceAdaptiveTemplate(templateId = 1)
 
-    private enum class TestArchetype {
+    private enum class TestArchetype : SelectedLayoutPlan<TestTemplate> {
         COMPACT,
         FULL,
     }
+
+    private object SharedArchetype : SelectedLayoutPlan<GlanceAdaptiveTemplate>
 
     private fun placedSurface(widthDp: Int, heightDp: Int) =
         TestSurface("test_surface", GlanceSurfaceSize(widthDp, heightDp))
@@ -59,9 +61,25 @@ class ArchetypeSelectorTest {
             }
 
         // Compiles only because A is declared `out`.
-        val widened: ArchetypeSelector<TestTemplate, TestSurface, Any> = selector
+        val widened:
+            ArchetypeSelector<TestTemplate, TestSurface, SelectedLayoutPlan<TestTemplate>> =
+            selector
 
         assertThat(widened.select(TestTemplate(true), placedSurface(200, 100)))
             .isEqualTo(TestArchetype.FULL)
+    }
+
+    @Test
+    fun select_acceptsSharedLayoutPlanForNarrowerTemplate() {
+        val shared: ArchetypeSelector<TestTemplate, TestSurface, SharedArchetype> =
+            ArchetypeSelector { _, _ ->
+                SharedArchetype
+            }
+        val widened:
+            ArchetypeSelector<TestTemplate, TestSurface, SelectedLayoutPlan<TestTemplate>> =
+            shared
+
+        assertThat(widened.select(TestTemplate(true), placedSurface(200, 100)))
+            .isSameInstanceAs(SharedArchetype)
     }
 }

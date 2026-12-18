@@ -36,6 +36,7 @@ import androidx.glance.adaptive.appwidget.templates.matrixTemplateRegistration
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -62,13 +63,10 @@ class AppWidgetTemplateRegistryTest {
 
     private data class OtherTemplate(val label: String) : GlanceAdaptiveTemplate(templateId = 2)
 
-    private enum class DummyArchetype {
+    private enum class DummyArchetype : SelectedLayoutPlan<DummyTemplate> {
         CARD,
         ROW,
     }
-
-    private val noArchetype =
-        ArchetypeSelector<GlanceAdaptiveTemplate, AppWidgetSurface, Unit> { _, _ -> }
 
     private val surface = AppWidgetSurface.MOBILE_HOME_SCREEN
 
@@ -372,15 +370,12 @@ class AppWidgetTemplateRegistryTest {
 
         AppWidgetTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            templateRenderer(
-                noArchetype,
-                RemoteViewsTemplateRenderer { ctx, template, _, placedSurface ->
-                    observedTemplate = template
-                    observedSurface = placedSurface
-                    rendered = true
-                    RemoteViews(ctx.packageName, android.R.layout.simple_list_item_1)
-                },
-            ),
+            remoteViewsRenderer { ctx, template, placedSurface ->
+                observedTemplate = template
+                observedSurface = placedSurface
+                rendered = true
+                RemoteViews(ctx.packageName, android.R.layout.simple_list_item_1)
+            },
         )
 
         val dummy = DummyTemplate("Test")

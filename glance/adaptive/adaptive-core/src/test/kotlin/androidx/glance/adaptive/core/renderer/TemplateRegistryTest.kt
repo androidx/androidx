@@ -18,6 +18,7 @@ package androidx.glance.adaptive.core.renderer
 
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.selection.TestSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import com.google.common.truth.Truth.assertThat
@@ -51,19 +52,24 @@ class TemplateRegistryTest {
 
     private val registry = TemplateRegistry(listOf(home, lock), defaultRenderers)
 
+    private enum class WidthPlan(val label: String) : SelectedLayoutPlan<TestTemplate> {
+        NARROW("narrow"),
+        WIDE("wide"),
+    }
+
     private val widthSelector =
-        ArchetypeSelector<TestTemplate, TestSurface, String> { _, surface ->
-            if (surface.dimensions.widthDp >= 200) "wide" else "narrow"
+        ArchetypeSelector<TestTemplate, TestSurface, WidthPlan> { _, surface ->
+            if (surface.dimensions.widthDp >= 200) WidthPlan.WIDE else WidthPlan.NARROW
         }
 
     private fun renderer(label: String) =
         templateRenderer(
             widthSelector,
-            ArchetypeRenderer<TestTemplate, TestSurface, String, String> {
+            ArchetypeRenderer<TestTemplate, TestSurface, WidthPlan, String> {
                 template,
                 archetype,
                 surface ->
-                "$label:${template.title}:$archetype:${surface.tag}"
+                "$label:${template.title}:${archetype.label}:${surface.tag}"
             },
         )
 

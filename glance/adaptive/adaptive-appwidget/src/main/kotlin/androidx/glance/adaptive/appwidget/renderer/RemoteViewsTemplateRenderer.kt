@@ -23,6 +23,7 @@ import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -52,20 +53,20 @@ internal class RemoteViewsRenderOutput(
 }
 
 /**
- * An [ArchetypeRenderer] that produces [RemoteViews] directly for a template [T], archetype [A],
+ * An [ArchetypeRenderer] that produces [RemoteViews] directly for a template [T], layout plan [A],
  * and surface [S].
  *
  * Used by the library's built-in templates; developers implement [TemplateRenderer] instead.
  *
  * @param T The type of [GlanceAdaptiveTemplate] data payload this renderer consumes.
  * @param S The type of [GlanceSurface] this renderer targets.
- * @param A The layout archetype resolved for this render pass.
+ * @param A The [SelectedLayoutPlan] resolved for [T] for this render pass.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun interface RemoteViewsTemplateRenderer<
     in T : GlanceAdaptiveTemplate,
     in S : GlanceSurface,
-    in A : Any,
+    in A : SelectedLayoutPlan<T>,
 > : ArchetypeRenderer<T, S, A, AppWidgetRenderResult> {
 
     /**
@@ -74,7 +75,7 @@ public fun interface RemoteViewsTemplateRenderer<
      *
      * @param context The application [Context] used to construct the [RemoteViews].
      * @param template The declarative data payload describing the widget's content.
-     * @param archetype The layout archetype resolved for [template] on [surface].
+     * @param archetype The [SelectedLayoutPlan] resolved for [template] on [surface].
      * @param surface The target surface, carrying the container size of the placement as
      *   [GlanceSurface.dimensions].
      * @return The [RemoteViews] to deliver to the host.

@@ -38,8 +38,6 @@ public object WearTrackSizeSelector :
      */
     // TODO(b/583630439): Revisit Wear container type and size tier mapping once all Wear
     //  surfaces (e.g. complications) are finalized.
-    // TODO(b/595287862): Remove ArchetypeSelector inheritance once layout selection is owned
-    //  directly by each host template renderer.
     override fun select(template: TrackTemplate, surface: WearWidgetSurface): WearTrackSlots =
         WearTrackSlots.from(
             tiers = SizeTiers.from(surface.dimensions, surface),

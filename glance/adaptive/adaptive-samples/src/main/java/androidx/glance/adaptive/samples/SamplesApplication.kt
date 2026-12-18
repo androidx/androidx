@@ -30,6 +30,7 @@ import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
+import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -117,7 +118,7 @@ class SamplesApplication : Application() {
     }
 }
 
-private fun <T : GlanceAdaptiveTemplate, A : Any> pairRenderer(
+private fun <T : GlanceAdaptiveTemplate, A : SelectedLayoutPlan<T>> pairRenderer(
     selector: ArchetypeSelector<T, AppWidgetSurface, A>,
     renderer: ArchetypeRenderer<T, AppWidgetSurface, A, AppWidgetRenderResult>,
 ): TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderResult> {

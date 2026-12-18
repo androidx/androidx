@@ -23,9 +23,7 @@ import android.content.Context
 import android.content.IntentFilter
 import android.os.Bundle
 import android.widget.RemoteViews
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
-import androidx.glance.adaptive.core.renderer.templateRenderer
-import androidx.glance.adaptive.core.selection.ArchetypeSelector
+import androidx.glance.adaptive.appwidget.renderer.remoteViewsRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.test.core.app.ApplicationProvider
@@ -90,13 +88,10 @@ class BaseWidgetDelegateTestRule : ExternalResource() {
         AppWidgetTemplateRegistry.resetForTesting()
         AppWidgetTemplateRegistry.registerDefault(
             TestTemplate::class.java,
-            templateRenderer(
-                ArchetypeSelector { _, surface -> surface },
-                RemoteViewsTemplateRenderer { ctx, template, _, surface ->
-                    mockRenderer(template, surface)
-                    RemoteViews(ctx.packageName, android.R.layout.simple_list_item_1)
-                },
-            ),
+            remoteViewsRenderer { ctx, template, surface ->
+                mockRenderer(template, surface)
+                RemoteViews(ctx.packageName, android.R.layout.simple_list_item_1)
+            },
         )
     }
 
