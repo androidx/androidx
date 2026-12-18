@@ -580,7 +580,7 @@ class RemoteComposeGeneratorTest {
         assertTrue(fullCode.contains("feature = \"profile_widgets\""))
         assertTrue(fullCode.contains("feature = \"profile_baseline\""))
         assertTrue(fullCode.contains("rc_profile_all"))
-        assertTrue(fullCode.contains("_ => Err(WireError::UnknownOpCode(op_id.as_u8())),"))
+        assertTrue(fullCode.contains("_ => Err(WireError::UnknownOpCode(op_id.as_u32())),"))
         assertTrue(fullCode.contains("buffer.remaining()"))
         assertFalse(fullCode.contains("feature = \"widgets\""))
         assertFalse(fullCode.contains("rc_all_profiles"))
@@ -835,7 +835,7 @@ class RemoteComposeGeneratorTest {
         assertTrue(code.contains("if (slice.length !== len)"))
         assertTrue(code.contains("> buffer.remaining())"))
         assertTrue(
-            code.contains("throw new Error(\"Unknown opcode in RemoteDocument: \" + opByte);")
+            code.contains("throw new Error(\"Unknown opcode in RemoteDocument: \" + opCode);")
         )
     }
 
@@ -847,7 +847,7 @@ class RemoteComposeGeneratorTest {
 
         assertTrue(
             code.contains(
-                "public enum OpCode: UInt8, CaseIterable, Equatable, Hashable, Sendable {"
+                "public enum OpCode: UInt32, CaseIterable, Equatable, Hashable, Sendable {"
             )
         )
         assertTrue(code.contains("case drawCircle = 46"))
@@ -863,7 +863,7 @@ class RemoteComposeGeneratorTest {
         assertTrue(code.contains("guard _argsCount >= 0 else {"))
         assertTrue(code.contains("public mutating func readShort() throws(WireError) -> Int16"))
         assertTrue(code.contains("public mutating func writeShort(_ value: Int16)"))
-        assertTrue(code.contains("throw WireError.unknownOpCode(opByte)"))
+        assertTrue(code.contains("throw WireError.unknownOpCode(rawOp)"))
     }
 
     @Test
@@ -891,7 +891,7 @@ class RemoteComposeGeneratorTest {
         val generator = CppGenerator(schema)
 
         val header = generator.generateHeader()
-        assertTrue(header.contains("enum class OpCode : uint8_t {"))
+        assertTrue(header.contains("enum class OpCode : uint32_t {"))
         assertTrue(header.contains("DrawCircle = 46,"))
         assertTrue(header.contains("BoxLayout = 202,"))
         assertTrue(header.contains("class DrawCircle : public Operation {"))
@@ -2327,6 +2327,7 @@ class RemoteComposeGeneratorTest {
                 private val out = ByteArrayOutputStream()
                 private var count = 0
 
+                public fun remaining(): Int = 0
                 public fun readByte(): Int = 0
                 public fun readShort(): Int = 0
                 public fun readInt(): Int = 0
@@ -2593,7 +2594,7 @@ class RemoteComposeGeneratorTest {
 
                     let mut reader = WireBuffer::from_bytes(buf.as_bytes());
                     let res = RemoteDocument::load(&mut reader);
-                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::TextStyle.as_u8())));
+                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::TextStyle.as_u32())));
                 }
                 """
                     .trimIndent()
@@ -2648,7 +2649,7 @@ class RemoteComposeGeneratorTest {
 
                     let mut reader = WireBuffer::from_bytes(buf.as_bytes());
                     let res = RemoteDocument::load(&mut reader);
-                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::FlowLayout.as_u8())));
+                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::FlowLayout.as_u32())));
                 }
                 """
                     .trimIndent()
@@ -3364,7 +3365,7 @@ class RemoteComposeGeneratorTest {
                     let mut reader = WireBuffer::from_bytes(buf.as_bytes());
                     assert_eq!(
                         RemoteDocument::load(&mut reader),
-                        Err(WireError::UnknownOpCode(OpId::Custom.as_u8()))
+                        Err(WireError::UnknownOpCode(OpId::Custom.as_u32()))
                     );
                 }
                 """
@@ -5988,7 +5989,7 @@ class RemoteComposeGeneratorTest {
         val swiftCode = SwiftGenerator(schema).generate()
         for (marker in
             listOf(
-                "public enum OpCode: UInt8, CaseIterable, Equatable, Hashable, Sendable",
+                "public enum OpCode: UInt32, CaseIterable, Equatable, Hashable, Sendable",
                 "public enum WireError: Error, Equatable, Hashable, Sendable",
                 "public struct WireBuffer: Equatable, Hashable, Sendable",
                 "public enum WireOperation: Equatable, Hashable, Sendable",

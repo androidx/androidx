@@ -62,6 +62,61 @@ public class OperationSchema(
         }
 }
 
+/**
+ * Parsed, validated OEM extension module of vendor-scoped types.
+ *
+ * @property vendorId unique vendor identifier in `0x0001..0x7FFE`
+ * @property namespace dot-separated package or namespace for generated code
+ * @property prefix PascalCase prefix for generated module and base types
+ * @property version positive extension module version number
+ * @property structs topologically ordered local auxiliary structs by name
+ * @property operations extension operations sorted by ascending local opcode
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaExtensionModule(
+    public val vendorId: Int,
+    public val namespace: String,
+    public val prefix: String,
+    public val version: Int = 1,
+    public val structs: Map<String, SchemaStruct> = emptyMap(),
+    public val operations: List<SchemaOperation>,
+) {
+    /**
+     * Returns a copy of [baseSchema] scoped to this module's operations and merged structs.
+     *
+     * @param baseSchema core schema whose metadata and structs are preserved
+     * @return an [OperationSchema] containing this module's operations and merged structs
+     */
+    public fun asScopedSchema(baseSchema: OperationSchema): OperationSchema =
+        OperationSchema(
+            schemaVersion = baseSchema.schemaVersion,
+            targetApiLevel = baseSchema.targetApiLevel,
+            types = baseSchema.types,
+            categories = baseSchema.categories,
+            operations = operations,
+            structs = baseSchema.structs + structs,
+            paintCommands = baseSchema.paintCommands,
+            rpnOperators = baseSchema.rpnOperators,
+            intRpnOperators = baseSchema.intRpnOperators,
+            pathCommands = baseSchema.pathCommands,
+            systemVariables = baseSchema.systemVariables,
+            headerConstants = baseSchema.headerConstants,
+            visibilityConstants = baseSchema.visibilityConstants,
+            idEncoding = baseSchema.idEncoding,
+            animationSpec = baseSchema.animationSpec,
+            pathEffects = baseSchema.pathEffects,
+            reservedOpcodes = baseSchema.reservedOpcodes,
+            graphicsLayerConstants = baseSchema.graphicsLayerConstants,
+            headerTagExpectedTypes = baseSchema.headerTagExpectedTypes,
+            headerTagDomains = baseSchema.headerTagDomains,
+        )
+
+    public companion object {
+        public const val MIN_VENDOR_ID: Int = 0x0001
+        public const val MAX_VENDOR_ID: Int = 0x7FFE
+    }
+}
+
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class SchemaSystemVariable(
     public val id: Int,
@@ -217,7 +272,13 @@ public class SchemaOperation(
     public val javaClassName: String? = null,
     public val isDrawOperation: Boolean = false,
     public val isLazyDeclaration: Boolean = false,
+    public val vendorId: Int = 0,
+    public val localId: Int = id,
+    public val extensionNamespace: String? = null,
 ) {
+    public val isExtension: Boolean
+        get() = vendorId != 0
+
     public val resolvedOpCodeName: String
         get() = opCodeName ?: ID_TO_OPCODE_NAME[id] ?: toScreamingSnakeCase(name)
 

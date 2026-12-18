@@ -150,11 +150,20 @@ public sealed interface OperationNode : DocumentNode {
     }
 
     public companion object {
-        /** Reads and parses an [OperationNode] from [buffer] matching [opcode]. */
-        internal fun read(
+        /**
+         * Reads an [OperationNode] from [buffer] matching [opcode].
+         *
+         * @param opcode wire opcode to decode
+         * @param buffer source wire buffer
+         * @param apiLevel protocol API level
+         * @param extensions registry for extended opcodes
+         * @return decoded node, or null if unknown
+         */
+        public fun read(
             opcode: Int,
             buffer: WireBuffer,
             apiLevel: Int = 8,
+            extensions: RemoteExtensionRegistry = RemoteExtensionRegistry.EMPTY,
         ): OperationNode? =
             when (opcode) {
                 0 -> HeaderNode.read(buffer, apiLevel)
@@ -168,8 +177,30 @@ public sealed interface OperationNode : DocumentNode {
                 183 -> BitmapTextMeasureNode.read(buffer, apiLevel)
                 214 -> ContainerEndNode.read(buffer, apiLevel)
                 242 -> TextStyleNode.read(buffer, apiLevel)
-                else -> null
+                else -> extensions.readOperation(opcode, buffer, apiLevel)
             }
+
+        /**
+         * Reads the next opcode and [OperationNode] from [buffer].
+         *
+         * @param buffer source wire buffer
+         * @param apiLevel protocol API level
+         * @param extensions registry for extended opcodes
+         * @return decoded node for the next wire opcode
+         */
+        public fun readNext(
+            buffer: WireBuffer,
+            apiLevel: Int = 8,
+            extensions: RemoteExtensionRegistry = RemoteExtensionRegistry.EMPTY,
+        ): OperationNode {
+            val opcode = RemoteExtensionRegistry.readOpcode(buffer)
+            return read(opcode, buffer, apiLevel, extensions)
+                ?: throw IllegalArgumentException(
+                    if (opcode >= 256)
+                        "Unknown extended opcode 0x${opcode.toString(16)} (vendor=0x${(opcode ushr 16).toString(16)}, local=0x${(opcode and 0xFFFF).toString(16)}); register it via RemoteExtensionRegistry.of(...)"
+                    else "Unknown opcode: $opcode"
+                )
+        }
     }
 }
 
@@ -1472,6 +1503,114 @@ private fun floatArrayRawHashCode(a: FloatArray?): Int {
     return result
 }
 
+/** Represents a vendor-defined [OperationNode] with an extended opcode. */
+public interface ExtensionOperationNode : OperationNode {
+    public val vendorId: Int
+        get() = opcode ushr 16
+
+    public val localId: Int
+        get() = opcode and 0xFFFF
+
+    public val extensionNamespace: String
+
+    /** Writes the operation payload after the opcode into [buffer] at [targetApiLevel]. */
+    public fun writePayload(buffer: WireBuffer, targetApiLevel: Int = 8)
+}
+
+/** Registers decoders and metadata for a single vendor extension module. */
+public interface RemoteExtensionModule {
+    public val vendorId: Int
+    public val namespace: String
+    public val version: Int
+    public val supportedOpcodes: Set<Int>
+
+    /** Decodes [opcode] from [buffer] at [apiLevel], or returns null if unhandled. */
+    public fun readOperation(
+        opcode: Int,
+        buffer: WireBuffer,
+        apiLevel: Int,
+    ): ExtensionOperationNode?
+}
+
+/** Dispatches extended wire opcodes to registered [RemoteExtensionModule] instances. */
+public class RemoteExtensionRegistry
+private constructor(private val modules: Map<Int, RemoteExtensionModule>) {
+    /** Decodes [opcode] from [buffer] at [apiLevel] using the matching vendor module. */
+    public fun readOperation(
+        opcode: Int,
+        buffer: WireBuffer,
+        apiLevel: Int = 8,
+    ): ExtensionOperationNode? = modules[opcode ushr 16]?.readOperation(opcode, buffer, apiLevel)
+
+    /** Builds an immutable [RemoteExtensionRegistry]. */
+    public class Builder {
+        private val modules = LinkedHashMap<Int, RemoteExtensionModule>()
+
+        /** Registers [module] under its vendor ID and returns this builder. */
+        public fun register(module: RemoteExtensionModule): Builder {
+            require(module.vendorId in 1..0x7FFE) {
+                "vendorId out of range (1..0x7FFE): ${module.vendorId}"
+            }
+            require(module.vendorId !in modules) {
+                "Duplicate vendorId: 0x${module.vendorId.toString(16)}"
+            }
+            for (op in module.supportedOpcodes) require(
+                (op ushr 16) == module.vendorId && (op and 0xFFFF) != 0
+            ) {
+                "Opcode 0x${op.toUInt().toString(16)} does not match " +
+                    "vendorId 0x${module.vendorId.toString(16)}"
+            }
+            modules[module.vendorId] = module
+            return this
+        }
+
+        /** Returns a [RemoteExtensionRegistry] containing all registered modules. */
+        public fun build(): RemoteExtensionRegistry =
+            if (modules.isEmpty()) EMPTY else RemoteExtensionRegistry(LinkedHashMap(modules))
+    }
+
+    public companion object {
+        /** Holds an empty registry with no registered extension modules. */
+        public val EMPTY: RemoteExtensionRegistry = RemoteExtensionRegistry(emptyMap())
+
+        /** Creates a registry containing [modules]. */
+        public fun of(vararg modules: RemoteExtensionModule): RemoteExtensionRegistry =
+            if (modules.isEmpty()) EMPTY
+            else Builder().apply { modules.forEach(::register) }.build()
+
+        /** Returns whether [opcode] is a valid canonical extended opcode. */
+        public fun isValidExtendedOpcode(opcode: Int): Boolean =
+            opcode >= 256 &&
+                opcode < 0x7FFF0000 &&
+                ((opcode ushr 16) == 0 || (opcode and 0xFFFF) != 0)
+
+        /** Reads a single-byte or escaped 32-bit opcode from [buffer]. */
+        public fun readOpcode(buffer: WireBuffer): Int {
+            require(buffer.remaining() >= 1) { "Truncated opcode" }
+            val first = buffer.readByte() and 0xFF
+            if (first != 0xFF) return first
+            require(buffer.remaining() >= 4) { "Truncated extended opcode" }
+            return buffer.readInt().also {
+                require(isValidExtendedOpcode(it)) {
+                    "Invalid extended opcode: 0x${it.toUInt().toString(16)}"
+                }
+            }
+        }
+
+        /** Writes a single-byte or escaped 32-bit [opcode] into [buffer]. */
+        public fun writeOpcode(buffer: WireBuffer, opcode: Int) {
+            if (opcode in 0..254) buffer.writeByte(opcode)
+            else {
+                require(isValidExtendedOpcode(opcode)) {
+                    "Invalid extended opcode: 0x${opcode.toUInt().toString(16)}"
+                }
+                buffer.writeByte(0xFF)
+                buffer.writeInt(opcode)
+            }
+        }
+    }
+}
+
 === KOTLIN WRITER (RemoteDocumentWriter.kt) ===
 /*
  * Copyright 2026 The Android Open Source Project
@@ -1618,6 +1757,13 @@ internal fun OperationNode.write(
         is BitmapTextMeasureNode -> this.write(buffer, targetApiLevel)
         is ContainerEndNode -> this.write(buffer, targetApiLevel)
         is TextStyleNode -> this.write(buffer, targetApiLevel)
+        is ExtensionOperationNode -> {
+            require(RemoteExtensionRegistry.isValidExtendedOpcode(opcode)) {
+                "Invalid extension opcode: 0x${opcode.toUInt().toString(16)}"
+            }
+            RemoteExtensionRegistry.writeOpcode(buffer, opcode)
+            writePayload(buffer, targetApiLevel)
+        }
         else -> error("Unsupported OperationNode: ${this::class.java.name}")
     }
 }
@@ -2089,6 +2235,9 @@ public interface RemoteOperationSink {
         fontSize: MaybeVariableFloat? = null,
         fontAxis: IntArray? = null,
     )
+
+    /** Emits an [ExtensionOperationNode] into this sink. */
+    public fun extension(node: ExtensionOperationNode)
 }
 
 /**
@@ -2179,6 +2328,10 @@ public open class ForwardingOperationSink(protected val downstream: RemoteOperat
     ) {
         downstream.textStyle(id, fontSize, fontAxis)
     }
+
+    override fun extension(node: ExtensionOperationNode) {
+        downstream.extension(node)
+    }
 }
 
 /** Replays this [OperationNode] into [sink] without manual `when` dispatch in callers. */
@@ -2200,6 +2353,7 @@ public fun OperationNode.emitTo(sink: RemoteOperationSink) {
             sink.bitmapTextMeasure(id, glyphSpacing, textId, bitmapFontId, type)
         is ContainerEndNode -> sink.containerEnd()
         is TextStyleNode -> sink.textStyle(id, fontSize, fontAxis)
+        is ExtensionOperationNode -> sink.extension(this)
         else -> error("Unsupported OperationNode: ${this::class.java.name}")
     }
 }
@@ -2234,7 +2388,11 @@ public class WireBufferOperationSink(
 
     private fun validateOpcode(opcode: Int, operationName: String) {
         val allowed = supportedOpcodes
-        if (allowed != null && opcode !in allowed) {
+        if (
+            allowed != null &&
+                opcode !in allowed &&
+                (!RemoteExtensionRegistry.isValidExtendedOpcode(opcode) || 0xFF !in allowed)
+        ) {
             throw IllegalArgumentException(
                 "Operation $operationName (opcode=$opcode) is not supported by active profile"
             )
@@ -2395,6 +2553,15 @@ public class WireBufferOperationSink(
         validateOpcode(TextStyleNode.OPCODE, "TextStyle")
         writeTextStyleOperation(buffer, targetApiLevel, id, fontSize, fontAxis)
     }
+
+    override fun extension(node: ExtensionOperationNode) {
+        require(RemoteExtensionRegistry.isValidExtendedOpcode(node.opcode)) {
+            "Invalid extension opcode: 0x${node.opcode.toUInt().toString(16)}"
+        }
+        validateOpcode(node.opcode, node.operationName)
+        RemoteExtensionRegistry.writeOpcode(buffer, node.opcode)
+        node.writePayload(buffer, targetApiLevel)
+    }
 }
 
 /**
@@ -2423,7 +2590,11 @@ public class NodeListOperationSink(
 
     private fun validateOpcode(opcode: Int, operationName: String) {
         val allowed = supportedOpcodes
-        if (allowed != null && opcode !in allowed) {
+        if (
+            allowed != null &&
+                opcode !in allowed &&
+                (!RemoteExtensionRegistry.isValidExtendedOpcode(opcode) || 0xFF !in allowed)
+        ) {
             throw IllegalArgumentException(
                 "Operation $operationName (opcode=$opcode) is not supported by active profile"
             )
@@ -2439,6 +2610,11 @@ public class NodeListOperationSink(
 
     /** Validates and appends an existing [node] directly to [nodes]. */
     public fun appendNode(node: DocumentNode) {
+        if (node is ExtensionOperationNode) {
+            require(RemoteExtensionRegistry.isValidExtendedOpcode(node.opcode)) {
+                "Invalid extension opcode: 0x${node.opcode.toUInt().toString(16)}"
+            }
+        }
         if (node is OperationNode) {
             validateOpcode(node.opcode, node.operationName)
         }
@@ -2554,6 +2730,10 @@ public class NodeListOperationSink(
     ) {
         validateOpcode(TextStyleNode.OPCODE, "TextStyle")
         mutableNodes.add(TextStyleNode(id = id, fontSize = fontSize, fontAxis = fontAxis))
+    }
+
+    override fun extension(node: ExtensionOperationNode) {
+        appendNode(node)
     }
 }
 
@@ -2687,6 +2867,7 @@ public final class GeneratedOperations {
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
 #include "WireBuffer.h"
 
 // Profile compilation configuration:
@@ -2736,7 +2917,7 @@ namespace androidx::compose::remote {
 /**
  * Wire protocol opcodes for RemoteCompose operations.
  */
-enum class OpCode : uint8_t {
+enum class OpCode : uint32_t {
     /// Document metadata containing version, dimensions, density behavior, and capabilities
     Header = 0,
     /// Draws a circle with center (centerX, centerY) and radius
@@ -2777,6 +2958,64 @@ public:
     /** Serializes this operation to the wire buffer. */
     virtual void write(WireBuffer& buffer) const = 0;
 #endif
+};
+
+class ExtensionOperation : public Operation {
+public:
+    uint32_t getVendorId() const { return static_cast<uint32_t>(getOpCode()) >> 16; }
+    uint32_t getLocalId() const { return static_cast<uint32_t>(getOpCode()) & 0xFFFFu; }
+    virtual const char* getExtensionNamespace() const = 0;
+#if defined(RC_ENABLE_WRITER) && RC_ENABLE_WRITER
+    virtual void writePayload(WireBuffer& buffer) const = 0;
+    void write(WireBuffer& buffer) const override {
+        uint32_t opCode = static_cast<uint32_t>(getOpCode());
+        if (!WireBuffer::isValidExtendedOpCode(opCode)) {
+            throw std::runtime_error(
+                "Invalid extended opcode: " + std::to_string(opCode)
+            );
+        }
+        buffer.writeOpCode(opCode);
+        writePayload(buffer);
+    }
+#endif
+};
+class ExtensionModule {
+public:
+    virtual ~ExtensionModule() = default;
+    virtual uint32_t getVendorId() const = 0;
+    virtual const char* getNamespace() const = 0;
+    virtual int32_t getVersion() const = 0;
+    virtual std::shared_ptr<ExtensionOperation> readOperation(
+        uint32_t opCode, WireBuffer& buffer) const = 0;
+};
+class ExtensionRegistry {
+public:
+    void registerModule(std::shared_ptr<ExtensionModule> module) {
+        if (!module) throw std::runtime_error("ExtensionModule must not be null");
+        uint32_t vid = module->getVendorId();
+        if (vid < 0x0001u || vid > 0x7FFEu) {
+            throw std::runtime_error(
+                "Invalid extension vendorId: " + std::to_string(vid)
+            );
+        }
+        if (!mModules.emplace(vid, std::move(module)).second) {
+            throw std::runtime_error(
+                "Duplicate extension vendorId: " + std::to_string(vid)
+            );
+        }
+    }
+    bool hasVendor(uint32_t vendorId) const {
+        return mModules.find(vendorId) != mModules.end();
+    }
+    std::shared_ptr<ExtensionOperation> readOperation(
+        uint32_t opCode, WireBuffer& buffer) const {
+        auto it = mModules.find(opCode >> 16);
+        return it != mModules.end()
+            ? it->second->readOperation(opCode, buffer)
+            : nullptr;
+    }
+private:
+    std::unordered_map<uint32_t, std::shared_ptr<ExtensionModule>> mModules;
 };
 
 inline int32_t floatToRawBits(float v) {
@@ -3240,7 +3479,8 @@ public:
     /** Deserializes a RemoteDocument from the provided buffer. */
     static std::shared_ptr<RemoteDocument> load(
         WireBuffer& buffer,
-        size_t maxOperations = kDefaultMaxOperations);
+        size_t maxOperations = kDefaultMaxOperations,
+        const ExtensionRegistry* extensions = nullptr);
     /**
      * Deserializes a RemoteDocument evaluating conditional skip operations
      * against the target player API level and profile bitmask.
@@ -3249,7 +3489,8 @@ public:
         WireBuffer& buffer,
         int32_t playerApiLevel,
         int32_t playerProfiles = 0,
-        size_t maxOperations = kDefaultMaxOperations);
+        size_t maxOperations = kDefaultMaxOperations,
+        const ExtensionRegistry* extensions = nullptr);
 #if defined(RC_ENABLE_WRITER) && RC_ENABLE_WRITER
     /** Serializes this document into the provided buffer. */
     void save(WireBuffer& buffer) const;
@@ -3266,6 +3507,7 @@ std::shared_ptr<Operation> createOperation(OpCode op);
 === CPP SOURCE (RemoteComposeOps.cpp) ===
 // Generated by RemoteCompose Schema Codegen. DO NOT EDIT.
 #include "RemoteComposeOps.h"
+#include <cstdio>
 
 namespace androidx::compose::remote {
 
@@ -3586,6 +3828,7 @@ void BitmapTextMeasure::write(WireBuffer& buffer) const {
 #endif // RC_PROFILE_ALL || (RC_PROFILE_ANDROIDX || RC_PROFILE_WIDGETS)
 
 void ContainerEnd::read(WireBuffer& buffer) {
+    (void)buffer;
 }
 
 #if defined(RC_ENABLE_WRITER) && RC_ENABLE_WRITER
@@ -3690,7 +3933,8 @@ std::shared_ptr<RemoteDocument> loadDocumentImpl(
     size_t maxOperations,
     bool evaluateSkip,
     int32_t playerApiLevel,
-    int32_t playerProfiles
+    int32_t playerProfiles,
+    const ExtensionRegistry* extensions
 ) {
     auto doc = std::make_shared<RemoteDocument>();
     if (!buffer.available()) return doc;
@@ -3765,14 +4009,48 @@ std::shared_ptr<RemoteDocument> loadDocumentImpl(
     }
 
     while (buffer.available()) {
-        uint8_t opByte = buffer.readByte();
-        if (opByte == static_cast<uint8_t>(OpCode::Header)) {
+        uint32_t opCode = buffer.readOpCode();
+        if (opCode == static_cast<uint32_t>(OpCode::Header)) {
             throw std::runtime_error("Unexpected Header opcode in document body");
         }
         if (doc->operations.size() >= maxOperations) {
             throw std::runtime_error(
                 "Document exceeds maximum allowed operation count");
         }
+        if (opCode >= 256u) {
+            auto ext = extensions ? extensions->readOperation(opCode, buffer) : nullptr;
+            if (!ext) {
+                uint32_t vid = opCode >> 16;
+                uint32_t lid = opCode & 0xFFFFu;
+                char msg[192];
+                if (extensions != nullptr && extensions->hasVendor(vid)) {
+                    std::snprintf(
+                        msg,
+                        sizeof(msg),
+                        "Unknown localId %u for registered extension vendor 0x%04X "
+                        "(opcode 0x%X)",
+                        static_cast<unsigned>(lid),
+                        static_cast<unsigned>(vid),
+                        static_cast<unsigned>(opCode)
+                    );
+                } else {
+                    std::snprintf(
+                        msg,
+                        sizeof(msg),
+                        "Unregistered extension opcode 0x%X "
+                        "(vendorId=0x%04X, localId=%u); register via "
+                        "ExtensionRegistry::registerModule(...)",
+                        static_cast<unsigned>(opCode),
+                        static_cast<unsigned>(vid),
+                        static_cast<unsigned>(lid)
+                    );
+                }
+                throw std::runtime_error(msg);
+            }
+            doc->operations.push_back(std::move(ext));
+            continue;
+        }
+        uint8_t opByte = static_cast<uint8_t>(opCode);
         (void)evaluateSkip;
         (void)playerApiLevel;
         (void)playerProfiles;
@@ -3790,18 +4068,20 @@ std::shared_ptr<RemoteDocument> loadDocumentImpl(
 
 std::shared_ptr<RemoteDocument> RemoteDocument::load(
     WireBuffer& buffer,
-    size_t maxOperations
+    size_t maxOperations,
+    const ExtensionRegistry* extensions
 ) {
-    return loadDocumentImpl(buffer, maxOperations, false, 0, 0);
+    return loadDocumentImpl(buffer, maxOperations, false, 0, 0, extensions);
 }
 
 std::shared_ptr<RemoteDocument> RemoteDocument::loadForPlayer(
     WireBuffer& buffer,
     int32_t playerApiLevel,
     int32_t playerProfiles,
-    size_t maxOperations
+    size_t maxOperations,
+    const ExtensionRegistry* extensions
 ) {
-    return loadDocumentImpl(buffer, maxOperations, true, playerApiLevel, playerProfiles);
+    return loadDocumentImpl(buffer, maxOperations, true, playerApiLevel, playerProfiles, extensions);
 }
 
 #if defined(RC_ENABLE_WRITER) && RC_ENABLE_WRITER
@@ -3834,7 +4114,7 @@ pub enum WireError {
     InvalidHeader(u8),
     InvalidHeaderMagic(i32),
     UnsupportedCompression,
-    UnknownOpCode(u8),
+    UnknownOpCode(u32),
     InvalidUtf8,
     InvalidData,
     LimitExceeded,
@@ -3849,6 +4129,16 @@ impl std::fmt::Display for WireError {
             WireError::InvalidHeaderMagic(m) => write!(f, "Invalid header magic: {:#x}", m),
             WireError::UnsupportedCompression => {
                 write!(f, "Compressed RemoteCompose documents are not supported")
+            }
+            WireError::UnknownOpCode(op) if *op >= 256 => {
+                write!(f, "Unknown extended opcode {:#010x} ", op)?;
+                write!(
+                    f,
+                    "(vendor={:#06x}, local={:#06x}); ",
+                    op >> 16,
+                    op & 0xFFFF,
+                )?;
+                write!(f, "register via ExtensionRegistry::register")
             }
             WireError::UnknownOpCode(b) => write!(f, "Unknown opcode: {}", b),
             WireError::InvalidUtf8 => write!(f, "Invalid UTF-8 sequence"),
@@ -3898,8 +4188,43 @@ impl WireBuffer {
         self.index = 0;
     }
 
+    pub fn truncate(&mut self, len: usize) {
+        self.data.truncate(len);
+        if self.index > self.data.len() {
+            self.index = self.data.len();
+        }
+    }
+
     pub fn start(&mut self, op_code: u8) {
         self.write_u8(op_code);
+    }
+
+    pub fn is_valid_extended_opcode(op_code: u32) -> bool {
+        op_code >= 256
+            && op_code < 0x7FFF_0000
+            && ((op_code >> 16) == 0 || (op_code & 0xFFFF) != 0)
+    }
+    pub fn read_opcode(&mut self) -> Result<u32, WireError> {
+        let first = self.read_u8()?;
+        if first != 0xFF { return Ok(first as u32); }
+        let ext = self.read_u32()?;
+        if !Self::is_valid_extended_opcode(ext) {
+            Err(WireError::UnknownOpCode(ext))
+        } else {
+            Ok(ext)
+        }
+    }
+    pub fn write_opcode(&mut self, op_code: u32) -> Result<(), WireError> {
+        if op_code < 0xFF {
+            self.write_u8(op_code as u8);
+            return Ok(());
+        }
+        if !Self::is_valid_extended_opcode(op_code) {
+            return Err(WireError::UnknownOpCode(op_code));
+        }
+        self.write_u8(0xFF);
+        self.write_u32(op_code);
+        Ok(())
     }
 
     pub fn write_u8(&mut self, val: u8) {
@@ -4104,9 +4429,79 @@ impl WireBuffer {
     }
 }
 
+pub trait ExtensionOperation: std::fmt::Debug + Send + Sync + 'static {
+    fn op_code(&self) -> u32;
+    fn vendor_id(&self) -> u16;
+    fn local_id(&self) -> u16;
+    fn name(&self) -> &'static str;
+    fn clone_box(&self) -> Box<dyn ExtensionOperation>;
+    fn eq_box(&self, other: &dyn ExtensionOperation) -> bool;
+    fn as_any(&self) -> &dyn std::any::Any;
+    fn write_payload(&self, _buf: &mut WireBuffer) -> Result<(), WireError> {
+        Err(WireError::InvalidData)
+    }
+}
+pub struct BoxedExtension(pub Box<dyn ExtensionOperation>);
+impl BoxedExtension {
+    pub fn new<T: ExtensionOperation>(op: T) -> Self { Self(Box::new(op)) }
+    pub fn downcast_ref<T: ExtensionOperation>(&self) -> Option<&T> {
+        self.0.as_any().downcast_ref::<T>()
+    }
+}
+impl std::ops::Deref for BoxedExtension {
+    type Target = dyn ExtensionOperation;
+    fn deref(&self) -> &Self::Target { &*self.0 }
+}
+impl std::fmt::Debug for BoxedExtension {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&*self.0, f)
+    }
+}
+impl Clone for BoxedExtension { fn clone(&self) -> Self { Self(self.0.clone_box()) } }
+impl PartialEq for BoxedExtension {
+    fn eq(&self, other: &Self) -> bool { self.0.eq_box(&*other.0) }
+}
+pub trait ExtensionModule: Send + Sync {
+    fn vendor_id(&self) -> u16;
+    fn namespace(&self) -> &'static str;
+    fn version(&self) -> u32;
+    fn read_operation(
+        &self,
+        op_code: u32,
+        buffer: &mut WireBuffer,
+    ) -> Result<Option<BoxedExtension>, WireError>;
+}
+#[derive(Default)]
+pub struct ExtensionRegistry {
+    modules: std::collections::BTreeMap<u16, Box<dyn ExtensionModule>>,
+}
+impl ExtensionRegistry {
+    pub fn new() -> Self { Self::default() }
+    pub fn register<M: ExtensionModule + 'static>(
+        &mut self,
+        module: M,
+    ) -> Result<&mut Self, WireError> {
+        let v = module.vendor_id();
+        if !(0x0001..=0x7FFE).contains(&v) || self.modules.contains_key(&v) {
+            return Err(WireError::InvalidData);
+        }
+        self.modules.insert(v, Box::new(module)); Ok(self)
+    }
+    pub fn read_operation(
+        &self,
+        op_code: u32,
+        buffer: &mut WireBuffer,
+    ) -> Result<Option<BoxedExtension>, WireError> {
+        match self.modules.get(&((op_code >> 16) as u16)) {
+            Some(m) => m.read_operation(op_code, buffer),
+            None => Ok(None),
+        }
+    }
+}
+
 /// Operation wire identifiers for RemoteCompose operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[repr(u8)]
+#[repr(u32)]
 pub enum OpId {
     /// Document metadata containing version, dimensions, density behavior, and capabilities
     Header = 0,
@@ -4150,9 +4545,14 @@ impl OpId {
         }
     }
 
+    pub fn from_u32(value: u32) -> Option<Self> {
+        if value <= 0xFF { Self::from_u8(value as u8) } else { None }
+    }
+
     pub fn as_u8(&self) -> u8 {
         *self as u8
     }
+    pub fn as_u32(&self) -> u32 { *self as u32 }
 
     pub fn name(&self) -> &'static str {
         match self {
@@ -4877,33 +5277,41 @@ pub enum Operation {
     ContainerEnd(ContainerEnd),
     #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
     TextStyle(TextStyle),
+    Extension(BoxedExtension),
 }
 
 impl Operation {
-    pub fn op_id(&self) -> OpId {
+    pub fn op_id(&self) -> Option<OpId> {
         match self {
-            Operation::Header(_) => OpId::Header,
-            Operation::DrawCircle(_) => OpId::DrawCircle,
-            Operation::FloatExpression(_) => OpId::FloatExpression,
-            Operation::BitmapData(_) => OpId::BitmapData,
-            Operation::TextData(_) => OpId::TextData,
-            Operation::BitmapFontData(_) => OpId::BitmapFontData,
-            Operation::TimeAttribute(_) => OpId::TimeAttribute,
-            Operation::ConditionalOperations(_) => OpId::ConditionalOperations,
+            Operation::Header(_) => Some(OpId::Header),
+            Operation::DrawCircle(_) => Some(OpId::DrawCircle),
+            Operation::FloatExpression(_) => Some(OpId::FloatExpression),
+            Operation::BitmapData(_) => Some(OpId::BitmapData),
+            Operation::TextData(_) => Some(OpId::TextData),
+            Operation::BitmapFontData(_) => Some(OpId::BitmapFontData),
+            Operation::TimeAttribute(_) => Some(OpId::TimeAttribute),
+            Operation::ConditionalOperations(_) => Some(OpId::ConditionalOperations),
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
-            Operation::BitmapTextMeasure(_) => OpId::BitmapTextMeasure,
-            Operation::ContainerEnd(_) => OpId::ContainerEnd,
+            Operation::BitmapTextMeasure(_) => Some(OpId::BitmapTextMeasure),
+            Operation::ContainerEnd(_) => Some(OpId::ContainerEnd),
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
-            Operation::TextStyle(_) => OpId::TextStyle,
+            Operation::TextStyle(_) => Some(OpId::TextStyle),
+            Operation::Extension(_) => None,
         }
     }
 
-    pub fn op_code(&self) -> u8 {
-        self.op_id().as_u8()
+    pub fn op_code(&self) -> u32 {
+        match self {
+            Operation::Extension(e) => e.op_code(),
+            _ => self.op_id().unwrap().as_u32(),
+        }
     }
 
     pub fn op_name(&self) -> &'static str {
-        self.op_id().name()
+        match self {
+            Operation::Extension(e) => e.name(),
+            _ => self.op_id().unwrap().name(),
+        }
     }
 
     pub fn read(op_id: OpId, buffer: &mut WireBuffer) -> Result<Self, WireError> {
@@ -4922,7 +5330,7 @@ impl Operation {
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
             OpId::TextStyle => Ok(Operation::TextStyle(TextStyle::read(buffer)?)),
             #[allow(unreachable_patterns)]
-            _ => Err(WireError::UnknownOpCode(op_id.as_u8())),
+            _ => Err(WireError::UnknownOpCode(op_id.as_u32())),
         }
     }
 
@@ -4942,6 +5350,22 @@ impl Operation {
             Operation::ContainerEnd(op) => op.write(buffer),
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
             Operation::TextStyle(op) => op.write(buffer),
+            Operation::Extension(e) => {
+                let op_code = e.op_code();
+                if !WireBuffer::is_valid_extended_opcode(op_code) {
+                    return Err(WireError::UnknownOpCode(op_code));
+                }
+                let start = buffer.as_bytes().len();
+                if let Err(err) = buffer.write_opcode(op_code) {
+                    buffer.truncate(start);
+                    return Err(err);
+                }
+                if let Err(err) = e.write_payload(buffer) {
+                    buffer.truncate(start);
+                    return Err(err);
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -4983,7 +5407,13 @@ impl RemoteDocument {
 
     /// Loads and deserializes a [RemoteDocument] from the wire buffer with default limits.
     pub fn load(buffer: &mut WireBuffer) -> Result<Self, WireError> {
-        Self::load_with_limits(buffer, Self::MAX_OPERATION_COUNT)
+        Self::load_with_extensions(buffer, &ExtensionRegistry::new())
+    }
+
+    /// Loads and deserializes a [RemoteDocument] from the wire buffer with default limits
+    /// using the provided extension registry.
+    pub fn load_with_extensions(buffer: &mut WireBuffer, extensions: &ExtensionRegistry) -> Result<Self, WireError> {
+        Self::load_impl(buffer, Self::MAX_OPERATION_COUNT, None, extensions)
     }
 
     /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
@@ -5002,6 +5432,22 @@ impl RemoteDocument {
     }
 
     /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
+    /// against the target player API level and profile bitmask using the provided extension registry.
+    pub fn load_for_player_with_extensions(
+        buffer: &mut WireBuffer,
+        player_api_level: i32,
+        player_profiles: i32,
+        extensions: &ExtensionRegistry,
+    ) -> Result<Self, WireError> {
+        Self::load_impl(
+            buffer,
+            Self::MAX_OPERATION_COUNT,
+            Some((player_api_level, player_profiles)),
+            extensions,
+        )
+    }
+
+    /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
     /// with an explicit maximum operation count.
     pub fn load_for_player_with_limits(
         buffer: &mut WireBuffer,
@@ -5009,7 +5455,29 @@ impl RemoteDocument {
         player_profiles: i32,
         max_operations: usize,
     ) -> Result<Self, WireError> {
-        Self::load_impl(buffer, max_operations, Some((player_api_level, player_profiles)))
+        Self::load_impl(
+            buffer,
+            max_operations,
+            Some((player_api_level, player_profiles)),
+            &ExtensionRegistry::new(),
+        )
+    }
+
+    /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
+    /// with an explicit maximum operation count and extension registry.
+    pub fn load_for_player_with_limits_and_extensions(
+        buffer: &mut WireBuffer,
+        player_api_level: i32,
+        player_profiles: i32,
+        max_operations: usize,
+        extensions: &ExtensionRegistry,
+    ) -> Result<Self, WireError> {
+        Self::load_impl(
+            buffer,
+            max_operations,
+            Some((player_api_level, player_profiles)),
+            extensions,
+        )
     }
 
     /// Loads and deserializes a [RemoteDocument] from the wire buffer with an explicit
@@ -5018,13 +5486,24 @@ impl RemoteDocument {
         buffer: &mut WireBuffer,
         max_operations: usize,
     ) -> Result<Self, WireError> {
-        Self::load_impl(buffer, max_operations, None)
+        Self::load_impl(buffer, max_operations, None, &ExtensionRegistry::new())
+    }
+
+    /// Loads and deserializes a [RemoteDocument] from the wire buffer with an explicit
+    /// maximum operation count and extension registry.
+    pub fn load_with_limits_and_extensions(
+        buffer: &mut WireBuffer,
+        max_operations: usize,
+        extensions: &ExtensionRegistry,
+    ) -> Result<Self, WireError> {
+        Self::load_impl(buffer, max_operations, None, extensions)
     }
 
     fn load_impl(
         buffer: &mut WireBuffer,
         max_operations: usize,
         player_ctx: Option<(i32, i32)>,
+        extensions: &ExtensionRegistry,
     ) -> Result<Self, WireError> {
         let _ = player_ctx;
         let mut doc = Self::new();
@@ -5088,14 +5567,21 @@ impl RemoteDocument {
         }
 
         while buffer.available() {
-            let op_byte = buffer.read_u8()?;
-            if op_byte == OpId::Header.as_u8() {
-                return Err(WireError::InvalidHeader(op_byte));
+            let op_code = buffer.read_opcode()?;
+            if op_code == OpId::Header.as_u32() {
+                return Err(WireError::InvalidHeader(op_code as u8));
             }
             if doc.operations.len() >= max_operations {
                 return Err(WireError::LimitExceeded);
             }
-            let op_id = OpId::from_u8(op_byte).ok_or(WireError::UnknownOpCode(op_byte))?;
+            if op_code >= 256 {
+                let ext = extensions
+                    .read_operation(op_code, buffer)?
+                    .ok_or(WireError::UnknownOpCode(op_code))?;
+                doc.operations.push(Operation::Extension(ext));
+                continue;
+            }
+            let op_id = OpId::from_u32(op_code).ok_or(WireError::UnknownOpCode(op_code))?;
             let op = Operation::read(op_id, buffer)?;
             doc.operations.push(op);
         }
@@ -5155,8 +5641,52 @@ export enum OpCode {
  * Base interface for all RemoteCompose operations.
  */
 export interface Operation {
-  readonly opCode: OpCode;
+  readonly opCode: number;
   write(buffer: WireBuffer): void;
+}
+
+export interface ExtensionOperation extends Operation {
+  readonly opCode: number; readonly vendorId: number; readonly localId: number;
+  readonly extensionNamespace: string; readonly opName: string;
+  writePayload(buffer: WireBuffer): void;
+}
+export interface ExtensionModule {
+  readonly vendorId: number; readonly namespace: string; readonly version: number;
+  readOperation(opCode: number, buffer: WireBuffer): ExtensionOperation | null;
+}
+export class ExtensionRegistry {
+  static readonly EMPTY = new ExtensionRegistry();
+  private readonly modules = new Map<number, ExtensionModule>();
+  static of(...modules: ExtensionModule[]): ExtensionRegistry {
+    const reg = new ExtensionRegistry();
+    for (const m of modules) reg.register(m);
+    return reg;
+  }
+  register(module: ExtensionModule): this {
+    if (this === ExtensionRegistry.EMPTY) {
+      throw new Error("Cannot mutate ExtensionRegistry.EMPTY");
+    }
+    if (
+      !Number.isInteger(module.vendorId) ||
+      module.vendorId < 0x0001 ||
+      module.vendorId > 0x7FFE
+    ) {
+      throw new Error("Invalid extension vendorId: " + module.vendorId);
+    }
+    if (this.modules.has(module.vendorId)) {
+      throw new Error(
+        "Duplicate extension vendorId: 0x" + module.vendorId.toString(16)
+      );
+    }
+    this.modules.set(module.vendorId, module); return this;
+  }
+  hasVendor(vendorId: number): boolean {
+    return this.modules.has(vendorId);
+  }
+  readOperation(opCode: number, buffer: WireBuffer): ExtensionOperation | null {
+    const mod = this.modules.get(opCode >>> 16);
+    return mod ? mod.readOperation(opCode, buffer) : null;
+  }
 }
 
 export class WireBuffer {
@@ -5221,6 +5751,32 @@ export class WireBuffer {
   readByte(): number {
     this.checkRemaining(1, "byte");
     return this.view.getUint8(this.index++);
+  }
+
+  static isValidExtendedOpCode(op: number): boolean {
+    const u = op >>> 0;
+    return (
+      Number.isInteger(op) &&
+      u === op &&
+      u >= 256 &&
+      u < 0x7FFF0000 &&
+      ((u >>> 16) === 0 || (u & 0xFFFF) !== 0)
+    );
+  }
+  readOpCode(): number {
+    const first = this.readByte(); if (first !== 0xFF) return first;
+    const ext = this.readInt() >>> 0;
+    if (!WireBuffer.isValidExtendedOpCode(ext)) {
+      throw new Error("Invalid extended opcode: 0x" + ext.toString(16));
+    }
+    return ext;
+  }
+  writeOpCode(op: number): void {
+    if (Number.isInteger(op) && op >= 0 && op < 0xFF) { this.writeByte(op); return; }
+    if (!WireBuffer.isValidExtendedOpCode(op)) {
+      throw new Error("Invalid opcode: " + op);
+    }
+    this.writeByte(0xFF); this.writeInt(op | 0);
   }
 
   writeShort(val: number): void {
@@ -6095,8 +6651,9 @@ export class RemoteDocument {
   static load(
     bytes: Uint8Array,
     maxOperations: number = RemoteDocument.MAX_OPERATION_COUNT,
+    extensions: ExtensionRegistry = ExtensionRegistry.EMPTY,
   ): RemoteDocument {
-    return RemoteDocument.loadImpl(bytes, maxOperations, false, 0, 0);
+    return RemoteDocument.loadImpl(bytes, maxOperations, false, 0, 0, extensions);
   }
 
   /**
@@ -6108,6 +6665,7 @@ export class RemoteDocument {
     playerApiLevel: number,
     playerProfiles: number = 0,
     maxOperations: number = RemoteDocument.MAX_OPERATION_COUNT,
+    extensions: ExtensionRegistry = ExtensionRegistry.EMPTY,
   ): RemoteDocument {
     return RemoteDocument.loadImpl(
       bytes,
@@ -6115,6 +6673,7 @@ export class RemoteDocument {
       true,
       playerApiLevel,
       playerProfiles,
+      extensions,
     );
   }
 
@@ -6124,6 +6683,7 @@ export class RemoteDocument {
     evaluateSkip: boolean,
     playerApiLevel: number,
     playerProfiles: number,
+    extensions: ExtensionRegistry,
   ): RemoteDocument {
     const buffer = WireBuffer.fromBytes(bytes);
     const doc = new RemoteDocument();
@@ -6189,16 +6749,27 @@ export class RemoteDocument {
     }
 
     while (buffer.available()) {
-      const opByte = buffer.readByte();
-      if (opByte === OpCode.Header) {
+      const opCode = buffer.readOpCode();
+      if (opCode === OpCode.Header) {
         throw new Error("Unexpected Header opcode in document body");
       }
       if (doc.operations.length >= maxOperations) {
         throw new Error("Document exceeds maximum allowed operation count: " + maxOperations);
       }
-      const op = createOperation(opByte as OpCode);
+      if (opCode >= 256) {
+        const ext = extensions.readOperation(opCode, buffer);
+        if (!ext) {
+          const vendorId = opCode >>> 16;
+          const localId = opCode & 0xFFFF;
+          const hint = extensions.hasVendor(vendorId) ? "unknown localId for registered vendor" : "vendor not registered; register via ExtensionRegistry.of(...)";
+          throw new Error("Unknown extended opcode 0x" + opCode.toString(16) + " (vendorId=0x" + vendorId.toString(16) + ", localId=0x" + localId.toString(16) + "): " + hint);
+        }
+        doc.operations.push(ext);
+        continue;
+      }
+      const op = createOperation(opCode as OpCode);
       if (!op) {
-        throw new Error("Unknown opcode in RemoteDocument: " + opByte);
+        throw new Error("Unknown opcode in RemoteDocument: " + opCode);
       }
       if (evaluateSkip && typeof (op as any).readFieldsForPlayer === "function") {
         (op as any).readFieldsForPlayer(buffer, playerApiLevel, playerProfiles);
@@ -6222,6 +6793,9 @@ export class RemoteDocument {
     buffer.writeLong(this.capabilities);
 
     for (const op of this.operations) {
+      if ("writePayload" in op && typeof op.writePayload === "function" && !WireBuffer.isValidExtendedOpCode(op.opCode)) {
+        throw new Error("Invalid extended opcode: " + op.opCode);
+      }
       op.write(buffer);
     }
     return buffer.getBytes();
@@ -6232,7 +6806,7 @@ export class RemoteDocument {
 // Generated by RemoteCompose Schema Codegen. DO NOT EDIT.
 
 /// Operation wire identifiers for RemoteCompose.
-public enum OpCode: UInt8, CaseIterable, Equatable, Hashable, Sendable {
+public enum OpCode: UInt32, CaseIterable, Equatable, Hashable, Sendable {
     /// Document metadata containing version, dimensions, density behavior, and capabilities
     case header = 0
     /// Draws a circle with center (centerX, centerY) and radius
@@ -6264,7 +6838,7 @@ public enum WireError: Error, Equatable, Hashable, Sendable {
     case invalidLength(field: String, length: Int)
     case lengthOutOfRange(field: String, length: Int, min: Int?, max: Int?)
     case invalidUTF8(field: String)
-    case unknownOpCode(UInt8)
+    case unknownOpCode(UInt32)
     case expectedHeaderOpCode(actual: UInt8)
     case unexpectedHeaderInBody
     case invalidHeaderMagic(Int32)
@@ -6275,6 +6849,56 @@ public enum WireError: Error, Equatable, Hashable, Sendable {
     case unknownSparseParameter(owner: String, id: Int)
     case invalidAnimationSpec(String)
     case invalidPathEffect(String)
+}
+
+extension WireError: CustomStringConvertible {
+    public var description: String {
+        switch self {
+        case .underflow(let needed, let remaining):
+            return "WireBuffer underflow: needed \(needed), remaining \(remaining)"
+        case .indexOutOfBounds(let index, let count):
+            return "Index out of bounds: \(index) (count \(count))"
+        case .invalidLength(let field, let length):
+            return "Invalid length for \(field): \(length)"
+        case .lengthOutOfRange(let field, let length, let min, let max):
+            let minStr = min.map { v in String(v) } ?? "nil"
+            let maxStr = max.map { v in String(v) } ?? "nil"
+            let range = "(min: \(minStr), max: \(maxStr))"
+            return "Length out of range for \(field): \(length) \(range)"
+        case .invalidUTF8(let field):
+            return "Invalid UTF-8 in \(field)"
+        case .unknownOpCode(let op) where op >= 256:
+            let opHex = String(op, radix: 16)
+            let vendorHex = String(op >> 16, radix: 16)
+            let localHex = String(op & 0xFFFF, radix: 16)
+            return "Unknown extended opcode 0x\(opHex) " +
+                "(vendor=0x\(vendorHex), local=0x\(localHex)); " +
+                "register its ExtensionModule via ExtensionRegistry.register"
+        case .unknownOpCode(let op):
+            return "Unknown opcode \(op)"
+        case .expectedHeaderOpCode(let actual):
+            return "Expected header opcode, got \(actual)"
+        case .unexpectedHeaderInBody:
+            return "Unexpected header in body"
+        case .invalidHeaderMagic(let magic):
+            let hex = String(UInt32(bitPattern: magic), radix: 16)
+            return "Invalid header magic 0x\(hex)"
+        case .compressedDocumentUnsupported:
+            return "Compressed document unsupported"
+        case .operationCountExceeded(let limit):
+            return "Operation count exceeded limit \(limit)"
+        case .invalidFieldValue(let owner, let field, let detail):
+            return "\(owner).\(field): \(detail)"
+        case .missingRequiredField(let owner, let field):
+            return "Missing \(owner).\(field)"
+        case .unknownSparseParameter(let owner, let id):
+            return "Unknown sparse parameter for \(owner): \(id)"
+        case .invalidAnimationSpec(let detail):
+            return "Invalid animation spec: \(detail)"
+        case .invalidPathEffect(let detail):
+            return "Invalid path effect: \(detail)"
+        }
+    }
 }
 
 /// Big-endian binary reader and writer backed by a Swift byte array.
@@ -6323,6 +6947,27 @@ public struct WireBuffer: Equatable, Hashable, Sendable {
 
     public mutating func writeByte(_ value: UInt8) {
         data.append(value)
+    }
+
+    public static func isValidExtendedOpCode(_ opCode: UInt32) -> Bool {
+        return opCode >= 256 &&
+            opCode < 0x7FFF_0000 &&
+            ((opCode >> 16) == 0 || (opCode & 0xFFFF) != 0)
+    }
+    public mutating func readOpCode() throws(WireError) -> UInt32 {
+        let first = try readByte(); guard first == 0xFF else { return UInt32(first) }
+        let ext = UInt32(bitPattern: try readInt())
+        guard Self.isValidExtendedOpCode(ext) else {
+            throw WireError.unknownOpCode(ext)
+        }
+        return ext
+    }
+    public mutating func writeOpCode(_ opCode: UInt32) throws(WireError) {
+        if opCode < 0xFF { writeByte(UInt8(opCode)); return }
+        guard Self.isValidExtendedOpCode(opCode) else {
+            throw WireError.unknownOpCode(opCode)
+        }
+        writeByte(0xFF); writeInt(Int32(bitPattern: opCode))
     }
 
     public mutating func readByte() throws(WireError) -> UInt8 {
@@ -6482,6 +7127,86 @@ public struct WireBuffer: Equatable, Hashable, Sendable {
         let bufData = Array(data[index..<(index + len)])
         index += len
         return bufData
+    }
+}
+
+public protocol ExtensionOperation: Equatable, Hashable, Sendable {
+    var opCode: UInt32 { get }
+    var vendorId: UInt16 { get }
+    var localId: UInt16 { get }
+    var name: String { get }
+    func writePayload(to buffer: inout WireBuffer) throws(WireError)
+}
+public extension ExtensionOperation {
+    var vendorId: UInt16 { UInt16(truncatingIfNeeded: opCode >> 16) }
+    var localId: UInt16 { UInt16(truncatingIfNeeded: opCode & 0xFFFF) }
+}
+public struct AnyExtensionOperation: Equatable, Hashable, Sendable {
+    public let base: any ExtensionOperation
+    public init<T: ExtensionOperation>(_ base: T) { self.base = base }
+    public var opCode: UInt32 { base.opCode }
+    public var vendorId: UInt16 { base.vendorId }
+    public var localId: UInt16 { base.localId }; public var name: String { base.name }
+    public func `as`<T: ExtensionOperation>(_ type: T.Type) -> T? { base as? T }
+    public func writePayload(to buffer: inout WireBuffer) throws(WireError) {
+        try base.writePayload(to: &buffer)
+    }
+    public static func == (
+        lhs: AnyExtensionOperation,
+        rhs: AnyExtensionOperation
+    ) -> Bool {
+        _equals(lhs.base, rhs.base)
+    }
+    public func hash(into hasher: inout Hasher) { Self._hash(base, into: &hasher) }
+    private static func _equals<T: ExtensionOperation>(
+        _ lhs: T,
+        _ rhs: any ExtensionOperation
+    ) -> Bool {
+        ObjectIdentifier(type(of: lhs)) == ObjectIdentifier(type(of: rhs)) &&
+            (rhs as? T) == lhs
+    }
+    private static func _hash<T: ExtensionOperation>(
+        _ value: T,
+        into hasher: inout Hasher
+    ) {
+        hasher.combine(ObjectIdentifier(type(of: value))); value.hash(into: &hasher)
+    }
+}
+public protocol ExtensionModule: Sendable {
+    var vendorId: UInt16 { get }
+    var namespace: String { get }
+    var version: UInt32 { get }
+    func readOperation(
+        opCode: UInt32,
+        from buffer: inout WireBuffer
+    ) throws(WireError) -> AnyExtensionOperation?
+}
+public struct ExtensionRegistry: Sendable {
+    public static let empty = ExtensionRegistry()
+    private var modules: [UInt16: any ExtensionModule] = [:]
+    public init() {}
+    public mutating func register(_ module: any ExtensionModule) throws(WireError) {
+        guard
+            module.vendorId >= 0x0001 &&
+                module.vendorId <= 0x7FFE &&
+                modules[module.vendorId] == nil
+        else {
+            throw WireError.invalidFieldValue(
+                owner: "ExtensionRegistry",
+                field: "vendorId",
+                detail: "Invalid or duplicate vendorId \(module.vendorId)"
+            )
+        }
+        modules[module.vendorId] = module
+    }
+    public func readOperation(
+        opCode: UInt32,
+        from buffer: inout WireBuffer
+    ) throws(WireError) -> AnyExtensionOperation? {
+        guard let m = modules[UInt16(truncatingIfNeeded: opCode >> 16)] else {
+            return nil
+        }
+        return try m.readOperation(opCode: opCode, from: &buffer)
     }
 }
 
@@ -6686,7 +7411,7 @@ public struct Header: Equatable, Hashable, Sendable {
 
     /// Serializes this operation to the wire buffer.
     public func write(to buffer: inout WireBuffer) throws(WireError) {
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeInt(majorVersion)
         buffer.writeInt(minorVersion)
         buffer.writeInt(patchVersion)
@@ -6729,7 +7454,7 @@ public struct DrawCircle: Equatable, Hashable, Sendable {
 
     /// Serializes this operation to the wire buffer.
     public func write(to buffer: inout WireBuffer) throws(WireError) {
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeFloat(centerX)
         buffer.writeFloat(centerY)
         buffer.writeFloat(radius)
@@ -6818,7 +7543,7 @@ public struct FloatExpression: Equatable, Hashable, Sendable {
                 buffer.truncate(to: _startCount)
             }
         }
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeInt(id)
         guard expression.count <= 65535 else {
             throw WireError.lengthOutOfRange(field: "expression", length: expression.count, min: nil, max: 65535)
@@ -6911,7 +7636,7 @@ public struct BitmapData: Equatable, Hashable, Sendable {
                 buffer.truncate(to: _startCount)
             }
         }
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeInt(imageId)
         buffer.writeInt(widthAndType)
         buffer.writeInt(heightAndEncoding)
@@ -6955,7 +7680,7 @@ public struct TextData: Equatable, Hashable, Sendable {
                 buffer.truncate(to: _startCount)
             }
         }
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeInt(textId)
         try buffer.writeUTF8(text, maxLength: 4000)
         _committed = true
@@ -7035,7 +7760,7 @@ public struct BitmapFontData: Equatable, Hashable, Sendable {
                 buffer.truncate(to: _startCount)
             }
         }
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeInt(id)
         guard glyphs.count <= 65535 else {
             throw WireError.lengthOutOfRange(field: "glyphs", length: glyphs.count, min: nil, max: 65535)
@@ -7119,7 +7844,7 @@ public struct TimeAttribute: Equatable, Hashable, Sendable {
                 buffer.truncate(to: _startCount)
             }
         }
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeInt(id)
         buffer.writeInt(timeId)
         buffer.writeShort(type)
@@ -7180,7 +7905,7 @@ public struct ConditionalOperations: Equatable, Hashable, Sendable {
 
     /// Serializes this operation to the wire buffer.
     public func write(to buffer: inout WireBuffer) throws(WireError) {
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         buffer.writeByte(type)
         buffer.writeFloat(varA)
         buffer.writeFloat(varB)
@@ -7256,7 +7981,7 @@ public struct BitmapTextMeasure: Equatable, Hashable, Sendable {
                 buffer.truncate(to: _startCount)
             }
         }
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         let hasGlyphSpacing: Int32 = (glyphSpacing != nil ? 1 : 0)
         buffer.writeInt(Int32(bitPattern: (UInt32(bitPattern: Int32(id)) & 0x7FFFFFFF) | ((UInt32(bitPattern: Int32(hasGlyphSpacing)) & 0x1) << 31)))
         if hasGlyphSpacing != 0 {
@@ -7305,7 +8030,7 @@ public struct ContainerEnd: Equatable, Hashable, Sendable {
 
     /// Serializes this operation to the wire buffer.
     public func write(to buffer: inout WireBuffer) throws(WireError) {
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
     }
 }
 
@@ -7377,7 +8102,7 @@ public struct TextStyle: Equatable, Hashable, Sendable {
                 buffer.truncate(to: _startCount)
             }
         }
-        buffer.writeByte(Self.opCode.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: Self.opCode.rawValue))
         var sparseCount: Int32 = 0
         if id != nil { sparseCount += 1 }
         if fontSize != nil { sparseCount += 1 }
@@ -7430,8 +8155,9 @@ public enum WireOperation: Equatable, Hashable, Sendable {
     case bitmapTextMeasure(BitmapTextMeasure)
     case containerEnd(ContainerEnd)
     case textStyle(TextStyle)
+    case `extension`(AnyExtensionOperation)
 
-    public var opCode: OpCode {
+    public var opCode: OpCode? {
         switch self {
         case .header: return .header
         case .drawCircle: return .drawCircle
@@ -7444,6 +8170,14 @@ public enum WireOperation: Equatable, Hashable, Sendable {
         case .bitmapTextMeasure: return .bitmapTextMeasure
         case .containerEnd: return .containerEnd
         case .textStyle: return .textStyle
+        case .extension: return nil
+        }
+    }
+
+    public var rawOpCode: UInt32 {
+        switch self {
+        case .extension(let e): return e.opCode
+        default: return opCode!.rawValue
         }
     }
 
@@ -7460,6 +8194,20 @@ public enum WireOperation: Equatable, Hashable, Sendable {
         case .bitmapTextMeasure(let op): try op.write(to: &buffer)
         case .containerEnd(let op): try op.write(to: &buffer)
         case .textStyle(let op): try op.write(to: &buffer)
+        case .extension(let e):
+            guard WireBuffer.isValidExtendedOpCode(e.opCode) else {
+                throw WireError.unknownOpCode(e.opCode)
+            }
+            let _startCount = buffer.data.count
+            var _committed = false
+            defer {
+                if !_committed {
+                    buffer.truncate(to: _startCount)
+                }
+            }
+            try buffer.writeOpCode(e.opCode)
+            try e.writePayload(to: &buffer)
+            _committed = true
         }
     }
 }
@@ -7581,8 +8329,8 @@ public struct WireDocument: Equatable, Hashable, Sendable {
     }
 
     /// Deserializes a WireDocument from raw binary bytes.
-    public static func load(from data: [UInt8], maxOperations: Int = maxOperationCount) throws(WireError) -> WireDocument {
-        return try loadImpl(from: data, maxOperations: maxOperations, evaluateSkip: false, playerApiLevel: 0, playerProfiles: 0)
+    public static func load(from data: [UInt8], maxOperations: Int = maxOperationCount, extensions: ExtensionRegistry = .empty) throws(WireError) -> WireDocument {
+        return try loadImpl(from: data, maxOperations: maxOperations, evaluateSkip: false, playerApiLevel: 0, playerProfiles: 0, extensions: extensions)
     }
 
     /// Deserializes a WireDocument evaluating conditional skip operations against the target player.
@@ -7590,14 +8338,16 @@ public struct WireDocument: Equatable, Hashable, Sendable {
         from data: [UInt8],
         playerApiLevel: Int32,
         playerProfiles: Int32 = 0,
-        maxOperations: Int = maxOperationCount
+        maxOperations: Int = maxOperationCount,
+        extensions: ExtensionRegistry = .empty
     ) throws(WireError) -> WireDocument {
         return try loadImpl(
             from: data,
             maxOperations: maxOperations,
             evaluateSkip: true,
             playerApiLevel: playerApiLevel,
-            playerProfiles: playerProfiles
+            playerProfiles: playerProfiles,
+            extensions: extensions
         )
     }
 
@@ -7606,14 +8356,15 @@ public struct WireDocument: Equatable, Hashable, Sendable {
         maxOperations: Int,
         evaluateSkip: Bool,
         playerApiLevel: Int32,
-        playerProfiles: Int32
+        playerProfiles: Int32,
+        extensions: ExtensionRegistry
     ) throws(WireError) -> WireDocument {
         var buffer = WireBuffer(data: data)
         var doc = WireDocument()
         guard buffer.available else { return doc }
 
         let headerOp = try buffer.readByte()
-        guard headerOp == OpCode.header.rawValue else {
+        guard UInt32(headerOp) == OpCode.header.rawValue else {
             throw WireError.expectedHeaderOpCode(actual: headerOp)
         }
         let rawMajor = try buffer.readInt()
@@ -7679,9 +8430,16 @@ public struct WireDocument: Equatable, Hashable, Sendable {
             guard doc.operations.count < maxOperations else {
                 throw WireError.operationCountExceeded(limit: maxOperations)
             }
-            let opByte = try buffer.readByte()
-            guard let opCode = OpCode(rawValue: opByte) else {
-                throw WireError.unknownOpCode(opByte)
+            let rawOp = try buffer.readOpCode()
+            if rawOp >= 256 {
+                guard let ext = try extensions.readOperation(opCode: rawOp, from: &buffer) else {
+                    throw WireError.unknownOpCode(rawOp)
+                }
+                doc.operations.append(.extension(ext))
+                continue
+            }
+            guard let opCode = OpCode(rawValue: rawOp) else {
+                throw WireError.unknownOpCode(rawOp)
             }
             switch opCode {
             case .header:
@@ -7717,7 +8475,7 @@ public struct WireDocument: Equatable, Hashable, Sendable {
             throw WireError.invalidFieldValue(owner: "WireDocument", field: "majorVersion", detail: "majorVersion \(majorVersion) out of range (0..65535)")
         }
         var buffer = WireBuffer()
-        buffer.writeByte(OpCode.header.rawValue)
+        buffer.writeByte(UInt8(truncatingIfNeeded: OpCode.header.rawValue))
         if isModernHeader || !properties.isEmpty {
             var outProps = properties
             if let idx = outProps.lastIndex(where: { if $0.key != 5 { return false }; if case .int(_) = $0.value { return true }; return false }) {
@@ -7820,7 +8578,7 @@ from dataclasses import dataclass, field
 import enum
 import math
 import struct
-from typing import ClassVar, Dict, List, Optional, Type
+from typing import ClassVar, Dict, List, Optional, Type, Union
 
 
 class OpCode(enum.IntEnum):
@@ -7851,13 +8609,62 @@ class OpCode(enum.IntEnum):
 
 class Operation:
     """Base class for all RemoteCompose operations."""
-    op_code: ClassVar[OpCode]
+    op_code: ClassVar[int]
 
     def write(self, buffer: WireBuffer) -> None:
         raise NotImplementedError
 
     def read_fields(self, buffer: WireBuffer) -> None:
         raise NotImplementedError
+
+
+class ExtensionOperation(Operation):
+    EXTENSION_NAMESPACE: ClassVar[str]
+    @property
+    def vendor_id(self) -> int: return type(self).op_code >> 16
+    @property
+    def local_id(self) -> int: return type(self).op_code & 0xFFFF
+    def write_payload(self, buffer: WireBuffer) -> None: raise NotImplementedError
+    def write(self, buffer: WireBuffer) -> None:
+        op_code = type(self).op_code
+        if not WireBuffer.is_valid_extended_opcode(op_code):
+            raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+        buffer.write_opcode(op_code)
+        self.write_payload(buffer)
+
+class ExtensionModule:
+    VENDOR_ID: ClassVar[int]
+    NAMESPACE: ClassVar[str]
+    VERSION: ClassVar[int] = 1
+    @classmethod
+    def read_operation(
+        cls, op_code: int, buffer: WireBuffer
+    ) -> Optional[ExtensionOperation]:
+        raise NotImplementedError
+
+ExtensionModuleLike = Union[ExtensionModule, Type[ExtensionModule]]
+
+class ExtensionRegistry:
+    def __init__(self) -> None: self._modules: Dict[int, ExtensionModuleLike] = {}
+    @classmethod
+    def of(cls, *modules: ExtensionModuleLike) -> ExtensionRegistry:
+        reg = cls()
+        for m in modules: reg.register(m)
+        return reg
+    def register(self, module: ExtensionModuleLike) -> ExtensionRegistry:
+        vid = module.VENDOR_ID
+        if not (0x0001 <= vid <= 0x7FFE):
+            raise ValueError(f"Invalid extension vendorId: 0x{vid:04X}")
+        if vid in self._modules:
+            raise ValueError(f"Duplicate extension vendorId: 0x{vid:04X}")
+        self._modules[vid] = module
+        return self
+    def has_vendor(self, vendor_id: int) -> bool: return vendor_id in self._modules
+    def read_operation(
+        self, op_code: int, buffer: WireBuffer
+    ) -> Optional[ExtensionOperation]:
+        m = self._modules.get(op_code >> 16)
+        return m.read_operation(op_code, buffer) if m is not None else None
 
 
 class WireBuffer:
@@ -7926,6 +8733,27 @@ class WireBuffer:
         val = struct.unpack_from(">B", self._buffer, self._index)[0]
         self._index += 1
         return val
+
+    @staticmethod
+    def is_valid_extended_opcode(op_code: int) -> bool:
+        return 256 <= op_code < 0x7FFF0000 and (
+            (op_code >> 16) == 0 or (op_code & 0xFFFF) != 0
+        )
+    def read_opcode(self) -> int:
+        first = self.read_byte()
+        if first != 0xFF: return first
+        if self.remaining() < 4:
+            raise EOFError("WireBuffer underflow reading extended opcode")
+        op_code = self.read_int() & 0xFFFFFFFF
+        if not self.is_valid_extended_opcode(op_code):
+            raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+        return op_code
+    def write_opcode(self, op_code: int) -> None:
+        if 0 <= op_code < 0xFF: self.write_byte(op_code); return
+        if not self.is_valid_extended_opcode(op_code):
+            raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+        self.write_byte(0xFF)
+        self.write_int(op_code)
 
     def write_short(self, val: int) -> None:
         self._ensure_capacity(2)
@@ -8147,7 +8975,7 @@ class Header(Operation):
         self.capabilities = buffer.read_long()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.major_version)
         buffer.write_int(self.minor_version)
         buffer.write_int(self.patch_version)
@@ -8170,7 +8998,7 @@ class DrawCircle(Operation):
         self.radius = buffer.read_nan_id()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_nan_id(self.center_x)
         buffer.write_nan_id(self.center_y)
         buffer.write_nan_id(self.radius)
@@ -8205,7 +9033,7 @@ class FloatExpression(Operation):
         self.animation_spec = [buffer.read_nan_id() for _ in range(_animation_spec_count)]
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.id)
         expression_length = len(self.expression)
         animation_length = len(self.animation_spec)
@@ -8248,7 +9076,7 @@ class BitmapData(Operation):
         return (((self.height_and_encoding & 0xFFFFFFFF) >> 16) & 0xFFFF)
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.image_id)
         buffer.write_int(self.width_and_type)
         buffer.write_int(self.height_and_encoding)
@@ -8267,7 +9095,7 @@ class TextData(Operation):
         self.text = buffer.read_utf8(4000)
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.text_id)
         buffer.write_utf8(self.text)
 
@@ -8302,7 +9130,7 @@ class BitmapFontData(Operation):
             self.kerning_table = []
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.id)
         num_glyphs = len(self.glyphs)
         version = (1 if len(self.kerning_table) > 0 else 0)
@@ -8338,7 +9166,7 @@ class TimeAttribute(Operation):
         self.args = [buffer.read_int() for _ in range(_args_count)]
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.id)
         buffer.write_int(self.time_id)
         buffer.write_short(self.type)
@@ -8370,7 +9198,7 @@ class ConditionalOperations(Operation):
         self.var_b = buffer.read_nan_id()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_byte(self.type)
         buffer.write_nan_id(self.var_a)
         buffer.write_nan_id(self.var_b)
@@ -8399,7 +9227,7 @@ class BitmapTextMeasure(Operation):
         self.type = buffer.read_int()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         has_glyph_spacing = (1 if self.glyph_spacing is not None else 0)
         buffer.write_int((((((self.id & 0x7FFFFFFF)) | (((has_glyph_spacing & 0x1) << 31))) & 0xFFFFFFFF) - 0x100000000 if ((((self.id & 0x7FFFFFFF)) | (((has_glyph_spacing & 0x1) << 31))) & 0xFFFFFFFF) >= 0x80000000 else ((((self.id & 0x7FFFFFFF)) | (((has_glyph_spacing & 0x1) << 31))) & 0xFFFFFFFF)))
         if has_glyph_spacing != 0:
@@ -8420,7 +9248,7 @@ class ContainerEnd(Operation):
         pass
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
 
 
 @dataclass
@@ -8455,7 +9283,7 @@ class TextStyle(Operation):
                 raise ValueError(f"Unknown sparse parameter ID: {_param_id}")
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         _sparse_count = 0
         if self.id is not None:
             _sparse_count += 1
@@ -8511,8 +9339,8 @@ class RemoteDocument:
     operations: List[Operation] = field(default_factory=list)
 
     @classmethod
-    def load(cls, data: bytes, max_operations: int = MAX_OPERATION_COUNT) -> RemoteDocument:
-        return cls._load_impl(data, max_operations, False, 0, 0)
+    def load(cls, data: bytes, max_operations: int = MAX_OPERATION_COUNT, extensions: Optional[ExtensionRegistry] = None) -> RemoteDocument:
+        return cls._load_impl(data, max_operations, False, 0, 0, extensions)
 
     @classmethod
     def load_for_player(
@@ -8521,8 +9349,9 @@ class RemoteDocument:
         player_api_level: int,
         player_profiles: int = 0,
         max_operations: int = MAX_OPERATION_COUNT,
+        extensions: Optional[ExtensionRegistry] = None,
     ) -> RemoteDocument:
-        return cls._load_impl(data, max_operations, True, player_api_level, player_profiles)
+        return cls._load_impl(data, max_operations, True, player_api_level, player_profiles, extensions)
 
     @classmethod
     def _load_impl(
@@ -8532,6 +9361,7 @@ class RemoteDocument:
         evaluate_skip: bool,
         player_api_level: int,
         player_profiles: int,
+        extensions: Optional[ExtensionRegistry] = None,
     ) -> RemoteDocument:
         buffer = WireBuffer.from_bytes(data)
         doc = cls()
@@ -8593,7 +9423,28 @@ class RemoteDocument:
         while buffer.available():
             if len(doc.operations) >= max_operations:
                 raise ValueError(f"Operation count exceeds limit {max_operations}")
-            op_byte = buffer.read_byte()
+            op_byte = buffer.read_opcode()
+            if op_byte >= 256:
+                ext = (
+                    extensions.read_operation(op_byte, buffer)
+                    if extensions is not None
+                    else None
+                )
+                if ext is None:
+                    vid = op_byte >> 16
+                    lid = op_byte & 0xFFFF
+                    if extensions is not None and extensions.has_vendor(vid):
+                        raise ValueError(
+                            f"Unknown local_id {lid} for registered extension "
+                            f"vendor 0x{vid:04X} (opcode 0x{op_byte:X})"
+                        )
+                    raise ValueError(
+                        f"Unregistered extension opcode 0x{op_byte:X} "
+                        f"(vendor_id=0x{vid:04X}, local_id={lid}); register via "
+                        "ExtensionRegistry.of(...)"
+                    )
+                doc.operations.append(ext)
+                continue
             try:
                 op_code = OpCode(op_byte)
             except ValueError:

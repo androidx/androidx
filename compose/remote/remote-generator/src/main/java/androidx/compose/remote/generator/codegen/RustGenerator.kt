@@ -21,6 +21,7 @@ import androidx.compose.remote.generator.DerivedExpr
 import androidx.compose.remote.generator.OperationSchema
 import androidx.compose.remote.generator.SchemaBitField
 import androidx.compose.remote.generator.SchemaConditionalSkip
+import androidx.compose.remote.generator.SchemaExtensionModule
 import androidx.compose.remote.generator.SchemaField
 import androidx.compose.remote.generator.SchemaOperation
 import androidx.compose.remote.generator.SchemaSparseParam
@@ -29,7 +30,8 @@ import androidx.compose.remote.generator.SchemaStruct
 /**
  * Generator that transforms an [OperationSchema] into idiomatic Rust bindings:
  * - WireBuffer and WireError implementations
- * - OpId enum with from_u8 decoding, as_u8, and string name introspection
+ * - OpId enum with from_u8/from_u32 decoding, as_u8/as_u32 (supporting u32 extended opcodes), and
+ *   string name introspection
  * - Auxiliary structs and typed structs for each operation with WireBuffer read/write methods
  * - Unified Operation enum (sum type) with dynamic dispatch and opcode/name introspection
  * - RemoteDocument container with load and save methods
@@ -43,6 +45,8 @@ internal class RustGenerator(private val schema: OperationSchema) {
         line("#![allow(dead_code, unused_parens, clippy::identity_op, clippy::unnecessary_cast)]")
         line()
         emitWireBuffer(this)
+        line()
+        emitExtensionSupport(this)
         line()
         emitOpIdEnum(this, includeHeaderComment = false)
         line()
@@ -60,6 +64,172 @@ internal class RustGenerator(private val schema: OperationSchema) {
         emitRemoteDocument(this)
     }
 
+    private fun emitExtensionSupport(w: CodeWriter) =
+        w.line(
+            """
+            pub trait ExtensionOperation: std::fmt::Debug + Send + Sync + 'static {
+                fn op_code(&self) -> u32;
+                fn vendor_id(&self) -> u16;
+                fn local_id(&self) -> u16;
+                fn name(&self) -> &'static str;
+                fn clone_box(&self) -> Box<dyn ExtensionOperation>;
+                fn eq_box(&self, other: &dyn ExtensionOperation) -> bool;
+                fn as_any(&self) -> &dyn std::any::Any;
+                fn write_payload(&self, _buf: &mut WireBuffer) -> Result<(), WireError> {
+                    Err(WireError::InvalidData)
+                }
+            }
+            pub struct BoxedExtension(pub Box<dyn ExtensionOperation>);
+            impl BoxedExtension {
+                pub fn new<T: ExtensionOperation>(op: T) -> Self { Self(Box::new(op)) }
+                pub fn downcast_ref<T: ExtensionOperation>(&self) -> Option<&T> {
+                    self.0.as_any().downcast_ref::<T>()
+                }
+            }
+            impl std::ops::Deref for BoxedExtension {
+                type Target = dyn ExtensionOperation;
+                fn deref(&self) -> &Self::Target { &*self.0 }
+            }
+            impl std::fmt::Debug for BoxedExtension {
+                fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    std::fmt::Debug::fmt(&*self.0, f)
+                }
+            }
+            impl Clone for BoxedExtension { fn clone(&self) -> Self { Self(self.0.clone_box()) } }
+            impl PartialEq for BoxedExtension {
+                fn eq(&self, other: &Self) -> bool { self.0.eq_box(&*other.0) }
+            }
+            pub trait ExtensionModule: Send + Sync {
+                fn vendor_id(&self) -> u16;
+                fn namespace(&self) -> &'static str;
+                fn version(&self) -> u32;
+                fn read_operation(
+                    &self,
+                    op_code: u32,
+                    buffer: &mut WireBuffer,
+                ) -> Result<Option<BoxedExtension>, WireError>;
+            }
+            #[derive(Default)]
+            pub struct ExtensionRegistry {
+                modules: std::collections::BTreeMap<u16, Box<dyn ExtensionModule>>,
+            }
+            impl ExtensionRegistry {
+                pub fn new() -> Self { Self::default() }
+                pub fn register<M: ExtensionModule + 'static>(
+                    &mut self,
+                    module: M,
+                ) -> Result<&mut Self, WireError> {
+                    let v = module.vendor_id();
+                    if !(0x0001..=0x7FFE).contains(&v) || self.modules.contains_key(&v) {
+                        return Err(WireError::InvalidData);
+                    }
+                    self.modules.insert(v, Box::new(module)); Ok(self)
+                }
+                pub fn read_operation(
+                    &self,
+                    op_code: u32,
+                    buffer: &mut WireBuffer,
+                ) -> Result<Option<BoxedExtension>, WireError> {
+                    match self.modules.get(&((op_code >> 16) as u16)) {
+                        Some(m) => m.read_operation(op_code, buffer),
+                        None => Ok(None),
+                    }
+                }
+            }
+            """
+                .trimIndent()
+        )
+
+    fun generateExtension(
+        module: SchemaExtensionModule,
+        coreCrate: String = "remote_compose_operations",
+    ): String = buildCode {
+        val scoped = RustGenerator(module.asScopedSchema(schema))
+        line(
+            """
+            // Generated by RemoteCompose Schema Codegen. DO NOT EDIT.
+            #![allow(dead_code, unused_parens, clippy::identity_op, clippy::unnecessary_cast)]
+            use $coreCrate::{
+                BoxedExtension, ExtensionModule, ExtensionOperation, WireBuffer, WireError,
+            };
+            pub const VENDOR_ID: u16 = 0x${module.vendorId.toString(16).uppercase()};
+            pub const NAMESPACE: &str = "${module.namespace}";
+            pub const VERSION: u32 = ${module.version};
+            """
+                .trimIndent()
+        )
+        for (s in module.structs.values) scoped.emitAuxStruct(this, s)
+        for (op in module.operations) scoped.emitStruct(this, op, emitOpExtras = false)
+        val opEnum = "${module.prefix}Operation"
+        val ops = module.operations
+        val variants =
+            ops.joinToString("\n    ") {
+                val inner = if (shouldBoxVariant(it)) "Box<${it.name}>" else it.name
+                "${it.name}($inner),"
+            }
+        fun j(f: (SchemaOperation) -> String) = ops.joinToString("\n            ", transform = f)
+        fun bx(o: SchemaOperation, e: String) =
+            if (shouldBoxVariant(o)) "Box::$e" else e.removePrefix("new(").removeSuffix(")")
+        val opCodeArms = j { "Self::${it.name}(_) => ${it.name}::OP_CODE," }
+        val nameArms = j { "Self::${it.name}(_) => \"${it.name}\"," }
+        val writeArms = j { "Self::${it.name}(op) => op.write_payload(buf)," }
+        val readArms = j {
+            val read = bx(it, "new(${it.name}::read(buffer)?)")
+            val boxed = "BoxedExtension::new($opEnum::${it.name}($read))"
+            "${it.name}::OP_CODE => Ok(Some($boxed)),"
+        }
+        line(
+            """
+            |#[derive(Debug, Clone, PartialEq)]
+            |pub enum $opEnum {
+            |    $variants
+            |}
+            |impl ExtensionOperation for $opEnum {
+            |    fn op_code(&self) -> u32 {
+            |        match self {
+            |            $opCodeArms
+            |        }
+            |    }
+            |    fn vendor_id(&self) -> u16 { VENDOR_ID }
+            |    fn local_id(&self) -> u16 { (self.op_code() & 0xFFFF) as u16 }
+            |    fn name(&self) -> &'static str {
+            |        match self {
+            |            $nameArms
+            |        }
+            |    }
+            |    fn clone_box(&self) -> Box<dyn ExtensionOperation> { Box::new(self.clone()) }
+            |    fn eq_box(&self, other: &dyn ExtensionOperation) -> bool {
+            |        other.as_any().downcast_ref::<Self>() == Some(self)
+            |    }
+            |    fn as_any(&self) -> &dyn std::any::Any { self }
+            |    #[cfg($WRITER_CFG)]
+            |    fn write_payload(&self, buf: &mut WireBuffer) -> Result<(), WireError> {
+            |        match self {
+            |            $writeArms
+            |        }
+            |    }
+            |}
+            |#[derive(Debug, Default, Clone, Copy)] pub struct ${module.prefix}ExtensionModule;
+            |impl ExtensionModule for ${module.prefix}ExtensionModule {
+            |    fn vendor_id(&self) -> u16 { VENDOR_ID }
+            |    fn namespace(&self) -> &'static str { NAMESPACE }
+            |    fn version(&self) -> u32 { VERSION }
+            |    fn read_operation(
+            |        &self,
+            |        op_code: u32,
+            |        buffer: &mut WireBuffer,
+            |    ) -> Result<Option<BoxedExtension>, WireError> {
+            |        match op_code {
+            |            $readArms
+            |            _ => Ok(None),
+            |        }
+            |    }
+            |}
+            """
+                .trimMargin()
+        )
+    }
+
     fun generateOpIdEnum(includeHeaderComment: Boolean = true): String = buildCode {
         emitOpIdEnum(this, includeHeaderComment)
     }
@@ -71,10 +241,10 @@ internal class RustGenerator(private val schema: OperationSchema) {
         }
         w.line("/// Operation wire identifiers for RemoteCompose operations.")
         w.line("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]")
-        w.line("#[repr(u8)]")
+        w.line("#[repr(u32)]")
         w.block("pub enum OpId") {
             for (op in schema.operations) {
-                line("/// ${op.description.replace("\n", " ").trim()}")
+                line("/// ${CodegenExprUtils.escapeLineComment(op.description)}")
                 line("${op.name} = ${op.id},")
             }
         }
@@ -89,9 +259,14 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 }
             }
             line()
+            block("pub fn from_u32(value: u32) -> Option<Self>") {
+                line("if value <= 0xFF { Self::from_u8(value as u8) } else { None }")
+            }
+            line()
             block("pub fn as_u8(&self) -> u8") {
                 line("*self as u8")
             }
+            line("pub fn as_u32(&self) -> u32 { *self as u32 }")
             line()
             block("pub fn name(&self) -> &'static str") {
                 block("match self") {
@@ -241,7 +416,7 @@ internal class RustGenerator(private val schema: OperationSchema) {
 
     private fun emitAuxStruct(w: CodeWriter, structDef: SchemaStruct) {
         val props = structDef.astProperties
-        val desc = structDef.description.replace("\n", " ").trim()
+        val desc = CodegenExprUtils.escapeLineComment(structDef.description)
         if (desc.isNotEmpty()) {
             w.line("/// $desc")
         }
@@ -268,9 +443,9 @@ internal class RustGenerator(private val schema: OperationSchema) {
     }
 
     private fun emitStruct(w: CodeWriter, op: SchemaOperation, emitOpExtras: Boolean = true) {
-        val cfg = getRustProfileCfg(op)
+        val cfg = if (op.isExtension) null else getRustProfileCfg(op)
         val props = op.astProperties
-        val desc = op.description.replace("\n", " ").trim()
+        val desc = CodegenExprUtils.escapeLineComment(op.description)
         if (desc.isNotEmpty()) {
             w.line("/// $desc")
         }
@@ -286,8 +461,15 @@ internal class RustGenerator(private val schema: OperationSchema) {
             w.line("#[cfg($cfg)]")
         }
         w.block("impl ${op.name}") {
-            line("/// Wire protocol opcode identifier.")
-            line("pub const OP_CODE: u8 = ${op.id};")
+            if (op.isExtension) {
+                line("pub const VENDOR_ID: u16 = 0x${op.vendorId.toString(16).uppercase()};")
+                line("pub const LOCAL_ID: u16 = 0x${op.localId.toString(16).uppercase()};")
+                line("/// Wire protocol opcode identifier.")
+                line("pub const OP_CODE: u32 = 0x${op.id.toString(16).uppercase()};")
+            } else {
+                line("/// Wire protocol opcode identifier.")
+                line("pub const OP_CODE: u8 = ${op.id};")
+            }
             multiLang.emitRustOpEnumConstants(this, op.fields)
             line()
             line("/// Reads and decodes a [${op.name}] operation from the wire buffer.")
@@ -383,9 +565,35 @@ internal class RustGenerator(private val schema: OperationSchema) {
             }
             line()
             line("#[cfg($WRITER_CFG)]")
-            line("/// Encodes and writes this operation to the wire buffer.")
-            block("pub fn write(&self, buffer: &mut WireBuffer) -> Result<(), WireError>") {
-                line("buffer.start(Self::OP_CODE);")
+            if (op.isExtension) {
+                line(
+                    "/// Encodes and writes this extension operation and its opcode " +
+                        "to the wire buffer."
+                )
+                block("pub fn write(&self, buffer: &mut WireBuffer) -> Result<(), WireError>") {
+                    line("let start = buffer.as_bytes().len();")
+                    line("buffer.write_opcode(Self::OP_CODE)?;")
+                    block("if let Err(err) = self.write_payload(buffer)") {
+                        line("buffer.truncate(start);")
+                        line("return Err(err);")
+                    }
+                    line("Ok(())")
+                }
+                line()
+                line("#[cfg($WRITER_CFG)]")
+                line(
+                    "/// Encodes and writes this extension operation's payload without its opcode."
+                )
+            } else {
+                line("/// Encodes and writes this operation to the wire buffer.")
+            }
+            val writeFn = if (op.isExtension) "write_payload" else "write"
+            block("pub fn $writeFn(&self, buffer: &mut WireBuffer) -> Result<(), WireError>") {
+                if (!op.isExtension) {
+                    line("buffer.start(Self::OP_CODE);")
+                } else if (op.fields.isEmpty() && op.sparseParameters.isNullOrEmpty()) {
+                    line("let _ = buffer;")
+                }
                 emitRustWriteBody(
                     this,
                     op.fields,
@@ -403,7 +611,7 @@ internal class RustGenerator(private val schema: OperationSchema) {
         for (prop in props) {
             val rustType = mapToRustType(prop.type, prop.isNullable)
             val snakeName = sanitizeRustIdentifier(prop.name)
-            val fieldDesc = prop.description.replace("\n", " ").trim()
+            val fieldDesc = CodegenExprUtils.escapeLineComment(prop.description)
             if (fieldDesc.isNotEmpty()) {
                 w.line("/// $fieldDesc")
             }
@@ -913,27 +1121,35 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 val payloadType = if (shouldBoxVariant(op)) "Box<${op.name}>" else op.name
                 line("${op.name}($payloadType),")
             }
+            line("Extension(BoxedExtension),")
         }
         w.line()
         w.block("impl Operation") {
-            block("pub fn op_id(&self) -> OpId") {
+            block("pub fn op_id(&self) -> Option<OpId>") {
                 block("match self") {
                     for (op in schema.operations) {
                         val cfg = getRustProfileCfg(op)
                         if (cfg != null) {
                             line("#[cfg($cfg)]")
                         }
-                        line("Operation::${op.name}(_) => OpId::${op.name},")
+                        line("Operation::${op.name}(_) => Some(OpId::${op.name}),")
                     }
+                    line("Operation::Extension(_) => None,")
                 }
             }
             line()
-            block("pub fn op_code(&self) -> u8") {
-                line("self.op_id().as_u8()")
+            block("pub fn op_code(&self) -> u32") {
+                block("match self") {
+                    line("Operation::Extension(e) => e.op_code(),")
+                    line("_ => self.op_id().unwrap().as_u32(),")
+                }
             }
             line()
             block("pub fn op_name(&self) -> &'static str") {
-                line("self.op_id().name()")
+                block("match self") {
+                    line("Operation::Extension(e) => e.name(),")
+                    line("_ => self.op_id().unwrap().name(),")
+                }
             }
             line()
             block("pub fn read(op_id: OpId, buffer: &mut WireBuffer) -> Result<Self, WireError>") {
@@ -949,7 +1165,7 @@ internal class RustGenerator(private val schema: OperationSchema) {
                         line("OpId::${op.name} => Ok(Operation::${op.name}($readExpr)),")
                     }
                     line("#[allow(unreachable_patterns)]")
-                    line("_ => Err(WireError::UnknownOpCode(op_id.as_u8())),")
+                    line("_ => Err(WireError::UnknownOpCode(op_id.as_u32())),")
                 }
             }
             line()
@@ -962,6 +1178,22 @@ internal class RustGenerator(private val schema: OperationSchema) {
                             line("#[cfg($cfg)]")
                         }
                         line("Operation::${op.name}(op) => op.write(buffer),")
+                    }
+                    block("Operation::Extension(e) =>") {
+                        line("let op_code = e.op_code();")
+                        block("if !WireBuffer::is_valid_extended_opcode(op_code)") {
+                            line("return Err(WireError::UnknownOpCode(op_code));")
+                        }
+                        line("let start = buffer.as_bytes().len();")
+                        block("if let Err(err) = buffer.write_opcode(op_code)") {
+                            line("buffer.truncate(start);")
+                            line("return Err(err);")
+                        }
+                        block("if let Err(err) = e.write_payload(buffer)") {
+                            line("buffer.truncate(start);")
+                            line("return Err(err);")
+                        }
+                        line("Ok(())")
                     }
                 }
             }
@@ -1012,7 +1244,19 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 "/// Loads and deserializes a [RemoteDocument] from the wire buffer with default limits."
             )
             block("pub fn load(buffer: &mut WireBuffer) -> Result<Self, WireError>") {
-                line("Self::load_with_limits(buffer, Self::MAX_OPERATION_COUNT)")
+                line("Self::load_with_extensions(buffer, &ExtensionRegistry::new())")
+            }
+            line()
+            line(
+                "/// Loads and deserializes a [RemoteDocument] from the wire buffer " +
+                    "with default limits"
+            )
+            line("/// using the provided extension registry.")
+            block(
+                "pub fn load_with_extensions(buffer: &mut WireBuffer, " +
+                    "extensions: &ExtensionRegistry) -> Result<Self, WireError>"
+            ) {
+                line("Self::load_impl(buffer, Self::MAX_OPERATION_COUNT, None, extensions)")
             }
             line()
             line(
@@ -1039,6 +1283,32 @@ internal class RustGenerator(private val schema: OperationSchema) {
             line(
                 "/// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations"
             )
+            line(
+                "/// against the target player API level and profile bitmask " +
+                    "using the provided extension registry."
+            )
+            line("pub fn load_for_player_with_extensions(")
+            indent {
+                line("buffer: &mut WireBuffer,")
+                line("player_api_level: i32,")
+                line("player_profiles: i32,")
+                line("extensions: &ExtensionRegistry,")
+            }
+            block(") -> Result<Self, WireError>") {
+                line("Self::load_impl(")
+                indent {
+                    line("buffer,")
+                    line("Self::MAX_OPERATION_COUNT,")
+                    line("Some((player_api_level, player_profiles)),")
+                    line("extensions,")
+                }
+                line(")")
+            }
+            line()
+            line(
+                "/// Loads and deserializes a [RemoteDocument] evaluating conditional " +
+                    "skip operations"
+            )
             line("/// with an explicit maximum operation count.")
             line("pub fn load_for_player_with_limits(")
             indent {
@@ -1048,9 +1318,38 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 line("max_operations: usize,")
             }
             block(") -> Result<Self, WireError>") {
-                line(
-                    "Self::load_impl(buffer, max_operations, Some((player_api_level, player_profiles)))"
-                )
+                line("Self::load_impl(")
+                indent {
+                    line("buffer,")
+                    line("max_operations,")
+                    line("Some((player_api_level, player_profiles)),")
+                    line("&ExtensionRegistry::new(),")
+                }
+                line(")")
+            }
+            line()
+            line(
+                "/// Loads and deserializes a [RemoteDocument] evaluating conditional " +
+                    "skip operations"
+            )
+            line("/// with an explicit maximum operation count and extension registry.")
+            line("pub fn load_for_player_with_limits_and_extensions(")
+            indent {
+                line("buffer: &mut WireBuffer,")
+                line("player_api_level: i32,")
+                line("player_profiles: i32,")
+                line("max_operations: usize,")
+                line("extensions: &ExtensionRegistry,")
+            }
+            block(") -> Result<Self, WireError>") {
+                line("Self::load_impl(")
+                indent {
+                    line("buffer,")
+                    line("max_operations,")
+                    line("Some((player_api_level, player_profiles)),")
+                    line("extensions,")
+                }
+                line(")")
             }
             line()
             line(
@@ -1063,7 +1362,22 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 line("max_operations: usize,")
             }
             block(") -> Result<Self, WireError>") {
-                line("Self::load_impl(buffer, max_operations, None)")
+                line("Self::load_impl(buffer, max_operations, None, &ExtensionRegistry::new())")
+            }
+            line()
+            line(
+                "/// Loads and deserializes a [RemoteDocument] from the wire buffer " +
+                    "with an explicit"
+            )
+            line("/// maximum operation count and extension registry.")
+            line("pub fn load_with_limits_and_extensions(")
+            indent {
+                line("buffer: &mut WireBuffer,")
+                line("max_operations: usize,")
+                line("extensions: &ExtensionRegistry,")
+            }
+            block(") -> Result<Self, WireError>") {
+                line("Self::load_impl(buffer, max_operations, None, extensions)")
             }
             line()
             line("fn load_impl(")
@@ -1071,6 +1385,7 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 line("buffer: &mut WireBuffer,")
                 line("max_operations: usize,")
                 line("player_ctx: Option<(i32, i32)>,")
+                line("extensions: &ExtensionRegistry,")
             }
             block(") -> Result<Self, WireError>") {
                 line("let _ = player_ctx;")
@@ -1141,15 +1456,25 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 }
                 line()
                 block("while buffer.available()") {
-                    line("let op_byte = buffer.read_u8()?;")
-                    block("if op_byte == OpId::Header.as_u8()") {
-                        line("return Err(WireError::InvalidHeader(op_byte));")
+                    line("let op_code = buffer.read_opcode()?;")
+                    block("if op_code == OpId::Header.as_u32()") {
+                        line("return Err(WireError::InvalidHeader(op_code as u8));")
                     }
                     block("if doc.operations.len() >= max_operations") {
                         line("return Err(WireError::LimitExceeded);")
                     }
+                    block("if op_code >= 256") {
+                        line("let ext = extensions")
+                        indent {
+                            line(".read_operation(op_code, buffer)?")
+                            line(".ok_or(WireError::UnknownOpCode(op_code))?;")
+                        }
+                        line("doc.operations.push(Operation::Extension(ext));")
+                        line("continue;")
+                    }
                     line(
-                        "let op_id = OpId::from_u8(op_byte).ok_or(WireError::UnknownOpCode(op_byte))?;"
+                        "let op_id = OpId::from_u32(op_code)" +
+                            ".ok_or(WireError::UnknownOpCode(op_code))?;"
                     )
                     for (csOp in schema.operations.filter { it.conditionalSkip != null }) {
                         val cfg = getRustProfileCfg(csOp)
@@ -1205,7 +1530,7 @@ internal class RustGenerator(private val schema: OperationSchema) {
                 InvalidHeader(u8),
                 InvalidHeaderMagic(i32),
                 UnsupportedCompression,
-                UnknownOpCode(u8),
+                UnknownOpCode(u32),
                 InvalidUtf8,
                 InvalidData,
                 LimitExceeded,
@@ -1220,6 +1545,16 @@ internal class RustGenerator(private val schema: OperationSchema) {
                         WireError::InvalidHeaderMagic(m) => write!(f, "Invalid header magic: {:#x}", m),
                         WireError::UnsupportedCompression => {
                             write!(f, "Compressed RemoteCompose documents are not supported")
+                        }
+                        WireError::UnknownOpCode(op) if *op >= 256 => {
+                            write!(f, "Unknown extended opcode {:#010x} ", op)?;
+                            write!(
+                                f,
+                                "(vendor={:#06x}, local={:#06x}); ",
+                                op >> 16,
+                                op & 0xFFFF,
+                            )?;
+                            write!(f, "register via ExtensionRegistry::register")
                         }
                         WireError::UnknownOpCode(b) => write!(f, "Unknown opcode: {}", b),
                         WireError::InvalidUtf8 => write!(f, "Invalid UTF-8 sequence"),
@@ -1269,8 +1604,43 @@ internal class RustGenerator(private val schema: OperationSchema) {
                     self.index = 0;
                 }
 
+                pub fn truncate(&mut self, len: usize) {
+                    self.data.truncate(len);
+                    if self.index > self.data.len() {
+                        self.index = self.data.len();
+                    }
+                }
+
                 pub fn start(&mut self, op_code: u8) {
                     self.write_u8(op_code);
+                }
+
+                pub fn is_valid_extended_opcode(op_code: u32) -> bool {
+                    op_code >= 256
+                        && op_code < 0x7FFF_0000
+                        && ((op_code >> 16) == 0 || (op_code & 0xFFFF) != 0)
+                }
+                pub fn read_opcode(&mut self) -> Result<u32, WireError> {
+                    let first = self.read_u8()?;
+                    if first != 0xFF { return Ok(first as u32); }
+                    let ext = self.read_u32()?;
+                    if !Self::is_valid_extended_opcode(ext) {
+                        Err(WireError::UnknownOpCode(ext))
+                    } else {
+                        Ok(ext)
+                    }
+                }
+                pub fn write_opcode(&mut self, op_code: u32) -> Result<(), WireError> {
+                    if op_code < 0xFF {
+                        self.write_u8(op_code as u8);
+                        return Ok(());
+                    }
+                    if !Self::is_valid_extended_opcode(op_code) {
+                        return Err(WireError::UnknownOpCode(op_code));
+                    }
+                    self.write_u8(0xFF);
+                    self.write_u32(op_code);
+                    Ok(())
                 }
 
                 pub fn write_u8(&mut self, val: u8) {

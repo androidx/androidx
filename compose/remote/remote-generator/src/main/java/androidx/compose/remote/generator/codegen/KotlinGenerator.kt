@@ -22,6 +22,7 @@ import androidx.compose.remote.generator.DerivedExpr
 import androidx.compose.remote.generator.OperationSchema
 import androidx.compose.remote.generator.SchemaBitField
 import androidx.compose.remote.generator.SchemaConditionalSkip
+import androidx.compose.remote.generator.SchemaExtensionModule
 import androidx.compose.remote.generator.SchemaField
 import androidx.compose.remote.generator.SchemaOperation
 import androidx.compose.remote.generator.SchemaSparseParam
@@ -65,7 +66,13 @@ import java.util.zip.Deflater
  * - Declarative WireBuffer serialization and deserialization with zero dependency on `remote-core`
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class KotlinGenerator(private val schema: OperationSchema) {
+public class KotlinGenerator
+private constructor(
+    private val schema: OperationSchema,
+    private val targetPackage: String,
+    private val localStructNames: Set<String>?,
+) {
+    public constructor(schema: OperationSchema) : this(schema, DOCUMENT_PACKAGE, null)
 
     private val sharedSparseParams: List<SchemaSparseParam> = run {
         val sparseOps =
@@ -118,7 +125,248 @@ public class KotlinGenerator(private val schema: OperationSchema) {
 
         KotlinWireCodecsGenerator(schema).appendDocumentSubWireCodecsTo(fileBuilder)
 
-        return renderFile(fileBuilder.build())
+        return renderFile(fileBuilder.build(), EXTENSION_CONTRACT_SOURCE)
+    }
+
+    /**
+     * Generates split add-on Kotlin AST nodes and helpers for [module].
+     *
+     * @param module validated extension module to emit
+     * @param packageName target Kotlin package name
+     * @return generated Kotlin source file text
+     */
+    public fun generateExtensionNodes(
+        module: SchemaExtensionModule,
+        packageName: String = module.namespace,
+    ): String {
+        val extGen =
+            KotlinGenerator(module.asScopedSchema(schema), packageName, module.structs.keys)
+        val extIface = ClassName(packageName, "${module.prefix}OperationNode")
+        val fileBuilder =
+            newFileBuilder("${module.prefix}Operations", packageName)
+                .addType(
+                    TypeSpec.interfaceBuilder(extIface)
+                        .addModifiers(KModifier.PUBLIC, KModifier.SEALED)
+                        .addSuperinterface(EXTENSION_OPERATION_NODE_CLASS)
+                        .build()
+                )
+        for (s in module.structs.values) fileBuilder.addType(extGen.buildStructTypeSpec(s, true))
+        for (op in module.operations) {
+            fileBuilder.addType(
+                extGen.buildOperationTypeSpec(
+                    op,
+                    extIface,
+                    op.extensionNamespace ?: module.namespace,
+                )
+            )
+        }
+        if (packageName != DOCUMENT_PACKAGE) {
+            fileBuilder.addImport(DOCUMENT_PACKAGE, "RemoteExtensionModule")
+        }
+        val fileSpec = fileBuilder.build()
+        val vendorHex = "0x${module.vendorId.toString(16).uppercase().padStart(4, '0')}"
+        val opcodes = module.operations.joinToString(", ") { "${it.name}Node.OPCODE" }
+        val cases =
+            module.operations.joinToString("\n") {
+                "    ${it.name}Node.OPCODE -> ${it.name}Node.read(buffer, apiLevel)"
+            }
+        val moduleObj =
+            """
+            public object ${module.prefix}ExtensionModule : RemoteExtensionModule {
+                public const val VENDOR_ID: Int = $vendorHex
+                override val vendorId: Int = $vendorHex
+                override val namespace: String = ${CodeBlock.of("%S", module.namespace)}
+                override val version: Int = ${module.version}
+                override val supportedOpcodes: Set<Int> = setOf($opcodes)
+                override fun readOperation(
+                    opcode: Int,
+                    buffer: WireBuffer,
+                    apiLevel: Int,
+                ): ExtensionOperationNode? =
+                    when (opcode) {
+            $cases
+                        else -> null
+                    }
+            }
+            """
+                .trimIndent()
+        val extra =
+            listOf(moduleObj, extGen.extensionHelpers(fileSpec.toString()))
+                .filter { it.isNotEmpty() }
+                .joinToString("\n\n")
+        return renderFile(fileSpec, extra)
+    }
+
+    private fun extensionHelpers(code: String): String {
+        val e = schema.idEncoding
+        val exp = e?.nanExponent ?: 0x7F800000
+        val pfx = e?.nanPrefix ?: -0x800000
+        val mask = e?.payloadMask ?: 0x3FFFFF
+        val reg = e?.regionMask ?: 0x300000
+        val regOp = e?.regionOperation ?: 0x300000
+        val helpers =
+            mapOf(
+                "visitDeclaredId" to
+                    """
+                    private fun visitDeclaredId(id: Int, action: (Int) -> Unit) {
+                        if (id > 0) action(id)
+                    }
+                    """
+                        .trimIndent(),
+                "visitReferencedId" to
+                    """
+                    private fun visitReferencedId(id: Int, action: (Int) -> Unit) {
+                        if (id > 0) action(id)
+                    }
+                    """
+                        .trimIndent(),
+                "visitNanFloatBits" to
+                    """
+                    private fun visitNanFloatBits(bits: Int, action: (Int) -> Unit) {
+                        if ((bits and $exp) == $exp) {
+                            val id = bits and $mask
+                            if (id > 0 && (id and $reg) != $regOp) action(id)
+                        }
+                    }
+                    """
+                        .trimIndent(),
+                "visitMaybeVariableFloat" to
+                    """
+                    private fun visitMaybeVariableFloat(
+                        v: MaybeVariableFloat,
+                        action: (Int) -> Unit,
+                    ) = visitNanFloatBits(v.rawBits, action)
+                    """
+                        .trimIndent(),
+                "visitIntArrayIds" to
+                    """
+                    private fun visitIntArrayIds(arr: IntArray, action: (Int) -> Unit) {
+                        for (id in arr) action(id)
+                    }
+                    """
+                        .trimIndent(),
+                "visitNanFloatArray" to
+                    """
+                    private fun visitNanFloatArray(arr: FloatArray, action: (Int) -> Unit) {
+                        for (v in arr) visitNanFloatBits(v.toRawBits(), action)
+                    }
+                    """
+                        .trimIndent(),
+                "remapDeclaredId" to
+                    """
+                    private fun remapDeclaredId(id: Int, transform: (Int) -> Int): Int =
+                        if (id > 0) transform(id) else id
+                    """
+                        .trimIndent(),
+                "remapReferencedId" to
+                    """
+                    private fun remapReferencedId(id: Int, transform: (Int) -> Int): Int =
+                        if (id > 0) transform(id) else id
+                    """
+                        .trimIndent(),
+                "remapNanFloatBits" to
+                    """
+                    private fun remapNanFloatBits(bits: Int, transform: (Int) -> Int): Int {
+                        if ((bits and $exp) != $exp) return bits
+                        val id = bits and $mask
+                        if (id <= 0 || (id and $reg) == $regOp) return bits
+                        val m = transform(id)
+                        return if (m == id) bits else $pfx or (m and $mask)
+                    }
+                    """
+                        .trimIndent(),
+                "remapMaybeVariableFloat" to
+                    """
+                    private fun remapMaybeVariableFloat(
+                        v: MaybeVariableFloat,
+                        transform: (Int) -> Int,
+                    ): MaybeVariableFloat {
+                        val m = remapNanFloatBits(v.rawBits, transform)
+                        return if (m == v.rawBits) v else MaybeVariableFloat.fromRawBits(m)
+                    }
+                    """
+                        .trimIndent(),
+                "remapIntArrayIds" to
+                    """
+                    private fun remapIntArrayIds(
+                        arr: IntArray,
+                        transform: (Int) -> Int,
+                    ): IntArray {
+                        var out: IntArray? = null
+                        for (i in arr.indices) {
+                            val m = transform(arr[i])
+                            if (m != arr[i]) (out ?: arr.copyOf().also { out = it })[i] = m
+                        }
+                        return out ?: arr
+                    }
+                    """
+                        .trimIndent(),
+                "remapNanFloatArray" to
+                    """
+                    private fun remapNanFloatArray(
+                        arr: FloatArray,
+                        transform: (Int) -> Int,
+                    ): FloatArray {
+                        var out: FloatArray? = null
+                        for (i in arr.indices) {
+                            val b = arr[i].toRawBits()
+                            val m = remapNanFloatBits(b, transform)
+                            if (m != b) {
+                                (out ?: arr.copyOf().also { out = it })[i] = Float.fromBits(m)
+                            }
+                        }
+                        return out ?: arr
+                    }
+                    """
+                        .trimIndent(),
+                "remapList" to
+                    """
+                    private inline fun <T> remapList(
+                        list: List<T>,
+                        transform: (T) -> T,
+                    ): List<T> {
+                        var out: ArrayList<T>? = null
+                        for (i in list.indices) {
+                            val old = list[i]
+                            val m = transform(old)
+                            if (m !== old) {
+                                (out ?: ArrayList(list).also { out = it })[i] = m
+                            }
+                        }
+                        return out ?: list
+                    }
+                    """
+                        .trimIndent(),
+                "floatArrayRawEquals" to
+                    """
+                    private fun floatArrayRawEquals(a: FloatArray?, b: FloatArray?): Boolean =
+                        a === b ||
+                            (a != null &&
+                                b != null &&
+                                a.size == b.size &&
+                                a.indices.all { a[it].toRawBits() == b[it].toRawBits() })
+                    """
+                        .trimIndent(),
+                "floatArrayRawHashCode" to
+                    """
+                    private fun floatArrayRawHashCode(a: FloatArray?): Int {
+                        if (a == null) return 0
+                        var r = 1
+                        for (x in a) r = 31 * r + x.toRawBits()
+                        return r
+                    }
+                    """
+                        .trimIndent(),
+            )
+        val needed = linkedSetOf<String>()
+        while (
+            helpers.keys.any { k ->
+                k !in needed &&
+                    ("$k(" in code || needed.any { "$k(" in helpers[it]!! }) &&
+                    needed.add(k)
+            }
+        ) {}
+        return helpers.filterKeys { it in needed }.values.joinToString("\n\n")
     }
 
     public fun generateProtocolConstants(): String =
@@ -241,16 +489,26 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 )
                 .build()
 
+        val extParam =
+            ParameterSpec.builder("extensions", REMOTE_EXTENSION_REGISTRY_CLASS)
+                .defaultValue("%T.EMPTY", REMOTE_EXTENSION_REGISTRY_CLASS)
+                .build()
         val readFun =
             FunSpec.builder("read")
                 .addKdoc(
                     "%L",
-                    "Reads and parses an [OperationNode] from [buffer] matching [opcode].",
+                    "Reads an [OperationNode] from [buffer] matching [opcode].\n" +
+                        "@param opcode wire opcode to decode\n" +
+                        "@param buffer source wire buffer\n" +
+                        "@param apiLevel protocol API level\n" +
+                        "@param extensions registry for extended opcodes\n" +
+                        "@return decoded node, or null if unknown",
                 )
-                .addModifiers(KModifier.INTERNAL)
+                .addModifiers(KModifier.PUBLIC)
                 .addParameter("opcode", INT)
                 .addParameter("buffer", WIRE_BUFFER_CLASS)
                 .addParameter(ParameterSpec.builder("apiLevel", INT).defaultValue("%L", 8).build())
+                .addParameter(extParam)
                 .returns(OPERATION_NODE_CLASS.copy(nullable = true))
                 .apply {
                     beginControlFlow("return when (opcode)")
@@ -261,9 +519,37 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                             ClassName(DOCUMENT_PACKAGE, "${op.name}Node"),
                         )
                     }
-                    addStatement("else -> null")
+                    addStatement("else -> extensions.readOperation(opcode, buffer, apiLevel)")
                     endControlFlow()
                 }
+                .build()
+        val unknownMsg =
+            "if (opcode >= 256) \"Unknown extended opcode 0x\${opcode.toString(16)} " +
+                "(vendor=0x\${(opcode ushr 16).toString(16)}, " +
+                "local=0x\${(opcode and 0xFFFF).toString(16)}); " +
+                "register it via RemoteExtensionRegistry.of(...)\" " +
+                "else \"Unknown opcode: \$opcode\""
+        val readNextFun =
+            FunSpec.builder("readNext")
+                .addKdoc(
+                    "%L",
+                    "Reads the next opcode and [OperationNode] from [buffer].\n" +
+                        "@param buffer source wire buffer\n" +
+                        "@param apiLevel protocol API level\n" +
+                        "@param extensions registry for extended opcodes\n" +
+                        "@return decoded node for the next wire opcode",
+                )
+                .addModifiers(KModifier.PUBLIC)
+                .addParameter("buffer", WIRE_BUFFER_CLASS)
+                .addParameter(ParameterSpec.builder("apiLevel", INT).defaultValue("%L", 8).build())
+                .addParameter(extParam)
+                .returns(OPERATION_NODE_CLASS)
+                .addStatement("val opcode = %T.readOpcode(buffer)", REMOTE_EXTENSION_REGISTRY_CLASS)
+                .addStatement(
+                    "return read(opcode, buffer, apiLevel, extensions) ?: throw %T(%L)",
+                    IllegalArgumentException::class,
+                    unknownMsg,
+                )
                 .build()
 
         val intTransformType = LambdaTypeName.get(parameters = arrayOf(INT), returnType = INT)
@@ -419,6 +705,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 TypeSpec.companionObjectBuilder()
                     .addModifiers(KModifier.PUBLIC)
                     .addFunction(readFun)
+                    .addFunction(readNextFun)
                     .build()
             )
             .build()
@@ -537,9 +824,12 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             )
             .build()
 
-    private fun buildStructTypeSpec(structDef: SchemaStruct): TypeSpec {
+    private fun buildStructTypeSpec(
+        structDef: SchemaStruct,
+        isExtension: Boolean = false,
+    ): TypeSpec {
         val className = structDef.name
-        val classTypeName = ClassName(DOCUMENT_PACKAGE, className)
+        val classTypeName = ClassName(targetPackage, className)
         val props = structDef.astProperties
         val enumByProp = structDef.fields.associate { it.name to it.enumValues }
 
@@ -549,7 +839,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     "%L",
                     buildTypeKDoc(structDef.description, props, enumByProp, isStruct = true),
                 )
-                .addAnnotation(RESTRICT_TO_ANNOTATION)
+                .apply { if (!isExtension) addAnnotation(RESTRICT_TO_ANNOTATION) }
                 .addModifiers(KModifier.PUBLIC)
 
         configurePrimaryConstructorAndProperties(builder, props)
@@ -577,20 +867,45 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 isOverride = false,
             )
             ?.let { builder.addFunction(it) }
+        if (isExtension) {
+            builder.addFunction(
+                FunSpec.builder("write")
+                    .addKdoc("%L", "Serializes this [$className] into [buffer].")
+                    .addModifiers(KModifier.PUBLIC)
+                    .addParameter("buffer", WIRE_BUFFER_CLASS)
+                    .addParameter(
+                        ParameterSpec.builder("targetApiLevel", INT).defaultValue("8").build()
+                    )
+                    .addCode(buildWriteFieldsCode(structDef.fields, null, props))
+                    .build()
+            )
+        }
         builder.addType(
             TypeSpec.companionObjectBuilder()
                 .addModifiers(KModifier.PUBLIC)
                 .addFunction(
-                    buildReadFunSpec(classTypeName, className, structDef.fields, null, props)
+                    buildReadFunSpec(
+                        classTypeName,
+                        className,
+                        structDef.fields,
+                        null,
+                        props,
+                        visibility = if (isExtension) KModifier.PUBLIC else KModifier.INTERNAL,
+                    )
                 )
                 .build()
         )
         return builder.build()
     }
 
-    private fun buildOperationTypeSpec(op: SchemaOperation): TypeSpec {
+    private fun buildOperationTypeSpec(
+        op: SchemaOperation,
+        extensionInterface: ClassName? = null,
+        extensionNamespace: String? = null,
+    ): TypeSpec {
+        val isExtension = extensionInterface != null
         val className = "${op.name}Node"
-        val classTypeName = ClassName(DOCUMENT_PACKAGE, className)
+        val classTypeName = ClassName(targetPackage, className)
         val props = op.astProperties
         val enumByProp = op.fields.associate { it.name to it.enumValues }
 
@@ -598,13 +913,15 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             TypeSpec.classBuilder(className)
                 .addKdoc("%L", buildTypeKDoc(op.description, props, enumByProp, isStruct = false))
                 .apply {
-                    if (op.restrictToLibraryGroup) {
+                    if (!isExtension && op.restrictToLibraryGroup) {
                         addAnnotation(RESTRICT_TO_ANNOTATION)
                     }
                 }
                 .addModifiers(KModifier.PUBLIC)
                 .apply {
-                    if (op.name !in COMPONENT_OPERATION_NAMES) {
+                    if (extensionInterface != null) {
+                        addSuperinterface(extensionInterface)
+                    } else if (op.name !in COMPONENT_OPERATION_NAMES) {
                         addSuperinterface(OPERATION_NODE_CLASS)
                     }
                 }
@@ -664,7 +981,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     .build()
             )
         }
-        if (op.name in COMPONENT_OPERATION_NAMES) {
+        if (!isExtension && op.name in COMPONENT_OPERATION_NAMES) {
             addComponentNodeMembers(builder, op, props, classTypeName)
         }
         val categoryEnumName = mapOperationCategory(op.category)
@@ -820,13 +1137,32 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             )
             ?.let { builder.addFunction(it) }
 
+        if (isExtension) {
+            val ns = extensionNamespace ?: op.extensionNamespace ?: targetPackage
+            builder.addProperty(
+                PropertySpec.builder("extensionNamespace", STRING, KModifier.OVERRIDE)
+                    .getter(FunSpec.getterBuilder().addStatement("return %S", ns).build())
+                    .build()
+            )
+            builder.addFunction(
+                FunSpec.builder("writePayload")
+                    .addModifiers(KModifier.OVERRIDE)
+                    .addParameter("buffer", WIRE_BUFFER_CLASS)
+                    .addParameter("targetApiLevel", INT)
+                    .addCode(buildWriteFieldsCode(op.fields, op.sparseParameters, props))
+                    .build()
+            )
+        }
+        val opcodeLiteral =
+            if (isExtension) "0x${op.id.toUInt().toString(16).uppercase().padStart(8, '0')}"
+            else op.id.toString()
         val profileArgs = op.profiles.map { CodeBlock.of("%S", it) }.joinToCode(", ")
         val companion =
             TypeSpec.companionObjectBuilder()
                 .addModifiers(KModifier.PUBLIC)
                 .addProperty(
                     PropertySpec.builder("OPCODE", INT, KModifier.PUBLIC, KModifier.CONST)
-                        .initializer("%L", op.id)
+                        .initializer("%L", opcodeLiteral)
                         .build()
                 )
                 .addProperty(
@@ -848,6 +1184,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                         sparseCountType = op.sparseCountType,
                         sparseKeyType = op.sparseKeyType,
                         emitDefaultSkipTaken = op.conditionalSkip != null,
+                        visibility = if (isExtension) KModifier.PUBLIC else KModifier.INTERNAL,
                     )
                 )
                 .apply {
@@ -932,6 +1269,9 @@ public class KotlinGenerator(private val schema: OperationSchema) {
         return listOf(shouldSkipFun, readForPlayerFun)
     }
 
+    private fun resolveTypeName(type: String, isNullable: Boolean = false): TypeName =
+        mapToKotlinTypeName(type, isNullable, targetPackage, localStructNames)
+
     private fun configurePrimaryConstructorAndProperties(
         builder: TypeSpec.Builder,
         props: List<AstProperty>,
@@ -945,7 +1285,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
 
         for (p in props) {
             val cleanName = cleanIdentifier(p.name)
-            val typeName = mapToKotlinTypeName(p.type, p.isNullable)
+            val typeName = resolveTypeName(p.type, p.isNullable)
             val defaultVal = mapToKotlinDefault(p.type, p.isNullable, p.defaultValue)
             ctorBuilder.addParameter(
                 ParameterSpec.builder(cleanName, typeName).defaultValue("%L", defaultVal).build()
@@ -1111,7 +1451,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             val cleanName = cleanIdentifier(p.name)
             val pName = sanitizeIdentifier(p.name)
             builder.addParameter(
-                ParameterSpec.builder(cleanName, mapToKotlinTypeName(p.type, p.isNullable))
+                ParameterSpec.builder(cleanName, resolveTypeName(p.type, p.isNullable))
                     .defaultValue("this.%L", pName)
                     .build()
             )
@@ -2045,10 +2385,11 @@ public class KotlinGenerator(private val schema: OperationSchema) {
         sparseCountType: String? = null,
         sparseKeyType: String? = null,
         emitDefaultSkipTaken: Boolean = false,
+        visibility: KModifier = KModifier.INTERNAL,
     ): FunSpec =
         FunSpec.builder("read")
             .addKdoc("%L", "Reads a [$className] from [buffer].")
-            .addModifiers(KModifier.INTERNAL)
+            .addModifiers(visibility)
             .addParameter("buffer", WIRE_BUFFER_CLASS)
             .addParameter(ParameterSpec.builder("apiLevel", INT).defaultValue("%L", 8).build())
             .returns(classTypeName)
@@ -2774,6 +3115,15 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                         ClassName(DOCUMENT_PACKAGE, "${op.name}Node"),
                     )
                 }
+                beginControlFlow("is %T ->", EXTENSION_OPERATION_NODE_CLASS)
+                addStatement(
+                    "require(%T.isValidExtendedOpcode(opcode)) { %L }",
+                    REMOTE_EXTENSION_REGISTRY_CLASS,
+                    "\"Invalid extension opcode: 0x\${opcode.toUInt().toString(16)}\"",
+                )
+                addStatement("%T.writeOpcode(buffer, opcode)", REMOTE_EXTENSION_REGISTRY_CLASS)
+                addStatement("writePayload(buffer, targetApiLevel)")
+                endControlFlow()
                 addStatement(
                     "else -> error(%L)",
                     "\"Unsupported OperationNode: \${this::class.java.name}\"",
@@ -3186,7 +3536,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 cleanOperationDescription(description).replace(WHITESPACE_REGEX, " ")
             }
 
-        return buildString {
+        val kdoc = buildString {
             append("Represents an element of the RemoteCompose binary format.\n")
             if (cleanDesc.isNotEmpty()) {
                 append("\n")
@@ -3217,6 +3567,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 }
             }
         }
+        return CodegenExprUtils.escapeBlockComment(kdoc)
     }
 
     private fun cleanOperationDescription(description: String): String {
@@ -3388,6 +3739,10 @@ public class KotlinGenerator(private val schema: OperationSchema) {
         val DOCUMENT_NODE_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "DocumentNode")
         val OPERATION_NODE_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "OperationNode")
         val COMPONENT_NODE_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "ComponentNode")
+        val EXTENSION_OPERATION_NODE_CLASS: ClassName =
+            ClassName(DOCUMENT_PACKAGE, "ExtensionOperationNode")
+        val REMOTE_EXTENSION_REGISTRY_CLASS: ClassName =
+            ClassName(DOCUMENT_PACKAGE, "RemoteExtensionRegistry")
 
         /**
          * Operations that open a layout or leaf UI component and implement `ComponentNode`.
@@ -3504,19 +3859,29 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 "while",
                 "do",
                 "when",
+                "if",
+                "else",
+                "return",
+                "break",
+                "continue",
+                "typeof",
             )
 
-        fun newFileBuilder(fileName: String): FileSpec.Builder =
-            FileSpec.builder(DOCUMENT_PACKAGE, fileName)
+        fun newFileBuilder(
+            fileName: String,
+            packageName: String = DOCUMENT_PACKAGE,
+        ): FileSpec.Builder =
+            FileSpec.builder(packageName, fileName)
                 .indent("    ")
                 .addKotlinDefaultImports(includeJvm = true, includeJs = false)
                 .addDefaultPackageImport("kotlin.jvm")
 
-        fun renderFile(fileSpec: FileSpec): String {
+        fun renderFile(fileSpec: FileSpec, extraBody: String = ""): String {
             val body =
                 fileSpec
                     .toString()
-                    .replace("import androidx.`annotation`.", "import androidx.annotation.")
+                    .replace("import androidx.`annotation`.", "import androidx.annotation.") +
+                    if (extraBody.isEmpty()) "" else "\n$extraBody\n"
             val fullSource =
                 GeneratedSourceFormat.APACHE_2_HEADER +
                     "\n// Generated by RemoteCompose Schema Codegen. DO NOT EDIT.\n\n" +
@@ -3531,7 +3896,12 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             return if (clean in KOTLIN_KEYWORDS) "`$clean`" else clean
         }
 
-        fun mapToKotlinTypeName(type: String, isNullable: Boolean = false): TypeName {
+        fun mapToKotlinTypeName(
+            type: String,
+            isNullable: Boolean = false,
+            structPackage: String = DOCUMENT_PACKAGE,
+            localStructNames: Set<String>? = null,
+        ): TypeName {
             val base: TypeName =
                 when (type) {
                     "int",
@@ -3549,14 +3919,14 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     "short[]" -> SHORT_ARRAY
                     "float[]",
                     "float_or_id[]" -> FLOAT_ARRAY
-                    else ->
-                        if (type.endsWith("[]")) {
-                            LIST.parameterizedBy(
-                                ClassName(DOCUMENT_PACKAGE, type.removeSuffix("[]"))
-                            )
-                        } else {
-                            ClassName(DOCUMENT_PACKAGE, type)
-                        }
+                    else -> {
+                        val raw = type.removeSuffix("[]")
+                        val pkg =
+                            if (localStructNames == null || raw in localStructNames) structPackage
+                            else DOCUMENT_PACKAGE
+                        val cls = ClassName(pkg, raw)
+                        if (type.endsWith("[]")) LIST.parameterizedBy(cls) else cls
+                    }
                 }
             return if (isNullable) base.copy(nullable = true) else base
         }
@@ -3667,5 +4037,119 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 "bytes" -> "buffer.writeBuffer($varName)"
                 else -> "$varName.write(buffer, targetApiLevel)"
             }
+
+        private val EXTENSION_CONTRACT_SOURCE: String =
+            """
+            /** Represents a vendor-defined [OperationNode] with an extended opcode. */
+            public interface ExtensionOperationNode : OperationNode {
+                public val vendorId: Int get() = opcode ushr 16
+                public val localId: Int get() = opcode and 0xFFFF
+                public val extensionNamespace: String
+
+                /**
+                 * Writes the operation payload after the opcode into [buffer] at
+                 * [targetApiLevel].
+                 */
+                public fun writePayload(buffer: WireBuffer, targetApiLevel: Int = 8)
+            }
+
+            /** Registers decoders and metadata for a single vendor extension module. */
+            public interface RemoteExtensionModule {
+                public val vendorId: Int
+                public val namespace: String
+                public val version: Int
+                public val supportedOpcodes: Set<Int>
+
+                /** Decodes [opcode] from [buffer] at [apiLevel], or returns null if unhandled. */
+                public fun readOperation(
+                    opcode: Int,
+                    buffer: WireBuffer,
+                    apiLevel: Int,
+                ): ExtensionOperationNode?
+            }
+
+            /** Dispatches extended wire opcodes to registered [RemoteExtensionModule] instances. */
+            public class RemoteExtensionRegistry
+            private constructor(private val modules: Map<Int, RemoteExtensionModule>) {
+                /**
+                 * Decodes [opcode] from [buffer] at [apiLevel] using the matching vendor module.
+                 */
+                public fun readOperation(
+                    opcode: Int,
+                    buffer: WireBuffer,
+                    apiLevel: Int = 8,
+                ): ExtensionOperationNode? =
+                    modules[opcode ushr 16]?.readOperation(opcode, buffer, apiLevel)
+
+                /** Builds an immutable [RemoteExtensionRegistry]. */
+                public class Builder {
+                    private val modules = LinkedHashMap<Int, RemoteExtensionModule>()
+
+                    /** Registers [module] under its vendor ID and returns this builder. */
+                    public fun register(module: RemoteExtensionModule): Builder {
+                        require(module.vendorId in 1..0x7FFE) {
+                            "vendorId out of range (1..0x7FFE): ${'$'}{module.vendorId}"
+                        }
+                        require(module.vendorId !in modules) {
+                            "Duplicate vendorId: 0x${'$'}{module.vendorId.toString(16)}"
+                        }
+                        for (op in module.supportedOpcodes)
+                            require((op ushr 16) == module.vendorId && (op and 0xFFFF) != 0) {
+                                "Opcode 0x${'$'}{op.toUInt().toString(16)} does not match " +
+                                    "vendorId 0x${'$'}{module.vendorId.toString(16)}"
+                            }
+                        modules[module.vendorId] = module
+                        return this
+                    }
+
+                    /** Returns a [RemoteExtensionRegistry] containing all registered modules. */
+                    public fun build(): RemoteExtensionRegistry =
+                        if (modules.isEmpty()) EMPTY
+                        else RemoteExtensionRegistry(LinkedHashMap(modules))
+                }
+
+                public companion object {
+                    /** Holds an empty registry with no registered extension modules. */
+                    public val EMPTY: RemoteExtensionRegistry = RemoteExtensionRegistry(emptyMap())
+
+                    /** Creates a registry containing [modules]. */
+                    public fun of(vararg modules: RemoteExtensionModule): RemoteExtensionRegistry =
+                        if (modules.isEmpty()) EMPTY
+                        else Builder().apply { modules.forEach(::register) }.build()
+
+                    /** Returns whether [opcode] is a valid canonical extended opcode. */
+                    public fun isValidExtendedOpcode(opcode: Int): Boolean =
+                        opcode >= 256 &&
+                            opcode < 0x7FFF0000 &&
+                            ((opcode ushr 16) == 0 || (opcode and 0xFFFF) != 0)
+
+                    /** Reads a single-byte or escaped 32-bit opcode from [buffer]. */
+                    public fun readOpcode(buffer: WireBuffer): Int {
+                        require(buffer.remaining() >= 1) { "Truncated opcode" }
+                        val first = buffer.readByte() and 0xFF
+                        if (first != 0xFF) return first
+                        require(buffer.remaining() >= 4) { "Truncated extended opcode" }
+                        return buffer.readInt().also {
+                            require(isValidExtendedOpcode(it)) {
+                                "Invalid extended opcode: 0x${'$'}{it.toUInt().toString(16)}"
+                            }
+                        }
+                    }
+
+                    /** Writes a single-byte or escaped 32-bit [opcode] into [buffer]. */
+                    public fun writeOpcode(buffer: WireBuffer, opcode: Int) {
+                        if (opcode in 0..254) buffer.writeByte(opcode)
+                        else {
+                            require(isValidExtendedOpcode(opcode)) {
+                                "Invalid extended opcode: 0x${'$'}{opcode.toUInt().toString(16)}"
+                            }
+                            buffer.writeByte(0xFF)
+                            buffer.writeInt(opcode)
+                        }
+                    }
+                }
+            }
+            """
+                .trimIndent()
     }
 }
