@@ -336,13 +336,9 @@ internal fun measureLazyGrid(
         // even if we compose lines to fill before content padding we should ignore lines fully
         // located there for the state's scroll position calculation (first line + first offset)
         if (beforeContentPadding > 0 || spaceBetweenLines < 0) {
-            for (i in visibleLines.indices) {
+            for (i in 0 until visibleLines.size - 1) {
                 val size = visibleLines[i].mainAxisSizeWithSpacings
-                if (
-                    currentFirstLineScrollOffset != 0 &&
-                        size <= currentFirstLineScrollOffset &&
-                        i != visibleLines.lastIndex
-                ) {
+                if (currentFirstLineScrollOffset != 0 && size <= currentFirstLineScrollOffset) {
                     currentFirstLineScrollOffset -= size
                     firstLine = visibleLines[i + 1]
                 } else {
@@ -609,13 +605,10 @@ private fun calculateItemsOffsets(
             }
         }
 
-        val reverseAwareOffsetIndices =
-            if (reverseLayout) offsets.indices.reversed() else offsets.indices
-
-        for (index in reverseAwareOffsetIndices) {
-            val absoluteOffset = offsets[index]
+        for (i in 0 until linesCount) {
             // when reverseLayout == true, offsets are stored in the reversed order to items
-            val line = lines[index.reverseAware()]
+            val absoluteOffset = offsets[i.reverseAware()]
+            val line = lines[i]
             val relativeOffset =
                 if (reverseLayout) {
                     // inverse offset to align with scroll direction for positioning

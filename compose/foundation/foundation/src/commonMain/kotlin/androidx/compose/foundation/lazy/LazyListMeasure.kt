@@ -330,13 +330,9 @@ internal fun measureLazyList(
         // even if we compose items to fill before content padding we should ignore items fully
         // located there for the state's scroll position calculation (first item + first offset)
         if (beforeContentPadding > 0 || spaceBetweenItems < 0) {
-            for (i in visibleItems.indices) {
+            for (i in 0 until visibleItems.size - 1) {
                 val size = visibleItems[i].mainAxisSizeWithSpacings
-                if (
-                    currentFirstItemScrollOffset != 0 &&
-                        size <= currentFirstItemScrollOffset &&
-                        i != visibleItems.lastIndex
-                ) {
+                if (currentFirstItemScrollOffset != 0 && size <= currentFirstItemScrollOffset) {
                     currentFirstItemScrollOffset -= size
                     firstItem = visibleItems[i + 1]
                 } else {
@@ -627,12 +623,10 @@ private fun calculateItemsOffsets(
             }
         }
 
-        val reverseAwareOffsetIndices =
-            if (!reverseLayout) offsets.indices else offsets.indices.reversed()
-        for (index in reverseAwareOffsetIndices) {
-            val absoluteOffset = offsets[index]
+        for (i in 0 until itemsCount) {
             // when reverseLayout == true, offsets are stored in the reversed order to items
-            val item = items[index.reverseAware()]
+            val absoluteOffset = offsets[i.reverseAware()]
+            val item = items[i]
             val relativeOffset =
                 if (reverseLayout) {
                     // inverse offset to align with scroll direction for positioning
