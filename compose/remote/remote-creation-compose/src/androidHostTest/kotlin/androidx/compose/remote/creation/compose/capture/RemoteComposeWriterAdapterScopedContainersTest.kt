@@ -1,0 +1,203 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package androidx.compose.remote.creation.compose.capture
+
+import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.RcProfiles
+import androidx.compose.remote.core.RemoteComposeBuffer
+import androidx.compose.remote.core.SystemInfo
+import androidx.compose.remote.core.operations.layout.RootLayoutComponent
+import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
+import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.creation.RemoteComposeWriterAndroid
+import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
+import androidx.compose.remote.creation.profile.Profile
+import androidx.compose.remote.document.RemoteDocumentWriter
+import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Config.TARGET_SDK])
+class RemoteComposeWriterAdapterScopedContainersTest {
+
+    private val experimentalMask = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
+
+    private fun createWriter(): RemoteDocumentWriter {
+        val profile =
+            Profile(
+                CoreDocument.DOCUMENT_API_LEVEL,
+                experimentalMask,
+                AndroidxRcPlatformServices(),
+            ) { info, prof, callback ->
+                RemoteComposeWriterAndroid(info, null, prof, callback)
+            }
+        return RemoteComposeCaptureState(
+                creationDisplayInfo = RemoteCreationDisplayInfo(450, 450, 320, 1f),
+                contentDescription = null,
+                profile = profile,
+            )
+            .document
+    }
+
+    private fun parseDocument(writer: RemoteDocumentWriter): CoreDocument {
+        val bytes = writer.toByteArray()
+        val readBuffer = RemoteComposeBuffer()
+        readBuffer.buffer.setSystemInfo(
+            SystemInfo(CoreDocument.DOCUMENT_API_LEVEL, experimentalMask)
+        )
+        readBuffer.buffer.reset(bytes.size)
+        for (b in bytes) {
+            readBuffer.buffer.writeByte(b.toInt())
+        }
+        readBuffer.buffer.setIndex(0)
+        return CoreDocument().apply { initFromBuffer(readBuffer) }
+    }
+
+    @Test
+    fun root_emitsBalancedRootComponent() {
+        val writer = createWriter()
+        writer.root()
+
+        val roots = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>()
+        assertThat(roots).hasSize(1)
+    }
+
+    @Test
+    fun root_closesContainerWhenContentThrows() {
+        val writer = createWriter()
+        assertFailsWith<IllegalStateException> { writer.root { error("boom") } }
+
+        val roots = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>()
+        assertThat(roots).hasSize(1)
+    }
+
+    @Test
+    fun box_nestedAndLeaf_emitsBalancedLayoutHierarchy() {
+        val writer = createWriter()
+        writer.root {
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 10) {
+                writer.box(BoxLayout.CENTER, BoxLayout.CENTER, componentId = 11)
+            }
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val outer = root.list.filterIsInstance<BoxLayout>().single()
+        assertThat(outer.componentId).isEqualTo(10)
+        val inner = outer.list.filterIsInstance<BoxLayout>().single()
+        assertThat(inner.componentId).isEqualTo(11)
+        assertThat(inner.list.filterIsInstance<BoxLayout>()).isEmpty()
+    }
+
+    @Test
+    fun layoutContainers_emitBalancedHierarchy() {
+        val writer = createWriter()
+        writer.root {
+            writer.row(RowLayout.START, RowLayout.TOP, componentId = 20) {
+                writer.column(ColumnLayout.START, ColumnLayout.TOP, componentId = 21) {
+                    writer.fitBox(BoxLayout.CENTER, BoxLayout.CENTER, componentId = 22)
+                }
+            }
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val row = root.list.filter { it::class == RowLayout::class }.single() as RowLayout
+        assertThat(row.componentId).isEqualTo(20)
+        val column = row.list.filter { it::class == ColumnLayout::class }.single() as ColumnLayout
+        assertThat(column.componentId).isEqualTo(21)
+        assertThat(column.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(22)
+    }
+
+    @Test
+    fun box_closesContainerWhenContentThrows() {
+        val writer = createWriter()
+        writer.root {
+            assertFailsWith<IllegalStateException> {
+                writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 40) { error("boom") }
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 41)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val boxes = root.list.filter { it::class == BoxLayout::class }.map { it as BoxLayout }
+        assertThat(boxes.map { it.componentId }).containsExactly(40, 41).inOrder()
+    }
+
+    @Test
+    fun modifiersThrowing_closesContainerWithoutOverClosing() {
+        val writer = createWriter()
+        writer.root {
+            assertFailsWith<IllegalStateException> {
+                writer.box(
+                    BoxLayout.START,
+                    BoxLayout.TOP,
+                    componentId = 60,
+                    modifiers = { error("box mod boom") },
+                )
+            }
+            assertFailsWith<IllegalStateException> {
+                writer.fitBox(
+                    BoxLayout.CENTER,
+                    BoxLayout.CENTER,
+                    componentId = 61,
+                    modifiers = { error("fitBox mod boom") },
+                )
+            }
+            assertFailsWith<IllegalStateException> {
+                writer.row(
+                    RowLayout.START,
+                    RowLayout.TOP,
+                    componentId = 62,
+                    modifiers = { error("row mod boom") },
+                )
+            }
+            assertFailsWith<IllegalStateException> {
+                writer.column(
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                    componentId = 63,
+                    modifiers = { error("column mod boom") },
+                )
+            }
+            writer.box(BoxLayout.START, BoxLayout.TOP, componentId = 71)
+        }
+
+        val root = parseDocument(writer).operations.filterIsInstance<RootLayoutComponent>().single()
+        val trailingBox =
+            root.list
+                .filter { it::class == BoxLayout::class }
+                .map { it as BoxLayout }
+                .single { it.componentId == 71 }
+        assertThat(trailingBox.componentId).isEqualTo(71)
+        assertThat(root.list.filterIsInstance<FitBoxLayout>().single().componentId).isEqualTo(61)
+        assertThat(
+                (root.list.filter { it::class == RowLayout::class }.single() as RowLayout)
+                    .componentId
+            )
+            .isEqualTo(62)
+        assertThat(
+                (root.list.filter { it::class == ColumnLayout::class }.single() as ColumnLayout)
+                    .componentId
+            )
+            .isEqualTo(63)
+    }
+}

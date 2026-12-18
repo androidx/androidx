@@ -906,87 +906,91 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
 
     // ---- 9. Layout Containers ----
 
-    override fun startRoot(componentId: Int): Int {
-        delegate.startRoot()
-        return delegate.buffer.lastComponentId
-    }
-
-    override fun endRoot() {
-        delegate.endRoot()
-    }
-
     override fun root(componentId: Int, content: () -> Unit) {
-        delegate.root(content)
+        delegate.startRoot()
+        try {
+            content()
+        } finally {
+            delegate.endRoot()
+        }
     }
 
-    override fun startBox(
+    override fun box(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startBox(
             buildRecordingModifier(componentId, modifiers = modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
+        try {
+            content()
+        } finally {
+            delegate.endBox()
+        }
     }
 
-    override fun endBox() {
-        delegate.endBox()
-    }
-
-    override fun startFitBox(
+    override fun fitBox(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startFitBox(
             buildRecordingModifier(componentId, modifiers = modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
+        try {
+            content()
+        } finally {
+            delegate.endFitBox()
+        }
     }
 
-    override fun endFitBox() {
-        delegate.endFitBox()
-    }
-
-    override fun startRow(
+    override fun row(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startRow(
             buildRecordingModifier(componentId, spacedBy, modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
+        try {
+            content()
+        } finally {
+            delegate.endRow()
+        }
     }
 
-    override fun endRow() {
-        delegate.endRow()
-    }
-
-    override fun startColumn(
+    override fun column(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat,
         componentId: Int,
         modifiers: () -> Unit,
+        content: () -> Unit,
     ) {
         delegate.startColumn(
             buildRecordingModifier(componentId, spacedBy, modifiers),
             horizontalAlignment,
             verticalAlignment,
         )
-    }
-
-    override fun endColumn() {
-        delegate.endColumn()
+        try {
+            content()
+        } finally {
+            delegate.endColumn()
+        }
     }
 
     override fun startCollapsibleRow(
@@ -1353,7 +1357,16 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         if (spacedBy != null && spacedBy.floatValue != 0f) {
             rm.spacedBy(spacedBy.floatValue)
         }
-        rm.then { modifiers() }
+        rm.then {
+            try {
+                modifiers()
+            } catch (t: Throwable) {
+                // The outer container start op has already been emitted before modifiers run,
+                // while addContentStart() (and end*()) will not execute after this throw.
+                delegate.buffer.addContainerEnd()
+                throw t
+            }
+        }
         return rm
     }
 }

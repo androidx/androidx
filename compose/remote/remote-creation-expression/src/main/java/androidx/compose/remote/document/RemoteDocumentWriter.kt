@@ -1779,77 +1779,51 @@ public interface RemoteDocumentWriter {
     // ---- 9. Layout Containers ----
 
     /**
-     * Opens the document's root layout container.
-     *
-     * Pair every call with [endRoot], or use [root] for automatic closing.
-     *
-     * @param componentId explicit component ID, or `-1` to auto-generate one
-     * @return resolved component ID assigned to the root layout
-     */
-    public fun startRoot(componentId: Int = -1): Int
-
-    /** Closes the root layout container opened by [startRoot]. */
-    public fun endRoot()
-
-    /**
-     * Emits a scoped root layout container, always closing it with [endRoot].
+     * Emits the document's root layout container, always closing it when [content] exits.
      *
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param content child components and operations emitted inside the root container
      */
-    public fun root(componentId: Int = -1, content: () -> Unit) {
-        startRoot(componentId)
-        try {
-            content()
-        } finally {
-            endRoot()
-        }
-    }
+    public fun root(componentId: Int = -1, content: () -> Unit = {})
 
     /**
-     * Opens a stacked box layout container.
-     *
-     * Pair every call with [endBox].
+     * Emits a stacked box layout container, always closing it when [content] exits.
      *
      * @param horizontalAlignment horizontal child alignment (`1` = start, `2` = center, `3` = end)
      * @param verticalAlignment vertical child alignment (`4` = top, `2` = center, `5` = bottom)
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startBox(
+    public fun box(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
 
-    /** Closes the box layout container opened by [startBox]. */
-    public fun endBox()
-
     /**
-     * Opens a fit-box container that displays only the child fitting the available space.
+     * Emits a fit-box layout container, always closing it when [content] exits.
      *
-     * Pair every call with [endFitBox].
+     * Displays only the child that fits the available space.
      *
      * @param horizontalAlignment horizontal child alignment (`1` = start, `2` = center, `3` = end)
      * @param verticalAlignment vertical child alignment (`4` = top, `2` = center, `5` = bottom)
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startFitBox(
+    public fun fitBox(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
 
-    /** Closes the fit-box layout container opened by [startFitBox]. */
-    public fun endFitBox()
-
     /**
-     * Opens a horizontal row layout container.
-     *
-     * Pair every call with [endRow].
+     * Emits a horizontal row layout container, always closing it when [content] exits.
      *
      * @param horizontalAlignment horizontal arrangement (`1` = start, `2` = center, `3` = end, `6`
      *   = spaceBetween, `7` = spaceEvenly, `8` = spaceAround)
@@ -1857,22 +1831,19 @@ public interface RemoteDocumentWriter {
      * @param spacedBy horizontal gap between consecutive children in pixels
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startRow(
+    public fun row(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat = 0f.mvf,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
 
-    /** Closes the row layout container opened by [startRow]. */
-    public fun endRow()
-
     /**
-     * Opens a vertical column layout container.
-     *
-     * Pair every call with [endColumn].
+     * Emits a vertical column layout container, always closing it when [content] exits.
      *
      * @param horizontalAlignment horizontal child alignment (`1` = start, `2` = center, `3` = end)
      * @param verticalAlignment vertical arrangement (`4` = top, `2` = center, `5` = bottom, `6` =
@@ -1880,17 +1851,16 @@ public interface RemoteDocumentWriter {
      * @param spacedBy vertical gap between consecutive children in pixels
      * @param componentId explicit component ID, or `-1` to auto-generate one
      * @param modifiers lambda emitting layout modifiers attached to this container
+     * @param content child components and operations emitted inside this container
      */
-    public fun startColumn(
+    public fun column(
         horizontalAlignment: Int,
         verticalAlignment: Int,
         spacedBy: MaybeVariableFloat = 0f.mvf,
         componentId: Int = -1,
         modifiers: () -> Unit = {},
+        content: () -> Unit = {},
     )
-
-    /** Closes the column layout container opened by [startColumn]. */
-    public fun endColumn()
 
     /**
      * Opens a horizontal row container that drops lower-priority children when space is tight.

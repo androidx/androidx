@@ -89,20 +89,27 @@ internal fun recordAndEvaluate(
         }
 
     creationState.document.root {
-        creationState.document.startBox(1, 1) {
-            creationState.prepareModifiers(
-                RemoteModifier.width(componentWidth.rf).height(componentHeight.rf)
-            )(creationState.document)
+        creationState.document.box(
+            1,
+            1,
+            modifiers = {
+                creationState.prepareModifiers(
+                    RemoteModifier.width(componentWidth.rf).height(componentHeight.rf)
+                )(creationState.document)
+            },
+        ) {
+            creationState.document.box(
+                1,
+                1,
+                modifiers = {
+                    creationState.prepareModifiers(
+                        RemoteModifier.width(componentWidth.rf)
+                            .height(componentHeight.rf)
+                            .then(buildModifier())
+                    )(creationState.document)
+                },
+            )
         }
-        creationState.document.startBox(1, 1) {
-            creationState.prepareModifiers(
-                RemoteModifier.width(componentWidth.rf)
-                    .height(componentHeight.rf)
-                    .then(buildModifier())
-            )(creationState.document)
-        }
-        creationState.document.endBox()
-        creationState.document.endBox()
     }
 
     val doc =
