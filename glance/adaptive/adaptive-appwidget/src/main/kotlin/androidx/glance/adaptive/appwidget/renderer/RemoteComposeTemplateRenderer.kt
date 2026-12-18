@@ -38,7 +38,7 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import kotlin.math.roundToInt
 
 /**
- * Render output backed by a [@RemoteComposable][RemoteComposable] `@Composable` lambda.
+ * Render result backed by a [@RemoteComposable][RemoteComposable] `@Composable` lambda.
  *
  * Kept as a concrete internal class so preview tooling can inspect [content] directly after
  * resolving a template through
@@ -47,7 +47,7 @@ import kotlin.math.roundToInt
  *
  * @property content The `@RemoteComposable @Composable` UI definition to capture.
  */
-internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composable () -> Unit) :
+internal class RemoteComposeRenderResult(val content: @RemoteComposable @Composable () -> Unit) :
     AppWidgetRenderResult() {
 
     override suspend fun toRemoteViews(context: Context, size: GlanceSurfaceSize): RemoteViews {
@@ -162,5 +162,5 @@ public fun interface RemoteComposeTemplateRenderer<
     ): @RemoteComposable @Composable () -> Unit
 
     override fun render(template: T, archetype: A, surface: S): AppWidgetRenderResult =
-        RemoteComposeRenderOutput(renderRemoteCompose(template, archetype, surface))
+        RemoteComposeRenderResult(renderRemoteCompose(template, archetype, surface))
 }

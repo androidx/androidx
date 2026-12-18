@@ -16,6 +16,10 @@
 
 package androidx.glance.adaptive.core
 
+import androidx.glance.adaptive.core.renderer.TemplateRenderResult
+import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.selection.GlanceSurface
+import androidx.glance.adaptive.core.selection.TestSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -31,6 +35,13 @@ class GlanceAdaptiveWidgetManagerTest {
         var lastData: GlanceAdaptiveTemplate? = null
         var lastActiveInstancesWidgetName: String? = null
         var activeInstances: List<WidgetInstanceInfo> = emptyList()
+        var lastRegisteredWidgetName: String? = null
+        var lastRegisteredSurface: GlanceSurface? = null
+        var lastRegisteredClass: Class<out GlanceAdaptiveTemplate>? = null
+        var lastRegisteredRenderer: TemplateRenderer<*>? = null
+        var lastUnregisteredWidgetName: String? = null
+        var lastUnregisteredSurface: GlanceSurface? = null
+        var lastUnregisteredClass: Class<out GlanceAdaptiveTemplate>? = null
 
         override suspend fun pushUpdate(
             widgetName: String,
@@ -45,6 +56,28 @@ class GlanceAdaptiveWidgetManagerTest {
         override suspend fun getActiveInstances(widgetName: String): List<WidgetInstanceInfo> {
             lastActiveInstancesWidgetName = widgetName
             return activeInstances
+        }
+
+        override fun <T : GlanceAdaptiveTemplate> registerRenderer(
+            widgetName: String,
+            surface: GlanceSurface,
+            templateClass: Class<T>,
+            renderer: TemplateRenderer<T>,
+        ) {
+            lastRegisteredWidgetName = widgetName
+            lastRegisteredSurface = surface
+            lastRegisteredClass = templateClass
+            lastRegisteredRenderer = renderer
+        }
+
+        override fun <T : GlanceAdaptiveTemplate> unregisterRenderer(
+            widgetName: String,
+            surface: GlanceSurface,
+            templateClass: Class<T>,
+        ) {
+            lastUnregisteredWidgetName = widgetName
+            lastUnregisteredSurface = surface
+            lastUnregisteredClass = templateClass
         }
     }
 
@@ -101,5 +134,37 @@ class GlanceAdaptiveWidgetManagerTest {
 
         assertThat(fakeDelegate.lastActiveInstancesWidgetName).isEqualTo("profile_widget")
         assertThat(result).isEmpty()
+    }
+
+    @Test
+    fun registerRenderer_delegatesToDelegate() {
+        val fakeDelegate = FakeWidgetDelegate()
+        val manager = GlanceAdaptiveWidgetManager(fakeDelegate)
+        val surface = TestSurface("home")
+        val renderer = TemplateRenderer<TestTemplate> { _, _ -> object : TemplateRenderResult() {} }
+
+        manager.registerRenderer(
+            widgetName = "track_widget",
+            surface = surface,
+            renderer = renderer,
+        )
+
+        assertThat(fakeDelegate.lastRegisteredWidgetName).isEqualTo("track_widget")
+        assertThat(fakeDelegate.lastRegisteredSurface).isSameInstanceAs(surface)
+        assertThat(fakeDelegate.lastRegisteredClass).isEqualTo(TestTemplate::class.java)
+        assertThat(fakeDelegate.lastRegisteredRenderer).isSameInstanceAs(renderer)
+    }
+
+    @Test
+    fun unregisterRenderer_delegatesToDelegate() {
+        val fakeDelegate = FakeWidgetDelegate()
+        val manager = GlanceAdaptiveWidgetManager(fakeDelegate)
+        val surface = TestSurface("home")
+
+        manager.unregisterRenderer<TestTemplate>(widgetName = "track_widget", surface = surface)
+
+        assertThat(fakeDelegate.lastUnregisteredWidgetName).isEqualTo("track_widget")
+        assertThat(fakeDelegate.lastUnregisteredSurface).isSameInstanceAs(surface)
+        assertThat(fakeDelegate.lastUnregisteredClass).isEqualTo(TestTemplate::class.java)
     }
 }

@@ -38,8 +38,8 @@ import androidx.compose.remote.player.view.RemoteComposePlayer
 import androidx.compose.ui.unit.IntSize
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.GlanceAppWidgetProfiles
-import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderResult
+import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -170,14 +170,14 @@ internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
     val widthPx = (dimensions.widthDp * density).roundToInt()
     val heightPx = (dimensions.heightDp * density).roundToInt()
     return when (output) {
-        is RemoteViewsRenderOutput -> {
+        is RemoteViewsRenderResult -> {
             val view = runBlocking {
                 output.toRemoteViews(context, dimensions)
             }
                 .apply(context, FrameLayout(context))
             drawAt(view, widthPx, heightPx, backgroundColor)
         }
-        is RemoteComposeRenderOutput -> {
+        is RemoteComposeRenderResult -> {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 throw IllegalStateException(
                     "RemoteCompose screenshot rendering requires API 35+, but current SDK is " +
@@ -250,7 +250,7 @@ private object RemoteComposeImpl {
     @OptIn(ExperimentalRemoteCreationComposeApi::class)
     fun render(
         context: Context,
-        output: RemoteComposeRenderOutput,
+        output: RemoteComposeRenderResult,
         widthPx: Int,
         heightPx: Int,
         nightMode: Boolean,

@@ -16,34 +16,45 @@
 
 package androidx.glance.adaptive.core.renderer
 
+import androidx.annotation.AnyThread
 import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
- * Renders a [GlanceAdaptiveTemplate] of type [T] on a [GlanceSurface] of type [S] into host content
- * of type [R].
+ * Renders a [GlanceAdaptiveTemplate] of type [T] for a [GlanceSurface].
  *
- * [render] must be free of side effects and thread-safe: it may run concurrently on background
- * threads and multiple times per update for different placement sizes.
+ * Register an implementation through
+ * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.registerRenderer] to override the
+ * default renderer for a widget, template type, and surface.
+ *
+ * [render] receives the template instance passed to the update API (for example,
+ * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.pushUpdate]). Read widget data through
+ * the public API of the concrete template [T].
+ *
+ * [render] is not guaranteed to run on the main thread: it may run on a background thread (as on
+ * AppWidget) or on the main thread (as on Wear OS). It may also run concurrently and multiple times
+ * per update for different placement sizes. Do not assume a specific thread; keep [render]
+ * non-blocking, thread-safe, and free of side effects.
  *
  * @param T template type implementing [GlanceAdaptiveTemplate]
- * @param S surface type implementing [GlanceSurface]
- * @param R host content type produced by [render]
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun interface TemplateRenderer<
-    in T : GlanceAdaptiveTemplate,
-    in S : GlanceSurface,
-    out R,
-> {
+public fun interface TemplateRenderer<in T : GlanceAdaptiveTemplate> {
 
     /**
-     * Produces host content for [template] on [surface].
+     * Returns the rendered widget layout for [template] on [surface].
      *
-     * @param template template data payload
-     * @param surface target host surface
-     * @return host content of type [R]
+     * Return a [TemplateRenderResult] created by the surface module that owns [surface] (for
+     * example, `AppWidgetRenderResult` for AppWidget surfaces). Returning a result not created for
+     * [surface] fails that render with [IllegalArgumentException]; batch operations such as
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.pushUpdate] or `setPreview` may
+     * wrap it or attach it as a suppressed exception.
+     *
+     * @param template template data payload passed to the update; read its data through [T]
+     * @param surface target host [GlanceSurface]; compare with `==` or `when`, not `===`, because
+     *   instances may carry per-placement size
+     * @return rendered widget layout for [surface]
      */
-    public fun render(template: T, surface: S): R
+    @AnyThread public fun render(template: T, surface: GlanceSurface): TemplateRenderResult
 }

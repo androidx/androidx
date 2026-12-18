@@ -27,22 +27,22 @@ import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
- * Render output backed directly by a [RemoteViews] instance or provider.
+ * Render result backed directly by a [RemoteViews] instance or provider.
  *
  * Building a [RemoteViews] needs a [Context] (for its package name and resources), but a renderer
- * doesn't receive one. The output therefore carries a [provider] that the composer invokes with the
+ * doesn't receive one. The result therefore carries a [provider] that the composer invokes with the
  * application [Context] and target [GlanceSurfaceSize] once it is ready to deliver the widget. Use
  * the secondary constructor when the [RemoteViews] has already been built.
  *
  * @param provider Factory invoked with the application [Context] and target [GlanceSurfaceSize] to
  *   construct the [RemoteViews] for the target widget placement.
  */
-internal class RemoteViewsRenderOutput(
+internal class RemoteViewsRenderResult(
     private val provider: suspend (Context, GlanceSurfaceSize) -> RemoteViews
 ) : AppWidgetRenderResult() {
 
     /**
-     * Creates a [RemoteViewsRenderOutput] that always returns the pre-built [remoteViews].
+     * Creates a [RemoteViewsRenderResult] that always returns the pre-built [remoteViews].
      *
      * @param remoteViews The [RemoteViews] to deliver to the host.
      */
@@ -88,7 +88,7 @@ public fun interface RemoteViewsTemplateRenderer<
     ): RemoteViews
 
     override fun render(template: T, archetype: A, surface: S): AppWidgetRenderResult =
-        RemoteViewsRenderOutput { context, _ ->
+        RemoteViewsRenderResult { context, _ ->
             renderRemoteViews(context, template, archetype, surface)
         }
 }

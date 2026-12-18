@@ -53,7 +53,7 @@ internal class AppWidgetTemplateRegistration<T : GlanceAdaptiveTemplate>(
  * Returns [remoteCompose] on API 37+ ([Build.VERSION_CODES.CINNAMON_BUN]) when provided, falling
  * back to [remoteViews] when [remoteCompose] is `null`. Below API 37, returns [remoteViews] when
  * provided, or [remoteCompose] when only [remoteCompose] is passed (which throws in
- * [androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput.toRemoteViews] if rendered
+ * [androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderResult.toRemoteViews] if rendered
  * below API 37).
  *
  * @throws IllegalArgumentException if both [remoteViews] and [remoteCompose] are `null`.

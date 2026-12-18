@@ -25,7 +25,7 @@ import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
@@ -53,7 +53,7 @@ class TemplateScreenshotsTest {
         val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderResult =
             { _, surface ->
                 drawnFor = surface
-                RemoteViewsRenderOutput { context, _ ->
+                RemoteViewsRenderResult { context, _ ->
                     RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
                 }
             }

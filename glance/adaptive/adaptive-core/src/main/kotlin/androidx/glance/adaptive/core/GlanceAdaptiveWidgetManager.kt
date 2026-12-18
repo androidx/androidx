@@ -16,7 +16,11 @@
 
 package androidx.glance.adaptive.core
 
+import androidx.annotation.AnyThread
 import androidx.annotation.RestrictTo
+import androidx.glance.adaptive.core.renderer.TemplateRenderResult
+import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -103,4 +107,117 @@ constructor(
      */
     public suspend fun getActiveInstances(widgetName: String): List<WidgetInstanceInfo> =
         delegate.getActiveInstances(widgetName)
+
+    /**
+     * Registers [renderer] for [T] templates of [widgetName] on [surface], overriding the default
+     * renderer.
+     *
+     * Registration is thread-safe and process-wide. Call this from
+     * [android.app.Application.onCreate] so it is in place before any widget renders. Calling this
+     * again for the same [widgetName], [T], and [surface] replaces the previous renderer, and
+     * placed widgets use it on their next update. Does not check whether [widgetName] matches a
+     * declared widget in the manifest.
+     *
+     * [TemplateRenderer.render] is not guaranteed to run on the main thread: it may run on a
+     * background thread (as on AppWidget) or on the main thread (as on Wear OS). It may also run
+     * concurrently and multiple times per update for different placement sizes. Do not assume a
+     * specific thread; keep [renderer] non-blocking, thread-safe, and free of side effects.
+     *
+     * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
+     * @param widgetName non-blank widget identifier matching the declared widget name
+     * @param surface target [GlanceSurface] supported by this manager
+     * @param renderer renders [T] into a [TemplateRenderResult] supported by [surface]; the result
+     *   type is checked when the renderer runs, not at registration time
+     * @throws IllegalArgumentException if [widgetName] is blank, [T] is [GlanceAdaptiveTemplate],
+     *   or [surface] is not supported by this manager
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @AnyThread
+    public inline fun <reified T : GlanceAdaptiveTemplate> registerRenderer(
+        widgetName: String,
+        surface: GlanceSurface,
+        renderer: TemplateRenderer<T>,
+    ): Unit = registerRendererForClass(widgetName, surface, T::class.java, renderer)
+
+    /**
+     * Registers [renderer] for [templateClass] of [widgetName] on [surface].
+     *
+     * Non-inline backing method called by [registerRenderer].
+     *
+     * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
+     * @param widgetName non-blank widget identifier matching the declared widget name
+     * @param surface target [GlanceSurface] supported by this manager
+     * @param templateClass runtime [Class] of [T]
+     * @param renderer renders [T] into a [TemplateRenderResult] supported by [surface]
+     * @throws IllegalArgumentException if [widgetName] is blank, [templateClass] is
+     *   [GlanceAdaptiveTemplate], or [surface] is not supported by this manager
+     * @see GlanceAdaptiveWidgetManager.registerRenderer
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @AnyThread
+    @PublishedApi
+    internal fun <T : GlanceAdaptiveTemplate> registerRendererForClass(
+        widgetName: String,
+        surface: GlanceSurface,
+        templateClass: Class<T>,
+        renderer: TemplateRenderer<T>,
+    ) {
+        delegate.registerRenderer(
+            widgetName = widgetName,
+            surface = surface,
+            templateClass = templateClass,
+            renderer = renderer,
+        )
+    }
+
+    /**
+     * Removes the custom renderer for [widgetName], [T], and [surface].
+     *
+     * Restores the default renderer on subsequent updates. Thread-safe and process-wide. Does
+     * nothing if no custom renderer is registered for [widgetName], [T], and [surface]. Does not
+     * check whether [widgetName] matches a declared widget in the manifest.
+     *
+     * Intended mainly for test cleanup or disabling a custom renderer at runtime; apps that
+     * register a renderer in [android.app.Application.onCreate] do not need to unregister it.
+     *
+     * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
+     * @param widgetName non-blank widget identifier matching the declared widget name
+     * @param surface target [GlanceSurface] supported by this manager
+     * @throws IllegalArgumentException if [widgetName] is blank, [T] is [GlanceAdaptiveTemplate],
+     *   or [surface] is not supported by this manager
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @AnyThread
+    public inline fun <reified T : GlanceAdaptiveTemplate> unregisterRenderer(
+        widgetName: String,
+        surface: GlanceSurface,
+    ): Unit = unregisterRendererForClass(widgetName, surface, T::class.java)
+
+    /**
+     * Removes the custom renderer for [templateClass] of [widgetName] on [surface].
+     *
+     * Non-inline backing method called by [unregisterRenderer].
+     *
+     * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
+     * @param widgetName non-blank widget identifier matching the declared widget name
+     * @param surface target [GlanceSurface] supported by this manager
+     * @param templateClass runtime [Class] of [T]
+     * @throws IllegalArgumentException if [widgetName] is blank, [templateClass] is
+     *   [GlanceAdaptiveTemplate], or [surface] is not supported by this manager
+     * @see GlanceAdaptiveWidgetManager.unregisterRenderer
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @AnyThread
+    @PublishedApi
+    internal fun <T : GlanceAdaptiveTemplate> unregisterRendererForClass(
+        widgetName: String,
+        surface: GlanceSurface,
+        templateClass: Class<T>,
+    ) {
+        delegate.unregisterRenderer(
+            widgetName = widgetName,
+            surface = surface,
+            templateClass = templateClass,
+        )
+    }
 }
