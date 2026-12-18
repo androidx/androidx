@@ -18,12 +18,14 @@
 
 #include <jni.h>
 #include <string>
+#include <mutex>
 #include <poll.h>
 #include <unistd.h>
 #include <ctime>
 #include <unistd.h>
 #include <android/native_activity.h>
 #include <android/surface_control.h>
+#include <android/surface_control_jni.h>
 #include <android/api-level.h>
 #include <android/native_window_jni.h>
 #include <android/hardware_buffer_jni.h>
@@ -112,10 +114,10 @@ void JniBindings_nTransactionReparent(JNIEnv *env, jclass, jlong surfaceTransact
 }
 
 static struct {
-    bool CLASS_INFO_INITIALIZED = false;
     jclass clazz{};
     jmethodID onComplete{};
 } gTransactionCompletedListenerClassInfo;
+static std::once_flag gTransactionCompletedListenerInitFlag;
 
 static struct {
     bool CLASS_INFO_INITIALIZED = false;
@@ -184,6 +186,10 @@ public:
         env->CallVoidMethod(mCallbackObject,
                             gTransactionCompletedListenerClassInfo.onComplete,
                             reinterpret_cast<jlong>(stats));
+        if (env->ExceptionCheck()) {
+            env->ExceptionDescribe();
+            env->FatalError("Uncaught exception in TransactionCompletedListener.");
+        }
     }
 };
 
@@ -206,22 +212,15 @@ public:
 };
 
 void setupTransactionCompletedListenerClassInfo(JNIEnv *env) {
-    //ensure we only ever initialize class info once
-    if (!gTransactionCompletedListenerClassInfo.CLASS_INFO_INITIALIZED) {
-        //setup transactionCompleteListenerClassInfo for test usage
-        jclass transactionCompletedListenerClazz =
-                env->FindClass(
-                        "androidx/graphics/surface/"
-                        "SurfaceControlCompat$TransactionCompletedListener");
+    std::call_once(gTransactionCompletedListenerInitFlag, [env]() {
+        jclass clazz = env->FindClass(
+                "androidx/graphics/surface/SurfaceControlCompat$TransactionCompletedListener");
         gTransactionCompletedListenerClassInfo.clazz =
-                static_cast<jclass>(env->NewGlobalRef(transactionCompletedListenerClazz));
+                static_cast<jclass>(env->NewGlobalRef(clazz));
         gTransactionCompletedListenerClassInfo.onComplete =
-                env->GetMethodID(transactionCompletedListenerClazz, "onTransactionCompleted",
-                                 "(J)V");
-
-        gTransactionCompletedListenerClassInfo.CLASS_INFO_INITIALIZED = true;
-    }
-
+                env->GetMethodID(clazz, "onTransactionCompleted", "(J)V");
+        env->DeleteLocalRef(clazz);
+    });
 }
 
 void setupTransactionCommittedListenerClassInfo(JNIEnv *env) {
@@ -251,6 +250,22 @@ void JniBindings_nTransactionSetOnComplete(JNIEnv *env, jclass, jlong surfaceTra
                 reinterpret_cast<ASurfaceTransaction *>(surfaceTransaction),
                 reinterpret_cast<void *>(context),
                 CallbackWrapper::transactionCallbackThunk);
+    }
+}
+
+void JniBindings_nTransactionSetOnCompleteFromJava(JNIEnv *env, jclass,
+                                                   jobject surfaceTransaction,
+                                                   jobject callback) {
+    if (__builtin_available(android 34, *)) {
+        ASurfaceTransaction *transaction = ASurfaceTransaction_fromJava(env, surfaceTransaction);
+        if (transaction != nullptr) {
+            setupTransactionCompletedListenerClassInfo(env);
+            void *context = new OnCompleteCallbackWrapper(env, callback);
+            ASurfaceTransaction_setOnComplete(
+                    transaction,
+                    context,
+                    CallbackWrapper::transactionCallbackThunk);
+        }
     }
 }
 
@@ -502,6 +517,26 @@ jint JniBindings_nGetPreviousReleaseFenceFd(JNIEnv *env, jclass,
     return static_cast<jint>(fd);
 }
 
+jlong JniBindings_nGetLatchTime(JNIEnv *env, jclass, jlong transactionStats) {
+    if (android_get_device_api_level() >= 29) {
+        auto stats = reinterpret_cast<ASurfaceTransactionStats *>(transactionStats);
+        if (stats != nullptr) {
+            return static_cast<jlong>(ASurfaceTransactionStats_getLatchTime(stats));
+        }
+    }
+    return -1;
+}
+
+jint JniBindings_nGetPresentFenceFd(JNIEnv *env, jclass, jlong transactionStats) {
+    if (android_get_device_api_level() >= 29) {
+        auto stats = reinterpret_cast<ASurfaceTransactionStats *>(transactionStats);
+        if (stats != nullptr) {
+            return static_cast<jint>(ASurfaceTransactionStats_getPresentFenceFd(stats));
+        }
+    }
+    return -1;
+}
+
 void JniBindings_nSetFrameRate(JNIEnv *env, jclass,
                                jlong surfaceTransaction,
                                jlong surfaceControl,
@@ -574,6 +609,12 @@ static const JNINativeMethod JNI_METHOD_TABLE[] = {
                 "nTransactionSetOnComplete",
                 "(JLandroidx/graphics/surface/SurfaceControlCompat$TransactionCompletedListener;)V",
                 (void *) JniBindings_nTransactionSetOnComplete
+        },
+        {
+                "nTransactionSetOnCompleteFromJava",
+                "(Landroid/view/SurfaceControl$Transaction;"
+                "Landroidx/graphics/surface/SurfaceControlCompat$TransactionCompletedListener;)V",
+                (void *) JniBindings_nTransactionSetOnCompleteFromJava
         },
         {
                 "nTransactionSetOnCommit",
@@ -664,6 +705,16 @@ static const JNINativeMethod JNI_METHOD_TABLE[] = {
             "nGetPreviousReleaseFenceFd",
                 "(JJ)I",
                 (void *)JniBindings_nGetPreviousReleaseFenceFd
+        },
+        {
+                "nGetLatchTime",
+                "(J)J",
+                (void *) JniBindings_nGetLatchTime
+        },
+        {
+                "nGetPresentFenceFd",
+                "(J)I",
+                (void *) JniBindings_nGetPresentFenceFd
         },
         {
             "nSetFrameRate",
