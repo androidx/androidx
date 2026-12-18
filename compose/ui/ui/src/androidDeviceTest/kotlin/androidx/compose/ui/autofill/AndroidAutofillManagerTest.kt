@@ -19,8 +19,10 @@ package androidx.compose.ui.autofill
 import android.graphics.Rect
 import android.os.Build
 import android.util.SparseArray
+import android.view.Gravity
 import android.view.View
 import android.view.autofill.AutofillValue
+import android.widget.FrameLayout
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -46,9 +48,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.elementOf
 import androidx.compose.ui.node.requestAutofill
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -73,11 +77,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.test.Ignore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -827,17 +834,12 @@ class AndroidAutofillManagerTest {
 
         rule.onNodeWithTag("username").requestFocus()
 
-        rule.waitForIdle()
+        val expectedBounds = expectedScreenBounds()
         verify(am)
             .notifyViewEntered(
                 view = eq(view),
                 semanticsId = eq(rule.onNodeWithTag("username").semanticsId()),
-                bounds =
-                    eq(
-                        with(rule.density) {
-                            Rect(0, 0, width.toPx().toInt(), height.toPx().toInt())
-                        }
-                    ),
+                bounds = eq(expectedBounds),
             )
     }
 
@@ -857,17 +859,154 @@ class AndroidAutofillManagerTest {
 
         rule.onNodeWithTag("username").requestFocus()
 
-        rule.waitForIdle()
+        val expectedBounds = expectedScreenBounds()
         verify(am)
             .notifyViewEntered(
                 view = eq(view),
                 semanticsId = eq(rule.onNodeWithTag("username").semanticsId()),
-                bounds =
-                    eq(
-                        with(rule.density) {
-                            Rect(0, 0, width.toPx().toInt(), height.toPx().toInt())
-                        }
-                    ),
+                bounds = eq(expectedBounds),
+            )
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun autofillManager_notifyViewEntered_offsetHostView_sendsScreenBounds() {
+        val hostOffsetX = 50
+        val hostOffsetY = 70
+        val innerOffsetX = 16
+        val innerOffsetY = 24
+        val boxWidthPx = 80
+        val boxHeightPx = 40
+        val container =
+            setOffsetTestContent(leftMargin = hostOffsetX, topMargin = hostOffsetY) {
+                FixedOffsetBox(
+                    offsetX = innerOffsetX,
+                    offsetY = innerOffsetY,
+                    widthPx = boxWidthPx,
+                    heightPx = boxHeightPx,
+                    modifier =
+                        Modifier.semantics {
+                                testTag = "username"
+                                onFillData { true }
+                            }
+                            .focusable(),
+                )
+            }
+
+        rule.onNodeWithTag("username").requestFocus()
+
+        val containerLocation = container.locationOnScreen()
+        val expectedLeft = containerLocation[0] + hostOffsetX + innerOffsetX
+        val expectedTop = containerLocation[1] + hostOffsetY + innerOffsetY
+        val expectedBounds =
+            Rect(expectedLeft, expectedTop, expectedLeft + boxWidthPx, expectedTop + boxHeightPx)
+        verify(am)
+            .notifyViewEntered(
+                view = eq(view),
+                semanticsId = eq(rule.onNodeWithTag("username").semanticsId()),
+                bounds = eq(expectedBounds),
+            )
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun autofillManager_notifyViewEntered_scaledHostView_sendsScreenBounds() {
+        val hostOffsetX = 50
+        val hostOffsetY = 70
+        val innerOffsetX = 20
+        val innerOffsetY = 40
+        val boxWidthPx = 80
+        val boxHeightPx = 40
+        val scale = 0.5f
+        val container =
+            setOffsetTestContent(
+                leftMargin = hostOffsetX,
+                topMargin = hostOffsetY,
+                configureComposeView = {
+                    pivotX = 0f
+                    pivotY = 0f
+                    scaleX = scale
+                    scaleY = scale
+                },
+            ) {
+                FixedOffsetBox(
+                    offsetX = innerOffsetX,
+                    offsetY = innerOffsetY,
+                    widthPx = boxWidthPx,
+                    heightPx = boxHeightPx,
+                    modifier =
+                        Modifier.semantics {
+                                testTag = "username"
+                                onFillData { true }
+                            }
+                            .focusable(),
+                )
+            }
+
+        rule.onNodeWithTag("username").requestFocus()
+
+        val containerLocation = container.locationOnScreen()
+        val originX = containerLocation[0] + hostOffsetX
+        val originY = containerLocation[1] + hostOffsetY
+        val expectedBounds =
+            Rect(
+                originX + (innerOffsetX * scale).roundToInt(),
+                originY + (innerOffsetY * scale).roundToInt(),
+                originX + ((innerOffsetX + boxWidthPx) * scale).roundToInt(),
+                originY + ((innerOffsetY + boxHeightPx) * scale).roundToInt(),
+            )
+        verify(am)
+            .notifyViewEntered(
+                view = eq(view),
+                semanticsId = eq(rule.onNodeWithTag("username").semanticsId()),
+                bounds = eq(expectedBounds),
+            )
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun autofillManager_notifyViewEntered_rotatedHostView_sendsScreenBounds() {
+        val hostOffsetX = 100
+        val hostOffsetY = 50
+        val sizePx = 100
+        val container =
+            setOffsetTestContent(
+                leftMargin = hostOffsetX,
+                topMargin = hostOffsetY,
+                configureComposeView = {
+                    pivotX = 0f
+                    pivotY = 0f
+                    rotation = 45f
+                },
+            ) {
+                FixedOffsetBox(
+                    offsetX = 0,
+                    offsetY = 0,
+                    widthPx = sizePx,
+                    heightPx = sizePx,
+                    modifier =
+                        Modifier.semantics {
+                                testTag = "username"
+                                onFillData { true }
+                            }
+                            .focusable(),
+                )
+            }
+
+        rule.onNodeWithTag("username").requestFocus()
+
+        val containerLocation = container.locationOnScreen()
+        val originX = containerLocation[0] + hostOffsetX
+        val originY = containerLocation[1] + hostOffsetY
+        val halfDiagonal = (sizePx * sqrt(0.5f)).roundToInt()
+        val fullDiagonal = (sizePx * sqrt(2f)).roundToInt()
+        val expectedBounds =
+            Rect(originX - halfDiagonal, originY, originX + halfDiagonal, originY + fullDiagonal)
+        verify(am)
+            .notifyViewEntered(
+                view = eq(view),
+                semanticsId = eq(rule.onNodeWithTag("username").semanticsId()),
+                bounds = eq(expectedBounds),
             )
     }
 
@@ -908,17 +1047,12 @@ class AndroidAutofillManagerTest {
 
         rule.onNodeWithTag("username").requestFocus()
 
-        rule.waitForIdle()
+        val expectedBounds = expectedScreenBounds()
         verify(am)
             .notifyViewEntered(
                 view = eq(view),
                 semanticsId = eq(rule.onNodeWithTag("username").semanticsId()),
-                bounds =
-                    eq(
-                        with(rule.density) {
-                            Rect(0, 0, width.toPx().toInt(), height.toPx().toInt())
-                        }
-                    ),
+                bounds = eq(expectedBounds),
             )
     }
 
@@ -939,17 +1073,12 @@ class AndroidAutofillManagerTest {
 
         rule.onNodeWithTag("username").requestFocus()
 
-        rule.waitForIdle()
+        val expectedBounds = expectedScreenBounds()
         verify(am)
             .notifyViewEntered(
                 view = eq(view),
                 semanticsId = eq(rule.onNodeWithTag("username").semanticsId()),
-                bounds =
-                    eq(
-                        with(rule.density) {
-                            Rect(0, 0, width.toPx().toInt(), height.toPx().toInt())
-                        }
-                    ),
+                bounds = eq(expectedBounds),
             )
     }
 
@@ -982,17 +1111,12 @@ class AndroidAutofillManagerTest {
         // Before API 28, we reassigned initial focus even in touch mode.
         // https://developer.android.com/about/versions/pie/android-9.0-changes-28#focus
         if (inputModeManager.inputMode == InputMode.Keyboard || Build.VERSION.SDK_INT < 28) {
-            rule.waitForIdle()
+            val expectedBounds = expectedScreenBounds()
             verify(am)
                 .notifyViewEntered(
                     view = eq(view),
                     semanticsId = eq(semanticsId),
-                    bounds =
-                        eq(
-                            with(rule.density) {
-                                Rect(0, 0, width.toPx().toInt(), height.toPx().toInt())
-                            }
-                        ),
+                    bounds = eq(expectedBounds),
                 )
         }
     }
@@ -1026,17 +1150,12 @@ class AndroidAutofillManagerTest {
         // Before API 28, we reassigned initial focus even in touch mode.
         // https://developer.android.com/about/versions/pie/android-9.0-changes-28#focus
         if (inputModeManager.inputMode == InputMode.Keyboard || Build.VERSION.SDK_INT < 28) {
-            rule.waitForIdle()
+            val expectedBounds = expectedScreenBounds()
             verify(am)
                 .notifyViewEntered(
                     view = eq(view),
                     semanticsId = eq(semanticsId),
-                    bounds =
-                        eq(
-                            with(rule.density) {
-                                Rect(0, 0, width.toPx().toInt(), height.toPx().toInt())
-                            }
-                        ),
+                    bounds = eq(expectedBounds),
                 )
         }
     }
@@ -1328,17 +1447,51 @@ class AndroidAutofillManagerTest {
         rule.runOnIdle { semanticsModifier.requestAutofill() }
 
         // Assert
-        rule.waitForIdle()
+        val expectedBounds = expectedScreenBounds()
         verify(am)
             .requestAutofill(
                 view = eq(view),
                 semanticsId = eq(rule.onNodeWithTag("TestTag").semanticsId()),
-                bounds =
-                    eq(
-                        with(rule.density) {
-                            Rect(0, 0, width.toPx().toInt(), height.toPx().toInt())
-                        }
-                    ),
+                bounds = eq(expectedBounds),
+            )
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun autofillManager_requestAutofill_offsetHostView_sendsScreenBounds() {
+        // Arrange.
+        val hostOffsetX = 50
+        val hostOffsetY = 70
+        val innerOffsetX = 16
+        val innerOffsetY = 24
+        val boxWidthPx = 80
+        val boxHeightPx = 40
+        val semanticsModifier = TestSemanticsModifier { testTag = "TestTag" }
+        val container =
+            setOffsetTestContent(leftMargin = hostOffsetX, topMargin = hostOffsetY) {
+                FixedOffsetBox(
+                    offsetX = innerOffsetX,
+                    offsetY = innerOffsetY,
+                    widthPx = boxWidthPx,
+                    heightPx = boxHeightPx,
+                    modifier = Modifier.elementOf(semanticsModifier),
+                )
+            }
+
+        // Act
+        rule.runOnIdle { semanticsModifier.requestAutofill() }
+
+        // Assert
+        val containerLocation = container.locationOnScreen()
+        val expectedLeft = containerLocation[0] + hostOffsetX + innerOffsetX
+        val expectedTop = containerLocation[1] + hostOffsetY + innerOffsetY
+        val expectedBounds =
+            Rect(expectedLeft, expectedTop, expectedLeft + boxWidthPx, expectedTop + boxHeightPx)
+        verify(am)
+            .requestAutofill(
+                view = eq(view),
+                semanticsId = eq(rule.onNodeWithTag("TestTag").semanticsId()),
+                bounds = eq(expectedBounds),
             )
     }
 
@@ -1634,6 +1787,87 @@ class AndroidAutofillManagerTest {
             composable()
         }
         runOnIdle { clearInvocations(am) }
+    }
+
+    private fun setOffsetTestContent(
+        leftMargin: Int,
+        topMargin: Int,
+        configureComposeView: ComposeView.() -> Unit = {},
+        composable: @Composable () -> Unit,
+    ): FrameLayout {
+        lateinit var container: FrameLayout
+        rule.runOnUiThread {
+            val composeView =
+                ComposeView(rule.activity).apply {
+                    configureComposeView()
+                    setContent {
+                        view = LocalView.current
+                        focusManager = LocalFocusManager.current
+                        inputModeManager = LocalInputModeManager.current
+                        (LocalAutofillManager.current as AndroidAutofillManager)
+                            .platformAutofillManager = am
+                        composable()
+                    }
+                }
+            container =
+                FrameLayout(rule.activity).apply {
+                    addView(
+                        composeView,
+                        FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.WRAP_CONTENT,
+                                FrameLayout.LayoutParams.WRAP_CONTENT,
+                                Gravity.TOP or Gravity.LEFT,
+                            )
+                            .apply {
+                                this.leftMargin = leftMargin
+                                this.topMargin = topMargin
+                            },
+                    )
+                }
+            rule.activity.setContentView(container)
+        }
+        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 5_000) { ::view.isInitialized && view.isLaidOut }
+        rule.runOnIdle { clearInvocations(am) }
+        return container
+    }
+
+    private fun View.locationOnScreen(): IntArray {
+        val location = IntArray(2)
+        rule.runOnIdle { getLocationOnScreen(location) }
+        return location
+    }
+
+    private fun expectedScreenBounds(): Rect {
+        val location = view.locationOnScreen()
+        return with(rule.density) {
+            Rect(
+                location[0],
+                location[1],
+                location[0] + width.roundToPx(),
+                location[1] + height.roundToPx(),
+            )
+        }
+    }
+
+    @Composable
+    private fun FixedOffsetBox(
+        offsetX: Int,
+        offsetY: Int,
+        widthPx: Int,
+        heightPx: Int,
+        modifier: Modifier = Modifier,
+    ) {
+        Layout(
+            content = {
+                Layout(modifier = modifier) { _, constraints ->
+                    layout(constraints.maxWidth, constraints.maxHeight) {}
+                }
+            }
+        ) { measurables, _ ->
+            val placeable = measurables.single().measure(Constraints.fixed(widthPx, heightPx))
+            layout(offsetX + widthPx, offsetY + heightPx) { placeable.place(offsetX, offsetY) }
+        }
     }
 
     private class TestSemanticsModifier(

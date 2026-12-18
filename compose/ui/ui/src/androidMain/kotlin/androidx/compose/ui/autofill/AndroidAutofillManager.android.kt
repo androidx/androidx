@@ -28,6 +28,8 @@ import androidx.collection.MutableIntSet
 import androidx.collection.mutableObjectListOf
 import androidx.compose.ui.focus.FocusListener
 import androidx.compose.ui.focus.FocusTargetModifierNode
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PositionCalculator
 import androidx.compose.ui.internal.checkPreconditionNotNull
 import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.isOccludedByInteractionBarrier
@@ -45,6 +47,9 @@ import androidx.compose.ui.spatial.RectManager
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastMaxOf
+import androidx.compose.ui.util.fastMinOf
+import androidx.compose.ui.util.fastRoundToInt
 import androidx.core.util.size
 import androidx.core.view.ViewCompat
 
@@ -59,6 +64,7 @@ internal class AndroidAutofillManager(
     private val semanticsOwner: SemanticsOwner,
     private val view: View,
     private val rectManager: RectManager,
+    private val positionCalculator: PositionCalculator,
     private val packageName: String,
 ) : AutofillManager(), SemanticsListener, FocusListener {
     private var reusableRect = Rect()
@@ -90,7 +96,9 @@ internal class AndroidAutofillManager(
             if (it.semanticsConfiguration?.isAutofillable() == true) {
                 val semanticsId = it.semanticsId
                 rectManager.withRect(semanticsId) { l, t, r, b ->
-                    platformAutofillManager.notifyViewEntered(view, semanticsId, Rect(l, t, r, b))
+                    val bounds = Rect()
+                    setBoundsInScreen(l, t, r, b, bounds)
+                    platformAutofillManager.notifyViewEntered(view, semanticsId, bounds)
                 }
             }
         }
@@ -294,9 +302,33 @@ internal class AndroidAutofillManager(
 
     internal fun requestAutofill(semanticsInfo: SemanticsInfo) {
         rectManager.withRect(semanticsInfo.semanticsId) { left, top, right, bottom ->
-            reusableRect.set(left, top, right, bottom)
+            setBoundsInScreen(left, top, right, bottom, reusableRect)
             platformAutofillManager.requestAutofill(view, semanticsInfo.semanticsId, reusableRect)
         }
+    }
+
+    /**
+     * Converts [RectManager]'s host-view-local bounds to absolute screen coordinates and writes
+     * them into [out], as required by [android.view.autofill.AutofillManager.notifyViewEntered] and
+     * [android.view.autofill.AutofillManager.requestAutofill].
+     */
+    private fun setBoundsInScreen(left: Int, top: Int, right: Int, bottom: Int, out: Rect) {
+        val l = left.toFloat()
+        val t = top.toFloat()
+        val r = right.toFloat()
+        val b = bottom.toFloat()
+        // Map all four corners so scale, skew, and arbitrary rotation on the host view or its
+        // ancestors produce the correct axis-aligned bounding box in screen coordinates.
+        val topLeft = positionCalculator.localToScreen(Offset(l, t))
+        val topRight = positionCalculator.localToScreen(Offset(r, t))
+        val bottomLeft = positionCalculator.localToScreen(Offset(l, b))
+        val bottomRight = positionCalculator.localToScreen(Offset(r, b))
+        out.set(
+            fastMinOf(topLeft.x, topRight.x, bottomLeft.x, bottomRight.x).fastRoundToInt(),
+            fastMinOf(topLeft.y, topRight.y, bottomLeft.y, bottomRight.y).fastRoundToInt(),
+            fastMaxOf(topLeft.x, topRight.x, bottomLeft.x, bottomRight.x).fastRoundToInt(),
+            fastMaxOf(topLeft.y, topRight.y, bottomLeft.y, bottomRight.y).fastRoundToInt(),
+        )
     }
 
     internal fun onPostAttach(semanticsInfo: SemanticsInfo) {
