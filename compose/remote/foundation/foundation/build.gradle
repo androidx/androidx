@@ -35,9 +35,9 @@ plugins {
 dependencies {
     api(project(":compose:remote:remote-creation-compose"))
     api(project(":compose:remote:remote-creation"))
-    api("androidx.compose.runtime:runtime:1.11.0")
-    api("androidx.compose.ui:ui:1.11.0")
-    api("androidx.compose.foundation:foundation-layout:1.11.0")
+    api("androidx.compose.runtime:runtime:1.11.4")
+    api("androidx.compose.ui:ui:1.11.4")
+    api("androidx.compose.foundation:foundation-layout:1.11.4")
 
     androidTestImplementation(libs.testExtJunit)
     androidTestImplementation(libs.testRules)

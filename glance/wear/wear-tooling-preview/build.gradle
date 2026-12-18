@@ -23,7 +23,7 @@ plugins {
 }
 
 dependencies {
-    def composeVersion = "1.12.0"
+    def composeVersion = "1.12.1"
 
     api(project(":glance:wear:wear"))
     api(project(":compose:remote:remote-tooling-preview"))

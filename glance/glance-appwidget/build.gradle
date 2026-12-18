@@ -33,8 +33,8 @@ dependencies {
     api(project(":glance:glance"))
     api("androidx.annotation:annotation:1.8.1")
     api("androidx.compose.runtime:runtime:1.7.8")
-    api("androidx.compose.ui:ui-graphics:1.6.0")
-    api("androidx.compose.ui:ui-unit:1.6.0")
+    api("androidx.compose.ui:ui-graphics:1.6.8")
+    api("androidx.compose.ui:ui-unit:1.6.8")
     api("androidx.collection:collection-ktx:1.4.3")
 
     implementation(project(":compose:remote:remote-core"))
@@ -49,7 +49,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.0.0")
     implementation("androidx.core:core-remoteviews:1.1.0")
     implementation(project(":glance:glance-appwidget-proto"))
-    implementation("androidx.compose.ui:ui-util:1.6.5")
+    implementation("androidx.compose.ui:ui-util:1.6.8")
     implementation("androidx.work:work-runtime-ktx:2.11.2")
 
     testImplementation(libs.junit)

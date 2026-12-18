@@ -34,8 +34,8 @@ dependencies {
     api(project(":a2ui:compose:compose-runtime"))
     api(project(":a2ui:compose:compose-ui"))
 
-    api("androidx.compose.runtime:runtime:1.13.0-alpha03")
-    api("androidx.compose.ui:ui-tooling-preview:1.13.0-alpha03")
+    api("androidx.compose.runtime:runtime:1.13.1")
+    api("androidx.compose.ui:ui-tooling-preview:1.13.1")
 
     implementation(project(":a2ui:a2ui-engine"))
 
@@ -44,10 +44,10 @@ dependencies {
     testImplementation(libs.junit)
 
     androidTestImplementation(project(":a2ui:compose:compose-ui-testing"))
-    androidTestImplementation("androidx.compose.foundation:foundation:1.13.0-alpha03")
-    androidTestImplementation("androidx.compose.ui:ui:1.13.0-alpha03")
-    androidTestImplementation("androidx.compose.ui:ui-test:1.13.0-alpha03")
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.0-alpha03")
+    androidTestImplementation("androidx.compose.foundation:foundation:1.13.1")
+    androidTestImplementation("androidx.compose.ui:ui:1.13.1")
+    androidTestImplementation("androidx.compose.ui:ui-test:1.13.1")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.13.1")
     androidTestImplementation(libs.kotlinTest)
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.testExtJunit)

@@ -79,7 +79,7 @@ androidXMultiplatform {
             implementation(libs.espressoCore)
             implementation(project(":compose:remote:remote-core-testutils"))
             implementation(project(":compose:remote:remote-player-view"))
-            implementation("androidx.compose.ui:ui-test-junit4:1.12.0")
+            implementation("androidx.compose.ui:ui-test-junit4:1.12.1")
         }
     }
 }

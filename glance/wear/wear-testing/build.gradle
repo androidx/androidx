@@ -29,7 +29,7 @@ plugins {
 }
 
 dependencies {
-    def composeVersion = "1.13.0"
+    def composeVersion = "1.13.1"
 
     api(project(":glance:wear:wear"))
     api("androidx.compose.ui:ui-graphics:$composeVersion")

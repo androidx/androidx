@@ -44,7 +44,7 @@ androidXMultiplatform {
             dependencies {
                 api(libs.kotlinStdlib)
                 api(libs.kotlinCoroutinesCore)
-                api("androidx.compose.runtime:runtime:1.11.2")
+                api("androidx.compose.runtime:runtime:1.11.4")
                 api(project(":appstate:dataflow:dataflow"))
             }
         }

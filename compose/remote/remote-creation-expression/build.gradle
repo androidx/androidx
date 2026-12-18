@@ -79,7 +79,7 @@ dependencies {
     remoteCodegen(project(":compose:remote:remote-generator"))
 
     api("androidx.annotation:annotation:1.9.1")
-    api("androidx.compose.runtime:runtime-annotation:1.11.0")
+    api("androidx.compose.runtime:runtime-annotation:1.11.4")
 
     implementation(libs.jspecify)
     implementation("androidx.collection:collection:1.5.0")

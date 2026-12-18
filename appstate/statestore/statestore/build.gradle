@@ -54,7 +54,7 @@ androidXMultiplatform {
     sourceSets {
         commonMain.dependencies {
             api(libs.kotlinSerializationCore)
-            api("androidx.compose.runtime:runtime:1.11.1")
+            api("androidx.compose.runtime:runtime:1.11.4")
         }
 
         commonTest.dependencies {

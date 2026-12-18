@@ -32,14 +32,14 @@ plugins {
 }
 
 dependencies {
-    api("androidx.compose.foundation:foundation:1.11.0")
-    api("androidx.compose.ui:ui:1.11.0")
-    api("androidx.compose.ui:ui-text:1.11.0")
-    api("androidx.compose.runtime:runtime:1.11.0")
+    api("androidx.compose.foundation:foundation:1.11.4")
+    api("androidx.compose.ui:ui:1.11.4")
+    api("androidx.compose.ui:ui-text:1.11.4")
+    api("androidx.compose.runtime:runtime:1.11.4")
 
-    implementation("androidx.compose.animation:animation:1.11.0")
+    implementation("androidx.compose.animation:animation:1.11.4")
     implementation("androidx.compose.material:material-icons-core:1.7.8")
-    implementation("androidx.compose.ui:ui-util:1.11.0")
+    implementation("androidx.compose.ui:ui-util:1.11.4")
     implementation("androidx.profileinstaller:profileinstaller:1.4.0")
     // Older versions of lifecycle-runtime lint checks use a deleted lint API
     implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")

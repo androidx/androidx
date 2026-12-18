@@ -53,7 +53,7 @@ androidXMultiplatform {
                 api(libs.kotlinCoroutinesCore)
                 api(libs.kotlinCoroutinesTest)
                 api(project(":appstate:transform:transform"))
-                api("androidx.compose.runtime:runtime:1.11.2")
+                api("androidx.compose.runtime:runtime:1.11.4")
                 api("androidx.savedstate:savedstate:1.6.0-alpha05")
             }
         }

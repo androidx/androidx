@@ -34,8 +34,8 @@ plugins {
 
 dependencies {
     api(project(":hilt:hilt-lifecycle-viewmodel"))
-    api("androidx.compose.runtime:runtime:1.8.2")
-    api("androidx.compose.ui:ui:1.8.2")
+    api("androidx.compose.runtime:runtime:1.8.3")
+    api("androidx.compose.ui:ui:1.8.3")
     api("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     api(libs.hiltAndroid)
 
