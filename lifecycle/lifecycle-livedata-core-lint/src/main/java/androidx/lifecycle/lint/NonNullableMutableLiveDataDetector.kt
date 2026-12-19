@@ -326,7 +326,12 @@ internal fun UElement.isNullable(context: JavaContext): Boolean {
                 if (smartCastNullity == KaTypeNullability.NON_NULLABLE) {
                     return false
                 }
-                // For unknown (platform-type) or still nullable, fall back to @Nullable lookup.
+                // A generic call such as withContext { nullable() } is declared as returning T,
+                // so the declaration lookup below misses it. Trust the inferred type instead.
+                if (nullability == KaTypeNullability.NULLABLE) {
+                    return true
+                }
+                // For unknown (platform-type), fall back to @Nullable lookup.
             }
         }
     }
