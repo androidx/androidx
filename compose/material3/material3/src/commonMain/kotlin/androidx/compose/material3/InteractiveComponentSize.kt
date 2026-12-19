@@ -237,25 +237,6 @@ public val MinimumInteractiveTopAlignmentLine: HorizontalAlignmentLine =
 public val MinimumInteractiveLeftAlignmentLine: VerticalAlignmentLine = VerticalAlignmentLine(::min)
 
 /**
- * CompositionLocal that configures whether Material components that have a visual size that is
- * lower than the minimum touch target size for accessibility (such as Button) will include extra
- * space outside the component to ensure that they are accessible. If set to false there will be no
- * extra space, and so it is possible that if the component is placed near the edge of a layout /
- * near to another component without any padding, there will not be enough space for an accessible
- * touch target.
- */
-@ExperimentalMaterial3Api
-@Deprecated(
-    message = "Use LocalMinimumInteractiveComponentSize with 0.dp to turn off enforcement instead.",
-    replaceWith = ReplaceWith("LocalMinimumInteractiveComponentSize"),
-    level = DeprecationLevel.WARNING,
-)
-public val LocalMinimumInteractiveComponentEnforcement: ProvidableCompositionLocal<Boolean> =
-    staticCompositionLocalOf {
-        true
-    }
-
-/**
  * CompositionLocal that configures the minimum touch target size for Material components (such as
  * [Button]) to ensure they are accessible. If a component has a visual size that is lower than the
  * minimum touch target size, extra space outside the component will be included. If set to 0.dp,
