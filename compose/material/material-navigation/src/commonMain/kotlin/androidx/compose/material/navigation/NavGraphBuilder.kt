@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.navigation
 
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,6 +40,14 @@ import kotlin.reflect.KType
  * @param deepLinks list of deep links to associate with the destinations
  * @param content the sheet content at the given destination
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 public fun NavGraphBuilder.bottomSheet(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
@@ -70,6 +80,14 @@ public fun NavGraphBuilder.bottomSheet(
  * @param deepLinks list of deep links to associate with the destinations
  * @param content the sheet content at the given destination
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 public inline fun <reified T : Any> NavGraphBuilder.bottomSheet(
     typeMap: Map<KType, @JvmSuppressWildcards NavType<*>> = emptyMap(),
     arguments: List<NamedNavArgument> = emptyList(),
@@ -79,6 +97,14 @@ public inline fun <reified T : Any> NavGraphBuilder.bottomSheet(
     bottomSheet(T::class, typeMap, arguments, deepLinks, content)
 }
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 @PublishedApi
 internal fun NavGraphBuilder.bottomSheet(
     route: KClass<*>,

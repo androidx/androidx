@@ -94,6 +94,14 @@ public fun ModalBottomSheetLayout(
  * @sample androidx.compose.material.navigation.samples.BottomSheetNavDemo
  * @see [ModalBottomSheetLayout]
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 @Suppress("MissingJvmstatic")
 @Composable
 // Keep defaults in sync with androidx.compose.material.ModalBottomSheetLayout

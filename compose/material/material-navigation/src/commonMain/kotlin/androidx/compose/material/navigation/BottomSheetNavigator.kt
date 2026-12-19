@@ -51,18 +51,24 @@ import kotlinx.coroutines.flow.transform
  *
  * @param sheetState The sheet state that is driven by the [BottomSheetNavigator]
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 public class BottomSheetNavigatorSheetState(private val sheetState: ModalBottomSheetState) {
     /** @see ModalBottomSheetState.isVisible */
     public val isVisible: Boolean
         get() = sheetState.isVisible
 
     /** @see ModalBottomSheetState.currentValue */
-    @get:Suppress("ReferencesDeprecated")
     public val currentValue: ModalBottomSheetValue
         get() = sheetState.currentValue
 
     /** @see ModalBottomSheetState.targetValue */
-    @get:Suppress("ReferencesDeprecated")
     public val targetValue: ModalBottomSheetValue
         get() = sheetState.targetValue
 }
@@ -72,6 +78,14 @@ public class BottomSheetNavigatorSheetState(private val sheetState: ModalBottomS
  *
  * @param animationSpec The default animation that will be used to animate to a new state.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 @Composable
 public fun rememberBottomSheetNavigator(
     animationSpec: AnimationSpec<Float> = SpringSpec()
@@ -98,6 +112,14 @@ public fun rememberBottomSheetNavigator(
  *   the sheet state
  * @see rememberBottomSheetNavigator()
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 @Navigator.Name("bottomSheet")
 public class BottomSheetNavigator(internal val sheetState: ModalBottomSheetState) :
     Navigator<BottomSheetNavigator.Destination>() {
@@ -217,6 +239,14 @@ public class BottomSheetNavigator(internal val sheetState: ModalBottomSheetState
      * @param navigator The navigator used to navigate to this destination
      * @param content The content to be displayed for this destination
      */
+    @Deprecated(
+        message =
+            "Compose Material 2 (androidx.compose.material) is deprecated and no longer " +
+                "recommended; it has been superseded by Material 3. There is no direct Material " +
+                "3 equivalent of material-navigation. For Navigation 3, use the bottom sheet " +
+                "recipe in https://github.com/android/nav3-recipes. For Navigation 2, use " +
+                "androidx.compose.material3.ModalBottomSheet outside NavHost."
+    )
     @NavDestination.ClassType(Composable::class)
     public class Destination(
         navigator: BottomSheetNavigator,
