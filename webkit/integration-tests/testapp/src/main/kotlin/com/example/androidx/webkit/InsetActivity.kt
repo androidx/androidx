@@ -36,7 +36,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import kotlin.math.abs
+import com.example.androidx.webkit.InsetBarScrollTracker.BarChange
 import kotlin.math.roundToInt
 
 /** Demonstrates [WebViewCompat.setInset] with a collapsible top bar. */
@@ -56,14 +56,7 @@ class InsetActivity : AppCompatActivity() {
     private var targetInset = 0
     private var animator: ValueAnimator? = null
 
-    private var scrolledSinceRest = 0
-    private var scrollThreshold = 0
-    private var ignoreScrollUntil = 0L
-
-    private var touching = false
-    private var lastTouchY = 0f
-    private var dragDirection = 0
-    private var lastUserScroll = 0L
+    private var scrollTracker: InsetBarScrollTracker? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +81,14 @@ class InsetActivity : AppCompatActivity() {
         inset = barHeight
         layoutInset = barHeight
         targetInset = barHeight
-        scrollThreshold = (SCROLL_THRESHOLD_DP * resources.displayMetrics.density).roundToInt()
+        val density = resources.displayMetrics.density
+        scrollTracker =
+            InsetBarScrollTracker(
+                barHeight = barHeight,
+                scrollThreshold = (SCROLL_THRESHOLD_DP * density).roundToInt(),
+                dragDirectionSlop = DRAG_DIRECTION_SLOP_DP * density,
+                uptimeMillis = SystemClock::uptimeMillis,
+            )
 
         val assetLoader =
             WebViewAssetLoader.Builder()
@@ -111,7 +111,7 @@ class InsetActivity : AppCompatActivity() {
         webView.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
             onPageScrolled(scrollY, scrollY - oldScrollY)
         }
-        hideButton.setOnClickListener { animateBarTo(0) }
+        hideButton.setOnClickListener { animateBarTo(0, ignoreAutoShowAtTop = true) }
         showButton.setOnClickListener { animateBarTo(barHeight) }
         urlInput.setOnEditorActionListener { v, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_NULL) {
@@ -157,51 +157,23 @@ class InsetActivity : AppCompatActivity() {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                touching = true
-                lastTouchY = event.y
-                dragDirection = 0
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val moveY = event.y - lastTouchY
-                if (abs(moveY) >= 1f) {
-                    dragDirection = if (moveY < 0) 1 else -1
-                    lastTouchY = event.y
-                }
-            }
+            MotionEvent.ACTION_DOWN -> scrollTracker?.onTouchDown(event.y)
+            MotionEvent.ACTION_MOVE -> scrollTracker?.onTouchMove(event.y)
             MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> {
-                touching = false
-                if (dragDirection != 0) lastUserScroll = SystemClock.uptimeMillis()
-            }
+            MotionEvent.ACTION_CANCEL -> scrollTracker?.onTouchUp()
         }
         return super.dispatchTouchEvent(event)
     }
 
     private fun onPageScrolled(scrollY: Int, dy: Int) {
-        val now = SystemClock.uptimeMillis()
-        // Ignore script scrolls and compositor counter-scrolls while the bar moves.
-        if (animator != null || now < ignoreScrollUntil) return
-        val scrolledByUser =
-            touching || (dragDirection != 0 && now - lastUserScroll < USER_SCROLL_GAP_MS)
-        if (!scrolledByUser || urlInput.hasFocus() || dy == 0) return
-        if (dragDirection != 0 && (dy > 0) != (dragDirection > 0)) return
-        lastUserScroll = now
-
-        if (scrollY == 0) {
-            animateBarTo(barHeight)
-            return
-        }
-        val sameDirection = (dy > 0) == (scrolledSinceRest > 0)
-        scrolledSinceRest = if (sameDirection) scrolledSinceRest + dy else dy
-        if (scrolledSinceRest > scrollThreshold) {
-            animateBarTo(0)
-        } else if (scrolledSinceRest < -scrollThreshold) {
-            animateBarTo(barHeight)
+        when (scrollTracker?.onPageScrolled(scrollY, dy)) {
+            BarChange.SHOW -> animateBarTo(barHeight)
+            BarChange.HIDE -> if (!urlInput.hasFocus()) animateBarTo(0)
+            else -> {}
         }
     }
 
-    private fun animateBarTo(target: Int) {
+    private fun animateBarTo(target: Int, ignoreAutoShowAtTop: Boolean = false) {
         if (target == targetInset) return
         targetInset = target
         if (target > 0) showButton.visibility = View.GONE
@@ -215,8 +187,7 @@ class InsetActivity : AppCompatActivity() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (animator !== animation) return
                     animator = null
-                    scrolledSinceRest = 0
-                    ignoreScrollUntil = SystemClock.uptimeMillis() + SCROLL_SETTLE_MS
+                    scrollTracker?.onBarMoveEnded()
                     // Only re-layout once the bar comes to rest.
                     if (inset == targetInset) {
                         layoutInset = inset
@@ -226,6 +197,7 @@ class InsetActivity : AppCompatActivity() {
             }
         )
         animator = newAnimator
+        scrollTracker?.onBarMoveStarted(ignoreAutoShowAtTop)
         newAnimator.start()
     }
 
@@ -247,9 +219,8 @@ class InsetActivity : AppCompatActivity() {
 
     companion object {
         private const val SCROLL_THRESHOLD_DP = 24
+        private const val DRAG_DIRECTION_SLOP_DP = 4
         private const val ANIMATION_MS = 200L
-        private const val SCROLL_SETTLE_MS = 400L
-        private const val USER_SCROLL_GAP_MS = 300L
         private const val START_URL =
             "https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/www/inset_demo.html"
     }
