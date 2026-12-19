@@ -284,6 +284,433 @@ class UseCaseSurfaceManagerTest {
     }
 
     @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_completesAfterTimeout_configuresGraphAndRecovers() =
+        runBlocking {
+            // Arrange
+            val delayedSurface = createNeverCompletingDeferrableSurface()
+            val errorListener = RecordingErrorListener()
+            val fakeTestUseCase = createFakeTestUseCase(delayedSurface, errorListener)
+            val fakeGraph = FakeCameraGraph()
+            val useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(fakeTestUseCase))
+            val recovered = CompletableDeferred<Unit>()
+            var recoveryCount = 0
+
+            // Act: wait for initial timeout.
+            val setupResult =
+                useCaseSurfaceManager
+                    .setupAsync(
+                        graph = fakeGraph,
+                        sessionConfigAdapter =
+                            SessionConfigAdapter(useCases = listOf(fakeTestUseCase)),
+                        surfaceToStreamMap = mapOf(delayedSurface to StreamId(0)),
+                        timeoutMillis = SHORT_TIMEOUT_MS,
+                        onTimeout = timeoutRecorder,
+                        onTimeoutRecovered = {
+                            recoveryCount++
+                            recovered.complete(Unit)
+                        },
+                    )
+                    .await()
+
+            assertThat(setupResult).isFalse()
+            assertThat(timeoutRecorder.timeouts).hasSize(1)
+            assertThat(recoveryCount).isEqualTo(0)
+            assertThat(fakeGraph.setSurfaceResults).isEmpty()
+            assertThat(delayedSurface.useCount).isEqualTo(0)
+            assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isFalse()
+
+            // Act: provide the Surface after timeout while the manager is still active.
+            val lateSurface = Surface(SurfaceTexture(0))
+            try {
+                delayedSurface.provideSurfaceDeferred.complete(lateSurface)
+                withTimeout(TimeUnit.SECONDS.toMillis(5)) { recovered.await() }
+
+                // Assert
+                assertThat(recoveryCount).isEqualTo(1)
+                assertThat(fakeGraph.setSurfaceResults).containsExactly(StreamId(0), lateSurface)
+                assertThat(errorListener.errors).isEmpty()
+                assertThat(delayedSurface.useCount).isEqualTo(0)
+                assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isTrue()
+            } finally {
+                useCaseSurfaceManager.stopAsync().await()
+                lateSurface.release()
+            }
+            assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isFalse()
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_stoppedAfterTimeout_ignoresLateSurface() = runBlocking {
+        // Arrange
+        val delayedSurface = createNeverCompletingDeferrableSurface()
+        val fakeTestUseCase = createFakeTestUseCase(delayedSurface)
+        val fakeGraph = FakeCameraGraph()
+        val useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(fakeTestUseCase))
+        var recoveryCount = 0
+
+        val setupResult =
+            useCaseSurfaceManager
+                .setupAsync(
+                    graph = fakeGraph,
+                    sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase)),
+                    surfaceToStreamMap = mapOf(delayedSurface to StreamId(0)),
+                    timeoutMillis = SHORT_TIMEOUT_MS,
+                    onTimeout = timeoutRecorder,
+                    onTimeoutRecovered = { recoveryCount++ },
+                )
+                .await()
+        assertThat(setupResult).isFalse()
+        assertThat(timeoutRecorder.timeouts).hasSize(1)
+
+        // Act: stop after timeout, then complete the Surface.
+        useCaseSurfaceManager.stopAsync().await()
+        val lateSurface = Surface(SurfaceTexture(0))
+        try {
+            delayedSurface.provideSurfaceDeferred.complete(lateSurface)
+            delay(SHORT_TIMEOUT_MS)
+
+            // Assert
+            assertThat(fakeGraph.setSurfaceResults).isEmpty()
+            assertThat(recoveryCount).isEqualTo(0)
+            assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isFalse()
+            assertThat(delayedSurface.useCount).isEqualTo(0)
+        } finally {
+            lateSurface.release()
+        }
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_stoppedInsideOnTimeout_ignoresLateSurface() = runBlocking {
+        // Arrange
+        val delayedSurface = createNeverCompletingDeferrableSurface()
+        val fakeTestUseCase = createFakeTestUseCase(delayedSurface)
+        val fakeGraph = FakeCameraGraph()
+        val useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(fakeTestUseCase))
+        val onTimeoutCalled = CompletableDeferred<Unit>()
+        var recoveryCount = 0
+
+        val deferred =
+            useCaseSurfaceManager.setupAsync(
+                graph = fakeGraph,
+                sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase)),
+                surfaceToStreamMap = mapOf(delayedSurface to StreamId(0)),
+                timeoutMillis = SHORT_TIMEOUT_MS,
+                onTimeout = {
+                    useCaseSurfaceManager.stopAsync()
+                    onTimeoutCalled.complete(Unit)
+                },
+                onTimeoutRecovered = { recoveryCount++ },
+            )
+        withTimeout(TimeUnit.SECONDS.toMillis(5)) { onTimeoutCalled.await() }
+        deferred.join()
+
+        // Act
+        val lateSurface = Surface(SurfaceTexture(0))
+        try {
+            delayedSurface.provideSurfaceDeferred.complete(lateSurface)
+            delay(SHORT_TIMEOUT_MS)
+
+            // Assert
+            assertThat(fakeGraph.setSurfaceResults).isEmpty()
+            assertThat(recoveryCount).isEqualTo(0)
+            assertThat(delayedSurface.useCount).isEqualTo(0)
+        } finally {
+            lateSurface.release()
+        }
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_declinedAfterTimeout_doesNotReportInvalid() = runBlocking {
+        // Arrange
+        val delayedSurface = createNeverCompletingDeferrableSurface()
+        val errorListener = RecordingErrorListener()
+        val fakeTestUseCase = createFakeTestUseCase(delayedSurface, errorListener)
+        val fakeGraph = FakeCameraGraph()
+        val useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(fakeTestUseCase))
+        var recoveryCount = 0
+
+        val setupResult =
+            useCaseSurfaceManager
+                .setupAsync(
+                    graph = fakeGraph,
+                    sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase)),
+                    surfaceToStreamMap = mapOf(delayedSurface to StreamId(0)),
+                    timeoutMillis = SHORT_TIMEOUT_MS,
+                    onTimeout = timeoutRecorder,
+                    onTimeoutRecovered = { recoveryCount++ },
+                )
+                .await()
+        assertThat(setupResult).isFalse()
+
+        // Act
+        delayedSurface.provideSurfaceDeferred.completeExceptionally(
+            DeferrableSurface.SurfaceUnavailableException("Surface will not be provided")
+        )
+        delay(SHORT_TIMEOUT_MS)
+
+        // Assert
+        assertThat(fakeGraph.setSurfaceResults).isEmpty()
+        assertThat(errorListener.errors).isEmpty()
+        assertThat(recoveryCount).isEqualTo(0)
+        assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isFalse()
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_siblingClosedAfterTimeout_reportsInvalidWithoutConfiguring() =
+        runBlocking {
+            // Arrange
+            val readySurface = createTestDeferrableSurface()
+            val delayedSurface = createNeverCompletingDeferrableSurface()
+            val errorReported = CompletableDeferred<SessionConfig.SessionError>()
+            val errorListener =
+                object : SessionConfig.ErrorListener {
+                    override fun onError(
+                        sessionConfig: SessionConfig,
+                        error: SessionConfig.SessionError,
+                    ) {
+                        errorReported.complete(error)
+                    }
+                }
+            val useCase1 = createFakeTestUseCase(readySurface, errorListener)
+            val useCase2 = createFakeTestUseCase(delayedSurface, errorListener)
+            val fakeGraph = FakeCameraGraph()
+            val useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(useCase1, useCase2))
+            var recoveryCount = 0
+
+            val setupResult =
+                useCaseSurfaceManager
+                    .setupAsync(
+                        graph = fakeGraph,
+                        sessionConfigAdapter =
+                            SessionConfigAdapter(useCases = listOf(useCase1, useCase2)),
+                        surfaceToStreamMap =
+                            mapOf(readySurface to StreamId(0), delayedSurface to StreamId(1)),
+                        timeoutMillis = SHORT_TIMEOUT_MS,
+                        onTimeout = timeoutRecorder,
+                        onTimeoutRecovered = { recoveryCount++ },
+                    )
+                    .await()
+            assertThat(setupResult).isFalse()
+            assertThat(readySurface.useCount).isEqualTo(0)
+
+            // Act: close sibling Surface after timeout, then complete the delayed Surface.
+            readySurface.close()
+            val lateSurface = Surface(SurfaceTexture(0))
+            try {
+                delayedSurface.provideSurfaceDeferred.complete(lateSurface)
+                val reported = withTimeout(TimeUnit.SECONDS.toMillis(5)) { errorReported.await() }
+
+                // Assert
+                assertThat(reported)
+                    .isEqualTo(SessionConfig.SessionError.SESSION_ERROR_SURFACE_NEEDS_RESET)
+                assertThat(fakeGraph.setSurfaceResults).isEmpty()
+                assertThat(recoveryCount).isEqualTo(0)
+                assertThat(delayedSurface.useCount).isEqualTo(0)
+                assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isFalse()
+            } finally {
+                useCaseSurfaceManager.stopAsync().await()
+                lateSurface.release()
+            }
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_stopDuringLateConfiguration_rollsBackAndDoesNotRecover() =
+        runBlocking {
+            // Arrange
+            val delayedSurface = createNeverCompletingDeferrableSurface()
+            val surface2 = createTestDeferrableSurface()
+            val useCase1 = createFakeTestUseCase(delayedSurface)
+            val useCase2 = createFakeTestUseCase(surface2)
+            val fakeGraph = FakeCameraGraph()
+
+            lateinit var useCaseSurfaceManager: UseCaseSurfaceManager
+            val stopDeferredHolder = CompletableDeferred<Deferred<Unit>>()
+            val delegateCloser = InactiveSurfaceCloserImpl()
+            var recoveryCount = 0
+            val racingCloser =
+                object : InactiveSurfaceCloser {
+                    override fun configure(
+                        streamId: StreamId,
+                        deferrableSurface: DeferrableSurface,
+                        graph: CameraGraph,
+                    ) {
+                        if (!stopDeferredHolder.isCompleted) {
+                            stopDeferredHolder.complete(useCaseSurfaceManager.stopAsync())
+                        }
+                        delegateCloser.configure(streamId, deferrableSurface, graph)
+                    }
+
+                    override fun onSurfaceInactive(deferrableSurface: DeferrableSurface) {
+                        delegateCloser.onSurfaceInactive(deferrableSurface)
+                    }
+
+                    override fun closeAll() {
+                        delegateCloser.closeAll()
+                    }
+                }
+
+            useCaseSurfaceManager =
+                createUseCaseSurfaceManager(listOf(useCase1, useCase2), racingCloser)
+            val setupResult =
+                useCaseSurfaceManager
+                    .setupAsync(
+                        graph = fakeGraph,
+                        sessionConfigAdapter =
+                            SessionConfigAdapter(useCases = listOf(useCase1, useCase2)),
+                        surfaceToStreamMap =
+                            mapOf(delayedSurface to StreamId(0), surface2 to StreamId(1)),
+                        timeoutMillis = SHORT_TIMEOUT_MS,
+                        onTimeout = timeoutRecorder,
+                        onTimeoutRecovered = { recoveryCount++ },
+                    )
+                    .await()
+            assertThat(setupResult).isFalse()
+
+            // Act
+            val lateSurface = Surface(SurfaceTexture(0))
+            try {
+                delayedSurface.provideSurfaceDeferred.complete(lateSurface)
+                val stopDeferred =
+                    withTimeout(TimeUnit.SECONDS.toMillis(5)) { stopDeferredHolder.await() }
+                withTimeout(TimeUnit.SECONDS.toMillis(5)) { stopDeferred.await() }
+
+                // Assert
+                assertThat(recoveryCount).isEqualTo(0)
+                assertThat(fakeGraph.setSurfaceResults[StreamId(0)]).isNull()
+                assertThat(fakeGraph.setSurfaceResults.containsKey(StreamId(1))).isFalse()
+                assertThat(delayedSurface.useCount).isEqualTo(0)
+                assertThat(surface2.useCount).isEqualTo(0)
+                assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isFalse()
+            } finally {
+                lateSurface.release()
+            }
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_siblingClosedWithExternalUseCount_doesNotConfigure() =
+        runBlocking {
+            // Arrange: an external owner keeps useCount > 0 so incrementAll succeeds even after
+            // close().
+            val readySurface = createTestDeferrableSurface().also { it.incrementUseCount() }
+            val delayedSurface = createNeverCompletingDeferrableSurface()
+            val errorReported = CompletableDeferred<SessionConfig.SessionError>()
+            val errorListener =
+                object : SessionConfig.ErrorListener {
+                    override fun onError(
+                        sessionConfig: SessionConfig,
+                        error: SessionConfig.SessionError,
+                    ) {
+                        errorReported.complete(error)
+                    }
+                }
+            val useCase1 = createFakeTestUseCase(readySurface, errorListener)
+            val useCase2 = createFakeTestUseCase(delayedSurface, errorListener)
+            val fakeGraph = FakeCameraGraph()
+            val useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(useCase1, useCase2))
+            var recoveryCount = 0
+
+            val lateSurface = Surface(SurfaceTexture(0))
+            try {
+                val setupResult =
+                    useCaseSurfaceManager
+                        .setupAsync(
+                            graph = fakeGraph,
+                            sessionConfigAdapter =
+                                SessionConfigAdapter(useCases = listOf(useCase1, useCase2)),
+                            surfaceToStreamMap =
+                                mapOf(readySurface to StreamId(0), delayedSurface to StreamId(1)),
+                            timeoutMillis = SHORT_TIMEOUT_MS,
+                            onTimeout = timeoutRecorder,
+                            onTimeoutRecovered = { recoveryCount++ },
+                        )
+                        .await()
+                assertThat(setupResult).isFalse()
+
+                // Act
+                readySurface.close()
+                delayedSurface.provideSurfaceDeferred.complete(lateSurface)
+                val reported = withTimeout(TimeUnit.SECONDS.toMillis(5)) { errorReported.await() }
+
+                // Assert
+                assertThat(reported)
+                    .isEqualTo(SessionConfig.SessionError.SESSION_ERROR_SURFACE_NEEDS_RESET)
+                assertThat(fakeGraph.setSurfaceResults).isEmpty()
+                assertThat(recoveryCount).isEqualTo(0)
+                assertThat(readySurface.useCount).isEqualTo(1)
+                assertThat(delayedSurface.useCount).isEqualTo(0)
+                assertThat(useCaseSurfaceManager.awaitSetupCompletion()).isFalse()
+            } finally {
+                useCaseSurfaceManager.stopAsync().await()
+                readySurface.decrementUseCount()
+                lateSurface.release()
+            }
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun setupDelayedDeferrableSurface_awaitDuringLateConfiguration_waitsUntilCommitted() =
+        runBlocking {
+            // Arrange
+            val delayedSurface = createNeverCompletingDeferrableSurface()
+            val useCase = createFakeTestUseCase(delayedSurface)
+            val fakeGraph = FakeCameraGraph()
+            lateinit var useCaseSurfaceManager: UseCaseSurfaceManager
+            lateinit var awaitResult: Deferred<Boolean>
+            val inspectingCloser =
+                object : InactiveSurfaceCloser {
+                    override fun configure(
+                        streamId: StreamId,
+                        deferrableSurface: DeferrableSurface,
+                        graph: CameraGraph,
+                    ) {
+                        awaitResult =
+                            useCaseThreads.scope.async {
+                                useCaseSurfaceManager.awaitSetupCompletion()
+                            }
+                        assertThat(awaitResult.isCompleted).isFalse()
+                    }
+
+                    override fun onSurfaceInactive(deferrableSurface: DeferrableSurface) {}
+
+                    override fun closeAll() {}
+                }
+            useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(useCase), inspectingCloser)
+            val recovered = CompletableDeferred<Unit>()
+            val setupResult =
+                useCaseSurfaceManager
+                    .setupAsync(
+                        graph = fakeGraph,
+                        sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(useCase)),
+                        surfaceToStreamMap = mapOf(delayedSurface to StreamId(0)),
+                        timeoutMillis = SHORT_TIMEOUT_MS,
+                        onTimeout = timeoutRecorder,
+                        onTimeoutRecovered = { recovered.complete(Unit) },
+                    )
+                    .await()
+            assertThat(setupResult).isFalse()
+
+            // Act
+            val lateSurface = Surface(SurfaceTexture(0))
+            try {
+                delayedSurface.provideSurfaceDeferred.complete(lateSurface)
+                withTimeout(TimeUnit.SECONDS.toMillis(5)) { recovered.await() }
+
+                // Assert
+                assertThat(withTimeout(TimeUnit.SECONDS.toMillis(5)) { awaitResult.await() })
+                    .isTrue()
+            } finally {
+                useCaseSurfaceManager.stopAsync().await()
+                lateSurface.release()
+            }
+        }
+
+    @Test
     fun stopBeforeTimeout_doesNotReportTimeout() = runBlocking {
         // Arrange
         val neverCompleteDeferrableSurface = createNeverCompletingDeferrableSurface()

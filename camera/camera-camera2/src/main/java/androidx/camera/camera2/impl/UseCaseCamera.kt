@@ -155,6 +155,7 @@ constructor(
                         sessionConfigAdapter,
                         surfaces,
                         onTimeout = useCaseCameraContext::onSurfaceSetupTimeout,
+                        onTimeoutRecovered = useCaseCameraContext::onSurfaceSetupTimeoutRecovered,
                     )
                     .invokeOnCompletion { throwable ->
                         // Only show logs for error cases, ignore CancellationException since

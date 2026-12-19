@@ -982,6 +982,98 @@ internal class CameraStateAdapterTest {
     }
 
     @Test
+    fun onSurfaceSetupTimeoutRecovered_whenOpening_clearsTimeoutError() {
+        cameraStateAdapter.onGraphUpdated(cameraGraph1)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarting)
+        cameraStateAdapter.onSurfaceSetupTimeout(cameraGraph1, TimeoutException())
+        assertThat(cameraStateAdapter.cameraState.value?.error?.code).isEqualTo(ERROR_STREAM_CONFIG)
+
+        cameraStateAdapter.onSurfaceSetupTimeoutRecovered(cameraGraph1)
+
+        val cameraState = cameraStateAdapter.cameraState.value!!
+        assertThat(cameraState.type).isEqualTo(CameraState.Type.OPENING)
+        assertThat(cameraState.error).isNull()
+
+        // Subsequent recoverable errors are no longer masked as ERROR_STREAM_CONFIG.
+        cameraStateAdapter.onGraphStateUpdated(
+            cameraGraph1,
+            GraphStateError(CameraError.ERROR_CAMERA_IN_USE, willAttemptRetry = true),
+        )
+        assertThat(cameraStateAdapter.cameraState.value?.error?.code)
+            .isEqualTo(CameraState.ERROR_CAMERA_IN_USE)
+    }
+
+    @Test
+    fun onSurfaceSetupTimeoutRecovered_whenPendingOpen_restoresUnderlyingRecoverableError() {
+        cameraStateAdapter.onGraphUpdated(cameraGraph1)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarting)
+        cameraStateAdapter.onSurfaceSetupTimeout(cameraGraph1, TimeoutException())
+        cameraStateAdapter.onGraphStateUpdated(
+            cameraGraph1,
+            GraphStateError(CameraError.ERROR_CAMERA_IN_USE, willAttemptRetry = false),
+        )
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStopped)
+        assertThat(cameraStateAdapter.cameraState.value?.type)
+            .isEqualTo(CameraState.Type.PENDING_OPEN)
+        assertThat(cameraStateAdapter.cameraState.value?.error?.code).isEqualTo(ERROR_STREAM_CONFIG)
+
+        cameraStateAdapter.onSurfaceSetupTimeoutRecovered(cameraGraph1)
+
+        val cameraState = cameraStateAdapter.cameraState.value!!
+        assertThat(cameraState.type).isEqualTo(CameraState.Type.PENDING_OPEN)
+        assertThat(cameraState.error?.code).isEqualTo(CameraState.ERROR_CAMERA_IN_USE)
+    }
+
+    @Test
+    fun onSurfaceSetupTimeoutRecovered_whenClosed_doesNotApplyOnNextStarting() {
+        cameraStateAdapter.onGraphUpdated(cameraGraph1)
+        cameraStateAdapter.onSurfaceSetupTimeout(cameraGraph1, TimeoutException())
+        cameraStateAdapter.onSurfaceSetupTimeoutRecovered(cameraGraph1)
+
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarting)
+
+        val cameraState = cameraStateAdapter.cameraState.value!!
+        assertThat(cameraState.type).isEqualTo(CameraState.Type.OPENING)
+        assertThat(cameraState.error).isNull()
+    }
+
+    @Test
+    fun onSurfaceSetupTimeoutRecovered_whenCriticalErrorPresent_keepsCriticalError() {
+        cameraStateAdapter.onGraphUpdated(cameraGraph1)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarting)
+        cameraStateAdapter.onSurfaceSetupTimeout(cameraGraph1, TimeoutException())
+        cameraStateAdapter.onGraphStateUpdated(
+            cameraGraph1,
+            GraphStateError(CameraError.ERROR_CAMERA_OPEN_TIMEOUT, willAttemptRetry = false),
+        )
+        assertThat(cameraStateAdapter.cameraState.value?.error?.code)
+            .isEqualTo(CameraState.ERROR_CAMERA_FATAL_ERROR)
+
+        cameraStateAdapter.onSurfaceSetupTimeoutRecovered(cameraGraph1)
+
+        assertThat(cameraStateAdapter.cameraState.value?.error?.code)
+            .isEqualTo(CameraState.ERROR_CAMERA_FATAL_ERROR)
+    }
+
+    @Test
+    fun onSurfaceSetupTimeoutRecovered_fromStaleOrClosedGraph_isIgnored() {
+        cameraStateAdapter.onGraphUpdated(cameraGraph1)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarting)
+        cameraStateAdapter.onGraphUpdated(cameraGraph2)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph2, GraphStateStarting)
+        cameraStateAdapter.onSurfaceSetupTimeout(cameraGraph2, TimeoutException())
+
+        cameraStateAdapter.onSurfaceSetupTimeoutRecovered(cameraGraph1)
+
+        assertThat(cameraStateAdapter.cameraState.value?.error?.code).isEqualTo(ERROR_STREAM_CONFIG)
+
+        cameraStateAdapter.onGraphClosed(cameraGraph2)
+        cameraStateAdapter.onSurfaceSetupTimeoutRecovered(cameraGraph2)
+        assertThat(cameraStateAdapter.cameraState.value?.type).isEqualTo(CameraState.Type.CLOSED)
+        assertThat(cameraStateAdapter.cameraState.value?.error).isNull()
+    }
+
+    @Test
     fun onSurfaceSetupTimeout_notifiesListener() {
         val listener = TestStateListener()
         cameraStateAdapter.addCameraStateListener(MoreExecutors.directExecutor(), listener)
