@@ -36,6 +36,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.xr.projected.ProjectedContext
 import androidx.xr.projected.experimental.ExperimentalProjectedApi
+import androidx.xr.runtime.ExperimentalXrFlagsApi
+import androidx.xr.runtime.XrFlags
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Vector3
 import java.util.Locale
@@ -84,8 +86,10 @@ class SceneCoreOpenXrLauncherActivity : Activity() {
     private lateinit var anchorList: SceneCoreAnchorList
     private lateinit var eventLog: TextView
 
+    @OptIn(ExperimentalXrFlagsApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) enableVitreousFlags()
         val defaultPosition = SceneCorePanelSpec.DEFAULT_POSITION
         x = Slider("X", -3f, 3f, defaultPosition.x)
         y = Slider("Y", -3f, 3f, defaultPosition.y)
@@ -201,6 +205,27 @@ class SceneCoreOpenXrLauncherActivity : Activity() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+
+    @OptIn(ExperimentalXrFlagsApi::class)
+    private fun enableVitreousFlags() {
+        try {
+            XrFlags.isForceOpenXrEnabled = true
+            XrFlags.isActivityBindingEnabled = true
+            XrFlags.isLegacyOpenXrEnabled = false
+            XrFlags.isSpatialEntitiesEnabled = true
+        } catch (_: IllegalStateException) {
+            // Flags were already frozen by an earlier launch or SceneCorePanelActivity.
+            return
+        }
+        SceneCorePanelStateHolder.logEvent(
+            TAG,
+            "Enabled Vitreous flags via XrFlags " +
+                "(forceOpenXr=${XrFlags.isForceOpenXrEnabled}, " +
+                "activityBinding=${XrFlags.isActivityBindingEnabled}, " +
+                "legacyOpenXr=${XrFlags.isLegacyOpenXrEnabled}, " +
+                "spatialEntities=${XrFlags.isSpatialEntitiesEnabled}).",
+        )
     }
 
     /** Adds a default panel, shows it on the glasses and selects it (which resets the sliders). */
