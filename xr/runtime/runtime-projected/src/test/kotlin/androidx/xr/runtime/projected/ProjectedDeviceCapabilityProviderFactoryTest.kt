@@ -21,7 +21,9 @@ import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.xr.runtime.interfaces.Feature
+import androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory
 import com.google.common.truth.Truth.assertThat
+import java.util.ServiceLoader
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Before
@@ -48,6 +50,14 @@ class ProjectedDeviceCapabilityProviderFactoryTest {
     fun requirements_containsFullStackAndProjected() {
         assertThat(projectedDeviceCapabilityProviderFactory.requirements)
             .containsExactly(Feature.FULLSTACK, Feature.PROJECTED)
+    }
+
+    @Test
+    fun serviceLoader_discoversProjectedDeviceCapabilityProviderFactory() {
+        val factories = ServiceLoader.load(XrDeviceCapabilityProviderFactory::class.java)
+
+        assertThat(factories.map { it.javaClass })
+            .contains(ProjectedDeviceCapabilityProviderFactory::class.java)
     }
 
     @Test

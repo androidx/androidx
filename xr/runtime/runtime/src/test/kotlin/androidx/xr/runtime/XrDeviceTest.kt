@@ -156,6 +156,21 @@ class XrDeviceTest {
     }
 
     @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun getCurrentDevice_projectedDevice_usesDeprecatedProjectedProvider() {
+        // Robolectric devices report no features unless their fingerprint looks real.
+        ShadowBuild.setFingerprint("a_real_device")
+        val virtualDevice = TestVirtualDevice(context, PROJECTED_DEVICE_NAME)
+
+        val device = XrDevice.getCurrentDevice(context.createDeviceContext(virtualDevice.deviceId))
+
+        // The lifecycle of an XrDevice comes from its capability provider.
+        assertThat(device.getLifecycle().javaClass.name)
+            .isEqualTo("androidx.xr.projected.ProjectedDeviceLifecycle")
+    }
+
+    @Test
     fun context_returnsContextPassedToGetCurrentDevice() {
         val device = XrDevice.getCurrentDevice(activity)
 
@@ -287,6 +302,31 @@ class XrDeviceTest {
     fun toFormFactor_withoutXrFeatures_returnsHandheld() {
         assertThat(setOf(Feature.FULLSTACK).toFormFactor()).isEqualTo(FormFactor.HANDHELD)
         assertThat(emptySet<Feature>().toFormFactor()).isEqualTo(FormFactor.HANDHELD)
+    }
+
+    @Test
+    fun selectCapabilityProviderFactory_deprecatedProjectedExcluded_selectsRuntimeProjected() {
+        // DeviceTracker excludes the deprecated androidx.xr.projected factory.
+        val factory =
+            XrDevice.selectCapabilityProviderFactory(
+                setOf(Feature.FULLSTACK, Feature.PROJECTED),
+                excludedFactory = LEGACY_PROJECTED_FACTORY,
+            )
+
+        assertThat(factory?.javaClass?.name).isEqualTo(RUNTIME_PROJECTED_FACTORY)
+    }
+
+    @Test
+    fun selectCapabilityProviderFactory_runtimeProjectedExcluded_selectsDeprecatedProjected() {
+        // getCurrentDevice excludes the runtime-projected factory, which comes first in the list,
+        // to use the deprecated androidx.xr.projected factory.
+        val factory =
+            XrDevice.selectCapabilityProviderFactory(
+                setOf(Feature.FULLSTACK, Feature.PROJECTED),
+                excludedFactory = RUNTIME_PROJECTED_FACTORY,
+            )
+
+        assertThat(factory?.javaClass?.name).isEqualTo(LEGACY_PROJECTED_FACTORY)
     }
 
     @Test
@@ -447,6 +487,10 @@ class XrDeviceTest {
     }
 
     companion object {
+        private const val RUNTIME_PROJECTED_FACTORY =
+            "androidx.xr.runtime.projected.ProjectedDeviceCapabilityProviderFactory"
+        private const val LEGACY_PROJECTED_FACTORY =
+            "androidx.xr.projected.ProjectedDeviceCapabilityProviderFactory"
         private const val PROJECTED_SERVICE_PACKAGE_NAME = "com.system.service"
         private const val PROJECTED_SERVICE_CLASS_NAME = "com.system.service.ProjectedService"
 
