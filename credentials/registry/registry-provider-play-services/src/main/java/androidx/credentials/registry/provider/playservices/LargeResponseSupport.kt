@@ -43,7 +43,7 @@ internal data class LargeResponseCapability(
             val maxResponseBytes =
                 data.getInt(LargeResponseSupport.EXTRA_LARGE_RESPONSE_MAX_SIZE, 0)
             val sliceSupported =
-                (mechanisms and LargeResponseSupport.MECHANISM_BIT_SLICE) != 0 &&
+                (mechanisms and LargeResponseSupport.MECHANISM_BIT_SLICE_CALLBACK) != 0 &&
                     maxResponseBytes > 0
             return LargeResponseCapability(
                 sliceSupported = sliceSupported,
@@ -61,13 +61,15 @@ internal data class LargeResponseCapability(
  * never performs parcel measurement or blocks on outgoing binder transactions. Responses within the
  * Binder IPC budget (or targeting a legacy GMS caller without slice support) are delivered inline;
  * larger responses are served in chunks over [SliceBinder] so they never trigger
- * `TransactionTooLargeException`.
+ * `TransactionTooLargeException`. The receiver pulls those chunks with oneway calls after
+ * `onSuccess` returns, so the [SliceBinder] owns releasing its buffer.
  */
 internal class LargeResponseSupport(
     private val deliveryDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val maxIpcSizeBytesProvider: () -> Int = ::getSuggestedMaxIpcSizeBytes,
     private val parcelSizeMeasurer: (GmsGetCredentialResponse) -> Int = ::measureParceledSize,
     private val credentialsMarshaller: (List<GmsCredential>) -> ByteArray? = ::marshalCredentials,
+    private val sliceTtlMillis: Long = SliceBinder.DEFAULT_TTL_MILLIS,
 ) {
     private val deliveryScope = CoroutineScope(SupervisorJob() + deliveryDispatcher)
 
@@ -167,19 +169,23 @@ internal class LargeResponseSupport(
             return
         }
 
-        val sliceBinder = SliceBinder(payloadBytes, maxIpcSizeBytesProvider)
+        val sliceBinder =
+            SliceBinder(payloadBytes, deliveryDispatcher, maxIpcSizeBytesProvider, sliceTtlMillis)
+        var delivered = false
         try {
             val markerData =
                 Bundle().apply {
-                    putInt(EXTRA_LARGE_RESPONSE_MECHANISM, MECHANISM_SLICE)
+                    putInt(EXTRA_LARGE_RESPONSE_MECHANISM, MECHANISM_SLICE_CALLBACK)
                     putInt(EXTRA_LARGE_RESPONSE_SIZE, payloadBytes.size)
                     putBinder(EXTRA_LARGE_RESPONSE_PAYLOAD, sliceBinder)
                 }
             val markerCredential = GmsCredential(TYPE_LARGE_RESPONSE_MARKER, markerData)
             val markerResponse = GmsGetCredentialResponse(markerCredential)
-            callback.safeOnSuccessOrFailFast(markerResponse, TAG)
+            delivered = callback.safeOnSuccessOrFailFast(markerResponse, TAG)
         } finally {
-            sliceBinder.clear()
+            // Once the marker is delivered, the receiver pulls asynchronously and SliceBinder
+            // releases the buffer itself (last chunk, failure, CANCEL, or TTL).
+            if (!delivered) sliceBinder.clear()
         }
     }
 
@@ -190,13 +196,13 @@ internal class LargeResponseSupport(
             "androidx.credentials.registry.provider.extra.LARGE_RESPONSE_MECHANISMS"
         internal const val EXTRA_LARGE_RESPONSE_MAX_SIZE =
             "androidx.credentials.registry.provider.extra.LARGE_RESPONSE_MAX_SIZE"
-        internal const val MECHANISM_BIT_SLICE = 1 shl 1
+        internal const val MECHANISM_BIT_SLICE_CALLBACK = 1 shl 2
 
         internal const val TYPE_LARGE_RESPONSE_MARKER =
             "androidx.credentials.registry.provider.type.LARGE_RESPONSE_MARKER"
         internal const val EXTRA_LARGE_RESPONSE_MECHANISM =
             "androidx.credentials.registry.provider.extra.LARGE_RESPONSE_MECHANISM"
-        internal const val MECHANISM_SLICE = 1
+        internal const val MECHANISM_SLICE_CALLBACK = 2
         internal const val EXTRA_LARGE_RESPONSE_SIZE =
             "androidx.credentials.registry.provider.extra.LARGE_RESPONSE_SIZE"
         internal const val EXTRA_LARGE_RESPONSE_PAYLOAD =
@@ -245,12 +251,14 @@ internal class LargeResponseSupport(
     }
 }
 
+/** Returns `true` if [response] was delivered; otherwise reports the failure via `onFailure`. */
 internal fun IGetCredentialCallbacks.safeOnSuccessOrFailFast(
     response: GmsGetCredentialResponse,
     tag: String,
-) {
+): Boolean {
     try {
         onSuccess(response)
+        return true
     } catch (e: RemoteException) {
         Log.w(tag, "Failed to deliver onSuccess callback to remote caller", e)
         safeOnFailure(
@@ -266,6 +274,7 @@ internal fun IGetCredentialCallbacks.safeOnSuccessOrFailFast(
             tag,
         )
     }
+    return false
 }
 
 internal fun IGetCredentialCallbacks.safeOnFailure(
