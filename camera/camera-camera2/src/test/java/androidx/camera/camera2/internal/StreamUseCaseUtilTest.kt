@@ -772,6 +772,401 @@ class StreamUseCaseUtilTest {
     }
 
     @Test
+    fun populateStreamUseCaseStreamSpecOption_camera2InteropOverride_explicitDefaultAllUseCases() {
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val useCaseConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+                streamUseCaseOverrideValue = defaultUseCase,
+            )
+        val suggestedStreamSpecMap: MutableMap<UseCaseConfig<*>, StreamSpec> =
+            mutableMapOf(useCaseConfig to getFakeStreamSpecFromFakeUseCaseConfig(useCaseConfig))
+        val attachedSurface =
+            getFakeAttachedSurfaceInfo(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+                streamUseCaseOverrideValue = defaultUseCase,
+            )
+        val attachedSurfaceStreamSpecMap: MutableMap<AttachedSurfaceInfo, StreamSpec> =
+            mutableMapOf()
+
+        val populated =
+            StreamUseCaseUtil.populateStreamUseCaseStreamSpecOptionWithInteropOverride(
+                getCameraMetadata(false),
+                listOf(attachedSurface),
+                suggestedStreamSpecMap,
+                attachedSurfaceStreamSpecMap,
+            )
+
+        assertThat(populated).isTrue()
+        assertThat(
+                suggestedStreamSpecMap[useCaseConfig]!!
+                    .implementationOptions!!
+                    .retrieveOption(StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION)
+            )
+            .isEqualTo(defaultUseCase)
+        assertThat(
+                attachedSurfaceStreamSpecMap[attachedSurface]!!
+                    .implementationOptions!!
+                    .retrieveOption(StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION)
+            )
+            .isEqualTo(defaultUseCase)
+    }
+
+    @Test
+    fun populateStreamUseCaseStreamSpecOption_camera2InteropOverride_explicitDefaultAndUnset() {
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val defaultConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+                streamUseCaseOverrideValue = defaultUseCase,
+            )
+        val unsetConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = false,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+            )
+        val suggestedStreamSpecMap: MutableMap<UseCaseConfig<*>, StreamSpec> =
+            mutableMapOf(
+                defaultConfig to getFakeStreamSpecFromFakeUseCaseConfig(defaultConfig),
+                unsetConfig to getFakeStreamSpecFromFakeUseCaseConfig(unsetConfig),
+            )
+
+        val populated =
+            StreamUseCaseUtil.populateStreamUseCaseStreamSpecOptionWithInteropOverride(
+                getCameraMetadata(false),
+                emptyList(),
+                suggestedStreamSpecMap,
+                mutableMapOf(),
+            )
+
+        assertThat(populated).isFalse()
+        assertThat(
+                suggestedStreamSpecMap[defaultConfig]!!
+                    .implementationOptions!!
+                    .containsOption(StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION)
+            )
+            .isFalse()
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun populateStreamUseCaseStreamSpecOption_camera2InteropOverride_explicitDefaultAndNonDefault() {
+        val defaultConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+                streamUseCaseOverrideValue =
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+            )
+        val nonDefaultConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+            )
+        val suggestedStreamSpecMap: MutableMap<UseCaseConfig<*>, StreamSpec> =
+            mutableMapOf(
+                defaultConfig to getFakeStreamSpecFromFakeUseCaseConfig(defaultConfig),
+                nonDefaultConfig to getFakeStreamSpecFromFakeUseCaseConfig(nonDefaultConfig),
+            )
+
+        StreamUseCaseUtil.populateStreamUseCaseStreamSpecOptionWithInteropOverride(
+            getCameraMetadata(false),
+            emptyList(),
+            suggestedStreamSpecMap,
+            mutableMapOf(),
+        )
+    }
+
+    @Test
+    fun populateSurfaceToStreamUseCaseMapping_allExplicitDefaultWithMeteringRepeating_isEmpty() {
+        val streamUseCaseMap: MutableMap<DeferrableSurface, Long> = mutableMapOf()
+        val optionsBundle = MutableOptionsBundle.create()
+        optionsBundle.insertOption(
+            StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION,
+            CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+        )
+        val sessionConfig1 =
+            SessionConfig.Builder()
+                .addSurface(mMockSurface1)
+                .addImplementationOptions(Camera2ImplConfig(optionsBundle))
+                .build()
+        val sessionConfig2 = SessionConfig.Builder().addSurface(mMockSurface2).build()
+        val useCaseConfig1 =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+                streamUseCaseOverrideValue =
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+            )
+        val useCaseConfig2 =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = false,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.METERING_REPEATING,
+                imageFormat = ImageFormat.PRIVATE,
+            )
+
+        StreamUseCaseUtil.populateSurfaceToStreamUseCaseMapping(
+            listOf(sessionConfig1, sessionConfig2),
+            listOf(useCaseConfig1, useCaseConfig2),
+            streamUseCaseMap,
+        )
+
+        assertThat(streamUseCaseMap).isEmpty()
+    }
+
+    @Test
+    fun populateStreamUseCaseStreamSpecOption_multipleAttached_defaultAndUnset_returnsFalse() {
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val attachedDefault =
+            getFakeAttachedSurfaceInfo(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+                streamUseCaseOverrideValue = defaultUseCase,
+            )
+        val attachedUnset =
+            getFakeAttachedSurfaceInfo(
+                camera2InteropOverride = false,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+            )
+        val attachedStreamSpecMap = mutableMapOf<AttachedSurfaceInfo, StreamSpec>()
+
+        val populated =
+            StreamUseCaseUtil.populateStreamUseCaseStreamSpecOptionWithInteropOverride(
+                getCameraMetadata(false),
+                listOf(attachedDefault, attachedUnset),
+                mutableMapOf(),
+                attachedStreamSpecMap,
+            )
+
+        assertThat(populated).isFalse()
+        assertThat(attachedStreamSpecMap).isEmpty()
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun populateStreamUseCaseStreamSpecOption_multipleAttached_defaultAndNonDefault_throws() {
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val attachedDefault =
+            getFakeAttachedSurfaceInfo(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+                streamUseCaseOverrideValue = defaultUseCase,
+            )
+        val attachedNonDefault =
+            getFakeAttachedSurfaceInfo(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+            )
+
+        StreamUseCaseUtil.populateStreamUseCaseStreamSpecOptionWithInteropOverride(
+            getCameraMetadata(false),
+            listOf(attachedDefault, attachedNonDefault),
+            mutableMapOf(),
+            mutableMapOf(),
+        )
+    }
+
+    @Test
+    fun populateSurfaceToStreamUseCaseMapping_zeroSurfaceExplicitDefault_doesNotAbort() {
+        val streamUseCaseMap: MutableMap<DeferrableSurface, Long> = mutableMapOf()
+        val defaultOptions =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+                )
+            }
+        val previewOptions =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong(),
+                )
+            }
+        val emptyDefaultConfig =
+            SessionConfig.Builder()
+                .addImplementationOptions(Camera2ImplConfig(defaultOptions))
+                .build()
+        val previewConfig =
+            SessionConfig.Builder()
+                .addSurface(mMockSurface1)
+                .addImplementationOptions(Camera2ImplConfig(previewOptions))
+                .build()
+        val useCaseConfig1 =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+                streamUseCaseOverrideValue =
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+            )
+        val useCaseConfig2 =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+            )
+
+        StreamUseCaseUtil.populateSurfaceToStreamUseCaseMapping(
+            listOf(emptyDefaultConfig, previewConfig),
+            listOf(useCaseConfig1, useCaseConfig2),
+            streamUseCaseMap,
+        )
+
+        assertThat(streamUseCaseMap)
+            .containsExactly(
+                mMockSurface1,
+                CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong(),
+            )
+    }
+
+    @Test
+    fun populateSurfaceToStreamUseCaseMapping_mixedExplicitDefaultAndPreviewWithMetering_isEmpty() {
+        val streamUseCaseMap: MutableMap<DeferrableSurface, Long> = mutableMapOf()
+        val defaultOptions =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+                )
+            }
+        val previewOptions =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong(),
+                )
+            }
+        val defaultConfig =
+            SessionConfig.Builder()
+                .addSurface(mMockSurface1)
+                .addImplementationOptions(Camera2ImplConfig(defaultOptions))
+                .build()
+        val previewConfig =
+            SessionConfig.Builder()
+                .addSurface(mMockSurface2)
+                .addImplementationOptions(Camera2ImplConfig(previewOptions))
+                .build()
+        val meteringConfig = SessionConfig.Builder().addSurface(mMockSurface3).build()
+        val defaultUseCaseConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = true,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+                streamUseCaseOverrideValue =
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+            )
+        val previewUseCaseConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = false,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+            )
+        val meteringUseCaseConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = false,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.METERING_REPEATING,
+                imageFormat = ImageFormat.PRIVATE,
+            )
+
+        StreamUseCaseUtil.populateSurfaceToStreamUseCaseMapping(
+            listOf(defaultConfig, previewConfig, meteringConfig),
+            listOf(defaultUseCaseConfig, previewUseCaseConfig, meteringUseCaseConfig),
+            streamUseCaseMap,
+        )
+
+        assertThat(streamUseCaseMap).isEmpty()
+    }
+
+    @Test
+    fun populateSurfaceToStreamUseCaseMapping_mixedUnsetNonMeteringAndPreview_isEmpty() {
+        val streamUseCaseMap: MutableMap<DeferrableSurface, Long> = mutableMapOf()
+        val previewOptions =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong(),
+                )
+            }
+        val previewConfig =
+            SessionConfig.Builder()
+                .addSurface(mMockSurface1)
+                .addImplementationOptions(Camera2ImplConfig(previewOptions))
+                .build()
+        val unsetConfig = SessionConfig.Builder().addSurface(mMockSurface2).build()
+        val previewUseCaseConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = false,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.PREVIEW,
+                imageFormat = ImageFormat.PRIVATE,
+            )
+        val unsetUseCaseConfig =
+            getFakeUseCaseConfigWithOptions(
+                camera2InteropOverride = false,
+                isZslDisabled = false,
+                isZslCaptureMode = false,
+                captureType = CaptureType.IMAGE_CAPTURE,
+                imageFormat = ImageFormat.JPEG,
+            )
+
+        StreamUseCaseUtil.populateSurfaceToStreamUseCaseMapping(
+            listOf(previewConfig, unsetConfig),
+            listOf(previewUseCaseConfig, unsetUseCaseConfig),
+            streamUseCaseMap,
+        )
+
+        assertThat(streamUseCaseMap).isEmpty()
+    }
+
+    @Test
     fun areStreamUseCasesAvailableForSurfaceConfigs_success() {
         val surfaceConfigList: MutableList<SurfaceConfig> =
             mutableListOf(
@@ -1151,11 +1546,12 @@ class StreamUseCaseUtilTest {
         isZslCaptureMode: Boolean,
         captureType: CaptureType,
         imageFormat: Int,
+        streamUseCaseOverrideValue: Long = TEST_STREAM_USE_CASE_OPTION_VALUE,
     ): UseCaseConfig<*> {
         val fakeUseCaseConfigBuilder = FakeUseCaseConfig.Builder(captureType)
         val fakeConfig = fakeUseCaseConfigBuilder.mutableConfig
         if (camera2InteropOverride) {
-            fakeConfig.insertOption(streamUseCaseOption, TEST_STREAM_USE_CASE_OPTION_VALUE)
+            fakeConfig.insertOption(streamUseCaseOption, streamUseCaseOverrideValue)
         }
         fakeConfig.insertOption(UseCaseConfig.OPTION_ZSL_DISABLED, isZslDisabled)
         fakeConfig.insertOption(
@@ -1173,6 +1569,7 @@ class StreamUseCaseUtilTest {
         isZslCaptureMode: Boolean,
         captureType: CaptureType,
         imageFormat: Int,
+        streamUseCaseOverrideValue: Long = TEST_STREAM_USE_CASE_OPTION_VALUE,
     ): AttachedSurfaceInfo {
         val useCaseConfig =
             getFakeUseCaseConfigWithOptions(
@@ -1181,6 +1578,7 @@ class StreamUseCaseUtilTest {
                 isZslCaptureMode,
                 captureType,
                 imageFormat,
+                streamUseCaseOverrideValue,
             )
         val captureTypes: MutableList<CaptureType> = ArrayList()
         captureTypes.add(useCaseConfig.captureType)
