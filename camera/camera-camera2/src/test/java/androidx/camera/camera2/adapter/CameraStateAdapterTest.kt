@@ -147,7 +147,7 @@ internal class CameraStateAdapterTest {
                 null,
                 isGraphActive,
             )
-        // Timeout (Active) -> FATAL (We didn't add it to Recoverable list, so it stays FATAL)
+        // Timeout (Active) -> PENDING_OPEN (recoverable; controller restarts when available)
         val nextStateWhenGraphStateErrorTimeoutActive =
             cameraStateAdapter.calculateNextState(
                 CameraInternal.State.OPENING,
@@ -180,9 +180,11 @@ internal class CameraStateAdapterTest {
         assertThat(nextStateWhenGraphStateErrorRecoverableWillNotRetry!!.state)
             .isEqualTo(CameraInternal.State.PENDING_OPEN)
         assertThat(nextStateWhenGraphStateErrorTimeoutActive!!.state)
-            .isEqualTo(CameraInternal.State.CLOSING)
+            .isEqualTo(CameraInternal.State.PENDING_OPEN)
         assertThat(nextStateWhenGraphStateErrorTimeoutActive.error?.code)
-            .isEqualTo(CameraState.ERROR_CAMERA_FATAL_ERROR)
+            .isEqualTo(ERROR_OTHER_RECOVERABLE_ERROR)
+        assertThat(nextStateWhenGraphStateErrorTimeoutActive.error?.type)
+            .isEqualTo(CameraState.ErrorType.RECOVERABLE)
         assertThat(nextStateWhenGraphStateErrorTimeoutInactive!!.state)
             .isEqualTo(CameraInternal.State.OPENING)
         assertThat(nextStateWhenGraphStateErrorTimeoutInactive.error).isNull()
@@ -294,7 +296,7 @@ internal class CameraStateAdapterTest {
             cameraStateAdapter.calculateNextState(
                 CameraInternal.State.CLOSING,
                 GraphStateError(CameraError.ERROR_CAMERA_OPEN_TIMEOUT, false),
-                CameraState.StateError.create(ERROR_OTHER_RECOVERABLE_ERROR),
+                CameraState.StateError.create(ERROR_MAX_CAMERAS_IN_USE),
                 isGraphActive = false,
             )
 
@@ -307,7 +309,7 @@ internal class CameraStateAdapterTest {
         assertThat(nextStateWhenGraphStateErrorTimeoutInactive!!.state)
             .isEqualTo(CameraInternal.State.CLOSING)
         assertThat(nextStateWhenGraphStateErrorTimeoutInactive.error?.code)
-            .isEqualTo(ERROR_OTHER_RECOVERABLE_ERROR)
+            .isEqualTo(ERROR_MAX_CAMERAS_IN_USE)
     }
 
     @Test
@@ -350,13 +352,13 @@ internal class CameraStateAdapterTest {
             cameraStateAdapter.calculateNextState(
                 CameraInternal.State.PENDING_OPEN,
                 GraphStateError(CameraError.ERROR_CAMERA_OPEN_TIMEOUT, false),
-                CameraState.StateError.create(ERROR_OTHER_RECOVERABLE_ERROR),
+                CameraState.StateError.create(ERROR_MAX_CAMERAS_IN_USE),
                 isGraphActive = false,
             )
         assertThat(nextStateWhenGraphStateErrorTimeoutInactive!!.state)
             .isEqualTo(CameraInternal.State.PENDING_OPEN)
         assertThat(nextStateWhenGraphStateErrorTimeoutInactive.error?.code)
-            .isEqualTo(ERROR_OTHER_RECOVERABLE_ERROR)
+            .isEqualTo(ERROR_MAX_CAMERAS_IN_USE)
     }
 
     @Test
@@ -994,6 +996,37 @@ internal class CameraStateAdapterTest {
         val lastState = listener.states.last()
         assertThat(lastState.type).isEqualTo(CameraState.Type.OPENING)
         assertThat(lastState.error?.code).isEqualTo(ERROR_STREAM_CONFIG)
+    }
+
+    @Test
+    fun onOpenTimeout_activeGraph_emitsRecoverablePendingOpenAndRecoversOnRestart() {
+        val listener = TestStateListener()
+        cameraStateAdapter.addCameraStateListener(MoreExecutors.directExecutor(), listener)
+        cameraStateAdapter.onGraphUpdated(cameraGraph1)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarting)
+
+        cameraStateAdapter.onGraphStateUpdated(
+            cameraGraph1,
+            GraphStateError(CameraError.ERROR_CAMERA_OPEN_TIMEOUT, willAttemptRetry = false),
+        )
+        val timeoutState = requireNotNull(cameraStateAdapter.cameraState.value)
+        assertThat(timeoutState.type).isEqualTo(CameraState.Type.PENDING_OPEN)
+        assertThat(timeoutState.error?.code).isEqualTo(ERROR_OTHER_RECOVERABLE_ERROR)
+        assertThat(timeoutState.error?.type).isEqualTo(CameraState.ErrorType.RECOVERABLE)
+
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStopping)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStopped)
+        val stoppedState = requireNotNull(cameraStateAdapter.cameraState.value)
+        assertThat(stoppedState.type).isEqualTo(CameraState.Type.PENDING_OPEN)
+        assertThat(stoppedState.error?.code).isEqualTo(ERROR_OTHER_RECOVERABLE_ERROR)
+
+        listener.states.clear()
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarted)
+        ShadowLooper.idleMainLooper()
+        assertThat(listener.states.map { it.type })
+            .containsExactly(CameraState.Type.OPENING, CameraState.Type.OPEN)
+            .inOrder()
+        assertThat(requireNotNull(cameraStateAdapter.cameraState.value).error).isNull()
     }
 
     private class TestStateListener : Consumer<CameraState> {
