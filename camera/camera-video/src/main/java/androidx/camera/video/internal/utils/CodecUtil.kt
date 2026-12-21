@@ -20,6 +20,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.os.Build
 import androidx.annotation.DoNotInline
+import androidx.annotation.GuardedBy
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.camera.core.Logger
@@ -34,59 +35,95 @@ public object CodecUtil {
 
     private const val TAG = "CodecUtil"
 
-    private var allEncoderInfosCache: List<MediaCodecInfo>? = null
+    // The caches below are volatile so that a list computed on one thread, e.g. by
+    // preloadEncoderInfos(), is safely published to other threads. Concurrent first calls may
+    // compute a list twice, which is harmless.
+    @Volatile private var allEncoderInfosCache: List<MediaCodecInfo>? = null
     private val allEncoderInfos: List<MediaCodecInfo>
         get() =
-            allEncoderInfosCache
-                ?: MediaCodecList(MediaCodecList.REGULAR_CODECS)
-                    .codecInfos
-                    .filter { it.isEncoder }
-                    .also { allEncoderInfosCache = it }
+            loadCache({ allEncoderInfosCache }, { allEncoderInfosCache = it }) {
+                queryEncoderInfos()
+            }
+
+    private fun queryEncoderInfos(): List<MediaCodecInfo> =
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { it.isEncoder }
 
     // All encoders in MediaCodecList.ALL_CODECS order, which is the framework's own codec order and
     // the order in which MediaCodec.createEncoderByType tries encoders. REGULAR_CODECS isn't used
     // here since it drops codecs that require non-default features, which the framework doesn't.
     // Aliases are skipped since the framework only tries the codecs themselves.
-    // The cache is volatile since the lookup runs on different threads, e.g. the main thread when
-    // binding and the Recorder thread when creating the encoder. Concurrent first calls may compute
-    // the list twice, which is harmless.
     @Volatile private var frameworkOrderEncoderInfosCache: List<MediaCodecInfo>? = null
     private val frameworkOrderEncoderInfos: List<MediaCodecInfo>
         get() =
-            frameworkOrderEncoderInfosCache
-                ?: MediaCodecList(MediaCodecList.ALL_CODECS)
-                    .codecInfos
-                    .filter {
-                        it.isEncoder &&
-                            (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-                                !Api29Impl.isAlias(it))
-                    }
-                    .also { frameworkOrderEncoderInfosCache = it }
+            loadCache(
+                { frameworkOrderEncoderInfosCache },
+                { frameworkOrderEncoderInfosCache = it },
+            ) {
+                queryFrameworkOrderEncoderInfos()
+            }
 
-    private var allEncoderMimeTypesCache: List<String>? = null
+    private fun queryFrameworkOrderEncoderInfos(): List<MediaCodecInfo> =
+        MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.filter {
+            it.isEncoder &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !Api29Impl.isAlias(it))
+        }
+
+    @Volatile private var allEncoderMimeTypesCache: List<String>? = null
     private val allEncoderMimeTypes: List<String>
         get() =
-            allEncoderMimeTypesCache
-                ?: allEncoderInfos
-                    .flatMap { info -> info.supportedTypes?.map { it.lowercase() } ?: emptyList() }
-                    .distinct()
-                    .also { allEncoderMimeTypesCache = it }
+            loadCache({ allEncoderMimeTypesCache }, { allEncoderMimeTypesCache = it }) {
+                allEncoderInfos.toMimeTypes()
+            }
 
-    private var allVideoEncoderMimeTypesCache: List<String>? = null
+    private fun List<MediaCodecInfo>.toMimeTypes(): List<String> {
+        val mimeTypes = flatMap { info ->
+            info.supportedTypes?.map { it.lowercase() } ?: emptyList()
+        }
+        return mimeTypes.distinct()
+    }
+
+    @Volatile private var allVideoEncoderMimeTypesCache: List<String>? = null
     private val allVideoEncoderMimeTypes: List<String>
         get() =
-            allVideoEncoderMimeTypesCache
-                ?: allEncoderMimeTypes
-                    .filter { it.startsWith("video/") }
-                    .also { allVideoEncoderMimeTypesCache = it }
+            loadCache({ allVideoEncoderMimeTypesCache }, { allVideoEncoderMimeTypesCache = it }) {
+                allEncoderMimeTypes.videoMimeTypes()
+            }
 
-    private var allAudioEncoderMimeTypesCache: List<String>? = null
+    private fun List<String>.videoMimeTypes(): List<String> = filter { it.startsWith("video/") }
+
+    @Volatile private var allAudioEncoderMimeTypesCache: List<String>? = null
     private val allAudioEncoderMimeTypes: List<String>
         get() =
-            allAudioEncoderMimeTypesCache
-                ?: allEncoderMimeTypes
-                    .filter { it.startsWith("audio/") }
-                    .also { allAudioEncoderMimeTypesCache = it }
+            loadCache({ allAudioEncoderMimeTypesCache }, { allAudioEncoderMimeTypesCache = it }) {
+                allEncoderMimeTypes.audioMimeTypes()
+            }
+
+    private fun List<String>.audioMimeTypes(): List<String> = filter { it.startsWith("audio/") }
+
+    // Guards storing a computed list against reset().
+    private val cacheLock = Any()
+    // Incremented by reset(). A list computed before a reset, e.g. by a preload started by an
+    // earlier test, isn't stored, so that it can't replace the codecs set up after the reset.
+    @GuardedBy("cacheLock") private var cacheGeneration = 0
+
+    /** Returns the cached value, or computes it and caches it unless the caches were reset. */
+    private inline fun <T : Any> loadCache(
+        getCached: () -> T?,
+        setCached: (T) -> Unit,
+        compute: () -> T,
+    ): T {
+        getCached()?.let {
+            return it
+        }
+        val generation = synchronized(cacheLock) { cacheGeneration }
+        val value = compute()
+        synchronized(cacheLock) {
+            if (generation == cacheGeneration) {
+                setCached(value)
+            }
+        }
+        return value
+    }
 
     /**
      * Creates the encoder for the encoder config.
@@ -198,14 +235,53 @@ public object CodecUtil {
 
     @JvmStatic public fun getAudioEncoderMimeTypes(): List<String> = allAudioEncoderMimeTypes
 
-    /** Resets the cached codec information. */
+    /**
+     * Loads and caches the encoder list from [MediaCodecList], so that later queries such as
+     * [getVideoEncoderMimeTypes] and [findCodecAndGetCodecInfo] don't pay for it, e.g. on the main
+     * thread when binding.
+     *
+     * This only enumerates codecs and doesn't create any codec instance. It's safe to call from any
+     * thread and more than once.
+     */
+    @JvmStatic
+    public fun preloadEncoderInfos() {
+        // The lists are computed here rather than by the getters, so that they all belong to the
+        // generation read here: if reset() runs at any point, none of them is stored.
+        val generation = synchronized(cacheLock) { cacheGeneration }
+        val encoderInfos = allEncoderInfosCache ?: queryEncoderInfos()
+        val mimeTypes = allEncoderMimeTypesCache ?: encoderInfos.toMimeTypes()
+        val videoMimeTypes = allVideoEncoderMimeTypesCache ?: mimeTypes.videoMimeTypes()
+        val audioMimeTypes = allAudioEncoderMimeTypesCache ?: mimeTypes.audioMimeTypes()
+        val frameworkOrderInfos =
+            frameworkOrderEncoderInfosCache ?: queryFrameworkOrderEncoderInfos()
+        synchronized(cacheLock) {
+            if (generation != cacheGeneration) {
+                return
+            }
+            allEncoderInfosCache = encoderInfos
+            allEncoderMimeTypesCache = mimeTypes
+            allVideoEncoderMimeTypesCache = videoMimeTypes
+            allAudioEncoderMimeTypesCache = audioMimeTypes
+            frameworkOrderEncoderInfosCache = frameworkOrderInfos
+        }
+    }
+
+    /**
+     * Resets the cached codec information.
+     *
+     * A list that is being computed during the reset, e.g. by a preload started by an earlier test,
+     * isn't cached when it completes.
+     */
     @VisibleForTesting
     public fun reset() {
-        allEncoderInfosCache = null
-        allEncoderMimeTypesCache = null
-        allVideoEncoderMimeTypesCache = null
-        allAudioEncoderMimeTypesCache = null
-        frameworkOrderEncoderInfosCache = null
+        synchronized(cacheLock) {
+            cacheGeneration++
+            allEncoderInfosCache = null
+            allEncoderMimeTypesCache = null
+            allVideoEncoderMimeTypesCache = null
+            allAudioEncoderMimeTypesCache = null
+            frameworkOrderEncoderInfosCache = null
+        }
     }
 
     /**
