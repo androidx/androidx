@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"ਸੂਚੀ ਬਾਕਸ"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"ਲਿਖਤ ਖੇਤਰ"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"ਹਸਤਾਖਰ"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"ਪੰਨੇ ਦੇ ਲਘੂ-ਚਿੱਤਰ ਬੰਦ ਕਰੋ"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"ਪੰਨਾ ਲਘੂ-ਚਿੱਤਰ"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"ਕੀ ਤਬਦੀਲੀਆਂ ਨੂੰ ਬਰਖਾਸਤ ਕਰਨਾ ਹੈ?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"ਤੁਹਾਡੀਆਂ ਤਬਦੀਲੀਆਂ ਨੂੰ ਰੱਖਿਅਤ ਨਹੀਂ ਕੀਤਾ ਗਿਆ।"</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"ਸੰਪਾਦਨ ਕਰਦੇ ਰਹੋ"</string>

@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"ലിസ്റ്റ് ബോക്സ്"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"ടെക്‌സ്റ്റ് ഫീൽഡ്"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"ഒപ്പ്"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"പേജിന്റെ ലഘുചിത്രങ്ങൾ അടയ്ക്കുക"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"പേജിന്റെ ലഘുചിത്രങ്ങൾ"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"മാറ്റങ്ങൾ നിരസിക്കണോ?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"നിങ്ങൾ വരുത്തിയ മാറ്റങ്ങൾ സംരക്ഷിച്ചില്ല."</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"എഡിറ്റ് ചെയ്യുന്നത് തുടരുക"</string>

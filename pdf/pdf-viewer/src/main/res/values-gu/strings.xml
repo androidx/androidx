@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"સૂચિ બૉક્સ"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"ટેક્સ્ટ ફીલ્ડ"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"સહી"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"પેજની થંબનેલ બંધ કરો"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"પેજની થંબનેલ"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"ફેરફારો કાઢી નાખીએ?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"તમારા ફેરફારો સચવાયા નથી."</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"ફેરફાર કરતા રહો"</string>

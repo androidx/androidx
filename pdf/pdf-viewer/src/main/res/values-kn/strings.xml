@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"ಪಟ್ಟಿಯ ಬಾಕ್ಸ್"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"ಪಠ್ಯ ಫೀಲ್ಡ್"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"ಸಹಿ"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"ಪುಟದ ಥಂಬ್‌ನೇಲ್‌ಗಳನ್ನು ಮುಚ್ಚಿರಿ"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"ಪುಟದ ಥಂಬ್‌ನೇಲ್‌ಗಳು"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"ಬದಲಾವಣೆಗಳನ್ನು ತ್ಯಜಿಸಬೇಕೇ?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"ನೀವು ಮಾಡಿದ ಬದಲಾವಣೆಗಳನ್ನು ಸೇವ್ ಮಾಡಲಾಗಿಲ್ಲ."</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"ಎಡಿಟ್ ಮಾಡುವುದನ್ನು ಮುಂದುವರಿಸಿ"</string>
