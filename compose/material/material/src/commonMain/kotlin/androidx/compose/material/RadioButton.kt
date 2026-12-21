@@ -77,13 +77,7 @@ import androidx.compose.ui.unit.dp
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.RadioButton. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "RadioButton(selected = selected, onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, interactionSource = interactionSource)",
-            imports = ["androidx.compose.material3.RadioButton"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun RadioButton(

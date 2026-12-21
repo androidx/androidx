@@ -194,7 +194,12 @@ public class DrawerState(
     @Deprecated(
         message =
             "This method has been replaced by the open and close methods. The animation " +
-                "spec is now an implementation detail of ModalDrawer.",
+                "spec is now an implementation detail of ModalDrawer. " +
+                "Compose Material 2 (androidx.compose.material) is deprecated and no longer " +
+                "recommended; it has been superseded by Material 3. The Material 3 equivalents " +
+                "are androidx.compose.material3.DrawerState.open and " +
+                "androidx.compose.material3.DrawerState.close. " +
+                "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
         level = DeprecationLevel.ERROR,
     )
     public suspend fun animateTo(
@@ -323,8 +328,13 @@ public class BottomDrawerState(
      * is in a settled state.
      */
     @Deprecated(
-        message = "Please use the progress function to query progress explicitly between targets.",
-        replaceWith = ReplaceWith("progress(from = , to = )"),
+        message =
+            "Please use the progress function to query progress explicitly between targets. " +
+                "Compose Material 2 (androidx.compose.material) is deprecated and no longer " +
+                "recommended; it has been superseded by Material 3. Migrate BottomDrawerState " +
+                "to androidx.compose.material3.SheetState (use requireOffset() if offset-based " +
+                "progress is needed). " +
+                "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
     ) // TODO: Remove in the future b/323882175
     @get:FloatRange(from = 0.0, to = 1.0)
     @ExperimentalMaterialApi

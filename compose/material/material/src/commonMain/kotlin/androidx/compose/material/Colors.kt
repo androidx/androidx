@@ -389,12 +389,7 @@ public fun Colors.contentColorFor(backgroundColor: Color): Color {
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.contentColorFor. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "contentColorFor(backgroundColor)",
-            imports = ["androidx.compose.material3.contentColorFor"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 @ReadOnlyComposable

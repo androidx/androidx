@@ -107,13 +107,7 @@ internal fun Modifier.increaseSemanticsBounds(): Modifier {
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.LinearProgressIndicator (M3 takes progress: () -> Float " +
             "and renames backgroundColor to trackColor). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "LinearProgressIndicator(progress = { progress }, modifier = modifier, color = color, trackColor = backgroundColor, strokeCap = strokeCap)",
-            imports = ["androidx.compose.material3.LinearProgressIndicator"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun LinearProgressIndicator(
@@ -156,14 +150,9 @@ public fun LinearProgressIndicator(
     message =
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.LinearProgressIndicator. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "LinearProgressIndicator(modifier = modifier, color = color, trackColor = backgroundColor, strokeCap = strokeCap)",
-            imports = ["androidx.compose.material3.LinearProgressIndicator"],
-        ),
+            "androidx.compose.material3.LinearProgressIndicator (M3 renames backgroundColor to " +
+            "trackColor). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun LinearProgressIndicator(
@@ -339,13 +328,7 @@ private fun DrawScope.drawLinearIndicatorBackground(
             "it has been superseded by Material 3. The Material 3 equivalent is " +
             "androidx.compose.material3.CircularProgressIndicator (M3 takes progress: () -> " +
             "Float and renames backgroundColor to trackColor). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "CircularProgressIndicator(progress = { progress }, modifier = modifier, color = color, strokeWidth = strokeWidth, trackColor = backgroundColor, strokeCap = strokeCap)",
-            imports = ["androidx.compose.material3.CircularProgressIndicator"],
-        ),
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun CircularProgressIndicator(
@@ -392,14 +375,9 @@ public fun CircularProgressIndicator(
     message =
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.CircularProgressIndicator. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "CircularProgressIndicator(modifier = modifier, color = color, strokeWidth = strokeWidth, trackColor = backgroundColor, strokeCap = strokeCap)",
-            imports = ["androidx.compose.material3.CircularProgressIndicator"],
-        ),
+            "androidx.compose.material3.CircularProgressIndicator (M3 renames backgroundColor to " +
+            "trackColor). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun CircularProgressIndicator(

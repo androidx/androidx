@@ -83,14 +83,9 @@ import kotlinx.coroutines.launch
     message =
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
             "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.FloatingActionButton. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression =
-                "FloatingActionButton(onClick = onClick, modifier = modifier, shape = shape, containerColor = backgroundColor, contentColor = contentColor, elevation = elevation, interactionSource = interactionSource, content = content)",
-            imports = ["androidx.compose.material3.FloatingActionButton"],
-        ),
+            "androidx.compose.material3.FloatingActionButton (M3 renames backgroundColor to " +
+            "containerColor). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @OptIn(ExperimentalMaterialApi::class)
 @Composable

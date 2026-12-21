@@ -991,4 +991,6 @@ internal val <T> SwipeableState<T>.PreUpPostDownNestedScrollConnection: NestedSc
 private const val SwipeableDeprecation =
     "Material's Swipeable has been replaced by Foundation's " +
         "AnchoredDraggable APIs. Please see developer.android.com for an overview of the changes and " +
-        "a migration guide."
+        "a migration guide. Note that Compose Material 2 (androidx.compose.material) is " +
+        "deprecated as a whole and no longer recommended; it has been superseded by Material 3. " +
+        "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
