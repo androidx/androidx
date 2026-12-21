@@ -23,6 +23,7 @@ import androidx.camera.core.impl.Quirk
 import androidx.camera.video.internal.encoder.VideoEncoderDataSpace
 import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_BT709
 import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_UNSPECIFIED
+import java.util.Locale
 
 /**
  * QuirkSummary
@@ -35,7 +36,8 @@ import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA
  *   causes reddish color distortion during playback. The workaround explicitly configures
  *   [ENCODER_DATA_SPACE_BT709] for UHD resolutions on the direct path while leaving non-UHD
  *   resolutions and already-specified (e.g. HDR) data spaces unchanged.
- * - Device(s): Motorola Edge 30, Xiaomi Redmi Note 8
+ * - Device(s): Motorola Edge 30, Xiaomi Redmi Note 8, Xiaomi Redmi Note 10 (M2101K7AG), POCO X3 Pro
+ *   (M2102J20SG)
  */
 @SuppressLint("CameraXQuirksClassDetector")
 public object CameraHalNotSetDataSpaceQuirk : Quirk {
@@ -45,7 +47,14 @@ public object CameraHalNotSetDataSpaceQuirk : Quirk {
     private const val UHD_DIMENSION_THRESHOLD = 3840
     private const val UHD_AREA_THRESHOLD = 3840L * 1634L
 
-    @JvmStatic public fun load(): Boolean = isMotorolaEdge30 || isRedmiNote8
+    private val XIAOMI_AFFECTED_MODELS =
+        setOf(
+            "redmi note 8",
+            "m2101k7ag", // Redmi Note 10 (sunny_global)
+            "m2102j20sg", // POCO X3 Pro (vayu_eea)
+        )
+
+    @JvmStatic public fun load(): Boolean = isMotorolaEdge30 || isAffectedXiaomiDevice
 
     /**
      * Returns the suggested [VideoEncoderDataSpace] for an unspecified direct-path SDR encoder
@@ -74,10 +83,11 @@ public object CameraHalNotSetDataSpaceQuirk : Quirk {
             "motorola".equals(Build.BRAND, ignoreCase = true) &&
                 "motorola edge 30".equals(Build.MODEL, ignoreCase = true)
 
-    private val isRedmiNote8: Boolean
+    private val isAffectedXiaomiDevice: Boolean
         get() =
             ("xiaomi".equals(Build.MANUFACTURER, ignoreCase = true) ||
                 "xiaomi".equals(Build.BRAND, ignoreCase = true) ||
-                "redmi".equals(Build.BRAND, ignoreCase = true)) &&
-                "redmi note 8".equals(Build.MODEL, ignoreCase = true)
+                "redmi".equals(Build.BRAND, ignoreCase = true) ||
+                "poco".equals(Build.BRAND, ignoreCase = true)) &&
+                Build.MODEL.lowercase(Locale.US) in XIAOMI_AFFECTED_MODELS
 }
