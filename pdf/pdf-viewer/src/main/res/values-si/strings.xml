@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"ලැයිස්තු කොටුව"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"පෙළ ක්ෂේත්‍රය"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"අත්සන"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"පිටු සිඟිති රූ වසන්න"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"පිටු සිඟිති රූ"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"වෙනස් කිරීම් ඉවත ලන්න ද?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"ඔබේ වෙනස් කිරීම් නොසුරැකේ."</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"සංස්කරණය කරගෙන යන්න"</string>

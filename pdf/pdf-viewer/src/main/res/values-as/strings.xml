@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"তালিকা বাকচ"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"পাঠৰ ক্ষেত্ৰ"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"চহী"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"পৃষ্ঠাৰ থাম্বনেইল বন্ধ কৰক"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"পৃষ্ঠাৰ থাম্বনেইল"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"সালসলনিসমূহ বাতিল কৰিবনে?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"আপুনি কৰা সালসলনিসমূহ ছেভ কৰা হোৱা নাই।"</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"সম্পাদনা কৰি থাকক"</string>

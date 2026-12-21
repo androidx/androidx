@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"Поле со список"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"Текстуално поле"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"Потпис"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"Затвори ги сликичките на страницата"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"Сликички на страницата"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"Да се отфрлат промените?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"Промените не се зачувани."</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"Продолжете со изменување"</string>

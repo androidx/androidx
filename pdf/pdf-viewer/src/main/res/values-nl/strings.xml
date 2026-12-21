@@ -92,6 +92,8 @@
     <string name="form_widget_type_list_box" msgid="431828611710070971">"Keuzelijst"</string>
     <string name="form_widget_type_text_field" msgid="4443782242324937941">"Tekstveld"</string>
     <string name="form_widget_type_signature" msgid="3811511096215331673">"Handtekening"</string>
+    <string name="desc_close_thumbnails" msgid="4549548864593463013">"Paginathumbnails sluiten"</string>
+    <string name="desc_thumbnail_sidebar" msgid="9077862350146894401">"Paginathumbnails"</string>
     <string name="discard_changes_dialog_title" msgid="8471151263363129054">"Wijzigingen verwijderen?"</string>
     <string name="discard_changes_dialog_message" msgid="6052519273995024254">"Je wijzigingen worden niet opgeslagen."</string>
     <string name="keep_editing_button" msgid="7573006208701305988">"Bewerkingen behouden"</string>
