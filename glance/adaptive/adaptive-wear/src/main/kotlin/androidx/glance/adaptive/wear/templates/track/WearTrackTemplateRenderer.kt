@@ -82,7 +82,7 @@ internal object WearTrackTemplateRenderer :
  * Outer container background, corner clipping, and safe padding are owned by `WearWidgetContainer`.
  */
 // TODO(b/595287309): Adopt edgeToEdge with 4.dp outer padding and concentric 56.dp ring on Small
-//  containers once edgeToEdge support is wired through WearWidgetRenderOutput.
+//  containers once edgeToEdge support is wired through WearWidgetRenderResult.
 @RemoteComposable
 @Composable
 @VisibleForTesting

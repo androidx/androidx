@@ -26,7 +26,7 @@ import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.wear.renderer.WearTemplateRegistry
-import androidx.glance.adaptive.wear.renderer.WearWidgetRenderOutput
+import androidx.glance.adaptive.wear.renderer.WearWidgetRenderResult
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -68,7 +68,7 @@ class GlanceAdaptiveWearWidgetManagerTest {
         manager.registerRenderer<TestTemplate>(
             widgetName = "track_widget",
             surface = WearWidgetSurface.LARGE,
-            renderer = { _, _ -> WearWidgetRenderOutput(content = expectedContent) },
+            renderer = { _, _ -> WearWidgetRenderResult(content = expectedContent) },
         )
 
         val output =
@@ -103,7 +103,7 @@ class GlanceAdaptiveWearWidgetManagerTest {
         manager.registerRenderer<TestTemplate>(
             widgetName = "track_widget",
             surface = WearWidgetSurface.LARGE,
-            renderer = { _, _ -> WearWidgetRenderOutput(content = expectedContent) },
+            renderer = { _, _ -> WearWidgetRenderResult(content = expectedContent) },
         )
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -140,13 +140,13 @@ class GlanceAdaptiveWearWidgetManagerTest {
         manager.registerRenderer<TestTemplate>(
             widgetName = "track_widget",
             surface = WearWidgetSurface.LARGE,
-            renderer = { _, _ -> WearWidgetRenderOutput(content = firstContent) },
+            renderer = { _, _ -> WearWidgetRenderResult(content = firstContent) },
         )
         val sharedRenderer =
             TemplateRenderer<GlanceAdaptiveTemplate> { template, surface ->
                 observedTemplate = template
                 observedSurface = surface
-                WearWidgetRenderOutput(content = secondContent)
+                WearWidgetRenderResult(content = secondContent)
             }
         manager.registerRenderer<TestTemplate>(
             widgetName = "track_widget",
@@ -260,12 +260,12 @@ class GlanceAdaptiveWearWidgetManagerTest {
         val customContent: @RemoteComposable @Composable () -> Unit = {}
         WearTemplateRegistry.registerDefault(
             TestTemplate::class.java,
-            { _, _ -> WearWidgetRenderOutput(content = defaultContent) },
+            { _, _ -> WearWidgetRenderResult(content = defaultContent) },
         )
         val manager = GlanceAdaptiveWidgetManager(context)
         val customRenderer =
             TemplateRenderer<TestTemplate> { _, _ ->
-                WearWidgetRenderOutput(content = customContent)
+                WearWidgetRenderResult(content = customContent)
             }
         manager.registerRenderer("track_widget", WearWidgetSurface.LARGE, customRenderer)
         manager.registerRenderer("track_widget", WearWidgetSurface.SMALL, customRenderer)

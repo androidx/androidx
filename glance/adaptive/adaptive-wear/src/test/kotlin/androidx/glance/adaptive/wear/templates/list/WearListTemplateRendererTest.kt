@@ -56,7 +56,7 @@ import androidx.glance.adaptive.core.templates.list.ListTemplate
 import androidx.glance.adaptive.core.templates.list.listTemplate
 import androidx.glance.adaptive.wear.action.LocalWearWidgetActionContext
 import androidx.glance.adaptive.wear.action.WearWidgetActionContext
-import androidx.glance.adaptive.wear.renderer.WearWidgetRenderOutput
+import androidx.glance.adaptive.wear.renderer.WearWidgetRenderResult
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import androidx.glance.wear.GlanceWearProfiles
 import androidx.test.core.app.ApplicationProvider
@@ -79,7 +79,7 @@ class WearListTemplateRendererTest {
     private val templateRenderer = templateRenderer(WearListSizeSelector, WearListTemplateRenderer)
 
     @Test
-    fun render_returnsWearWidgetRenderOutputWithoutComposing() {
+    fun render_returnsWearWidgetRenderResultWithoutComposing() {
         val template = buildCalendarTemplate()
         val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(212, 124))
         val output =
@@ -89,7 +89,7 @@ class WearListTemplateRendererTest {
                 surface,
             )
 
-        assertThat(output).isInstanceOf(WearWidgetRenderOutput::class.java)
+        assertThat(output).isInstanceOf(WearWidgetRenderResult::class.java)
         assertThat(output.background).isNull()
     }
 

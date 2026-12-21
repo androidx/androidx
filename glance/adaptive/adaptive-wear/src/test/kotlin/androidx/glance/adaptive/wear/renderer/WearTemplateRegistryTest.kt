@@ -115,7 +115,7 @@ class WearTemplateRegistryTest {
                     template,
                     targetSurface.withDimensions(GlanceSurfaceSize(212, 124)),
                 )
-            assertThat(output).isInstanceOf(WearWidgetRenderOutput::class.java)
+            assertThat(output).isInstanceOf(WearWidgetRenderResult::class.java)
         }
     }
 
@@ -133,7 +133,7 @@ class WearTemplateRegistryTest {
                     template,
                     targetSurface.withDimensions(GlanceSurfaceSize(212, 124)),
                 )
-            assertThat(output).isInstanceOf(WearWidgetRenderOutput::class.java)
+            assertThat(output).isInstanceOf(WearWidgetRenderResult::class.java)
         }
     }
 
@@ -148,7 +148,7 @@ class WearTemplateRegistryTest {
             { template, placedSurface ->
                 observedTemplate = template
                 observedSurface = placedSurface
-                WearWidgetRenderOutput(content = expectedContent)
+                WearWidgetRenderResult(content = expectedContent)
             },
         )
 
@@ -200,14 +200,14 @@ class WearTemplateRegistryTest {
             DummyTemplate::class.java,
             { _, _ ->
                 firstCalls++
-                WearWidgetRenderOutput {}
+                WearWidgetRenderResult {}
             },
         )
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
             { _, _ ->
                 secondCalls++
-                WearWidgetRenderOutput {}
+                WearWidgetRenderResult {}
             },
         )
 
@@ -235,11 +235,11 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            { _, _ -> WearWidgetRenderOutput(content = defaultContent) },
+            { _, _ -> WearWidgetRenderResult(content = defaultContent) },
         )
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            { _, _ -> WearWidgetRenderOutput(content = smallContent) },
+            { _, _ -> WearWidgetRenderResult(content = smallContent) },
             surface = WearWidgetSurface.SMALL,
         )
 
@@ -266,16 +266,16 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            { _, _ -> WearWidgetRenderOutput(content = defaultContent) },
+            { _, _ -> WearWidgetRenderResult(content = defaultContent) },
         )
         WearTemplateRegistry.registerDefault(
             OtherTemplate::class.java,
-            { _, _ -> WearWidgetRenderOutput(content = otherContent) },
+            { _, _ -> WearWidgetRenderResult(content = otherContent) },
         )
         WearTemplateRegistry.register(
             widgetName = "custom_widget",
             templateClass = DummyTemplate::class.java,
-            renderer = { _, _ -> WearWidgetRenderOutput(content = overrideContent) },
+            renderer = { _, _ -> WearWidgetRenderResult(content = overrideContent) },
             surface = WearWidgetSurface.LARGE,
         )
 

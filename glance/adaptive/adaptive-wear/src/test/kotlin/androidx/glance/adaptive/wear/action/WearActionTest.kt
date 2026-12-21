@@ -36,7 +36,7 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.wear.GlanceAdaptiveWearWidget
 import androidx.glance.adaptive.wear.WearAdaptiveStore
 import androidx.glance.adaptive.wear.renderer.WearTemplateRegistry
-import androidx.glance.adaptive.wear.renderer.WearWidgetRenderOutput
+import androidx.glance.adaptive.wear.renderer.WearWidgetRenderResult
 import androidx.glance.wear.WearWidgetDocument
 import androidx.glance.wear.core.ContainerInfo
 import androidx.glance.wear.core.WearWidgetParams
@@ -367,7 +367,7 @@ class WearActionTest {
         WearTemplateRegistry.registerDefault(
             ActionTestTemplate::class.java,
             { template, _ ->
-                WearWidgetRenderOutput {
+                WearWidgetRenderResult {
                     callbackTappable = isWearActionTappable(template.action)
                     RemoteBox(modifier = RemoteModifier.wearClickable(template.action))
                 }
@@ -424,11 +424,11 @@ class WearActionTest {
     }
 
     @Test
-    fun wearClickable_insideRenderOutputBackground_receivesActionContext() = runTest {
+    fun wearClickable_insideRenderResultBackground_receivesActionContext() = runTest {
         val callbackAction = GlanceAdaptiveAction.CallbackAction<TestActionCallback>()
         var backgroundTappable: Boolean? = null
         val output =
-            WearWidgetRenderOutput(
+            WearWidgetRenderResult(
                 background = {
                     backgroundTappable = isWearActionTappable(callbackAction)
                     RemoteBox(modifier = RemoteModifier.wearClickable(callbackAction))

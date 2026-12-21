@@ -41,7 +41,7 @@ internal object WearTemplateRegistry {
 
     @VisibleForTesting
     internal val builtInTemplates:
-        List<DefaultRendererRegistration<*, WearWidgetSurface, WearWidgetRenderOutput>> =
+        List<DefaultRendererRegistration<*, WearWidgetSurface, WearWidgetRenderResult>> =
         listOf(
             defaultRenderer(defaultTrackRenderer),
             defaultRenderer(defaultQuickActionsRenderer),
@@ -63,7 +63,7 @@ internal object WearTemplateRegistry {
     @VisibleForTesting
     fun <T : GlanceAdaptiveTemplate> registerDefault(
         templateClass: Class<T>,
-        renderer: (T, WearWidgetSurface) -> WearWidgetRenderOutput,
+        renderer: (T, WearWidgetSurface) -> WearWidgetRenderResult,
         surface: WearWidgetSurface? = null,
     ) {
         registry.registerDefault(templateClass, renderer, surface)
@@ -80,7 +80,7 @@ internal object WearTemplateRegistry {
     fun <T : GlanceAdaptiveTemplate> register(
         widgetName: String,
         templateClass: Class<T>,
-        renderer: (T, WearWidgetSurface) -> WearWidgetRenderOutput,
+        renderer: (T, WearWidgetSurface) -> WearWidgetRenderResult,
         surface: WearWidgetSurface? = null,
     ) {
         registry.registerOverride(widgetName, templateClass, renderer, surface)
@@ -107,7 +107,7 @@ internal object WearTemplateRegistry {
         data: GlanceAdaptiveTemplate,
         surface: WearWidgetSurface,
         widgetName: String? = null,
-    ): WearWidgetRenderOutput = registry.render(data, surface, widgetName)
+    ): WearWidgetRenderResult = registry.render(data, surface, widgetName)
 
     /**
      * Returns `true` if a custom renderer override is registered for [widgetName], [templateClass],

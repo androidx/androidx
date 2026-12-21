@@ -24,7 +24,7 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.glance.adaptive.wear.renderer.WearTemplateRegistry
-import androidx.glance.adaptive.wear.renderer.WearWidgetRenderOutput
+import androidx.glance.adaptive.wear.renderer.WearWidgetRenderResult
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import androidx.glance.wear.WearWidgetDocument
 import androidx.glance.wear.core.ActiveWearWidgetHandle
@@ -67,7 +67,7 @@ class GlanceAdaptiveWearWidgetTest {
             { template, surface ->
                 renderedTemplate = template
                 renderedSurface = surface
-                WearWidgetRenderOutput {}
+                WearWidgetRenderResult {}
             },
         )
     }
