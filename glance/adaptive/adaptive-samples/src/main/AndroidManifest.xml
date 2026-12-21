@@ -35,7 +35,8 @@
         <activity
             android:name=".AdaptiveDemoActivity"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -273,6 +274,38 @@
             <meta-data
                 android:name="androidx.glance.wear.widget.provider"
                 android:resource="@xml/track_wear_widget_info" />
+        </service>
+
+        <service
+            android:name=".WorkoutsQuickActionsWearWidgetService"
+            android:exported="true"
+            android:icon="@drawable/quick_actions_glyph_run"
+            android:label="@string/quick_actions_wear_widget_name"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="androidx.glance.wear.widget.provider"
+                android:resource="@xml/quick_actions_wear_widget_info" />
+        </service>
+
+        <service
+            android:name=".ListWearWidgetService"
+            android:exported="true"
+            android:icon="@drawable/ic_list_wear_widget"
+            android:label="@string/list_wear_widget_name"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="androidx.glance.wear.widget.provider"
+                android:resource="@xml/list_wear_widget_info" />
         </service>
     </application>
 </manifest>

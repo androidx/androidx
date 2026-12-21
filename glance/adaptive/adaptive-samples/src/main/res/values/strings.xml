@@ -114,4 +114,13 @@
     <string name="track_wear_widget_name">Track Activity Widget (Wear)</string>
     <string name="track_wear_widget_small_name">Track Activity Widget (Small)</string>
     <string name="track_wear_widget_large_name">Track Activity Widget (Large)</string>
+
+    <string name="quick_actions_wear_widget_name">Workouts Quick Actions Widget (Wear)</string>
+    <string name="quick_actions_wear_widget_small_name">Workouts Quick Actions Widget (Small)</string>
+    <string name="quick_actions_wear_widget_large_name">Workouts Quick Actions Widget (Large)</string>
+
+    <string name="list_wear_widget_name">Calendar List Widget (Wear)</string>
+    <string name="list_wear_widget_description">Adaptive List template widget for upcoming calendar events</string>
+    <string name="list_wear_widget_small_name">Calendar List Widget (Small)</string>
+    <string name="list_wear_widget_large_name">Calendar List Widget (Large)</string>
 </resources>

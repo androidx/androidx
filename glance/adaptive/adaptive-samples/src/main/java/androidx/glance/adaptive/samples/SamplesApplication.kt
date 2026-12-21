@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.samples
 
 import android.app.Application
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
@@ -47,6 +48,7 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 class SamplesApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) return
         val manager = GlanceAdaptiveWidgetManager(this)
         val surfaces =
             listOf(AppWidgetSurface.MOBILE_HOME_SCREEN, AppWidgetSurface.MOBILE_LOCK_SCREEN)

@@ -38,7 +38,7 @@ class TrackWearWidgetService : GlanceWearWidgetService() {
  * Wear OS implementation of the Track adaptive demo widget, sharing [TrackSample.SampleData] with
  * [TrackRemoteViewsWidgetReceiver] and [TrackRemoteComposeWidgetReceiver].
  */
-class TrackWearWidget : GlanceAdaptiveWearWidget() {
+internal class TrackWearWidget : GlanceAdaptiveWearWidget() {
     override val widgetName: String = WIDGET_NAME
 
     override val initialTemplate: TrackTemplate = TrackSample.SampleData
