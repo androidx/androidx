@@ -107,7 +107,11 @@ public abstract class GlanceAdaptiveWearWidget : GlanceWearWidget() {
                 ?: WearAdaptiveStore.getWidgetNameTemplate(widgetName)
                 ?: provideTemplate(context.applicationContext ?: context, params)
         val surface = params.toWearWidgetSurface()
-        return WearTemplateRegistry.render(template, surface, widgetName).toWearWidgetDocument()
+        return WearTemplateRegistry.render(template, surface, widgetName)
+            .toWearWidgetDocument(
+                widgetName = widgetName,
+                widgetId = params.instanceId.flattenToString(),
+            )
     }
 
     /**

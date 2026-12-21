@@ -4,6 +4,10 @@
 
 Provides Wear OS service and compilation implementations for Glance Adaptive widgets.
 
+# Package androidx.glance.adaptive.wear.action
+
+Provides Wear OS action bindings for Glance Adaptive templates.
+
 # Package androidx.glance.adaptive.wear.renderer
 
 Provides Wear OS template rendering registries and output contracts.
