@@ -34,9 +34,10 @@ class StyleStateTest {
         assertFalse(state.isHovered)
         assertFalse(state.isPressed)
         assertFalse(state.isFocused)
+        assertFalse(state.isDragged)
         assertFalse(state.isSelected)
         assertFalse(state.isChecked)
-        assertTrue(state.isEnabled)
+        assertFalse(state.isDisabled)
         assertEquals(ToggleableState.Off, state.triStateToggle)
     }
 
@@ -46,14 +47,41 @@ class StyleStateTest {
         state.isHovered = true
         state.isPressed = true
         state.isFocused = true
+        state.isDragged = true
         state.isSelected = true
         state.isChecked = true
+        state.isDisabled = true
 
         assertTrue(state.isHovered)
         assertTrue(state.isPressed)
         assertTrue(state.isFocused)
+        assertTrue(state.isDragged)
         assertTrue(state.isSelected)
         assertTrue(state.isChecked)
+        assertTrue(state.isDisabled)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun deprecatedShims_mirrorNewApis() {
+        val state = MutableStyleState(null)
+        assertTrue(state.isEnabled)
+        assertTrue(state[StyleStateKey.Enabled])
+
+        state.isEnabled = false
+        assertTrue(state.isDisabled)
+        assertFalse(state[StyleStateKey.Enabled])
+
+        state[StyleStateKey.Enabled] = true
+        assertFalse(state.isDisabled)
+        assertTrue(state.isEnabled)
+
+        state.isDisabled = true
+        assertFalse(state.isEnabled)
+
+        state[StyleStateKey.Toggle] = ToggleableState.Indeterminate
+        assertEquals(ToggleableState.Indeterminate, state[StyleStateKey.Toggled])
+        assertEquals(ToggleableState.Indeterminate, state.triStateToggle)
     }
 
     @Test
@@ -65,8 +93,10 @@ class StyleStateTest {
         assertFalse(state.isHovered)
         assertTrue(state.isPressed)
         assertFalse(state.isFocused)
+        assertFalse(state.isDragged)
         assertTrue(state.isSelected)
         assertFalse(state.isChecked)
+        assertFalse(state.isDisabled)
     }
 
     @Test

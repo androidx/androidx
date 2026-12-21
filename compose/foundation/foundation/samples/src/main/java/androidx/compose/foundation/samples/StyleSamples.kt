@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+// TODO(b/597804722): Remove once CommonStyleScope implements the *StyleStateScope interfaces.
+@Suppress("DEPRECATION")
 @Composable
 @Sampled
 fun StyleStateSample() {
@@ -64,7 +66,7 @@ fun StyleStateSample() {
         enabled: Boolean = true,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
-        val styleState = rememberUpdatedStyleState(interactionSource) { it.isEnabled = enabled }
+        val styleState = rememberUpdatedStyleState(interactionSource) { it.isDisabled = !enabled }
         val styleResolver = rememberStyleResolver(style, styleState)
         Box(
             modifier =
