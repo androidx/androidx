@@ -34,6 +34,9 @@ import androidx.compose.remote.core.PaintContext;
 import androidx.compose.remote.core.RcPlatformServices;
 import androidx.compose.remote.core.operations.BitmapData;
 import androidx.compose.remote.core.operations.layout.managers.CoreText;
+import androidx.compose.remote.core.operations.layout.managers.TextStyle;
+import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
+import androidx.compose.remote.core.operations.layout.measure.Size;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -43,6 +46,7 @@ import org.robolectric.annotation.Config;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 
 @RunWith(RobolectricTestRunner.class)
@@ -480,5 +484,71 @@ public class AndroidPaintContextTest {
 
         assertEquals(0f, layout.get().getSpacingAdd(), 0.001f);
         assertEquals(1.125f, layout.get().getSpacingMultiplier(), 0.001f);
+    }
+
+    @Test
+    public void testCoreTextAutosize_respectsMaxLinesWithoutEllipsisInStaticLayout()
+            throws Exception {
+        int textId = 83;
+        mRemoteContext.loadText(
+                textId,
+                "When is your flight to Haleiwa? To be best able to help you, I need to know the"
+                        + " date of your flight.");
+        mRemoteContext.setPaintContext(mPaintContext);
+
+        CoreText coreText =
+                new CoreText(
+                        null,
+                        1,
+                        -1,
+                        0f,
+                        0f,
+                        0f,
+                        0f,
+                        textId,
+                        0xFF000000,
+                        -1,
+                        42f,
+                        28f,
+                        112f,
+                        0,
+                        TextStyle.DEFAULT_FONT_WEIGHT,
+                        -1,
+                        CoreText.TEXT_ALIGN_CENTER,
+                        CoreText.OVERFLOW_ELLIPSIS,
+                        7,
+                        0f,
+                        Float.NaN,
+                        Float.NaN,
+                        0,
+                        0,
+                        0,
+                        false,
+                        false,
+                        null,
+                        null,
+                        true,
+                        0,
+                        -1);
+        coreText.updateVariables(mRemoteContext);
+        coreText.computeWrapSize(
+                mPaintContext,
+                0f,
+                543f,
+                0f,
+                1100f,
+                true,
+                true,
+                new MeasurePass(),
+                new Size(0f, 0f));
+
+        Field layoutField = CoreText.class.getDeclaredField("mComputedTextLayout");
+        layoutField.setAccessible(true);
+        AndroidComputedTextLayout computed = (AndroidComputedTextLayout) layoutField.get(coreText);
+        assertNotNull(computed);
+        StaticLayout staticLayout = computed.get();
+        int lineCount = staticLayout.getLineCount();
+        assertTrue("Expected <= 7 lines, got " + lineCount, lineCount <= 7);
+        assertEquals(0, staticLayout.getEllipsisCount(lineCount - 1));
     }
 }

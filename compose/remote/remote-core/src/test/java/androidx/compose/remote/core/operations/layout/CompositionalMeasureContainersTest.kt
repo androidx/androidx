@@ -1317,9 +1317,25 @@ class CompositionalMeasureContainersTest {
         val layout32 = buildErrorLayout(detailsMaxFontSize = 112f)
         val layout12 = buildErrorLayout(detailsMaxFontSize = 42f)
 
-        // 1. 2x2 / 3x2 sizes: details at 12dp fits natively; widening maxFontSize to 32dp MUST
-        // adapt down into [28f, 112f) instead of collapsing!
-        for ((w, h) in listOf(516f to 640f, 816f to 540f, 516f to 540f)) {
+        // 1. 2x3 tall size (543x1337): even with ample vertical space, details (maxLines = 7,
+        // maxFontSize = 112f) MUST shrink from 112f so the 100-char text fits within 7 lines
+        // without ellipsizing!
+        val mp2x3 = MeasurePass()
+        layout32.root.mNeedsMeasure = true
+        layout32.root.measure(layout32.pc, 543f, 543f, 1337f, 1337f, mp2x3)
+        assertThat(mp2x3.get(layout32.titleBox).isGone).isFalse()
+        assertThat(mp2x3.get(layout32.detailsCol).isGone).isFalse()
+        assertThat(mp2x3.get(layout32.buttonCol).isGone).isFalse()
+        val font2x3 = readMeasureFontSize(layout32.detailsText)
+        val charsPerLine2x3 = max(1, floor(543f / max(1f, font2x3 * 0.55f)).toInt())
+        val neededLines2x3 = ceil(texts[detailsId]!!.length.toDouble() / charsPerLine2x3).toInt()
+        assertThat(font2x3).isAtLeast(28f)
+        assertThat(font2x3).isLessThan(112f)
+        assertThat(neededLines2x3).isAtMost(7)
+
+        // 2. 2x2 / 3x2 / 4x2 sizes: details at 12dp fits natively; widening maxFontSize to 32dp
+        // MUST adapt down into [28f, 112f) instead of collapsing!
+        for ((w, h) in listOf(516f to 640f, 816f to 540f, 1170f to 543f, 516f to 540f)) {
             val mp12 = MeasurePass()
             layout12.root.mNeedsMeasure = true
             layout12.root.measure(layout12.pc, w, w, h, h, mp12)
