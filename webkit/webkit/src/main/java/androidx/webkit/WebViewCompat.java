@@ -2418,24 +2418,25 @@ public class WebViewCompat {
      * draws over it, such as a collapsible top toolbar.
      *
      * <p>The WebView keeps its size while the bar moves: the page is drawn below the covered
-     * region, touch events follow it, and fixed/sticky elements stay aligned.
+     * region and fixed/sticky elements stay aligned.
      *
      * <p>Each call passes two pixel heights for {@code type}:
      * <ul>
-     * <li>{@code visualInset}: how much of the edge is currently covered. Cheap to update on every
-     * animation frame before the WebView draws (calls after draw take effect on the next frame)
-     * and never triggers a Blink layout.</li>
+     * <li>{@code visualInset}: how much of the edge is currently covered, clamped between {@code 0}
+     * and the last positive {@code layoutInset}. Cheap to update on every animation frame before
+     * the WebView draws (calls after draw take effect on the next frame) and never triggers a
+     * page layout.</li>
      * <li>{@code layoutInset}: the bar height the web page is laid out for. Expensive: changing it
-     * triggers a Blink layout pass and updates the CSS dynamic viewport height ({@code dvh}),
-     * {@code window.innerHeight}, {@code window.resize}, and hit testing. Keep it constant while
-     * dragging or animating; set it to the bar height when shown and {@code 0} once the bar is
-     * fully hidden (or when the bar's size changes).</li>
+     * triggers a page layout and updates the CSS dynamic viewport height ({@code dvh}),
+     * {@code window.innerHeight}, and {@code window.resize}. Keep it constant while dragging or
+     * animating; set it to the bar height when shown and {@code 0} once the bar is fully hidden
+     * (or when the bar's size changes).</li>
      * </ul>
      *
      * <p>WebView remembers the last positive {@code layoutInset} as the bar's full height for
      * CSS small and large viewport height units ({@code svh} and {@code lvh}) and clamps
-     * {@code visualInset} to it, including while {@code layoutInset} is {@code 0} so expanding
-     * the bar back from hidden still tracks smoothly before layout runs. If no positive
+     * {@code visualInset} to it even while {@code layoutInset} is {@code 0}, so expanding the bar
+     * back from hidden still tracks smoothly before layout runs. If no positive
      * {@code layoutInset} has been passed yet, {@code visualInset} clamps to {@code 0}.
      *
      * <p>For a bar that starts hidden, pass {@code visualInset = 0} with {@code layoutInset} set
