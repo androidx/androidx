@@ -2433,6 +2433,53 @@ class WebSurfaceTest {
         </html>
         """
 
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun testNoBridgeWebSurfaceRendersScrollsAndNestedScrolls() {
+        val listState = LazyListState()
+        composeTestRule.setContent {
+            val content = retainWebContent(initialUrl = RED_GREEN_PAGE_URL)
+            LazyColumn(state = listState, modifier = Modifier.size(150.dp, 200.dp)) {
+                item {
+                    WebSurface(
+                        content = content,
+                        modifier = Modifier.size(150.dp, 200.dp).testTag("no_bridge_surface"),
+                    )
+                }
+                item { Spacer(Modifier.size(150.dp, 100.dp)) }
+            }
+        }
+
+        // Verify initial red top half renders without WebViewBridge (async scrolling path).
+        composeTestRule.waitUntil(TIMEOUT_MS) {
+            val bitmap =
+                composeTestRule
+                    .onNodeWithTag("no_bridge_surface")
+                    .captureToImage()
+                    .asAndroidBitmap()
+            bitmap.getPixel(bitmap.width / 2, TOP_SAMPLE_Y_PX) == Color.RED
+        }
+
+        // Scroll inside the page until the red top scrolls off and green is at the top.
+        composeTestRule.onNodeWithTag("no_bridge_surface").performTouchInput { swipeUp() }
+        composeTestRule.waitUntil(TIMEOUT_MS) {
+            val bitmap =
+                composeTestRule
+                    .onNodeWithTag("no_bridge_surface")
+                    .captureToImage()
+                    .asAndroidBitmap()
+            bitmap.getPixel(bitmap.width / 2, TOP_SAMPLE_Y_PX) == Color.GREEN
+        }
+
+        // Swipe past the 2000px green body so overscroll chains into the parent LazyColumn.
+        repeat(OVERSCROLL_SWIPE_COUNT) {
+            composeTestRule.onNodeWithTag("no_bridge_surface").performTouchInput { swipeUp() }
+        }
+        composeTestRule.waitUntil(TIMEOUT_MS) {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
+
     private fun findNodeByText(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
         if (node == null) return null
         if (node.text?.toString() == text || node.contentDescription?.toString() == text) {
@@ -2470,5 +2517,23 @@ class WebSurfaceTest {
 
         // The page's and the list's scroll ranges together.
         private const val SWIPE_BACK_DISTANCE_DP = 300
+
+        // Sample slightly below the top edge to stay inside the 150px red header before scrolling.
+        private const val TOP_SAMPLE_Y_PX = 10
+
+        // Enough upward swipes to exhaust the 2000px body and chain overscroll to the LazyColumn.
+        private const val OVERSCROLL_SWIPE_COUNT = 6
+
+        private val RED_GREEN_PAGE_URL =
+            """
+            data:text/html,<html><head>
+            <meta name='viewport' content='width=device-width,initial-scale=1'>
+            </head><body style='margin:0;'>
+            <div style='height:150px;background:rgb(255,0,0);'></div>
+            <div style='height:2000px;background:rgb(0,255,0);'></div>
+            </body></html>
+            """
+                .trimIndent()
+                .replace("\n", "")
     }
 }

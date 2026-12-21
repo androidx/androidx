@@ -157,10 +157,11 @@ private class RetainedWebContent(val content: WebContent) : RetainObserver {
     enforcement = "androidx.web.WebFeature#isFeatureSupported",
 )
 public fun WebSurface(content: WebContent, modifier: Modifier = Modifier) {
-    WebSurface(
+    WebSurfaceImpl(
         content = content,
         bridgeFactory = ::WebViewBridge,
         modifier = modifier,
+        asyncScrollingEnabled = true,
     )
 }
 
@@ -213,6 +214,25 @@ public fun <T : WebViewBridge> WebSurface(
     bridgeRelease: (T) -> Unit = NoOpUpdate,
     bridgeUpdate: (T) -> Unit = NoOpUpdate,
 ) {
+    WebSurfaceImpl(
+        content = content,
+        bridgeFactory = bridgeFactory,
+        modifier = modifier,
+        asyncScrollingEnabled = false,
+        bridgeRelease = bridgeRelease,
+        bridgeUpdate = bridgeUpdate,
+    )
+}
+
+@Composable
+private fun <T : WebViewBridge> WebSurfaceImpl(
+    content: WebContent,
+    bridgeFactory: (Context) -> T,
+    modifier: Modifier,
+    asyncScrollingEnabled: Boolean,
+    bridgeRelease: (T) -> Unit = NoOpUpdate,
+    bridgeUpdate: (T) -> Unit = NoOpUpdate,
+) {
     val context = LocalContext.current
     val state =
         remember(content, context) {
@@ -222,6 +242,7 @@ public fun <T : WebViewBridge> WebSurface(
                 bridgeFactory = bridgeFactory,
                 bridgeUpdate = bridgeUpdate,
                 bridgeRelease = bridgeRelease,
+                asyncScrollingEnabled = asyncScrollingEnabled,
             )
         }
     // The page gets window insets like a composable, see pageInsets.
@@ -259,6 +280,7 @@ internal class WebSurfaceState<T : WebViewBridge>(
     var bridgeFactory: (Context) -> T,
     var bridgeUpdate: (T) -> Unit,
     var bridgeRelease: (T) -> Unit,
+    val asyncScrollingEnabled: Boolean = false,
 ) : RememberObserver {
     var bridge: T? = null
         private set
@@ -640,6 +662,9 @@ internal class WebSurfaceNode<T : WebViewBridge>(private var state: WebSurfaceSt
         releaseSurface()
         webSurface =
             WebSurfaceChromium.create(this).also {
+                if (state.asyncScrollingEnabled) {
+                    it.setAsyncScrollingEnabled(true)
+                }
                 it.setSize(size.width, size.height)
                 it.setWebContent(state.content)
             }
