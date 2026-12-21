@@ -17,6 +17,7 @@
 package androidx.wear.compose.foundation.lazy
 
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState.Companion.OffsetToTriggerInitialPin
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.fail
 import org.junit.Test
@@ -47,20 +48,91 @@ class TransformingLazyColumnStateSaverTest {
         )
     }
 
+    @Test
+    fun saveAndRestoreDefaultUnmeasuredState() {
+        assertRoundTrip(TransformingLazyColumnState())
+    }
+
+    @Test
+    fun saveAndRestoreState_pinnedAtStart_restoresInitialPin() {
+        assertPinnedAtStartRestoresInitialPin(lastMeasuredItemHeight = 120)
+    }
+
+    @Test
+    fun saveAndRestoreState_pinnedAtStartWithZeroHeightAnchor_restoresInitialPin() {
+        assertPinnedAtStartRestoresInitialPin(lastMeasuredItemHeight = 0)
+    }
+
+    @Test
+    fun saveAndRestoreState_scrolledPastStart_preservesAnchor() {
+        val original = TransformingLazyColumnState()
+        original.applyMeasureResult(
+            createTestMeasureResult(
+                anchorItemIndex = 3,
+                anchorItemScrollOffset = 25,
+                lastMeasuredItemHeight = 120,
+                canScrollForward = true,
+                canScrollBackward = true,
+            )
+        )
+
+        assertRoundTrip(original)
+    }
+
+    @Test
+    fun saveAndRestoreState_pendingRequestScrollToItemFromStart_preservesRequestedTarget() {
+        val original = TransformingLazyColumnState()
+        original.applyMeasureResult(
+            createTestMeasureResult(
+                anchorItemIndex = 1,
+                anchorItemScrollOffset = 21,
+                lastMeasuredItemHeight = 120,
+                canScrollForward = true,
+                canScrollBackward = false,
+            )
+        )
+        original.requestScrollToItem(index = 5, scrollOffset = 12)
+
+        assertRoundTrip(original)
+    }
+
+    private fun assertPinnedAtStartRestoresInitialPin(lastMeasuredItemHeight: Int) {
+        val original = TransformingLazyColumnState()
+        original.applyMeasureResult(
+            createTestMeasureResult(
+                anchorItemIndex = 1,
+                anchorItemScrollOffset = 21,
+                lastMeasuredItemHeight = lastMeasuredItemHeight,
+                canScrollForward = true,
+                canScrollBackward = false,
+            )
+        )
+
+        val restored = saveAndRestore(original) ?: return
+
+        assertThat(restored.anchorItemIndex).isEqualTo(0)
+        assertThat(restored.anchorItemScrollOffset).isEqualTo(OffsetToTriggerInitialPin)
+    }
+
     private fun assertRoundTrip(original: TransformingLazyColumnState) {
-        val saved = with(TransformingLazyColumnState.Saver) { allowingScope.save(original) }
-        if (saved == null) {
-            fail("Saved state should not be null")
-            return
-        }
-        val restored =
-            TransformingLazyColumnState.Saver.restore(saved)
-                ?: run {
-                    fail("Restored state should not be null")
-                    return
-                }
+        val restored = saveAndRestore(original) ?: return
 
         assertThat(restored.anchorItemIndex).isEqualTo(original.anchorItemIndex)
         assertThat(restored.anchorItemScrollOffset).isEqualTo(original.anchorItemScrollOffset)
+    }
+
+    private fun saveAndRestore(
+        original: TransformingLazyColumnState
+    ): TransformingLazyColumnState? {
+        val saved = with(TransformingLazyColumnState.Saver) { allowingScope.save(original) }
+        if (saved == null) {
+            fail("Saved state should not be null")
+            return null
+        }
+        return TransformingLazyColumnState.Saver.restore(saved)
+            ?: run {
+                fail("Restored state should not be null")
+                null
+            }
     }
 }
