@@ -85,7 +85,13 @@ class DisableAbortCapturesOnStopQuirkTest(
                 // Realme C53 (b/585468723)
                 arrayOf<Any>("realme", "RMX3762", "RE58CE", true),
                 arrayOf<Any>("Realme", "rmx3762", "RE58CE", true),
-                // Unaffected Realme, Xiaomi, Samsung, and non-Samsung devices
+                // Motorola Moto E13 (b/598399693)
+                arrayOf<Any>("motorola", "moto e13", "sabahl", true),
+                arrayOf<Any>("Motorola", "Moto E13", "other_device", true),
+                arrayOf<Any>("MOTOROLA", "XT2345-2", "SABAHL", true),
+                // Unaffected Motorola, Realme, Xiaomi, Samsung, and other devices
+                arrayOf<Any>("motorola", "moto e20", "aruba", false),
+                arrayOf<Any>("Oppo", "moto e13", "sabahl", false),
                 arrayOf<Any>("realme", "RMX3760", "RE58CE", false),
                 arrayOf<Any>("Oppo", "RMX3762", "RE58CE", false),
                 arrayOf<Any>("Oppo", "CPH2239", "popsicle", false),
