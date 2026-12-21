@@ -130,6 +130,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.FrequentlyChangingValue
 import androidx.compose.runtime.derivedStateOf
@@ -196,6 +197,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -4284,8 +4286,12 @@ private val UnspecifiedTextFieldColors: TextFieldColors =
         errorSuffixColor = Color.Unspecified,
     )
 
-// TODO: Replace to `WindowInfo.containerSize` once available
-@Composable internal expect fun getWindowContainerHeight(): Dp
+@Composable
+@ReadOnlyComposable
+private fun getWindowContainerHeight(): Dp =
+    with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height.coerceAtLeast(0).toDp()
+    }
 
 private const val LayoutIdInputField = "InputField"
 private const val LayoutIdSurface = "Surface"

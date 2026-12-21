@@ -16,13 +16,13 @@
 
 package androidx.compose.material3
 
-import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.compose.material3.internal.Strings
 import androidx.compose.material3.internal.getString
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
@@ -33,7 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -100,6 +102,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -122,10 +125,14 @@ class TimePickerTest {
     @Test
     fun timePicker_vertical_layout() {
         rule.setMaterialContent(lightColorScheme()) {
-            val newConfiguration = Configuration(LocalConfiguration.current)
-            newConfiguration.screenHeightDp = 800
-            newConfiguration.screenWidthDp = 500
-            CompositionLocalProvider(LocalConfiguration provides newConfiguration) {
+            val windowInfo = LocalWindowInfo.current
+            val portraitWindowInfo =
+                remember(windowInfo) {
+                    object : WindowInfo by windowInfo {
+                        override val containerSize = IntSize(500, 800)
+                    }
+                }
+            CompositionLocalProvider(LocalWindowInfo provides portraitWindowInfo) {
                 assertThat(defaultTimePickerLayoutType).isEqualTo(TimePickerLayoutType.Vertical)
             }
         }
@@ -134,10 +141,14 @@ class TimePickerTest {
     @Test
     fun timePicker_horizontal_layout() {
         rule.setMaterialContent(lightColorScheme()) {
-            val newConfiguration = Configuration(LocalConfiguration.current)
-            newConfiguration.screenHeightDp = 500
-            newConfiguration.screenWidthDp = 800
-            CompositionLocalProvider(LocalConfiguration provides newConfiguration) {
+            val windowInfo = LocalWindowInfo.current
+            val landscapeWindowInfo =
+                remember(windowInfo) {
+                    object : WindowInfo by windowInfo {
+                        override val containerSize = IntSize(800, 500)
+                    }
+                }
+            CompositionLocalProvider(LocalWindowInfo provides landscapeWindowInfo) {
                 assertThat(defaultTimePickerLayoutType).isEqualTo(TimePickerLayoutType.Horizontal)
             }
         }

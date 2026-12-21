@@ -74,7 +74,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -566,6 +568,166 @@ class SearchBarTest {
             .assertWidthIsEqualTo(SearchBarMinWidth)
             .assertHeightIsEqualTo(
                 SearchBarDefaults.InputFieldHeight + DockedExpandedTableMinHeight
+            )
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_expandedMaxHeight_usesWindowContainerSize() {
+        val windowHeight = 450.dp
+        val expectedTableMaxHeight = windowHeight * (2f / 3f)
+        rule.setMaterialContent(lightColorScheme()) {
+            val density = LocalDensity.current
+            val windowInfo = LocalWindowInfo.current
+            val constrainedWindowInfo =
+                remember(density, windowInfo) {
+                    object : WindowInfo by windowInfo {
+                        override val containerSize =
+                            with(density) { IntSize(400.dp.roundToPx(), windowHeight.roundToPx()) }
+                    }
+                }
+            CompositionLocalProvider(LocalWindowInfo provides constrainedWindowInfo) {
+                DockedSearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Box(Modifier.height(1000.dp)) },
+                )
+            }
+        }
+
+        rule
+            .onNodeWithTag(SearchBarTestTag)
+            .getUnclippedBoundsInRoot()
+            .height
+            .assertIsEqualTo(
+                SearchBarDefaults.InputFieldHeight + expectedTableMaxHeight,
+                "docked search bar expanded height",
+                tolerance = 1.dp,
+            )
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_expandedMaxHeight_usesLocalDensityOverContainerDpSize() {
+        val overriddenDensity = Density(2f)
+        val containerHeightPx = 900
+        val expectedTableMaxHeight =
+            with(overriddenDensity) { containerHeightPx.toDp() } * (2f / 3f)
+        val expectedHeightPx =
+            with(overriddenDensity) {
+                (SearchBarDefaults.InputFieldHeight + expectedTableMaxHeight).roundToPx()
+            }
+        var actualHeightPx = 0
+
+        rule.setMaterialContent(lightColorScheme()) {
+            val windowInfo = LocalWindowInfo.current
+            val constrainedWindowInfo =
+                remember(windowInfo) {
+                    object : WindowInfo by windowInfo {
+                        override val containerSize = IntSize(800, containerHeightPx)
+                        override val containerDpSize = DpSize(800.dp, 900.dp)
+                    }
+                }
+            CompositionLocalProvider(
+                LocalDensity provides overriddenDensity,
+                LocalWindowInfo provides constrainedWindowInfo,
+            ) {
+                DockedSearchBar(
+                    modifier = Modifier.onGloballyPositioned { actualHeightPx = it.size.height },
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Box(Modifier.height(1000.dp)) },
+                )
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(actualHeightPx.toFloat()).isWithin(1f).of(expectedHeightPx.toFloat())
+        }
+    }
+
+    @Test
+    fun expandedDockedSearchBar_expandedMaxHeight_usesWindowContainerSize() {
+        var windowHeight = 0.dp
+        rule.setMaterialContent(lightColorScheme()) {
+            val density = LocalDensity.current
+            windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+            val state = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+            ExpandedDockedSearchBar(
+                modifier = Modifier.testTag(SearchBarTestTag),
+                state = state,
+                inputField = {
+                    InputField(searchBarState = state, textFieldState = rememberTextFieldState())
+                },
+                content = { Box(Modifier.height(2000.dp)) },
+            )
+        }
+
+        rule
+            .onNodeWithTag(SearchBarTestTag)
+            .getUnclippedBoundsInRoot()
+            .height
+            .assertIsEqualTo(
+                windowHeight * (2f / 3f),
+                "expanded docked search bar height",
+                tolerance = 1.dp,
+            )
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_expandedMaxHeight_clampsNegativeWindowContainerHeight() {
+        rule.setMaterialContent(lightColorScheme()) {
+            val windowInfo = LocalWindowInfo.current
+            val negativeWindowInfo =
+                remember(windowInfo) {
+                    object : WindowInfo by windowInfo {
+                        override val containerSize = IntSize(Int.MIN_VALUE, Int.MIN_VALUE)
+                    }
+                }
+            CompositionLocalProvider(LocalWindowInfo provides negativeWindowInfo) {
+                DockedSearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Box(Modifier.height(1000.dp)) },
+                )
+            }
+        }
+
+        rule
+            .onNodeWithTag(SearchBarTestTag)
+            .getUnclippedBoundsInRoot()
+            .height
+            .assertIsEqualTo(
+                SearchBarDefaults.InputFieldHeight,
+                "docked search bar expanded height",
+                tolerance = 1.dp,
             )
     }
 
