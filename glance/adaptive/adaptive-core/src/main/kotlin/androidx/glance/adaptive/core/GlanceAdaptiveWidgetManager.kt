@@ -41,7 +41,7 @@ constructor(
      * Pushes the current data updates to all placed instances matching [widgetName].
      *
      * @param widgetName Developer widget definition String identifier matching
-     *   `GlanceAdaptiveWidgetReceiver.widgetName`.
+     *   `GlanceAdaptiveWidgetReceiver.widgetName` or `GlanceAdaptiveWearWidget.widgetName`.
      * @param currentData The declarative template data payload implementing
      *   [GlanceAdaptiveTemplate].
      * @throws IllegalArgumentException if [widgetName] does not identify exactly one widget of the
@@ -58,7 +58,7 @@ constructor(
      * Pushes the current data updates to the specified widget instances.
      *
      * @param widgetName Developer widget definition String identifier matching
-     *   `GlanceAdaptiveWidgetReceiver.widgetName`.
+     *   `GlanceAdaptiveWidgetReceiver.widgetName` or `GlanceAdaptiveWearWidget.widgetName`.
      * @param widgetIds Target widget instance String identifiers to update. Passing an explicit
      *   empty collection restricts updates strictly to zero instances. Blank identifiers are not
      *   allowed.
@@ -83,22 +83,24 @@ constructor(
     }
 
     /**
-     * Returns the active widget instances matching [widgetName] currently placed on host surfaces
-     * of this device.
+     * Returns the active Glance Adaptive widget instances matching [widgetName] currently placed on
+     * host surfaces of this device.
      *
      * Instances are keyed by their widget instance String identifier. A single identifier can be
      * placed more than once, so each returned [WidgetInstanceInfo] reports how many placements it
      * has on each host surface through [WidgetInstanceInfo.placementsPerSurface].
      *
-     * Placements that have not yet been assigned a widget instance String identifier are omitted,
-     * as they cannot be targeted by [pushUpdate]. They are still updated by [pushUpdate] calls that
-     * do not target identifiers, and are returned as soon as `GlanceAdaptiveWidgetReceiver` assigns
-     * them one.
+     * Only Glance Adaptive widget instances (`GlanceAdaptiveWidgetReceiver` on AppWidget or
+     * `GlanceAdaptiveWearWidget` on Wear OS) with a widget instance String identifier are included.
+     * Other widgets and AppWidget placements that have not yet been assigned a `widgetId` are
+     * omitted, as they cannot be targeted by [pushUpdate]. Unassigned AppWidget placements are
+     * still updated by [pushUpdate] calls that do not target identifiers, and are returned as soon
+     * as `GlanceAdaptiveWidgetReceiver` assigns them one.
      *
      * @param widgetName Developer widget definition String identifier matching
-     *   `GlanceAdaptiveWidgetReceiver.widgetName`.
-     * @return Active instances for [widgetName], or an empty list if none are placed or have an
-     *   assigned identifier yet.
+     *   `GlanceAdaptiveWidgetReceiver.widgetName` or `GlanceAdaptiveWearWidget.widgetName`.
+     * @return Active Glance Adaptive instances for [widgetName], or an empty list if none are
+     *   placed or have an assigned identifier yet.
      * @throws IllegalArgumentException if [widgetName] does not identify exactly one widget of the
      *   app.
      * @throws IllegalStateException if a widget of the app cannot be read to resolve [widgetName].

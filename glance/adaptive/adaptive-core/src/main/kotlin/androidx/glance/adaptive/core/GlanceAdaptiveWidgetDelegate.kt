@@ -37,8 +37,8 @@ public interface GlanceAdaptiveWidgetDelegate {
      * @param widgetName The developer-defined identifier of the widget definition.
      * @param currentData The declarative template data payload to render.
      * @param widgetIds Optional collection of developer target widget instance String identifiers.
-     *   If omitted (`null`), updates broadcast to all instances matching [widgetName]. If an empty
-     *   collection is passed, no widgets will be updated. Blank identifiers are not allowed.
+     *   If omitted (`null`), updates all instances matching [widgetName]. If an empty collection is
+     *   passed, no widgets will be updated. Blank identifiers are not allowed.
      * @throws IllegalArgumentException if [widgetIds] contains a blank identifier, or if
      *   [widgetName] does not identify exactly one widget of the app.
      * @throws IllegalStateException if a widget of the app cannot be read to resolve [widgetName].
@@ -52,10 +52,12 @@ public interface GlanceAdaptiveWidgetDelegate {
     )
 
     /**
-     * Returns the active widget instances matching [widgetName] currently placed on host surfaces
-     * of this device.
+     * Returns the active Glance Adaptive widget instances matching [widgetName] currently placed on
+     * host surfaces of this device.
      *
-     * Placements that have not yet been assigned a widget instance String identifier are omitted.
+     * Only Glance Adaptive widget instances (`GlanceAdaptiveWidgetReceiver` on AppWidget or
+     * `GlanceAdaptiveWearWidget` on Wear OS) with a widget instance String identifier are returned;
+     * other widgets and AppWidget placements without an associated `widgetId` are omitted.
      *
      * @param widgetName The developer-defined identifier of the widget definition.
      * @return The active instances for [widgetName], or an empty list if none are placed or have an

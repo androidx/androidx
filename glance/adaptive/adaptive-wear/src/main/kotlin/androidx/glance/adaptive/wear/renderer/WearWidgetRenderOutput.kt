@@ -19,6 +19,7 @@ package androidx.glance.adaptive.wear.renderer
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
+import androidx.glance.adaptive.core.renderer.TemplateRenderResult
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.wear.WearWidgetDocument
 
@@ -37,7 +38,7 @@ import androidx.glance.wear.WearWidgetDocument
 public class WearWidgetRenderOutput(
     public val background: (@RemoteComposable @Composable () -> Unit)? = null,
     public val content: @RemoteComposable @Composable () -> Unit,
-) {
+) : TemplateRenderResult() {
     /** Converts this render output into a [WearWidgetDocument]. */
     internal fun toWearWidgetDocument(): WearWidgetDocument =
         WearWidgetDocument(background = background, content = content)

@@ -60,8 +60,8 @@ internal object WearTemplateRegistry {
     /**
      * Registers a [renderer] override for [widgetName], taking precedence over the built-in default
      * for [templateClass] on [surface], or on every [WearWidgetSurface] when [surface] is `null`.
-     * Wear renderer registration is not yet wired to
-     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager].
+     * Apps reach it through
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.registerRenderer].
      *
      * @param widgetName Developer widget identifier matching `GlanceAdaptiveWearWidget.widgetName`.
      */
@@ -75,6 +75,18 @@ internal object WearTemplateRegistry {
     }
 
     /**
+     * Removes the override for [widgetName] and [templateClass] on [surface], or on every
+     * [WearWidgetSurface] when [surface] is `null`.
+     */
+    fun <T : GlanceAdaptiveTemplate> unregister(
+        widgetName: String,
+        templateClass: Class<T>,
+        surface: WearWidgetSurface? = null,
+    ) {
+        registry.removeOverride(widgetName, templateClass, surface)
+    }
+
+    /**
      * Renders [data] on [surface] with the override for [widgetName] (if any) or the default.
      *
      * @see TemplateRegistry.render
@@ -84,4 +96,14 @@ internal object WearTemplateRegistry {
         surface: WearWidgetSurface,
         widgetName: String? = null,
     ): WearWidgetRenderOutput = registry.render(data, surface, widgetName)
+
+    /**
+     * Returns `true` if a custom renderer override is registered for [widgetName], [templateClass],
+     * and [surface].
+     */
+    fun hasOverride(
+        widgetName: String,
+        templateClass: Class<out GlanceAdaptiveTemplate>,
+        surface: WearWidgetSurface,
+    ): Boolean = registry.hasOverride(widgetName, templateClass, surface)
 }
