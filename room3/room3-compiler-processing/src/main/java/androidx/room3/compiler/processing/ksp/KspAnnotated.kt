@@ -60,7 +60,8 @@ internal sealed class KspAnnotated(val env: KspProcessingEnv) : InternalXAnnotat
 
     override fun hasAnnotationWithPackage(pkg: String): Boolean {
         return ksAnnotations.any {
-            it.annotationType.resolve().declaration.packageName.asString() == pkg
+            it.annotationType.resolve().declaration.replaceTypeAliases().packageName.asString() ==
+                pkg
         }
     }
 
@@ -175,7 +176,8 @@ internal sealed class KspAnnotated(val env: KspProcessingEnv) : InternalXAnnotat
             internal fun KSAnnotation.getDeclaredTargets(
                 env: KspProcessingEnv
             ): Set<AnnotationTarget> {
-                val annotationDeclaration = this.annotationType.resolve().declaration
+                val annotationDeclaration =
+                    this.annotationType.resolve().declaration.replaceTypeAliases()
                 val kotlinTargets =
                     annotationDeclaration.annotations
                         .firstOrNull { it.isSameAnnotationClass(kotlin.annotation.Target::class) }

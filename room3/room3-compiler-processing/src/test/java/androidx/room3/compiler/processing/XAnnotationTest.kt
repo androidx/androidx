@@ -1191,23 +1191,58 @@ class XAnnotationTest(private val preCompiled: Boolean) {
                 "Subject.kt",
                 """
             typealias SourceTypeAlias = ${OtherAnnotation::class.qualifiedName}
-            @SourceTypeAlias("x")
+            typealias ChainedSourceTypeAlias = SourceTypeAlias
+            @ChainedSourceTypeAlias("x")
             class Subject {
             }
             """
                     .trimIndent(),
             )
         runTest(sources = listOf(source)) { invocation ->
-            // TODO use getSymbolsWithAnnotation after
-            // https://github.com/google/ksp/issues/506 is fixed
             val subject = invocation.processingEnv.requireTypeElement("Subject")
+            val otherAnnotationName = OtherAnnotation::class.asClassName()
             val annotation = subject.getAnnotation(OtherAnnotation::class)
             assertThat(annotation).isNotNull()
+            assertThat(annotation?.qualifiedName).isEqualTo(otherAnnotationName.canonicalName)
             assertThat(annotation?.getAsString("value")).isEqualTo("x")
+            assertThat(subject.hasAnnotation(otherAnnotationName)).isTrue()
+            assertThat(subject.hasAnnotationWithPackage(otherAnnotationName.packageName)).isTrue()
 
             val annotation2 = subject.getAnnotation(OtherAnnotationTypeAlias::class)
             assertThat(annotation2).isNotNull()
             assertThat(annotation2?.getAsString("value")).isEqualTo("x")
+
+            if (!preCompiled) {
+                assertThat(invocation.roundEnv.getElementsAnnotatedWith(OtherAnnotation::class))
+                    .containsExactly(subject)
+            }
+        }
+    }
+
+    @Test
+    fun typealiasTypeAnnotationOnExtensionReceiver() {
+        val source =
+            Source.kotlin(
+                "Subject.kt",
+                """
+                package test
+                @Target(AnnotationTarget.TYPE)
+                annotation class TypeAnnotation
+                typealias TypeAnnotationAlias = TypeAnnotation
+                class Subject {
+                    fun @TypeAnnotationAlias String.ext() {}
+                }
+                """
+                    .trimIndent(),
+            )
+        runTest(sources = listOf(source)) { invocation ->
+            val receiver =
+                invocation.processingEnv
+                    .requireTypeElement("test.Subject")
+                    .getDeclaredMethodByJvmName("ext")
+                    .parameters
+                    .single()
+            assertThat(receiver.hasAnnotation(XClassName.get("test", "TypeAnnotation"))).isFalse()
         }
     }
 
