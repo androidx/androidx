@@ -241,6 +241,37 @@ class UseCaseCameraContextTest {
         assertThat(observedStates.mapNotNull { it.error }).isEmpty()
     }
 
+    @Test
+    fun onSurfaceSetupTimeoutRecovered_clearsStreamConfigErrorForConfiguredGraph() {
+        val context = createContext(FakeSurface().also { surfacesToClose.add(it) })
+        context.configureCameraStateListener()
+        cameraStateAdapter.onGraphStateUpdated(context.graph, GraphState.GraphStateStarting)
+        context.onSurfaceSetupTimeout(TimeoutException())
+
+        context.onSurfaceSetupTimeoutRecovered()
+
+        val cameraState = cameraStateAdapter.cameraState.value!!
+        assertThat(cameraState.type).isEqualTo(CameraState.Type.OPENING)
+        assertThat(cameraState.error).isNull()
+    }
+
+    @Test
+    fun onSurfaceSetupTimeoutRecovered_afterCloseGraph_isIgnored() {
+        val context1 = createContext(FakeSurface().also { surfacesToClose.add(it) })
+        context1.configureCameraStateListener()
+        context1.closeGraph()
+
+        val context2 = createContext(FakeSurface().also { surfacesToClose.add(it) })
+        context2.configureCameraStateListener()
+        cameraStateAdapter.onGraphStateUpdated(context2.graph, GraphState.GraphStateStarting)
+        context2.onSurfaceSetupTimeout(TimeoutException())
+
+        context1.onSurfaceSetupTimeoutRecovered()
+
+        assertThat(cameraStateAdapter.cameraState.value?.error?.code)
+            .isEqualTo(CameraState.ERROR_STREAM_CONFIG)
+    }
+
     @After
     fun tearDown() {
         surfacesToClose.forEach { it.close() }

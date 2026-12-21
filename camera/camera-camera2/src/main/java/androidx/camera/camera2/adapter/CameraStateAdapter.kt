@@ -57,8 +57,12 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
 
     @GuardedBy("lock") private var currentCameraStateError: CameraState.StateError? = null
 
-    // The error of a Surface setup timeout of currentGraph, which can then no longer open.
+    // The error of a Surface setup timeout of currentGraph while still waiting for its Surfaces.
     @GuardedBy("lock") private var surfaceSetupTimeoutError: CameraState.StateError? = null
+
+    // The latest CameraState error originating outside a Surface setup timeout, so recovering once
+    // late Surfaces arrive restores any masked error instead of leaving ERROR_STREAM_CONFIG.
+    @GuardedBy("lock") private var underlyingCameraStateError: CameraState.StateError? = null
 
     @GuardedBy("lock") private var isRemoved = false
 
@@ -90,6 +94,7 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
             closedGraph = null
             currentGraphExtensionMode = CameraExtensionMode.NONE
             surfaceSetupTimeoutError = null
+            underlyingCameraStateError = null
             sessionLifecycleAdapter.setActiveExtensionMode(CameraExtensionMode.NONE)
             postCameraState(currentCameraInternalState, currentCameraStateError)
         }
@@ -105,6 +110,7 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
             closedGraph = null
             currentGraphExtensionMode = extensionMode
             surfaceSetupTimeoutError = null
+            underlyingCameraStateError = null
             sessionLifecycleAdapter.setActiveExtensionMode(CameraExtensionMode.NONE)
             if (currentCameraInternalState != CameraInternal.State.CLOSED) {
                 postCameraState(CameraInternal.State.CLOSING)
@@ -140,6 +146,7 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
                 currentCameraInternalState = CameraInternal.State.CLOSED
                 currentCameraStateError = null
                 surfaceSetupTimeoutError = null
+                underlyingCameraStateError = null
             }
         }
 
@@ -188,13 +195,14 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
     }
 
     /**
-     * Reports that [cameraGraph] stopped waiting for the Surfaces of its streams, so its capture
-     * session can no longer be configured.
+     * Reports that [cameraGraph] did not receive the Surfaces of its streams before the initial
+     * setup timeout.
      *
      * This publishes a [CameraState.ERROR_STREAM_CONFIG] error caused by [cause] while the camera
-     * is waiting to open, and keeps reporting it until [cameraGraph] is closed or replaced. The
-     * report is ignored if [cameraGraph] is stale or closed, the camera is removed or already open,
-     * and it does not replace a critical error.
+     * is waiting to open, and keeps reporting it until the Surfaces are configured (see
+     * [onSurfaceSetupTimeoutRecovered]) or [cameraGraph] is opened, closed, or replaced. The report
+     * is ignored if [cameraGraph] is stale or closed, the camera is removed or already open, and it
+     * does not replace a critical error.
      */
     public fun onSurfaceSetupTimeout(cameraGraph: CameraGraph, cause: TimeoutException): Unit =
         synchronized(lock) {
@@ -219,8 +227,32 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
         }
 
     /**
+     * Clears an earlier Surface setup timeout error for [cameraGraph] once its late Surfaces have
+     * been configured, restoring any underlying camera error that the timeout was masking.
+     */
+    public fun onSurfaceSetupTimeoutRecovered(cameraGraph: CameraGraph): Unit =
+        synchronized(lock) {
+            if (isRemoved || cameraGraph != currentGraph || cameraGraph == closedGraph) {
+                Camera2Logger.debug {
+                    "Ignored Surface setup timeout recovery for stale $cameraGraph"
+                }
+                return
+            }
+            val timeoutError = surfaceSetupTimeoutError ?: return
+            surfaceSetupTimeoutError = null
+            if (
+                currentCameraStateError === timeoutError &&
+                    currentCameraInternalState.isWaitingToOpen()
+            ) {
+                currentCameraStateError = underlyingCameraStateError
+                postCameraState(currentCameraInternalState, currentCameraStateError)
+            }
+        }
+
+    /**
      * Returns the Surface setup timeout error instead of [error] while [state] is waiting to open,
-     * since the timed-out graph can no longer open even if the camera recovers from [error].
+     * since the graph still cannot configure its capture session even if the camera recovers from
+     * [error].
      */
     @GuardedBy("lock")
     private fun applySurfaceSetupTimeout(
@@ -271,12 +303,22 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
                 postCameraState(CameraInternal.State.OPENING)
             }
         }
+        val nextUnderlyingError =
+            if (
+                surfaceSetupTimeoutError != null &&
+                    nextComboState.error === surfaceSetupTimeoutError
+            ) {
+                underlyingCameraStateError
+            } else {
+                nextComboState.error
+            }
         val nextState =
             CombinedCameraState(
                 nextComboState.state,
                 applySurfaceSetupTimeout(nextComboState.state, nextComboState.error),
             )
         currentCameraInternalState = nextState.state
+        underlyingCameraStateError = nextUnderlyingError
         currentCameraStateError = nextState.error
         if (nextState.state == CameraInternal.State.OPEN) {
             surfaceSetupTimeoutError = null

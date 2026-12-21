@@ -369,6 +369,13 @@ public class UseCaseCameraContext(
         }
     }
 
+    /** Reports that the Surfaces of [graph] were configured after an earlier setup timeout. */
+    public fun onSurfaceSetupTimeoutRecovered() {
+        if (!isGraphClosed && _graph.isInitialized()) {
+            cameraStateAdapter.onSurfaceSetupTimeoutRecovered(graph)
+        }
+    }
+
     public suspend fun acquireSession(): CameraGraph.Session {
         if (isGraphClosed) {
             throw CancellationException("UseCaseCameraContext is closed")

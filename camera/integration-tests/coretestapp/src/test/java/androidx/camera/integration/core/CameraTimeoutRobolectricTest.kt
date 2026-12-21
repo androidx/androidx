@@ -285,6 +285,88 @@ class CameraTimeoutRobolectricTest {
 
     @Test
     @Config(sdk = [Config.TARGET_SDK])
+    fun cameraStateRecoversToOpen_whenPreviewSurfaceIsProvidedAfterTimeout() {
+        // Arrange: Hold the SurfaceRequest past the 5 s Surface setup timeout, then fulfill it.
+        val pendingRequests = mutableListOf<SurfaceRequest>()
+        val cameraStates = mutableListOf<CameraState>()
+        val preview =
+            Preview.Builder().build().apply {
+                surfaceProvider = Preview.SurfaceProvider { pendingRequests.add(it) }
+            }
+
+        try {
+            // Act: Wait for the Surface setup timeout to fire.
+            bindAndObserveCameraState(preview, cameraStates)
+            waitRealAndVirtualTime(SURFACE_TIMEOUT_WAIT_MS)
+
+            val errorState = requireNotNull(cameraStates.firstOrNull { it.error != null })
+            assertThat(errorState.type).isEqualTo(CameraState.Type.OPENING)
+            assertThat(errorState.error?.code).isEqualTo(CameraState.ERROR_STREAM_CONFIG)
+            assertThat(pendingRequests).isNotEmpty()
+
+            // Provide the Surface on the original request without rebinding or resetting.
+            val autoProvider = SurfaceTextureProvider.createSurfaceTextureProvider()
+            mainThreadHandler.post {
+                pendingRequests.forEach { autoProvider.onSurfaceRequested(it) }
+                pendingRequests.clear()
+            }
+            ShadowLooper.idleMainLooper()
+            waitRealAndVirtualTime(1000L)
+
+            // Assert: Camera configures the session and transitions to OPEN with no error.
+            assertThat(cameraStates.last().type).isEqualTo(CameraState.Type.OPEN)
+            assertThat(cameraStates.last().error).isNull()
+        } finally {
+            mainThreadHandler.post { pendingRequests.forEach { it.willNotProvideSurface() } }
+            ShadowLooper.idleMainLooper()
+        }
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun cameraStateRecoversToOpen_afterOpenFailureAndLatePreviewSurface() {
+        // Arrange: Fail camera open until after the 5 s Surface setup timeout so the controller
+        // enters ERROR and unregisters surfaces on the same CameraGraph before restarting.
+        shadowAgent.failAllOpenCallsWith(ShadowCameraAgent.DeviceOpenError.CAMERA_DEVICE_ERROR)
+        val pendingRequests = mutableListOf<SurfaceRequest>()
+        val cameraStates = mutableListOf<CameraState>()
+        val preview =
+            Preview.Builder().build().apply {
+                surfaceProvider = Preview.SurfaceProvider { pendingRequests.add(it) }
+            }
+
+        try {
+            bindAndObserveCameraState(preview, cameraStates)
+            waitRealAndVirtualTime(SURFACE_TIMEOUT_WAIT_MS)
+            assertThat(pendingRequests).isNotEmpty()
+            assertThat(cameraStates.last().type).isNotEqualTo(CameraState.Type.OPEN)
+
+            // Act: Provide the late Surface while the controller is stopped in ERROR, then allow
+            // the camera to become available again so the controller restarts the same graph.
+            val autoProvider = SurfaceTextureProvider.createSurfaceTextureProvider()
+            mainThreadHandler.post {
+                pendingRequests.forEach { autoProvider.onSurfaceRequested(it) }
+                pendingRequests.clear()
+            }
+            ShadowLooper.idleMainLooper()
+            waitRealAndVirtualTime(200L)
+
+            shadowAgent.failAllOpenCallsWith(null)
+            shadowAgent.triggerOnCameraAvailable(FAKE_CAMERA_ID)
+            waitRealAndVirtualTime(1500L)
+
+            // Assert
+            assertThat(cameraStates.last().type).isEqualTo(CameraState.Type.OPEN)
+            assertThat(cameraStates.last().error).isNull()
+        } finally {
+            shadowAgent.failAllOpenCallsWith(null)
+            mainThreadHandler.post { pendingRequests.forEach { it.willNotProvideSurface() } }
+            ShadowLooper.idleMainLooper()
+        }
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
     fun cameraStateHasNoError_whenPreviewSurfaceIsProvided() {
         // Arrange
         val cameraStates = mutableListOf<CameraState>()

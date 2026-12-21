@@ -38,6 +38,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
@@ -61,6 +62,8 @@ constructor(
 
     @GuardedBy("lock") private var setupDeferred: Deferred<Boolean>? = null
 
+    @GuardedBy("lock") private var lateSetupDeferred: Deferred<Boolean>? = null
+
     @GuardedBy("lock") private val activeSurfaceMap = mutableMapOf<Surface, DeferrableSurface>()
 
     @GuardedBy("lock") private var configuredSurfaceMap: Map<Surface, DeferrableSurface>? = null
@@ -73,8 +76,11 @@ constructor(
      * Async set up the Surfaces to the [CameraGraph].
      *
      * @param onTimeout invoked when the Surfaces are not provided within [timeoutMillis], in which
-     *   case the setup gives up and the returned [Deferred] completes with `false`. It is not
-     *   invoked when the setup is stopped or fails for any other reason.
+     *   case the returned [Deferred] completes with `false` while continuing to wait for those
+     *   Surfaces until they complete, fail, or [stopAsync] is called. It is not invoked when the
+     *   setup is stopped or fails for any other reason.
+     * @param onTimeoutRecovered invoked if the Surfaces arrive and are configured on [graph] after
+     *   [onTimeout] was already called, before [stopAsync] stops setup.
      */
     public fun setupAsync(
         graph: CameraGraph,
@@ -82,6 +88,7 @@ constructor(
         surfaceToStreamMap: Map<DeferrableSurface, StreamId>,
         timeoutMillis: Long = TIMEOUT_GET_SURFACE_IN_MS,
         onTimeout: (TimeoutException) -> Unit = {},
+        onTimeoutRecovered: () -> Unit = {},
     ): Deferred<Boolean> =
         synchronized(lock) {
             check(setupDeferred == null) { "Surfaces should only be set up once!" }
@@ -104,17 +111,49 @@ constructor(
                 threads.scope
                     .async {
                         check(sessionConfigAdapter.isSessionConfigValid())
+                        val surfaceFutures = deferrableSurfaces.map { it.surface }
                         val surfaces =
-                            awaitValidSurfaces(
+                            try {
+                                getSurfaces(surfaceFutures, timeoutMillis)
+                            } catch (e: SurfaceClosedException) {
+                                Camera2Logger.warn(e) { "Failed to get Surfaces: Surfaces closed" }
+                                sessionConfigAdapter.reportSurfaceInvalid(e.deferrableSurface)
+                                return@async false
+                            }
+                        if (surfaces == null) {
+                            // Only report the timeout if the setup was not stopped in the meantime.
+                            if (canContinueSetup()) {
+                                Camera2Logger.warn {
+                                    "Failed to get Surfaces within $timeoutMillis ms; continuing " +
+                                        "to wait"
+                                }
+                                onTimeout(
+                                    TimeoutException(
+                                        "Surfaces are not ready within $timeoutMillis ms"
+                                    )
+                                )
+                                startLateSurfaceSetup(
+                                    graph = graph,
+                                    deferrableSurfaces = deferrableSurfaces,
+                                    surfaceFutures = surfaceFutures,
+                                    sessionConfigAdapter = sessionConfigAdapter,
+                                    surfaceToStreamMap = surfaceToStreamMap,
+                                    onTimeoutRecovered = onTimeoutRecovered,
+                                )
+                            }
+                            return@async false
+                        }
+                        val validSurfaces =
+                            validateSurfaces(
                                 deferrableSurfaces = deferrableSurfaces,
+                                surfaceFutures = surfaceFutures,
+                                surfaces = surfaces,
                                 sessionConfigAdapter = sessionConfigAdapter,
-                                timeoutMillis = timeoutMillis,
-                                onTimeout = onTimeout,
                             ) ?: return@async false
 
                         configureSurfaces(
                             graph = graph,
-                            deferrableToSurface = deferrableSurfaces.zip(surfaces).toMap(),
+                            deferrableToSurface = deferrableSurfaces.zip(validSurfaces).toMap(),
                             surfaceToStreamMap = surfaceToStreamMap,
                         )
                     }
@@ -136,6 +175,8 @@ constructor(
             }
             setupDeferred?.cancel()
             setupDeferred = null
+            lateSetupDeferred?.cancel()
+            lateSetupDeferred = null
             inactiveSurfaceCloser.closeAll()
             configuredSurfaceMap = null
 
@@ -151,8 +192,9 @@ constructor(
      * Waits for any ongoing [setupAsync] to be completed and returns a boolean value to indicate if
      * a successful setup exists.
      *
-     * If [stopAsync] is called after a successful setup, this function returns false since the
-     * setup was terminated.
+     * Returns `false` if [setupAsync] timed out and the Surfaces are still pending, and returns
+     * `true` once late Surfaces are successfully configured. If [stopAsync] is called after a
+     * successful setup, this function returns `false` since the setup was terminated.
      */
     public open suspend fun awaitSetupCompletion(): Boolean {
         val setupDeferred =
@@ -208,29 +250,96 @@ constructor(
         }
     }
 
-    private suspend fun CoroutineScope.awaitValidSurfaces(
+    private fun CoroutineScope.startLateSurfaceSetup(
+        graph: CameraGraph,
         deferrableSurfaces: List<DeferrableSurface>,
+        surfaceFutures: List<ListenableFuture<Surface>>,
         sessionConfigAdapter: SessionConfigAdapter,
-        timeoutMillis: Long,
-        onTimeout: (TimeoutException) -> Unit,
+        surfaceToStreamMap: Map<DeferrableSurface, StreamId>,
+        onTimeoutRecovered: () -> Unit,
+    ) {
+        val deferred =
+            synchronized(lock) {
+                if (!isActive || stopDeferred != null || lateSetupDeferred != null) {
+                    return
+                }
+                lateinit var lateDeferred: Deferred<Boolean>
+                // Start lazily so configuration never runs while holding lock (e.g. on a direct
+                // executor when the Surfaces complete just after the timeout), while still allowing
+                // stopAsync() to cancel it before start() executes.
+                lateDeferred =
+                    threads.scope.async(start = CoroutineStart.LAZY) {
+                        val surfaces = awaitSurfaceList(surfaceFutures)
+                        if (!canContinueSetup()) {
+                            return@async false
+                        }
+                        val validSurfaces =
+                            validateSurfaces(
+                                deferrableSurfaces = deferrableSurfaces,
+                                surfaceFutures = surfaceFutures,
+                                surfaces = surfaces,
+                                sessionConfigAdapter = sessionConfigAdapter,
+                            ) ?: return@async false
+                        try {
+                            DeferrableSurfaces.incrementAll(deferrableSurfaces)
+                        } catch (e: SurfaceClosedException) {
+                            if (canContinueSetup()) {
+                                Camera2Logger.warn(e) {
+                                    "Failed to increment late DeferrableSurfaces: Surfaces closed"
+                                }
+                                sessionConfigAdapter.reportSurfaceInvalid(e.deferrableSurface)
+                            }
+                            return@async false
+                        }
+                        try {
+                            val closedSurface = deferrableSurfaces.firstOrNull { it.isClosed }
+                            if (closedSurface != null) {
+                                if (canContinueSetup()) {
+                                    Camera2Logger.warn {
+                                        "Failed to configure late Surfaces: $closedSurface closed"
+                                    }
+                                    sessionConfigAdapter.reportSurfaceInvalid(closedSurface)
+                                }
+                                return@async false
+                            }
+                            val configured =
+                                configureSurfaces(
+                                    graph = graph,
+                                    deferrableToSurface =
+                                        deferrableSurfaces.zip(validSurfaces).toMap(),
+                                    surfaceToStreamMap = surfaceToStreamMap,
+                                    lateSetup = lateDeferred,
+                                )
+                            if (configured && canContinueSetup()) {
+                                onTimeoutRecovered()
+                            }
+                            configured
+                        } finally {
+                            DeferrableSurfaces.decrementAll(deferrableSurfaces)
+                        }
+                    }
+                lateDeferred.invokeOnCompletion {
+                    synchronized(lock) {
+                        if (lateSetupDeferred === lateDeferred) {
+                            lateSetupDeferred = null
+                        }
+                        if (setupDeferred === lateDeferred) {
+                            setupDeferred = CompletableDeferred(false)
+                        }
+                    }
+                }
+                lateSetupDeferred = lateDeferred
+                lateDeferred
+            }
+        deferred.start()
+    }
+
+    private fun CoroutineScope.validateSurfaces(
+        deferrableSurfaces: List<DeferrableSurface>,
+        surfaceFutures: List<ListenableFuture<Surface>>,
+        surfaces: List<Surface?>,
+        sessionConfigAdapter: SessionConfigAdapter,
     ): List<Surface>? {
-        val surfaceFutures = deferrableSurfaces.map { it.surface }
-        val surfaces =
-            try {
-                getSurfaces(surfaceFutures, timeoutMillis)
-            } catch (e: SurfaceClosedException) {
-                Camera2Logger.warn(e) { "Failed to get Surfaces: Surfaces closed" }
-                sessionConfigAdapter.reportSurfaceInvalid(e.deferrableSurface)
-                return null
-            }
-        if (surfaces == null) {
-            // Only report the timeout if the setup was not stopped in the meantime.
-            if (canContinueSetup()) {
-                Camera2Logger.warn { "Failed to get Surfaces within $timeoutMillis ms" }
-                onTimeout(TimeoutException("Surfaces are not ready within $timeoutMillis ms"))
-            }
-            return null
-        }
         if (!isActive || surfaces.isEmpty()) {
             Camera2Logger.info { "Failed to get Surfaces: isActive=$isActive, surfaces=$surfaces" }
             return null
@@ -260,10 +369,11 @@ constructor(
         graph: CameraGraph,
         deferrableToSurface: Map<DeferrableSurface, Surface>,
         surfaceToStreamMap: Map<DeferrableSurface, StreamId>,
+        lateSetup: Deferred<Boolean>? = null,
     ): Boolean {
         val surfaceToDeferrable =
             deferrableToSurface.entries.associate { (deferrable, surface) -> surface to deferrable }
-        if (!tryStartConfiguration(surfaceToDeferrable)) {
+        if (!tryStartConfiguration(surfaceToDeferrable, lateSetup)) {
             return false
         }
 
@@ -278,7 +388,7 @@ constructor(
                 configuredStreams.add(stream)
                 inactiveSurfaceCloser.configure(stream, deferrableSurface, graph)
             }
-            setupCompleted = tryCommitConfiguration()
+            setupCompleted = tryCommitConfiguration(isLateSetup = lateSetup != null)
             return setupCompleted
         } finally {
             if (!setupCompleted) {
@@ -291,7 +401,8 @@ constructor(
         synchronized(lock) { isActive && stopDeferred == null }
 
     private fun CoroutineScope.tryStartConfiguration(
-        surfaceToDeferrable: Map<Surface, DeferrableSurface>
+        surfaceToDeferrable: Map<Surface, DeferrableSurface>,
+        lateSetup: Deferred<Boolean>? = null,
     ): Boolean =
         synchronized(lock) {
             if (!isActive || stopDeferred != null) {
@@ -300,16 +411,27 @@ constructor(
                 }
                 return false
             }
+            if (lateSetup != null) {
+                // Expose the in-flight late setup so awaitSetupCompletion() waits for
+                // configuration to finish rather than returning stale `false` if the session starts
+                // before tryCommitConfiguration() completes.
+                setupDeferred = lateSetup
+            }
             configuredSurfaceMap = surfaceToDeferrable
             isConfiguringSurfaces = true
             setSurfaceListener()
             true
         }
 
-    private fun CoroutineScope.tryCommitConfiguration(): Boolean =
+    private fun CoroutineScope.tryCommitConfiguration(isLateSetup: Boolean = false): Boolean =
         synchronized(lock) {
             if (isActive && stopDeferred == null) {
                 isConfiguringSurfaces = false
+                if (isLateSetup) {
+                    // Replace the in-flight Deferred so its coroutine closure cannot retain
+                    // CameraGraph or SessionConfigAdapter until stopAsync().
+                    setupDeferred = CompletableDeferred(true)
+                }
                 Camera2Logger.info { "Surface setup complete" }
                 true
             } else {
@@ -358,12 +480,14 @@ constructor(
     private suspend fun getSurfaces(
         surfaceFutures: List<ListenableFuture<Surface>>,
         timeoutMillis: Long,
-    ): List<Surface?>? {
-        return withTimeoutOrNull(timeMillis = timeoutMillis) {
-            Futures.successfulAsList(surfaceFutures.map { Futures.nonCancellationPropagating(it) })
-                .await()
-        }
-    }
+    ): List<Surface?>? =
+        withTimeoutOrNull(timeMillis = timeoutMillis) { awaitSurfaceList(surfaceFutures) }
+
+    private suspend fun awaitSurfaceList(
+        surfaceFutures: List<ListenableFuture<Surface>>
+    ): List<Surface?> =
+        Futures.successfulAsList(surfaceFutures.map { Futures.nonCancellationPropagating(it) })
+            .await()
 
     private fun ListenableFuture<Surface>.isSurfaceUnavailable(): Boolean =
         isDone &&
