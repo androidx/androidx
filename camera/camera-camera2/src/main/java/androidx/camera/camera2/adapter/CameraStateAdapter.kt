@@ -364,7 +364,7 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
                 graphState.cameraError == CameraError.ERROR_CAMERA_OPEN_TIMEOUT
         ) {
             // Swallow the timeout error if the graph is inactive (intentional abort).
-            // This prevents a benign cancellation from surfacing as a FATAL error to the app,
+            // This prevents a benign cancellation from surfacing an error to the app,
             // while allowing the normal shutdown sequence (Stopping -> Stopped) to transition the
             // state.
             return CombinedCameraState(currentState, currentError)
@@ -508,7 +508,8 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
                         CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED
                     CameraError.ERROR_UNKNOWN_EXCEPTION -> CameraState.ERROR_CAMERA_FATAL_ERROR
                     CameraError.ERROR_CAMERA_OPENER -> CameraState.ERROR_CAMERA_FATAL_ERROR
-                    CameraError.ERROR_CAMERA_OPEN_TIMEOUT -> CameraState.ERROR_CAMERA_FATAL_ERROR
+                    CameraError.ERROR_CAMERA_OPEN_TIMEOUT ->
+                        CameraState.ERROR_OTHER_RECOVERABLE_ERROR
                     else -> throw IllegalArgumentException("Unexpected CameraError: $this")
                 }
             )
@@ -527,7 +528,8 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
             cameraError == CameraError.ERROR_CAMERA_DISCONNECTED ||
                 cameraError == CameraError.ERROR_CAMERA_IN_USE ||
                 cameraError == CameraError.ERROR_CAMERA_LIMIT_EXCEEDED ||
-                cameraError == CameraError.ERROR_CAMERA_DEVICE
+                cameraError == CameraError.ERROR_CAMERA_DEVICE ||
+                cameraError == CameraError.ERROR_CAMERA_OPEN_TIMEOUT
 
         internal fun MutableLiveData<CameraState>.setOrPostValue(cameraState: CameraState) {
             if (Looper.myLooper() == Looper.getMainLooper()) {
