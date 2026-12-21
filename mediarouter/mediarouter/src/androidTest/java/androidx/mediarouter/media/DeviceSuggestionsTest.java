@@ -53,9 +53,14 @@ import java.util.concurrent.atomic.AtomicReference;
 public class DeviceSuggestionsTest {
 
     private static final int TIMEOUT_SECONDS = 10;
+    private static final String ROUTE_ID = "test_route_id";
+    private static final String ROUTE_NAME = "Test Route";
+    private static final MediaRouteSelector SELECTOR =
+            new MediaRouteSelector.Builder().addControlCategory("placeholder category").build();
 
     private Context mContext;
     private MediaRouter mMediaRouterUnderTest;
+    private MediaRouter.RouteInfo mMr2Route;
 
     private final MediaRouter.Callback mCallback = new MediaRouter.Callback() {};
 
@@ -74,29 +79,19 @@ public class DeviceSuggestionsTest {
             };
 
     @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
-        MediaRouteSelector selector =
-                new MediaRouteSelector.Builder()
-                        .addControlCategory(StubMediaRoute2ProviderService.CATEGORY_TEST)
-                        .build();
         MediaRouter2TestActivity.startActivity(mContext);
 
         runOnMain(
                 () -> {
                     mMediaRouterUnderTest = MediaRouter.getInstance(mContext);
-                    MediaRouteSelector placeholderSelector =
-                            new MediaRouteSelector.Builder()
-                                    .addControlCategory("placeholder category")
-                                    .build();
+                    // Any registered callback makes MediaRoute2Provider register MediaRouter2 with
+                    // the system, which is required for setDeviceSuggestions().
                     mMediaRouterUnderTest.addCallback(
-                            placeholderSelector,
-                            mCallback,
-                            MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN);
+                            SELECTOR, mCallback, MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN);
+                    mMr2Route = createMr2BackedRoute();
                 });
-
-        setUpStubProviders();
-        waitForRoutes(mMediaRouterUnderTest, selector);
     }
 
     @After
@@ -105,17 +100,6 @@ public class DeviceSuggestionsTest {
                 () -> {
                     mMediaRouterUnderTest.clearDeviceSuggestions();
                     mMediaRouterUnderTest.removeCallback(mCallback);
-                    StubMediaRouteProviderService registeredService =
-                            StubMediaRouteProviderService.getInstance();
-                    if (registeredService != null
-                            && registeredService.getMediaRouteProvider() != null) {
-                        registeredService.getMediaRouteProvider().setDescriptor(null);
-                    }
-                    StubMediaRoute2ProviderService mr2Service =
-                            StubMediaRoute2ProviderService.getInstance();
-                    if (mr2Service != null && mr2Service.getMediaRouteProvider() != null) {
-                        mr2Service.getMediaRouteProvider().setDescriptor(null);
-                    }
                     MediaRouterTestHelper.resetMediaRouter();
                 });
         MediaRouter2TestActivity.finishActivity();
@@ -134,9 +118,7 @@ public class DeviceSuggestionsTest {
     @Test
     @UiThreadTest
     public void getDeviceSuggestions_afterSettingDeviceSuggestions_returnsDeviceSuggestions() {
-        MediaRouter.RouteInfo validRoute = getValidRoute(mMediaRouterUnderTest);
-
-        mMediaRouterUnderTest.setDeviceSuggestions(List.of(validRoute));
+        mMediaRouterUnderTest.setDeviceSuggestions(List.of(mMr2Route));
 
         Map<String, List<SuggestedDeviceInfo>> deviceSuggestionsMap =
                 mMediaRouterUnderTest.getDeviceSuggestions();
@@ -146,15 +128,15 @@ public class DeviceSuggestionsTest {
         assertNotNull(suggestedDevices);
         assertEquals(1, suggestedDevices.size());
         SuggestedDeviceInfo suggestedDeviceFetched = suggestedDevices.get(0);
-        assertEquals(validRoute.getName(), suggestedDeviceFetched.getDeviceDisplayName());
-        assertEquals(validRoute.getId(), suggestedDeviceFetched.getRouteId());
-        assertEquals(validRoute.getDeviceType(), suggestedDeviceFetched.getType());
+        assertEquals(mMr2Route.getName(), suggestedDeviceFetched.getDeviceDisplayName());
+        assertEquals(mMr2Route.getId(), suggestedDeviceFetched.getRouteId());
+        assertEquals(mMr2Route.getDeviceType(), suggestedDeviceFetched.getType());
     }
 
     @Test
     @UiThreadTest
     public void getDeviceSuggestions_afterClearingDeviceSuggestions_returnsEmptyMap() {
-        mMediaRouterUnderTest.setDeviceSuggestions(List.of(getValidRoute(mMediaRouterUnderTest)));
+        mMediaRouterUnderTest.setDeviceSuggestions(List.of(mMr2Route));
 
         mMediaRouterUnderTest.clearDeviceSuggestions();
 
@@ -193,7 +175,6 @@ public class DeviceSuggestionsTest {
             throws InterruptedException {
         CountDownLatch latch = new CountDownLatch(1);
         final SuggestedDeviceInfo[] receivedSuggestion = new SuggestedDeviceInfo[1];
-        final MediaRouter.RouteInfo[] validRoute = new MediaRouter.RouteInfo[1];
         MediaRouter.DeviceSuggestionsUpdatesCallback callback =
                 new MediaRouter.DeviceSuggestionsUpdatesCallback() {
                     @Override
@@ -213,16 +194,15 @@ public class DeviceSuggestionsTest {
 
         runOnMain(
                 () -> {
-                    validRoute[0] = getValidRoute(mMediaRouterUnderTest);
                     mMediaRouterUnderTest.registerDeviceSuggestionsUpdatesCallback(
                             callback, DirectExecutor.INSTANCE);
-                    mMediaRouterUnderTest.setDeviceSuggestions(List.of(validRoute[0]));
+                    mMediaRouterUnderTest.setDeviceSuggestions(List.of(mMr2Route));
                 });
 
         assertTrue(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-        assertEquals(validRoute[0].getName(), receivedSuggestion[0].getDeviceDisplayName());
-        assertEquals(validRoute[0].getId(), receivedSuggestion[0].getRouteId());
-        assertEquals(validRoute[0].getDeviceType(), receivedSuggestion[0].getType());
+        assertEquals(mMr2Route.getName(), receivedSuggestion[0].getDeviceDisplayName());
+        assertEquals(mMr2Route.getId(), receivedSuggestion[0].getRouteId());
+        assertEquals(mMr2Route.getDeviceType(), receivedSuggestion[0].getType());
         runOnMain(() -> mMediaRouterUnderTest.unregisterDeviceSuggestionsUpdatesCallback(callback));
     }
 
@@ -250,8 +230,7 @@ public class DeviceSuggestionsTest {
                 () -> {
                     mMediaRouterUnderTest.registerDeviceSuggestionsUpdatesCallback(
                             callback, DirectExecutor.INSTANCE);
-                    mMediaRouterUnderTest.setDeviceSuggestions(
-                            List.of(getValidRoute(mMediaRouterUnderTest)));
+                    mMediaRouterUnderTest.setDeviceSuggestions(List.of(mMr2Route));
                     mMediaRouterUnderTest.clearDeviceSuggestions();
                 });
 
@@ -295,8 +274,7 @@ public class DeviceSuggestionsTest {
                                 callback, initialExecutor);
                         mMediaRouterUnderTest.registerDeviceSuggestionsUpdatesCallback(
                                 callback, newExecutor);
-                        mMediaRouterUnderTest.setDeviceSuggestions(
-                                List.of(getValidRoute(mMediaRouterUnderTest)));
+                        mMediaRouterUnderTest.setDeviceSuggestions(List.of(mMr2Route));
                     });
 
             assertTrue(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
@@ -344,100 +322,26 @@ public class DeviceSuggestionsTest {
                     mMediaRouterUnderTest.registerDeviceSuggestionsUpdatesCallback(
                             callback, DirectExecutor.INSTANCE);
                     mMediaRouterUnderTest.unregisterDeviceSuggestionsUpdatesCallback(callback);
-                    mMediaRouterUnderTest.setDeviceSuggestions(
-                            List.of(getValidRoute(mMediaRouterUnderTest)));
+                    mMediaRouterUnderTest.setDeviceSuggestions(List.of(mMr2Route));
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
-    /**
-     * Finds an MR2-backed route (from StubMediaRoute2Provider for example). Must be called on main
-     * thread.
-     */
-    private static MediaRouter.@NonNull RouteInfo getValidRoute(@NonNull MediaRouter router) {
-        for (MediaRouter.RouteInfo route : router.getRoutes()) {
-            if (route.getProviderInstance() instanceof MediaRoute2Provider) {
-                return route;
-            }
-        }
-        throw new IllegalStateException("No MediaRoute2-backed route found.");
-    }
-
-    /** Blocks until an MR2 route has been discovered and added to the router. */
-    private static void waitForRoutes(
-            @NonNull MediaRouter router, @NonNull MediaRouteSelector selector) {
-        MediaRouter.Callback callback = new MediaRouter.Callback() {};
-        runOnMain(
-                () ->
-                        router.addCallback(
-                                selector,
-                                callback,
-                                MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY
-                                        | MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN));
-        try {
-            new PollingCheck(TIMEOUT_SECONDS * 1000) {
-                @Override
-                protected boolean check() {
-                    final boolean[] found = new boolean[1];
-                    runOnMain(
-                            () -> {
-                                for (MediaRouter.RouteInfo route : router.getRoutes()) {
-                                    if (route.getProviderInstance()
-                                            instanceof MediaRoute2Provider) {
-                                        found[0] = true;
-                                        break;
-                                    }
-                                }
-                            });
-                    return found[0];
-                }
-            }.run();
-        } finally {
-            runOnMain(() -> router.removeCallback(callback));
-        }
-    }
-
-    /**
-     * Polls for the stub provider services and initializes their routes. This ensures the framework
-     * is ready for testing.
-     */
-    private static void setUpStubProviders() {
-        new PollingCheck(TIMEOUT_SECONDS * 1000) {
-            @Override
-            protected boolean check() {
-                StubMediaRouteProviderService registeredProviderService =
-                        StubMediaRouteProviderService.getInstance();
-                StubMediaRoute2ProviderService mr2ProviderService =
-                        StubMediaRoute2ProviderService.getInstance();
-
-                if (registeredProviderService != null) {
-                    MediaRouteProviderService.MediaRouteProviderServiceImplApi30 serviceImpl =
-                            (MediaRouteProviderService.MediaRouteProviderServiceImplApi30)
-                                    registeredProviderService.mImpl;
-                    if (serviceImpl.mMR2ProviderServiceAdapter == null) {
-                        return false;
-                    }
-                }
-
-                return registeredProviderService != null
-                        && registeredProviderService.getMediaRouteProvider() != null
-                        && mr2ProviderService != null
-                        && mr2ProviderService.getMediaRouteProvider() != null;
-            }
-        }.run();
-
-        runOnMain(
-                () -> {
-                    StubMediaRouteProviderService.StubMediaRouteProvider registeredProvider =
-                            StubMediaRouteProviderService.getInstance().getMediaRouteProvider();
-                    StubMediaRoute2ProviderService.StubMediaRoute2Provider mr2Provider =
-                            StubMediaRoute2ProviderService.getInstance().getMediaRouteProvider();
-
-                    registeredProvider.initializeRoutes();
-                    registeredProvider.publishRoutes();
-                    mr2Provider.initializeRoutes();
-                    mr2Provider.publishRoutes();
-                });
+    private static MediaRouter.@NonNull RouteInfo createMr2BackedRoute() {
+        MediaRouter.ProviderInfo providerInfo =
+                new MediaRouter.ProviderInfo(
+                        MediaRouter.getGlobalRouter().getMediaRoute2ProviderForTesting(),
+                        /* treatRouteDescriptorIdsAsUnique= */ true);
+        MediaRouter.RouteInfo route =
+                new MediaRouter.RouteInfo(
+                        providerInfo,
+                        /* descriptorId= */ ROUTE_ID,
+                        /* uniqueId= */ ROUTE_ID);
+        route.updateDescriptor(
+                new MediaRouteDescriptor.Builder(ROUTE_ID, ROUTE_NAME)
+                        .setDeviceType(MediaRouter.RouteInfo.DEVICE_TYPE_TV)
+                        .build());
+        return route;
     }
 
     private static void runOnMain(Runnable runnable) {
