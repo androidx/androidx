@@ -21,6 +21,8 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Size
@@ -71,6 +73,7 @@ class SurfaceProcessorImplDeviceTest {
 
     private val size = Size(640, 480)
     private val cropRect = sizeToRect(size)
+    private val surfaceRequestsToClose = mutableListOf<SurfaceRequest>()
     private lateinit var surfaceRequest: SurfaceRequest
     private lateinit var outputTexture: SurfaceTexture
     private lateinit var outputSurface: Surface
@@ -98,7 +101,8 @@ class SurfaceProcessorImplDeviceTest {
                 TRANSFORM,
                 true,
             )
-        surfaceRequest = SurfaceRequest(size, FakeCamera()) {}
+        surfaceRequest =
+            SurfaceRequest(size, FakeCamera()) {}.also { surfaceRequestsToClose.add(it) }
         surfaceRequest.updateTransformationInfo(transformationInfo)
         outputTexture = SurfaceTexture(0)
         outputTexture.detachFromGLContext()
@@ -112,6 +116,17 @@ class SurfaceProcessorImplDeviceTest {
 
     @After
     fun tearDown() {
+        if (::processor.isInitialized) {
+            // Legacy SwiftShader on API 24 emulators can unmap the input SurfaceTexture's backing
+            // buffer on release() while async FBO draws are still sampling it. Finish in-flight GL
+            // commands before closing the SurfaceRequests posts surfaceTexture.release().
+            runBlocking(processor.glExecutor.asCoroutineDispatcher()) {
+                if (EGL14.eglGetCurrentContext() != EGL14.EGL_NO_CONTEXT) {
+                    GLES20.glFinish()
+                }
+            }
+        }
+        surfaceRequestsToClose.forEach { it.deferrableSurface.close() }
         outputTexture.release()
         outputSurface.release()
         outputTexture2.release()
@@ -120,6 +135,10 @@ class SurfaceProcessorImplDeviceTest {
             processor.release()
         }
         glThread.quitSafely()
+        // Wait for input SurfaceTexture release and eglTerminate() to finish before the next test
+        // initializes the shared default EGLDisplay in this headless test process.
+        glThread.join(10_000L)
+        assertThat(glThread.isAlive).isFalse()
     }
 
     @Test
@@ -334,14 +353,15 @@ class SurfaceProcessorImplDeviceTest {
     private suspend fun assertDisplayP3OverlayConversion(registerOutputFirst: Boolean) {
         val p3Request =
             SurfaceRequest(
-                size,
-                FakeCamera(),
-                true,
-                androidx.camera.core.DynamicRange.SDR,
-                androidx.camera.core.impl.SessionConfig.DEFAULT_SESSION_TYPE,
-                androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED,
-                androidx.camera.core.ColorSpace.DISPLAY_P3,
-            ) {}
+                    size,
+                    FakeCamera(),
+                    true,
+                    androidx.camera.core.DynamicRange.SDR,
+                    androidx.camera.core.impl.SessionConfig.DEFAULT_SESSION_TYPE,
+                    androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED,
+                    androidx.camera.core.ColorSpace.DISPLAY_P3,
+                ) {}
+                .also { surfaceRequestsToClose.add(it) }
         p3Request.updateTransformationInfo(transformationInfo)
 
         processor = SurfaceProcessorImpl(0, glHandler)
