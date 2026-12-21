@@ -47,15 +47,19 @@ internal constructor(
     /**
      * The [Context] associated with this device.
      *
-     * Can be passed to [Session.create] or used to access device-specific system services (such as
+     * For an [XrDevice] obtained from [XrDeviceManager], this is a device context created with
+     * [Context.createDeviceContext] (or the application context before API 34). For an [XrDevice]
+     * obtained from [getCurrentDevice], this is the [Context] passed to [getCurrentDevice].
+     *
+     * Use this context to access device-specific system services (such as
      * [android.hardware.camera2.CameraManager] or [android.media.AudioManager]).
      */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val context: Context,
+    public val context: Context,
     private val xrDeviceCapabilityProvider: XrDeviceCapabilityProvider?,
     /**
      * The [FormFactor] of this device (such as [FormFactor.HEAD_MOUNTED] or [FormFactor.HANDHELD]).
      */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val formFactor: FormFactor,
+    public val formFactor: FormFactor,
 ) {
 
     /**
@@ -74,7 +78,6 @@ internal constructor(
      * @throws [UnsupportedOperationException] if this is a projected device and the API level is
      *   below [android.os.Build.VERSION_CODES.BAKLAVA]
      */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val primaryDisplayId: Int
         get() {
             if (

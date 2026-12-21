@@ -16,13 +16,10 @@
 
 package androidx.xr.runtime
 
-import androidx.annotation.RestrictTo
-
 /**
  * Callback for receiving updates from [XrDeviceManager.addXrDeviceConnectionCallback] when
  * [XrDevice]s connect to or disconnect from the XR device system.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface XrDeviceConnectionCallback {
     /**
      * Called when an [XrDevice] connects and becomes available, and for each currently available
