@@ -19,6 +19,10 @@ package androidx.webkit;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -36,7 +40,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 @MediumTest
@@ -89,15 +96,127 @@ public class WebChromeClientCompatTest {
         Assert.assertEquals(Color.BLUE, themeColor.toArgb());
     }
 
+    @Test
+    public void testOnRequestScreenOrientationLockAndUnlock() throws Throwable {
+        WebkitUtils.checkFeature(WebViewFeature.SCREEN_ORIENTATION_LOCK);
+
+        final MockWebChromeClient webChromeClient = new MockWebChromeClient();
+        webChromeClient.setAcceptOrientationLock(true);
+        mWebViewOnUiThread.setWebChromeClient(webChromeClient);
+
+        String html =
+                "<html><body style='margin:0;width:100vw;height:100vh;' "
+                        + "onclick='document.documentElement.requestFullscreen()'></body></html>";
+        mWebViewOnUiThread.loadDataAndWaitForCompletion(html, "text/html", null);
+
+        // Tap the WebView to provide user activation for entering fullscreen.
+        tapWebViewCenter();
+        webChromeClient.waitForCustomViewShown();
+
+        mWebViewOnUiThread.evaluateJavascriptSync(
+                "screen.orientation.lock('landscape-primary').catch(() => {});");
+        Assert.assertEquals(
+                Integer.valueOf(WebChromeClientCompat.SCREEN_ORIENTATION_LOCK_LANDSCAPE_PRIMARY),
+                webChromeClient.waitForOrientationLock());
+
+        mWebViewOnUiThread.evaluateJavascriptSync("screen.orientation.unlock();");
+        webChromeClient.waitForOrientationUnlock();
+    }
+
+    @Test
+    public void testOnRequestScreenOrientationLockDeclined() throws Throwable {
+        WebkitUtils.checkFeature(WebViewFeature.SCREEN_ORIENTATION_LOCK);
+
+        final MockWebChromeClient webChromeClient = new MockWebChromeClient();
+        webChromeClient.setAcceptOrientationLock(false);
+        mWebViewOnUiThread.setWebChromeClient(webChromeClient);
+
+        final BlockingQueue<String> lockResults = new LinkedBlockingQueue<>();
+        mWebViewOnUiThread.addJavascriptInterface(
+                new Object() {
+                    @JavascriptInterface
+                    public void onResult(String result) {
+                        lockResults.add(result);
+                    }
+                },
+                "lockResult");
+
+        String html =
+                "<html><body style='margin:0;width:100vw;height:100vh;' "
+                        + "onclick='document.documentElement.requestFullscreen()'></body></html>";
+        mWebViewOnUiThread.loadDataAndWaitForCompletion(html, "text/html", null);
+
+        tapWebViewCenter();
+        webChromeClient.waitForCustomViewShown();
+
+        mWebViewOnUiThread.evaluateJavascriptSync(
+                "screen.orientation.lock('portrait-primary')"
+                        + ".then(() => lockResult.onResult('resolved'))"
+                        + ".catch(e => lockResult.onResult(e.name));");
+        Assert.assertEquals(
+                Integer.valueOf(WebChromeClientCompat.SCREEN_ORIENTATION_LOCK_PORTRAIT_PRIMARY),
+                webChromeClient.waitForOrientationLock());
+        Assert.assertEquals(
+                "NotSupportedError", WebkitUtils.waitForNextQueueElement(lockResults));
+    }
+
+    private void tapWebViewCenter() {
+        WebkitUtils.onMainThreadSync(() -> {
+            WebView webView = mWebViewOnUiThread.getWebViewOnCurrentThread();
+            float x = webView.getWidth() / 2f;
+            float y = webView.getHeight() / 2f;
+            long downTime = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN,
+                    x, y, 0);
+            MotionEvent up = MotionEvent.obtain(downTime, downTime + 10, MotionEvent.ACTION_UP,
+                    x, y, 0);
+            webView.dispatchTouchEvent(down);
+            webView.dispatchTouchEvent(up);
+            down.recycle();
+            up.recycle();
+        });
+    }
+
     private class MockWebChromeClient extends WebViewOnUiThread.WaitForProgressClient {
         private final BlockingQueue<Color> mThemeColors = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Integer> mOrientationLocks = new LinkedBlockingQueue<>();
+        private final CountDownLatch mCustomViewShownLatch = new CountDownLatch(1);
+        private final CountDownLatch mOrientationUnlockLatch = new CountDownLatch(1);
+        private final AtomicBoolean mAcceptOrientationLock = new AtomicBoolean(false);
 
         MockWebChromeClient() {
             super(mWebViewOnUiThread);
         }
 
+        public void setAcceptOrientationLock(boolean accept) {
+            mAcceptOrientationLock.set(accept);
+        }
+
         public Color waitForThemeColor() throws Exception {
             return WebkitUtils.waitForNextQueueElement(mThemeColors);
+        }
+
+        public void waitForCustomViewShown() throws InterruptedException {
+            Assert.assertTrue(
+                    "Timed out waiting for onShowCustomView",
+                    mCustomViewShownLatch.await(
+                            WebkitUtils.TEST_TIMEOUT_MS, TimeUnit.MILLISECONDS));
+        }
+
+        public Integer waitForOrientationLock() throws Exception {
+            return WebkitUtils.waitForNextQueueElement(mOrientationLocks);
+        }
+
+        public void waitForOrientationUnlock() throws InterruptedException {
+            Assert.assertTrue(
+                    "Timed out waiting for onRequestScreenOrientationUnlock",
+                    mOrientationUnlockLatch.await(
+                            WebkitUtils.TEST_TIMEOUT_MS, TimeUnit.MILLISECONDS));
+        }
+
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            mCustomViewShownLatch.countDown();
         }
 
         @Override
@@ -109,6 +228,28 @@ public class WebChromeClientCompatTest {
 
             super.onReceivedThemeColor(view, color);
             mThemeColors.add(color);
+        }
+
+        @Override
+        public boolean onRequestScreenOrientationLock(WebView view, int requestedOrientation) {
+            if (Looper.myLooper() != Looper.getMainLooper()) {
+                throw new IllegalStateException(
+                        "onRequestScreenOrientationLock was not called on the UI thread.");
+            }
+
+            mOrientationLocks.add(requestedOrientation);
+            return mAcceptOrientationLock.get();
+        }
+
+        @Override
+        public void onRequestScreenOrientationUnlock(WebView view) {
+            if (Looper.myLooper() != Looper.getMainLooper()) {
+                throw new IllegalStateException(
+                        "onRequestScreenOrientationUnlock was not called on the UI thread.");
+            }
+
+            super.onRequestScreenOrientationUnlock(view);
+            mOrientationUnlockLatch.countDown();
         }
     }
 }

@@ -1299,6 +1299,16 @@ public class WebViewFeatureInternal {
             new ApiFeature.NoFramework(WebViewFeature.WEB_SEARCH_HANDLED_BY_APP,
                     Features.WEB_SEARCH_HANDLED_BY_APP);
 
+    /**
+     * Feature for {@link WebViewFeature#isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebChromeClientCompat#onRequestScreenOrientationLock(WebView, int)} and
+     * {@link WebChromeClientCompat#onRequestScreenOrientationUnlock(WebView)}.
+     */
+    public static final ApiFeature.NoFramework SCREEN_ORIENTATION_LOCK =
+            new ApiFeature.NoFramework(WebViewFeature.SCREEN_ORIENTATION_LOCK,
+                    Features.SCREEN_ORIENTATION_LOCK);
+
     // --- Add new feature constants above this line ---
 
     private WebViewFeatureInternal() {
