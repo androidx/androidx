@@ -1019,21 +1019,6 @@ internal class InProgressStrokesManager<
         potentialEndOfStrokeCohort()
     }
 
-    /**
-     * Request that the value passed to [setHandoffDebounceDurationMs] be temporarily ignored to
-     * hand off rendering to the client's dry layer via
-     * [androidx.ink.authoring.InProgressStrokesFinishedListener.onStrokesFinished]. Afterwards,
-     * handoff debouncing will resume as normal.
-     *
-     * This API is experimental for now, as one approach to address start-of-stroke latency for fast
-     * subsequent strokes.
-     */
-    @UiThread
-    fun requestImmediateHandoff() {
-        uiThreadState.cohortHandoffAsap = true
-        potentialEndOfStrokeCohort()
-    }
-
     internal fun canSynchronouslyWaitForFlush(): Boolean =
         inProgressStrokesRenderHelper.canSynchronouslyWaitForFlush
 

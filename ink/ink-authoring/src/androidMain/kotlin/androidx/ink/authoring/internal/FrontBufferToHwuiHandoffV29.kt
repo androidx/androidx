@@ -55,10 +55,18 @@ internal class FrontBufferToHwuiHandoffV29<CompletedShapeT : Any>(
 ) : FrontBufferToHwuiHandoff<CompletedShapeT> {
 
     private var afterHandoffFrameCount = 0
+    private var handoffInProgress = false
+    private val onAnimationAfterHandoffRunnable = Runnable { onAnimationAfterHandoff() }
 
     override fun setup() = Unit
 
-    override fun cleanup() = Unit
+    @UiThread
+    override fun cleanup() {
+        mainView.removeCallbacks(onAnimationAfterHandoffRunnable)
+        if (handoffInProgress) {
+            onHandoffComplete()
+        }
+    }
 
     @UiThread
     override fun requestCohortHandoff(cohort: List<FinishedStroke<CompletedShapeT>>) {
@@ -77,14 +85,17 @@ internal class FrontBufferToHwuiHandoffV29<CompletedShapeT : Any>(
         // This translate won't take effect right away, so wait a bit before clearing the surface
         // and bringing it back on screen.
         afterHandoffFrameCount = 0
-        postOnAnimation(::onAnimation)
+        handoffInProgress = true
+        mainView.removeCallbacks(onAnimationAfterHandoffRunnable)
+        postOnAnimation(onAnimationAfterHandoffRunnable)
     }
 
     @UiThread
-    private fun onAnimation() {
+    private fun onAnimationAfterHandoff() {
+        if (!handoffInProgress) return
         afterHandoffFrameCount++
         if (afterHandoffFrameCount < HANDOFF_COMPLETE_FRAME_COUNT) {
-            postOnAnimation(::onAnimation)
+            postOnAnimation(onAnimationAfterHandoffRunnable)
         } else {
             onHandoffComplete()
         }
@@ -92,6 +103,7 @@ internal class FrontBufferToHwuiHandoffV29<CompletedShapeT : Any>(
 
     @UiThread
     private fun onHandoffComplete() {
+        handoffInProgress = false
         show()
         onCohortHandoffComplete()
     }

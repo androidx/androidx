@@ -19,6 +19,7 @@ package androidx.ink.authoring.internal
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.RenderNode
 import android.os.Build
 import android.view.SurfaceView
 import android.widget.FrameLayout
@@ -36,11 +37,13 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RuntimeEnvironment
@@ -227,6 +230,86 @@ class CanvasInProgressStrokesRenderHelperV29Test {
         assertThat(executedCount).isEqualTo(1)
         verify(renderCallback).onDraw(systemElapsedTimeNanos)
         verify(renderCallback).onDrawComplete()
+    }
+
+    @Test
+    fun onViewDetachedFromWindow_duringActiveHandoff_releasesBeforeCompletingHandoff() {
+        val detachMainView = FrameLayout(RuntimeEnvironment.getApplication())
+        val adapter = FakeCanvasFrontBufferedRendererAdapter()
+        val callback = mock<InProgressStrokesRenderHelper.Callback<ImmutableStrokeInputBatch>> {}
+        val postedAnimations = mutableListOf<Runnable>()
+        val helper =
+            CanvasInProgressStrokesRenderHelperV29<
+                    FakeShapeSpec,
+                    FakeInProgressShape,
+                    ImmutableStrokeInputBatch,
+                >(
+                    detachMainView,
+                    renderer,
+                    adapter,
+                    { sv ->
+                        FrontBufferToHwuiHandoffV29<ImmutableStrokeInputBatch>(
+                            detachMainView,
+                            sv,
+                            { callback.onStrokeCohortHandoffToHwui(it) },
+                            { callback.onStrokeCohortHandoffToHwuiComplete() },
+                            { postedAnimations.add(it) },
+                        )
+                    },
+                    { systemElapsedTimeNanos },
+                )
+                .apply { this.callback = callback }
+
+        // Mirror InProgressStrokesManager.onStrokeCohortHandoffToHwuiComplete calling
+        // requestDraw().
+        whenever(callback.onStrokeCohortHandoffToHwuiComplete()).then { helper.requestDraw() }
+
+        shadowOf(detachMainView).onAttachStateChangeListeners.forEach {
+            it.onViewAttachedToWindow(detachMainView)
+        }
+        val surfaceView = checkNotNull(adapter.surfaceView)
+
+        helper.requestStrokeCohortHandoffToHwui(emptyList())
+        assertThat(surfaceView.translationX).isGreaterThan(0f)
+        assertThat(surfaceView.translationY).isGreaterThan(0f)
+
+        shadowOf(detachMainView).onAttachStateChangeListeners.forEach {
+            it.onViewDetachedFromWindow(detachMainView)
+        }
+
+        assertThat(surfaceView.translationX).isEqualTo(0f)
+        assertThat(surfaceView.translationY).isEqualTo(0f)
+        verify(callback).onStrokeCohortHandoffToHwuiComplete()
+        // release() ran before cleanup(), so requestDraw() inside
+        // onStrokeCohortHandoffToHwuiComplete() did not trigger a draw on the detaching renderer.
+        verify(callback, never()).onDraw(any())
+    }
+
+    @Test
+    // Robolectric's ShadowNativeRenderNode makes nSetDisplayList a no-op on Q/R and delegates
+    // RenderNode.discardDisplayList() to native code starting on S (API 31).
+    @Config(sdk = [Build.VERSION_CODES.S])
+    fun onDraw_whenBufferSizeChanges_discardsPreviousOffScreenFrameBufferDisplayList() {
+        val surfaceView = checkNotNull(canvasFrontBufferedRendererAdapter.surfaceView)
+        whenever(renderCallback.onDraw(any())).then {
+            underTest.prepareToDrawInModifiedRegion(
+                MutableBox().populateFromTwoPoints(ImmutableVec(10F, 20F), ImmutableVec(30F, 50F))
+            )
+            underTest.afterDrawInModifiedRegion()
+        }
+
+        surfaceView.layout(0, 0, 100, 100)
+        underTest.requestDraw()
+        surfaceView.layout(0, 0, 200, 200)
+        underTest.requestDraw()
+
+        val renderNodeCaptor = argumentCaptor<RenderNode>()
+        verify(canvas, times(2)).drawRenderNode(renderNodeCaptor.capture())
+        val firstBuffer = renderNodeCaptor.firstValue
+        val secondBuffer = renderNodeCaptor.secondValue
+        assertThat(firstBuffer).isNotSameInstanceAs(secondBuffer)
+        assertThat(firstBuffer.hasDisplayList()).isFalse()
+        assertThat(secondBuffer.hasDisplayList()).isTrue()
     }
 
     private inner class FakeCanvasFrontBufferedRendererAdapter :

@@ -139,7 +139,7 @@ public fun createStraightLineInkInProgressShape(
                     !inputsAreFinished &&
                         hasPendingPredicted &&
                         lastPredictedInput.elapsedTimeMillis >= lastRealInput.elapsedTimeMillis &&
-                        realSegment.computeDisplacement(scratchVec).computeMagnitudeSquared() > 0f
+                        realSegment.start != realSegment.end
                 ) {
                     scratchVec.x = lastPredictedInput.x
                     scratchVec.y = lastPredictedInput.y

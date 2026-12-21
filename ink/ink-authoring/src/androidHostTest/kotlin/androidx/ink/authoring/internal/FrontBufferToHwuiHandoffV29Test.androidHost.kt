@@ -23,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -36,7 +37,7 @@ class FrontBufferToHwuiHandoffV29Test {
     private val surfaceView = SurfaceView(RuntimeEnvironment.getApplication())
 
     private val handoffCallbackWasRun = AtomicBoolean(false)
-    private val handoffCompletedCallbackWasRun = AtomicBoolean(false)
+    private val handoffCompletedCallbackCount = AtomicInteger(0)
     private val postedForOnAnimation = mutableListOf<Runnable>()
 
     private val frontBufferToHwuiHandoff =
@@ -44,7 +45,7 @@ class FrontBufferToHwuiHandoffV29Test {
             mainView,
             surfaceView,
             { handoffCallbackWasRun.set(true) },
-            { handoffCompletedCallbackWasRun.set(true) },
+            { handoffCompletedCallbackCount.incrementAndGet() },
             { postedForOnAnimation.add(it) },
         )
 
@@ -62,15 +63,85 @@ class FrontBufferToHwuiHandoffV29Test {
         // The commit doesn't run immediately, but rather after a delay.
         ShadowLooper.runUiThreadTasks()
 
-        assertThat(handoffCompletedCallbackWasRun.get()).isFalse()
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(0)
         assertThat(surfaceView.translationX).isGreaterThan(0)
         assertThat(surfaceView.translationY).isGreaterThan(0)
 
         // Wait for N onAnimation callbacks
         while (postedForOnAnimation.isNotEmpty()) postedForOnAnimation.removeAt(0).run()
 
-        assertThat(handoffCompletedCallbackWasRun.get()).isTrue()
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(1)
         assertThat(surfaceView.translationX).isEqualTo(0)
         assertThat(surfaceView.translationY).isEqualTo(0)
+    }
+
+    @Test
+    fun cleanup_duringActiveHandoff_resetsTranslationCompletesOnceAndIgnoresStaleCallback() {
+        frontBufferToHwuiHandoff.requestCohortHandoff(emptyList())
+        assertThat(surfaceView.translationX).isGreaterThan(0)
+        assertThat(surfaceView.translationY).isGreaterThan(0)
+        assertThat(postedForOnAnimation).hasSize(1)
+
+        // Advance partway through the handoff wait.
+        repeat(2) { postedForOnAnimation.removeAt(0).run() }
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(0)
+        assertThat(postedForOnAnimation).hasSize(1)
+
+        frontBufferToHwuiHandoff.cleanup()
+
+        assertThat(surfaceView.translationX).isEqualTo(0f)
+        assertThat(surfaceView.translationY).isEqualTo(0f)
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(1)
+
+        // Running any already-queued animation callback after cleanup must be a no-op.
+        while (postedForOnAnimation.isNotEmpty()) postedForOnAnimation.removeAt(0).run()
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(1)
+    }
+
+    @Test
+    fun cleanup_whenIdle_doesNothing() {
+        frontBufferToHwuiHandoff.cleanup()
+
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(0)
+        assertThat(surfaceView.translationX).isEqualTo(0f)
+        assertThat(surfaceView.translationY).isEqualTo(0f)
+    }
+
+    @Test
+    fun requestCohortHandoff_afterCleanup_completesNormally() {
+        frontBufferToHwuiHandoff.requestCohortHandoff(emptyList())
+        frontBufferToHwuiHandoff.cleanup()
+        // Clear any stale callback queued in the test's fake postOnAnimation list.
+        postedForOnAnimation.clear()
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(1)
+
+        frontBufferToHwuiHandoff.requestCohortHandoff(emptyList())
+        assertThat(surfaceView.translationX).isGreaterThan(0)
+        assertThat(surfaceView.translationY).isGreaterThan(0)
+        while (postedForOnAnimation.isNotEmpty()) postedForOnAnimation.removeAt(0).run()
+
+        assertThat(handoffCompletedCallbackCount.get()).isEqualTo(2)
+        assertThat(surfaceView.translationX).isEqualTo(0f)
+        assertThat(surfaceView.translationY).isEqualTo(0f)
+    }
+
+    @Test
+    fun cleanup_withDefaultPostOnAnimation_cancelsPendingViewCallback() {
+        var completedCount = 0
+        val defaultHandoff =
+            FrontBufferToHwuiHandoffV29<Unit>(
+                mainView,
+                surfaceView,
+                onCohortHandoff = {},
+                onCohortHandoffComplete = { completedCount++ },
+            )
+
+        defaultHandoff.requestCohortHandoff(emptyList())
+        defaultHandoff.cleanup()
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+
+        assertThat(completedCount).isEqualTo(1)
+        assertThat(surfaceView.translationX).isEqualTo(0f)
+        assertThat(surfaceView.translationY).isEqualTo(0f)
     }
 }

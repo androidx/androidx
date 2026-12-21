@@ -61,9 +61,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import org.junit.After
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ErrorCollector
 import org.junit.runner.RunWith
 
 @SdkSuppress(minSdkVersion = 35, maxSdkVersion = 35)
@@ -83,7 +83,7 @@ class InProgressStrokesTest {
      * Accumulates results for the entire test to minimize how often the tests need to be repeated
      * when updates to the goldens are necessary.
      */
-    private val screenshotFailureMessages = mutableListOf<String>()
+    @get:Rule val errorCollector = ErrorCollector()
 
     @Test
     fun downEvent_showsStrokeWithNoCallback() {
@@ -1604,46 +1604,32 @@ class InProgressStrokesTest {
      * irrelevant and may just cause flakes, such as the status bar and toolbar.
      */
     private fun assertThatTakingScreenshotMatchesGolden(key: String) {
-        // Save just one failure message despite multiple attempts to improve the signal-to-noise
-        // ratio.
-        var lastFailureMessage: String? = null
+        // Save just one failure despite multiple attempts to improve the signal-to-noise ratio.
+        var lastFailure: AssertionError? = null
         for (attempt in 0 until SCREENSHOT_RETRY_COUNT) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             if (bitmap != null) {
-                val failure = compareAgainstGolden(bitmap, key) ?: return
-                lastFailureMessage = failure.message
-                if (!failure.retryable) break
+                lastFailure = compareAgainstGolden(bitmap, key) ?: return
             }
             yieldingSleep(500L * (1 shl attempt))
         }
         // Don't fail right away, but accumulate results for the entire test.
-        screenshotFailureMessages.add(checkNotNull(lastFailureMessage))
+        errorCollector.addError(checkNotNull(lastFailure))
     }
 
-    private data class ComparisonFailure(val message: String, val retryable: Boolean)
-
     /**
-     * Returns `null` if [bitmap] matches the golden image for [key], or a [ComparisonFailure] with
-     * whether another retry could succeed.
+     * Returns `null` if [bitmap] matches the golden image for [key], or a non-null [AssertionError]
+     * if they do not match.
      */
-    private fun compareAgainstGolden(bitmap: Bitmap, key: String): ComparisonFailure? {
-        // The only function available is an assertion, so wrap the thrown exception and treat it as
-        // a single failure in a sequence of retries. Will be rethrown at the end of the test if
-        // appropriate (see `cleanup`).
+    private fun compareAgainstGolden(bitmap: Bitmap, key: String): AssertionError? {
+        // The only function available is an assertion, so catch the thrown error and treat it as a
+        // single failure in a sequence of retries. Will be rethrown at the end of the test if
+        // appropriate (via `errorCollector`).
         try {
             bitmap.assertAgainstGolden(screenshotRule, "${this::class.simpleName}_$key")
             return null
         } catch (e: AssertionError) {
-            return ComparisonFailure(e.message ?: "Image comparison failure", retryable = true)
-        }
-    }
-
-    @After
-    fun cleanup() {
-        if (screenshotFailureMessages.isNotEmpty()) {
-            throw AssertionError(
-                "At least one screenshot did not match goldens:\n$screenshotFailureMessages"
-            )
+            return e
         }
     }
 

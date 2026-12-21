@@ -17,6 +17,7 @@
 package androidx.ink.geometry
 
 import androidx.kruth.assertThat
+import kotlin.math.nextUp
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -518,24 +519,149 @@ class SegmentTest {
             ImmutableSegment(ImmutableVec(2f, 3f), MutableVec(2f, 3f)).project(ImmutableVec(1f, 1f))
         }
 
-        // This segment is technically not degenerate, as the endpoints are different.
-        // However, it's so small that it's squared length underflows to zero.
-        assertFailsWith<IllegalArgumentException> {
-            ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(1e-23f, 1e-23f))
-                .project(ImmutableVec(1f, 1f))
-        }
-
-        // Throws error for degenerate segments even if pointToProject is one of the endpoints.
+        // Throws error for degenerate segments even if pointToProject is one of the endpoints or
+        // zeros differ only in sign.
         assertFailsWith<IllegalArgumentException> {
             ImmutableSegment(ImmutableVec(2f, 3f), MutableVec(2f, 3f)).project(ImmutableVec(2f, 3f))
         }
         assertFailsWith<IllegalArgumentException> {
-            ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(1e-23f, 1e-23f))
-                .project(ImmutableVec(0f, 0f))
+            ImmutableSegment(ImmutableVec(0f, -0f), MutableVec(-0f, 0f))
+                .project(ImmutableVec(1f, 1f))
         }
-        assertFailsWith<IllegalArgumentException> {
-            ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(1e-23f, 1e-23f))
-                .project(ImmutableVec(1e-23f, 1e-23f))
-        }
+    }
+
+    @Test
+    fun project_nearCoincidentSegment_avoidsIntermediateUnderflow() {
+        val tinyDiagonal = ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(1e-23f, 1e-23f))
+        assertThat(tinyDiagonal.computeDisplacement().computeMagnitudeSquared()).isEqualTo(0f)
+        assertThat(tinyDiagonal.project(ImmutableVec(0f, 0f))).isEqualTo(0f)
+        assertThat(tinyDiagonal.project(ImmutableVec(0.5e-23f, 0.5e-23f))).isEqualTo(0.5f)
+        assertThat(tinyDiagonal.project(ImmutableVec(1e-23f, 1e-23f))).isEqualTo(1f)
+        assertThat(tinyDiagonal.project(ImmutableVec(1f, 1f))).isWithin(1e17f).of(1e23f)
+
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(0f, 1e-23f))
+                    .project(ImmutableVec(0f, 0.5e-23f))
+            )
+            .isEqualTo(0.5f)
+
+        // Subnormal (nonzero) squared length would heavily quantize in Float.
+        val subnormalSqLen = ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(0f, 4e-23f))
+        val subnormalMagSq = subnormalSqLen.computeDisplacement().computeMagnitudeSquared()
+        assertThat(subnormalMagSq).isGreaterThan(0f)
+        assertThat(subnormalMagSq).isLessThan(1.17549435e-38f)
+        assertThat(subnormalSqLen.project(ImmutableVec(0f, 2e-23f))).isEqualTo(0.5f)
+        assertThat(subnormalSqLen.project(ImmutableVec(0f, 4.5e-23f))).isWithin(1e-6f).of(1.125f)
+
+        // Subnormal or underflowing dot product with normal squared length.
+        val tinyNormalSqLen = ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(0f, 1e-15f))
+        assertThat(tinyNormalSqLen.project(ImmutableVec(0f, 1e-25f))).isWithin(1e-16f).of(1e-10f)
+
+        val dotUnderflow = ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(0f, 1e-10f))
+        assertThat(-1e-36f * dotUnderflow.end.y).isEqualTo(-0.0f)
+        assertThat(dotUnderflow.project(ImmutableVec(0f, -1e-36f))).isWithin(1e-32f).of(-1e-26f)
+
+        // Distinct subnormal endpoints remain strictly positive in Double.
+        val denormMin = 0f.nextUp()
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(0f, 2f * denormMin))
+                    .project(ImmutableVec(0f, denormMin))
+            )
+            .isEqualTo(0.5f)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(denormMin, 0f))
+                    .project(ImmutableVec(0f, 0f))
+            )
+            .isEqualTo(0f)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(denormMin, 0f))
+                    .project(ImmutableVec(denormMin, 0f))
+            )
+            .isEqualTo(1f)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(denormMin, 0f))
+                    .project(ImmutableVec(1f, 0f))
+            )
+            .isEqualTo(Float.POSITIVE_INFINITY)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), MutableVec(denormMin, 0f))
+                    .project(ImmutableVec(-1f, 0f))
+            )
+            .isEqualTo(Float.NEGATIVE_INFINITY)
+    }
+
+    @Test
+    fun project_extremeScaleSegment_avoidsIntermediateOverflow() {
+        val max = Float.MAX_VALUE
+        val lowest = -Float.MAX_VALUE
+
+        // Both dot product and squared length overflow Float to infinity.
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(1e25f, 0f))
+                    .project(ImmutableVec(0.5e25f, 0f))
+            )
+            .isEqualTo(0.5f)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(1e25f, 0f))
+                    .project(ImmutableVec(1e25f, 0f))
+            )
+            .isEqualTo(1f)
+        assertThat(
+                ImmutableSegment(ImmutableVec(lowest, 0f), ImmutableVec(max, 0f))
+                    .project(ImmutableVec(0f, 0f))
+            )
+            .isEqualTo(0.5f)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, lowest), ImmutableVec(0f, max))
+                    .project(ImmutableVec(0f, 0f))
+            )
+            .isEqualTo(0.5f)
+
+        // Squared length overflows Float while dot product stays finite.
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(1e25f, 0f))
+                    .project(ImmutableVec(1e13f, 0f))
+            )
+            .isWithin(1e-18f)
+            .of(1e-12f)
+
+        // Dot product overflows Float while squared length and ratio stay finite.
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(1e10f, 0f))
+                    .project(ImmutableVec(1e35f, 0f))
+            )
+            .isWithin(1e19f)
+            .of(1e25f)
+
+        // Dot product cancels (+inf) + (-inf) to NaN in Float arithmetic.
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(1e10f, -1e10f))
+                    .project(ImmutableVec(1e30f, 1e30f))
+            )
+            .isEqualTo(0f)
+
+        // Exact Float max/lowest boundaries in the Double fallback.
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(1f, 1f))
+                    .project(ImmutableVec(max, max))
+            )
+            .isEqualTo(max)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(1f, 1f))
+                    .project(ImmutableVec(lowest, lowest))
+            )
+            .isEqualTo(lowest)
+
+        // True projection exceeds Float range in the Double fallback.
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(0.75f, 0.75f))
+                    .project(ImmutableVec(max, max))
+            )
+            .isEqualTo(Float.POSITIVE_INFINITY)
+        assertThat(
+                ImmutableSegment(ImmutableVec(0f, 0f), ImmutableVec(0.75f, 0.75f))
+                    .project(ImmutableVec(lowest, lowest))
+            )
+            .isEqualTo(Float.NEGATIVE_INFINITY)
     }
 }

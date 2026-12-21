@@ -105,8 +105,11 @@ internal class CanvasInProgressStrokesRenderHelperV29<
 
             @UiThread
             override fun onViewDetachedFromWindow(v: View) {
-                frontBufferToHwuiHandoff.cleanup()
+                // Release the renderer before completing any active handoff so that a callback to
+                // requestDraw() from onStrokeCohortHandoffToHwuiComplete() is a no-op during
+                // detach.
                 canvasFrontBufferedRendererAdapter.release()
+                frontBufferToHwuiHandoff.cleanup()
                 mainView.removeView(surfaceView)
             }
         }
@@ -382,6 +385,7 @@ internal class CanvasInProgressStrokesRenderHelperV29<
             // The existing buffer still works, use it.
             return
         }
+        existingBuffer?.discardDisplayList()
         offScreenFrameBuffer =
             RenderNode(CanvasInProgressStrokesRenderHelperV29::class.java.simpleName + "-OffScreen")
                 .apply {

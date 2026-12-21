@@ -21,6 +21,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.SurfaceView
 import android.widget.FrameLayout
+import androidx.collection.emptyFloatList
+import androidx.collection.floatListOf
 import androidx.graphics.surface.SurfaceControlCompat
 import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.ink.authoring.InProgressStrokeId
@@ -448,6 +450,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
                 mainViewWidth = mainViewWidth,
                 mainViewHeight = mainViewHeight,
                 mainViewTransformHint = SurfaceControlCompat.BUFFER_TRANSFORM_IDENTITY,
+                requestedFrameRate = null,
             )
         ) {
             assertThat(bufferWidth).isEqualTo(mainViewWidth)
@@ -461,6 +464,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
                 mainViewWidth = mainViewWidth,
                 mainViewHeight = mainViewHeight,
                 mainViewTransformHint = SurfaceControlCompat.BUFFER_TRANSFORM_ROTATE_180,
+                requestedFrameRate = null,
             )
         ) {
             assertThat(bufferWidth).isEqualTo(mainViewWidth)
@@ -475,6 +479,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
                 mainViewWidth = mainViewWidth,
                 mainViewHeight = mainViewHeight,
                 mainViewTransformHint = SurfaceControlCompat.BUFFER_TRANSFORM_ROTATE_90,
+                requestedFrameRate = null,
             )
         ) {
             assertThat(bufferWidth).isEqualTo(mainViewHeight)
@@ -488,6 +493,7 @@ class CanvasInProgressStrokesRenderHelperV33Test {
                 mainViewWidth = mainViewWidth,
                 mainViewHeight = mainViewHeight,
                 mainViewTransformHint = SurfaceControlCompat.BUFFER_TRANSFORM_ROTATE_270,
+                requestedFrameRate = null,
             )
         ) {
             assertThat(bufferWidth).isEqualTo(mainViewHeight)
@@ -503,12 +509,103 @@ class CanvasInProgressStrokesRenderHelperV33Test {
                 mainViewHeight = mainViewHeight,
                 // Unsupported value
                 mainViewTransformHint = SurfaceControlCompat.BUFFER_TRANSFORM_MIRROR_HORIZONTAL,
+                requestedFrameRate = null,
             )
         ) {
             assertThat(bufferWidth).isEqualTo(mainViewWidth)
             assertThat(bufferHeight).isEqualTo(mainViewHeight)
             assertThat(rendererTransform).isNull()
             assertThat(surfaceTransform).isNull()
+        }
+    }
+
+    @Test
+    fun selectMaxRefreshRate_prefersHighestSeamlessAlternativeOverFallback() {
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = 60F,
+                    alternativeRefreshRates = floatListOf(90F),
+                    sameResolutionRefreshRates = floatListOf(60F, 90F, 144F),
+                )
+            )
+            .isEqualTo(90F)
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = 120F,
+                    alternativeRefreshRates = floatListOf(60F),
+                    sameResolutionRefreshRates = floatListOf(60F, 120F),
+                )
+            )
+            .isEqualTo(120F)
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = 59.94F,
+                    alternativeRefreshRates = floatListOf(119.88F),
+                    sameResolutionRefreshRates = floatListOf(59.94F, 119.88F),
+                )
+            )
+            .isEqualTo(119.88F)
+    }
+
+    @Test
+    fun selectMaxRefreshRate_fallsBackToSameResolutionWhenNoAlternatives() {
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = 60F,
+                    alternativeRefreshRates = emptyFloatList(),
+                    sameResolutionRefreshRates = floatListOf(60F, 120F),
+                )
+            )
+            .isEqualTo(120F)
+    }
+
+    @Test
+    fun selectMaxRefreshRate_handlesSingleModeAndEmptyRates() {
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = 120F,
+                    alternativeRefreshRates = emptyFloatList(),
+                    sameResolutionRefreshRates = floatListOf(120F),
+                )
+            )
+            .isEqualTo(120F)
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = 120F,
+                    alternativeRefreshRates = emptyFloatList(),
+                    sameResolutionRefreshRates = emptyFloatList(),
+                )
+            )
+            .isEqualTo(120F)
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = null,
+                    alternativeRefreshRates = emptyFloatList(),
+                    sameResolutionRefreshRates = floatListOf(120F),
+                )
+            )
+            .isEqualTo(120F)
+        assertThat(
+                CanvasInProgressStrokesRenderHelperV33.selectMaxRefreshRate(
+                    currentRefreshRate = null,
+                    alternativeRefreshRates = emptyFloatList(),
+                    sameResolutionRefreshRates = emptyFloatList(),
+                )
+            )
+            .isNull()
+    }
+
+    @Test
+    fun getMaxRequestedFrameRate_handlesNullAndActiveDisplay() {
+        assertThat(CanvasInProgressStrokesRenderHelperV33.getMaxRequestedFrameRate(null)).isNull()
+        withActivity { activity ->
+            val rate =
+                CanvasInProgressStrokesRenderHelperV33.getMaxRequestedFrameRate(
+                    activity.mainView.display
+                )
+            assertThat(rate).isNotNull()
+            assertThat(rate).isGreaterThan(0F)
+            assertThat(rate).isAtLeast(activity.mainView.display.mode.refreshRate)
         }
     }
 

@@ -29,16 +29,21 @@ import androidx.ink.nativeloader.cinterop.MetalRendererNative_free
 import androidx.ink.nativeloader.throwForNonOkStatusCallback
 import androidx.ink.strokes.InProgressStroke
 import androidx.ink.strokes.Stroke
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.COpaque
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.StableRef
+import kotlinx.cinterop.asStableRef
 import kotlinx.cinterop.interpretCPointer
 import kotlinx.cinterop.objcPtr
 import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.toKString
+import platform.Foundation.CFBridgingRetain
 import platform.Metal.MTLDeviceProtocol
 import platform.Metal.MTLPixelFormat
 import platform.Metal.MTLRenderCommandEncoderProtocol
@@ -59,6 +64,7 @@ import platform.Metal.MTLRenderCommandEncoderProtocol
     InkInternalOnlyApi::class,
     ExperimentalForeignApi::class,
     ExperimentalInkAnimationApi::class,
+    ExperimentalNativeApi::class,
 )
 public class MetalRenderer(
     device: MTLDeviceProtocol,
@@ -69,42 +75,77 @@ public class MetalRenderer(
 ) {
 
     private val nativePointer: Long by
-        NativePointer(
-            {
-                MetalRendererNative_create(
-                        interpretCPointer<COpaque>(device.objcPtr()),
-                        colorPixelFormat,
-                        stencilPixelFormat,
-                        sampleCount ?: -1,
-                        if (textureImageStore != null) textureForIdCallback else null,
-                        throwForNonOkStatusCallback,
-                    )
-                    .also { ptr ->
-                        if (ptr != 0L && textureImageStore != null) {
-                            textureImageStoresByPtr[ptr] = textureImageStore
-                        }
-                    }
-            },
-            { ptr ->
-                MetalRendererNative_free(ptr)
-                textureImageStoresByPtr.remove(ptr)
-            },
+        createNativePointer(
+            device = device,
+            colorPixelFormat = colorPixelFormat,
+            stencilPixelFormat = stencilPixelFormat,
+            sampleCount = sampleCount,
+            weakRenderer = if (textureImageStore != null) WeakReference(this) else null,
         )
 
     private companion object {
-        val textureImageStoresByPtr = mutableMapOf<Long, TextureImageStore>()
+        // Defined on the companion object with a WeakReference (not `this`) so the NativePointer
+        // cleaner lambda cannot accidentally capture the MetalRenderer instance and prevent GC.
+        private fun createNativePointer(
+            device: MTLDeviceProtocol,
+            colorPixelFormat: MTLPixelFormat,
+            stencilPixelFormat: MTLPixelFormat,
+            sampleCount: Int?,
+            weakRenderer: WeakReference<MetalRenderer>?,
+        ): NativePointer {
+            // Wrap WeakReference inside StableRef because StableRef pins its referent as a global
+            // GC root until dispose(); a strong reference (even to TextureImageStore, which may
+            // capture an indirect reference to this renderer) would prevent collection.
+            val weakRendererRef = weakRenderer?.let { StableRef.create(it) }
+            return NativePointer(
+                pointerAlloc = {
+                    var ptr = 0L
+                    try {
+                        ptr =
+                            MetalRendererNative_create(
+                                interpretCPointer<COpaque>(device.objcPtr()),
+                                colorPixelFormat,
+                                stencilPixelFormat,
+                                sampleCount ?: -1,
+                                texture_store_pass_through = weakRendererRef?.asCPointer(),
+                                texture_for_id_callback =
+                                    if (weakRendererRef != null) textureForIdCallback else null,
+                                throw_from_status_callback = throwForNonOkStatusCallback,
+                            )
+                    } finally {
+                        if (ptr == 0L) {
+                            weakRendererRef?.dispose()
+                        }
+                    }
+                    ptr
+                },
+                pointerFree = { ptr ->
+                    // Free native first so texture_store_pass_through stays valid for its full
+                    // lifetime.
+                    MetalRendererNative_free(ptr)
+                    weakRendererRef?.dispose()
+                },
+            )
+        }
 
         @OptIn(ExperimentalForeignApi::class)
         private val textureForIdCallback:
-            CPointer<CFunction<(Long, CPointer<ByteVar>?) -> COpaquePointer?>> =
-            staticCFunction({ metalRendererNativePtr, textureIdPtr ->
-                textureImageStoresByPtr[metalRendererNativePtr]?.let { store ->
-                    textureIdPtr
-                        ?.toKString()
-                        ?.let { (store[it]?.objcPtr()) }
-                        ?.let { interpretCPointer<COpaque>(it) }
-                }
-            })
+            CPointer<CFunction<(COpaquePointer?, CPointer<ByteVar>?) -> COpaquePointer?>> =
+            staticCFunction { passThrough, textureIdPtr ->
+                // Transfer a +1 retained reference across the C boundary;
+                // KotlinTextureStoreWrapper::textureForID: consumes it via __bridge_transfer.
+                passThrough
+                    ?.asStableRef<WeakReference<MetalRenderer>>()
+                    ?.get()
+                    ?.get()
+                    ?.textureImageStore
+                    ?.let { store ->
+                        textureIdPtr
+                            ?.toKString()
+                            ?.let { textureId -> store[textureId] }
+                            ?.let { image -> CFBridgingRetain(image) }
+                    }
+            }
     }
 
     /**

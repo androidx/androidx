@@ -27,9 +27,15 @@ import androidx.ink.strokes.InProgressStroke
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInputBatch
 import androidx.kruth.assertThat
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
+import kotlin.native.runtime.GC
+import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.test.Test
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.usePinned
 import platform.CoreGraphics.CGAffineTransformMakeScale
 import platform.CoreGraphics.CGImageRelease
@@ -38,7 +44,12 @@ import platform.CoreImage.CIImage
 import platform.CoreImage.createCGImage
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.NSHashTable
+import platform.Foundation.NSRunLoop
 import platform.Foundation.dataWithContentsOfFile
+import platform.Foundation.dateWithTimeIntervalSinceNow
+import platform.Foundation.runUntilDate
 import platform.Metal.MTLClearColorMake
 import platform.Metal.MTLCreateSystemDefaultDevice
 import platform.Metal.MTLLoadActionClear
@@ -109,6 +120,15 @@ class MetalRendererTest : AbstractStrokeRendererTest() {
     private val numbers32x3260framesUIImage: UIImage by lazy {
         UIImage(contentsOfFile = findPathForResource("numbers_32x32_60frames", "png"))
     }
+    private val solidGray41UIImage: UIImage by lazy {
+        UIImage(contentsOfFile = findPathForResource("solid_gray_41", "png"))
+    }
+    private val solidGreenUIImage: UIImage by lazy {
+        UIImage(contentsOfFile = findPathForResource("solid_green", "png"))
+    }
+    private val solidRedHalfAlphaUIImage: UIImage by lazy {
+        UIImage(contentsOfFile = findPathForResource("solid_red_half_alpha", "png"))
+    }
     private val defaultTextureStore = TextureImageStore { id ->
         when (id) {
             TEXTURE_ID_CHECKERBOARD -> checkerboardUIImage
@@ -116,6 +136,9 @@ class MetalRendererTest : AbstractStrokeRendererTest() {
             TEXTURE_ID_AIRPLANE_EMOJI -> airplaneEmojiUIImage
             TEXTURE_ID_POOP_EMOJI -> poopEmojiUIImage
             TEXTURE_ID_NUMBERS_32X32_60FRAMES -> numbers32x3260framesUIImage
+            TEXTURE_ID_SOLID_GRAY_41 -> solidGray41UIImage
+            TEXTURE_ID_SOLID_GREEN -> solidGreenUIImage
+            TEXTURE_ID_SOLID_RED_HALF_ALPHA -> solidRedHalfAlphaUIImage
             else -> null
         }
     }
@@ -176,6 +199,15 @@ class MetalRendererTest : AbstractStrokeRendererTest() {
                     textureImageStore = textureStore,
                 )
             }
+        return renderToImage(width, height, renderer, block)
+    }
+
+    private fun renderToImage(
+        width: Int,
+        height: Int,
+        renderer: MetalRenderer,
+        block: (MetalRenderer, MTLRenderCommandEncoderProtocol) -> Unit,
+    ): UIImage {
         val colorTexture =
             checkNotNull(
                 device.newTextureWithDescriptor(
@@ -288,6 +320,151 @@ class MetalRendererTest : AbstractStrokeRendererTest() {
         assertImage(image, "stroke_with_texture_from_ci_image")
     }
 
+    // Regression test for b/598163486: verify an uncached UIImage returned from TextureImageStore
+    // survives the Kotlin/Native-to-ObjC++ callback boundary to render and is released afterward.
+    @OptIn(NativeRuntimeApi::class)
+    @Test
+    fun textureStore_ephemeralUiImage_rendersAndReleases() {
+        val testCase = simpleStrokeTexturedTestCase
+        val params = computeRenderParams(testCase)
+        val expectedPngData =
+            checkNotNull(
+                UIImagePNGRepresentation(
+                    renderToImage(width = params.width, height = params.height) {
+                        renderer,
+                        renderEncoder ->
+                        renderer.draw(
+                            renderEncoder,
+                            testCase.dryStroke,
+                            params.width.toDouble(),
+                            params.height.toDouble(),
+                            params.transform,
+                        )
+                    }
+                )
+            )
+        val checkerboardPath = findPathForResource("checkerboard", "png")
+        val weakImages = NSHashTable.weakObjectsHashTable()
+        var lookupCount = 0
+        val actualPngData =
+            renderWithEphemeralTexture(testCase, params, checkerboardPath, weakImages) {
+                lookupCount++
+            }
+
+        // Kotlin/Native releases ObjC wrappers created on the main thread via finalizers posted to
+        // the main run loop (MainThreadFinalizerProcessor), so collect and pump the main run loop.
+        for (attempt in 0 until 100) {
+            GC.collect()
+            NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.02))
+            if (hasNoLiveObjects(weakImages)) {
+                break
+            }
+        }
+
+        assertThat(lookupCount).isEqualTo(1)
+        assertThat(actualPngData).isEqualTo(expectedPngData)
+        assertThat(hasNoLiveObjects(weakImages)).isTrue()
+    }
+
+    // Regression test for b/598163486: verify creating and collecting textured renderers while
+    // drawing with new ones preserves texture lookup without shared-map races or stale-pointer
+    // eviction.
+    @OptIn(NativeRuntimeApi::class)
+    @Test
+    fun createAndCollectRenderers_preservesTextureLookup() {
+        val testCase = simpleStrokeTexturedTestCase
+        val params = computeRenderParams(testCase)
+        val checkerboard = checkerboardUIImage
+        val expectedPngData =
+            checkNotNull(
+                UIImagePNGRepresentation(
+                    renderToImage(width = params.width, height = params.height) {
+                        renderer,
+                        renderEncoder ->
+                        renderer.draw(
+                            renderEncoder,
+                            testCase.dryStroke,
+                            params.width.toDouble(),
+                            params.height.toDouble(),
+                            params.transform,
+                        )
+                    }
+                )
+            )
+        val store = TextureImageStore { id ->
+            if (id == TEXTURE_ID_CHECKERBOARD) checkerboard else null
+        }
+        val mismatches =
+            (0 until 25).count { i ->
+                MetalRenderer(
+                    device,
+                    MTLPixelFormatBGRA8Unorm_sRGB,
+                    MTLPixelFormatDepth32Float_Stencil8,
+                    sampleCount = null,
+                    textureImageStore = if (i % 2 == 0) store else null,
+                )
+                if (i % 5 == 0) {
+                    GC.collect()
+                }
+                val image =
+                    renderToImage(
+                        width = params.width,
+                        height = params.height,
+                        textureStore = store,
+                    ) { renderer, renderEncoder ->
+                        renderer.draw(
+                            renderEncoder,
+                            testCase.dryStroke,
+                            params.width.toDouble(),
+                            params.height.toDouble(),
+                            params.transform,
+                        )
+                    }
+                checkNotNull(UIImagePNGRepresentation(image)) != expectedPngData
+            }
+
+        assertThat(mismatches).isEqualTo(0)
+    }
+
+    // Regression test for b/598163486: verify a TextureImageStore capturing an owner of
+    // MetalRenderer stays alive while the owner is reachable and is collected once unreachable (no
+    // retain cycle through the native StableRef).
+    @OptIn(ExperimentalNativeApi::class, NativeRuntimeApi::class)
+    @Test
+    fun textureStore_capturingRendererOwner_isRetainedWhileLiveAndCollectedWhenUnreachable() {
+        val testCase = simpleStrokeTexturedTestCase
+        val params = computeRenderParams(testCase)
+        val expectedPngData =
+            checkNotNull(
+                UIImagePNGRepresentation(
+                    renderToImage(width = params.width, height = params.height) {
+                        renderer,
+                        renderEncoder ->
+                        renderer.draw(
+                            renderEncoder,
+                            testCase.dryStroke,
+                            params.width.toDouble(),
+                            params.height.toDouble(),
+                            params.transform,
+                        )
+                    }
+                )
+            )
+        val result = createAndRenderWithCapturingOwner(testCase, params)
+
+        for (attempt in 0 until 100) {
+            GC.collect()
+            if (isCleared(result.owner) && isCleared(result.renderer)) {
+                break
+            }
+            NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.02))
+        }
+
+        assertThat(result.renderedPngData).isEqualTo(expectedPngData)
+        assertThat(isCleared(result.owner)).isTrue()
+        assertThat(isCleared(result.renderer)).isTrue()
+    }
+
     override fun renderAndCompareToGolden(
         stroke: Stroke,
         transform: AffineTransform,
@@ -336,6 +513,8 @@ class MetalRendererTest : AbstractStrokeRendererTest() {
         // TODO(b/542290747): Specific image-diff assertion is currently upstream only.
     }
 
+    override fun cleanUp() {}
+
     private fun assertImage(image: UIImage, goldenName: String) {
         // As a smoke-test that can deal with the lack of Jetpack image-diff test infra that works
         // on Kotlin-native / iOS, we compare the rendered image to an empty image.
@@ -344,4 +523,109 @@ class MetalRendererTest : AbstractStrokeRendererTest() {
 
         // TODO(b/542290747): Specific image-diff assertion is currently upstream only.
     }
+
+    // Separate non-inline helper so the test's Kotlin/Native stack frame does not retain the
+    // UIImage wrapper across subsequent GC.collect() calls.
+    @OptIn(BetaInteropApi::class)
+    private fun renderWithEphemeralTexture(
+        testCase: TestCase,
+        params: RenderParams,
+        checkerboardPath: String,
+        weakImages: NSHashTable,
+        onLookup: () -> Unit,
+    ): NSData = autoreleasepool {
+        val textureStore = TextureImageStore { id ->
+            when (id) {
+                TEXTURE_ID_CHECKERBOARD -> {
+                    onLookup()
+                    // Return an uncached UIImage with no remaining strong reference after this
+                    // callback.
+                    UIImage(contentsOfFile = checkerboardPath).also { weakImages.addObject(it) }
+                }
+                else -> null
+            }
+        }
+        val image =
+            renderToImage(
+                width = params.width,
+                height = params.height,
+                textureStore = textureStore,
+            ) { renderer, renderEncoder ->
+                renderer.draw(
+                    renderEncoder,
+                    testCase.dryStroke,
+                    params.width.toDouble(),
+                    params.height.toDouble(),
+                    params.transform,
+                )
+            }
+        checkNotNull(UIImagePNGRepresentation(image))
+    }
+
+    // Separate non-inline helper so -[NSHashTable anyObject]'s autoreleased result is released
+    // before the next GC.collect() call.
+    @OptIn(BetaInteropApi::class)
+    private fun hasNoLiveObjects(weakImages: NSHashTable): Boolean = autoreleasepool {
+        weakImages.anyObject() == null
+    }
+
+    @OptIn(ExperimentalNativeApi::class)
+    private data class CapturingOwnerRenderResult(
+        val owner: WeakReference<Any>,
+        val renderer: WeakReference<Any>,
+        val renderedPngData: NSData,
+    )
+
+    // Separate helper so the test's Kotlin/Native stack frame does not retain `owner` or `renderer`
+    // across subsequent GC.collect() calls.
+    @OptIn(ExperimentalNativeApi::class, NativeRuntimeApi::class)
+    private fun createAndRenderWithCapturingOwner(
+        testCase: TestCase,
+        params: RenderParams,
+    ): CapturingOwnerRenderResult {
+        val checkerboard = checkerboardUIImage
+        class RendererOwner {
+            val image = checkerboard
+            val renderer =
+                MetalRenderer(
+                    device,
+                    MTLPixelFormatBGRA8Unorm_sRGB,
+                    MTLPixelFormatDepth32Float_Stencil8,
+                    sampleCount = null,
+                    // Capture `this` and hold no external reference to the lambda so only
+                    // `renderer` retains it.
+                    textureImageStore =
+                        TextureImageStore { id ->
+                            if (id == TEXTURE_ID_CHECKERBOARD) this.image else null
+                        },
+                )
+        }
+        val owner = RendererOwner()
+        // Verify the weakly-referenced store stays alive while `owner.renderer` is still reachable.
+        GC.collect()
+        val rendered =
+            renderToImage(
+                width = params.width,
+                height = params.height,
+                renderer = owner.renderer,
+            ) { renderer, renderEncoder ->
+                renderer.draw(
+                    renderEncoder,
+                    testCase.dryStroke,
+                    params.width.toDouble(),
+                    params.height.toDouble(),
+                    params.transform,
+                )
+            }
+        return CapturingOwnerRenderResult(
+            owner = WeakReference(owner),
+            renderer = WeakReference(owner.renderer),
+            renderedPngData = checkNotNull(UIImagePNGRepresentation(rendered)),
+        )
+    }
+
+    // Separate helper so WeakReference.get()'s return value is not kept on the caller's stack
+    // frame.
+    @OptIn(ExperimentalNativeApi::class)
+    private fun isCleared(weakRef: WeakReference<Any>): Boolean = weakRef.get() == null
 }
