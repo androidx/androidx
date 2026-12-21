@@ -17,9 +17,9 @@ package androidx.window.layout.adapter
 
 import android.hardware.input.InputManager
 import androidx.annotation.GuardedBy
+import androidx.concurrent.AndroidXExecutors
 import androidx.core.util.Consumer
 import androidx.window.layout.util.InputHelper
-import androidx.window.layout.util.SerialExecutor
 import java.util.concurrent.Executor
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -31,7 +31,7 @@ import kotlin.concurrent.withLock
 internal class InputDeviceTracker(private val inputHelper: InputHelper) : AutoCloseable {
     private val lock = ReentrantLock()
     @GuardedBy("lock") private val listeners = mutableMapOf<Consumer<Boolean>, Executor>()
-    @GuardedBy("lock") private var activeSerialExecutor: SerialExecutor? = null
+    @GuardedBy("lock") private var activeSerialExecutor: Executor? = null
     @GuardedBy("lock") private var isMouseAndKeyboardConnected: Boolean = false
     @GuardedBy("lock") private val qualifiedKeyboards = mutableSetOf<Int>()
     @GuardedBy("lock") private val qualifiedPointers = mutableSetOf<Int>()
@@ -47,7 +47,7 @@ internal class InputDeviceTracker(private val inputHelper: InputHelper) : AutoCl
             val isFirstListener = listeners.isEmpty()
             listeners[listener] = executor
             if (isFirstListener) {
-                activeSerialExecutor = SerialExecutor(executor)
+                activeSerialExecutor = AndroidXExecutors.serialExecutor(executor)
                 updateTracking(true)
             }
         }
