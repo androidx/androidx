@@ -18,8 +18,12 @@ package androidx.wear.compose.foundation
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +40,7 @@ import com.google.wear.services.ambient.AmbientManager
 import com.google.wear.services.ambient.AmbientManager.AmbientComponentListener
 import com.google.wear.services.ambient.AmbientManager.ConfigurationDetails
 import com.google.wear.services.ambient.AmbientOptions
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -63,7 +68,14 @@ public val LocalAmbientModeManager: ProvidableCompositionLocal<AmbientModeManage
  * Creates, remembers, and manages the lifecycle of the default [AmbientModeManager] implementation.
  *
  * **This function requires a [LocalActivity] be present and automatically enables Always-On mode
- * for that activity, ensuring it remains visible in the low-power ambient state.**
+ * for that activity on supported devices, ensuring it remains visible in the low-power ambient
+ * state.**
+ *
+ * Ambient mode tracking requires Wear OS 4 (API level 33) or higher with Wear SDK 33.3 or higher
+ * and the `wear-sdk` system shared library. On earlier or unsupported devices (including Wear OS 3
+ * and Wear SDK 33.1 and 33.2), this function returns an [AmbientModeManager] that does not enable
+ * Always-On mode: [AmbientModeManager.currentAmbientMode] remains [AmbientMode.Interactive], and
+ * [AmbientModeManager.withAmbientTick] suspends until cancelled.
  *
  * The resulting [AmbientModeManager] is retained across recompositions via [remember] and its
  * system listeners are automatically registered and unregistered using [DisposableEffect], tying
@@ -84,12 +96,20 @@ public fun rememberAmbientModeManager(): AmbientModeManager {
         "rememberAmbientModeManager requires non-null LocalActivity.current, because it turns on " +
             "always-on mode for that activity"
     }
-    val ambientManager = remember(activity) { AmbientModeManagerImpl(activity) }
-    DisposableEffect(ambientManager) {
-        ambientManager.startListening()
-        onDispose { ambientManager.stopListening() }
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        return NoOpAmbientModeManager
     }
-    return ambientManager
+    val ambientManager =
+        remember(activity) {
+            if (isWearSdkInstalled(activity)) AmbientModeManagerImpl(activity) else null
+        }
+    if (ambientManager != null) {
+        DisposableEffect(ambientManager) {
+            ambientManager.startListening()
+            onDispose { ambientManager.stopListening() }
+        }
+    }
+    return ambientManager ?: NoOpAmbientModeManager
 }
 
 public interface AmbientModeManager {
@@ -155,9 +175,26 @@ public fun AmbientModeManager.AmbientTickEffect(block: () -> Unit) {
 }
 
 /**
- * Default implementation of [AmbientModeManager] which is created during a call to
- * [rememberAmbientModeManager]
+ * No-op [AmbientModeManager] returned on API levels below 33 or when the device does not provide
+ * the `wear-sdk` shared library, avoiding loading [AmbientModeManagerImpl] and its
+ * `com.google.wear.*` references.
  */
+internal object NoOpAmbientModeManager : AmbientModeManager {
+    override val currentAmbientMode: AmbientMode
+        get() = AmbientMode.Interactive
+
+    override suspend fun withAmbientTick(block: () -> Unit) {
+        // Suspend until cancelled so callers looping while (isActive) do not busy-spin.
+        awaitCancellation()
+    }
+}
+
+/**
+ * Default implementation of [AmbientModeManager] which is created during a call to
+ * [rememberAmbientModeManager] on API level 33 and higher devices that provide the `wear-sdk`
+ * shared library.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class AmbientModeManagerImpl(val activity: Activity) : AmbientModeManager {
     override val currentAmbientMode: AmbientMode
         get() = ambientMode
@@ -171,25 +208,43 @@ internal class AmbientModeManagerImpl(val activity: Activity) : AmbientModeManag
     }
 
     fun startListening() {
-        if (!activity.isDestroyed) {
-            controller = createAmbientController(activity)
+        if (activity.isDestroyed) return
+        try {
+            // Sdk.getWearManager(Context, Class) was added in Wear SDK 33.3 (earlier 33.1/33.2
+            // builds throw NoSuchMethodError) and is @Nullable in the Wear SDK, though the
+            // annotation is absent from wear-sdk.jar bytecode.
+            val ambientManager: AmbientManager =
+                Sdk.getWearManager(activity.applicationContext, AmbientManager::class.java)
+                    ?: return
+            val stateRegistry = AmbientComponentState.makeActivityStateRegistry()
+            val createdController =
+                createAmbientController(activity, ambientManager, stateRegistry) ?: return
+            controller = createdController
+            registry = stateRegistry
             activity.application.registerActivityLifecycleCallbacks(lifecycleCallback)
-            registry.onResume()
+            stateRegistry.onResume()
+        } catch (e: LinkageError) {
+            Log.w(
+                AmbientModeTag,
+                "Failed to initialize Wear SDK AmbientManager; ambient mode disabled",
+                e,
+            )
+            stopListening()
         }
     }
 
     fun stopListening() {
-        controller.let {
-            activity.application.unregisterActivityLifecycleCallbacks(lifecycleCallback)
-            it?.destroy()
-        }
+        val currentController = controller ?: return
         controller = null
+        registry = null
+        activity.application.unregisterActivityLifecycleCallbacks(lifecycleCallback)
+        currentController.destroy()
     }
 
     /**
      * A state registry used to signal AmbientManager when to start or stop sending ambient events.
      */
-    private val registry = AmbientComponentState.makeActivityStateRegistry()
+    private var registry: AmbientComponentState.ActivityStateRegistry? = null
 
     /** AmbientManager controller which is used to subscribe to ambient events */
     private var controller: AmbientManager.Controller? = null
@@ -211,13 +266,13 @@ internal class AmbientModeManagerImpl(val activity: Activity) : AmbientModeManag
 
             override fun onActivityResumed(activity: Activity) {
                 if (activity == this@AmbientModeManagerImpl.activity) {
-                    registry.onResume()
+                    registry?.onResume()
                 }
             }
 
             override fun onActivityPaused(activity: Activity) {
                 if (activity == this@AmbientModeManagerImpl.activity) {
-                    registry.onPause()
+                    registry?.onPause()
                 }
             }
 
@@ -232,13 +287,15 @@ internal class AmbientModeManagerImpl(val activity: Activity) : AmbientModeManag
             }
         }
 
-    private fun createAmbientController(activity: Activity): AmbientManager.Controller {
-        val activityManager =
-            Sdk.getWearManager(activity.applicationContext, AmbientManager::class.java)
+    private fun createAmbientController(
+        activity: Activity,
+        ambientManager: AmbientManager,
+        stateRegistry: AmbientComponentState.ActivityStateRegistry,
+    ): AmbientManager.Controller? {
         val options =
             AmbientOptions.makeActivityOptions(
                 activity,
-                registry,
+                stateRegistry,
                 object : AmbientComponentListener {
                     override fun onEnterAmbient(
                         details: ConfigurationDetails?,
@@ -263,6 +320,12 @@ internal class AmbientModeManagerImpl(val activity: Activity) : AmbientModeManag
                 },
                 null,
             )
-        return activityManager.createController(activity, options)
+        return ambientManager.createController(activity, options)
     }
 }
+
+private fun isWearSdkInstalled(context: Context): Boolean =
+    context.packageManager.systemSharedLibraryNames?.contains(WearSdkLibraryName) == true
+
+private const val WearSdkLibraryName = "wear-sdk"
+private const val AmbientModeTag = "AmbientModeManager"
