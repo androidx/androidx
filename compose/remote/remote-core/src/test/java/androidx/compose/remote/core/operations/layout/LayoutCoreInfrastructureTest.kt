@@ -42,6 +42,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstra
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.PaddingModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ZIndexModifierOperation
@@ -580,5 +581,133 @@ class LayoutCoreInfrastructureTest {
         assertThat(mid).isLessThan(100f)
         now = 2300L
         assertThat(animated.evaluate(pc)).isEqualTo(100f)
+    }
+
+    @Test
+    fun layoutComponentInflate_sanitizesUnresolvedVariableDimensions_andPreservesFiniteGoneBounds() {
+        val widthVar = Utils.asNan(70)
+        val heightVar = Utils.asNan(71)
+
+        // Variable-backed EXACT and EXACT_DP dimensions have NaN-encoded IDs before
+        // updateVariables() runs; inflate() with context == null must not poison mWidth/mHeight,
+        // while preserving static padding and widthIn/heightIn minimums.
+        val dynamicChild =
+            BoxLayout(null, 101, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(PaddingModifierOperation(4f, 6f, 8f, 10f))
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, widthVar))
+                mList.add(
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT_DP, heightVar)
+                )
+                mList.add(WidthInModifierOperation(20f, 100f))
+                mList.add(HeightInModifierOperation(30f, 200f))
+            }
+        dynamicChild.inflate()
+
+        assertThat(dynamicChild.width).isEqualTo(32f) // 4 + max(0, 20) + 8
+        assertThat(dynamicChild.height).isEqualTo(46f) // 6 + max(0, 30) + 10
+
+        // Non-finite min constraints must be ignored while preserving finite EXACT dimensions.
+        val nonFiniteMinChild =
+            BoxLayout(null, 102, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 25f))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 35f))
+                mList.add(WidthInModifierOperation(Float.POSITIVE_INFINITY, 100f))
+                mList.add(HeightInModifierOperation(Float.POSITIVE_INFINITY, 100f))
+            }
+        nonFiniteMinChild.inflate()
+        assertThat(nonFiniteMinChild.width).isEqualTo(25f)
+        assertThat(nonFiniteMinChild.height).isEqualTo(35f)
+
+        // FILL with isMin == false must still return Float.MAX_VALUE while keeping its NaN 100%
+        // sentinel in mOutValue, and static EXACT stays intact.
+        val fillAndExact =
+            BoxLayout(null, 103, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 50f))
+            }
+        fillAndExact.inflate()
+        assertThat(fillAndExact.width).isEqualTo(0f)
+        assertThat(fillAndExact.height).isEqualTo(50f)
+        assertThat(fillAndExact.widthModifier?.value).isNaN()
+        assertThat(fillAndExact.computeModifierDefinedWidth(null, /* isMin= */ false))
+            .isEqualTo(Float.MAX_VALUE)
+
+        val fillHeight =
+            BoxLayout(null, 104, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+            }
+        fillHeight.inflate()
+        assertThat(fillHeight.height).isEqualTo(0f)
+        assertThat(fillHeight.heightModifier?.value).isNaN()
+        assertThat(fillHeight.computeModifierDefinedHeight(null, /* isMin= */ false))
+            .isEqualTo(Float.MAX_VALUE)
+
+        // Under COMPOSITIONAL_MEASURE (v5), a GONE child with variable-backed dimensions is skipped
+        // during measure/layout and must retain finite bounds rather than NaN.
+        val doc = CoreDocument()
+        doc.measureVersion = LayoutManager.COMPOSITIONAL_MEASURE
+        val state = RemoteComposeState()
+        state.updateInteger(72, Component.Visibility.GONE)
+        state.updateFloat(70, 0f)
+        state.updateFloat(71, 64f)
+
+        val root = RootLayoutComponent(1, 0f, 0f, 300f, 300f, null)
+        root.setDocument(doc)
+        val container =
+            BoxLayout(root, 2, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 300f))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 300f))
+            }
+        val goneGrandchild =
+            BoxLayout(null, 4, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, widthVar))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, heightVar))
+            }
+        val visOp = ComponentVisibilityOperation(72)
+        val goneWidthMod = WidthModifierOperation(DimensionModifierOperation.Type.EXACT, widthVar)
+        val goneHeightMod =
+            HeightModifierOperation(DimensionModifierOperation.Type.EXACT, heightVar)
+        val goneChild =
+            BoxLayout(container, 3, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(visOp)
+                mList.add(goneWidthMod)
+                mList.add(goneHeightMod)
+            }
+        goneGrandchild.setParent(goneChild)
+        goneGrandchild.inflate()
+        goneChild.inflate()
+        goneChild.mChildrenComponents.add(goneGrandchild)
+        container.inflate()
+        container.mChildrenComponents.add(goneChild)
+        root.mList.add(container)
+        root.inflate()
+
+        val (rc, pc) = makeMockContext(doc, state)
+        whenever(rc.getFloat(any())).thenAnswer { state.getFloat(it.getArgument(0)) }
+        whenever(rc.getInteger(any())).thenAnswer { state.getInteger(it.getArgument(0)) }
+        visOp.updateVariables(rc)
+        val measure = MeasurePass()
+        container.measure(pc, 0f, 300f, 0f, 300f, measure)
+        container.layout(rc, measure)
+
+        assertThat(goneChild.isGone).isTrue()
+        assertThat(goneChild.width).isEqualTo(0f)
+        assertThat(goneChild.height).isEqualTo(0f)
+        assertThat(goneGrandchild.width).isEqualTo(0f)
+        assertThat(goneGrandchild.height).isEqualTo(0f)
+
+        // Once the child becomes VISIBLE, DimensionModifierOperation still resolves variables
+        // cleanly (including detecting the first resolution to 0f and positive values).
+        state.updateInteger(72, Component.Visibility.VISIBLE)
+        visOp.updateVariables(rc)
+        assertThat(goneWidthMod.resolveVariables(rc)).isTrue()
+        assertThat(goneHeightMod.resolveVariables(rc)).isTrue()
+        val visibleMeasure = MeasurePass()
+        container.measure(pc, 0f, 300f, 0f, 300f, visibleMeasure)
+        container.layout(rc, visibleMeasure)
+
+        assertThat(goneChild.isVisible).isTrue()
+        assertThat(goneChild.width).isEqualTo(0f)
+        assertThat(goneChild.height).isEqualTo(64f)
     }
 }
