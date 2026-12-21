@@ -52,6 +52,7 @@ dependencies {
     api(libs.kotlinCoroutinesAndroid)
     implementation("androidx.annotation:annotation:1.8.1")
     implementation("androidx.collection:collection:1.4.2")
+    implementation("androidx.concurrent:concurrent:1.4.0-beta01")
     implementation("androidx.core:core:1.8.0")
     implementation(project(":window:window-core"))
 
