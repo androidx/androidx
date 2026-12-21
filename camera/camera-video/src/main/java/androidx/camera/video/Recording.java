@@ -209,10 +209,11 @@ public final class Recording implements AutoCloseable {
      * <p>This is a no-op if audio isn't enabled with {@link PendingRecording#withAudioEnabled()}.
      *
      * @param device the preferred input device, or {@code null} to restore the default routing
-     * @throws IllegalArgumentException if {@code device} is not an input device.
+     * @throws IllegalArgumentException if {@code device} isn't an input device, i.e.
+     * {@link AudioDeviceInfo#isSource()} returns {@code false}.
      * @throws IllegalStateException if the recording has been stopped.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    @ExperimentalAudioApi
     public void setPreferredAudioDevice(@Nullable AudioDeviceInfo device) {
         Preconditions.checkArgument(device == null || device.isSource(),
                 device + " is not an input device.");

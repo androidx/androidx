@@ -159,9 +159,10 @@ internal constructor(
      *
      * @param device the preferred input device, or `null` to restore the default routing
      * @return this pending recording
-     * @throws IllegalArgumentException if [device] is not an input device.
+     * @throws IllegalArgumentException if [device] isn't an input device, i.e.
+     *   [AudioDeviceInfo.isSource] returns `false`.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    @ExperimentalAudioApi
     public fun withPreferredAudioDevice(device: AudioDeviceInfo?): PendingRecording {
         require(device == null || device.isSource) { "$device is not an input device." }
         preferredAudioDevice = device
