@@ -19,7 +19,11 @@ package androidx.glance.adaptive.wear.renderer
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.glance.adaptive.core.renderer.TemplateRenderResult
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.wear.action.LocalWearWidgetActionContext
+import androidx.glance.adaptive.wear.action.WearWidgetActionContext
 import androidx.glance.wear.WearWidgetDocument
 
 /**
@@ -37,8 +41,35 @@ import androidx.glance.wear.WearWidgetDocument
 public class WearWidgetRenderOutput(
     public val background: (@RemoteComposable @Composable () -> Unit)? = null,
     public val content: @RemoteComposable @Composable () -> Unit,
-) {
-    /** Converts this render output into a [WearWidgetDocument]. */
-    internal fun toWearWidgetDocument(): WearWidgetDocument =
-        WearWidgetDocument(background = background, content = content)
+) : TemplateRenderResult() {
+    /**
+     * Converts this render output into a [WearWidgetDocument], providing [widgetName] and
+     * [widgetId] through [LocalWearWidgetActionContext] to [background] (when non-null) and
+     * [content] when either is non-null.
+     */
+    internal fun toWearWidgetDocument(
+        widgetName: String? = null,
+        widgetId: String? = null,
+    ): WearWidgetDocument =
+        if (widgetName == null && widgetId == null) {
+            WearWidgetDocument(background = background, content = content)
+        } else {
+            val actionContext =
+                WearWidgetActionContext(widgetName = widgetName, widgetId = widgetId)
+            val wrappedBackground: (@RemoteComposable @Composable () -> Unit)? =
+                background?.let { bg ->
+                    {
+                        CompositionLocalProvider(
+                            LocalWearWidgetActionContext provides actionContext,
+                            content = bg,
+                        )
+                    }
+                }
+            WearWidgetDocument(background = wrappedBackground) {
+                CompositionLocalProvider(
+                    LocalWearWidgetActionContext provides actionContext,
+                    content = content,
+                )
+            }
+        }
 }

@@ -98,4 +98,115 @@ class WearAdaptiveStoreTest {
         WearAdaptiveStore.removeInstance("workout", instance2)
         assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance2)).isNull()
     }
+
+    @Test
+    fun restoreWidgetNameTemplateIfMatches_restoresPreviousAndPreservesConcurrentWrites() =
+        runTest {
+            val instance1 = WidgetInstanceId("carousel", 1)
+            val instance2 = WidgetInstanceId("carousel", 2)
+            val oldBroadcast = testTrackTemplate("Old Broadcast")
+            val oldInstance1 = testTrackTemplate("Old 1")
+            val oldInstance2 = testTrackTemplate("Old 2")
+            val failedBroadcast = testTrackTemplate("Failed")
+            val concurrentInstance1 = testTrackTemplate("Concurrent 1")
+
+            WearAdaptiveStore.putWidgetNameTemplate("workout", oldBroadcast)
+            WearAdaptiveStore.putInstanceTemplate("workout", instance1, oldInstance1)
+            WearAdaptiveStore.putInstanceTemplate("workout", instance2, oldInstance2)
+
+            val snapshot = WearAdaptiveStore.putWidgetNameTemplate("workout", failedBroadcast)
+            WearAdaptiveStore.putInstanceTemplate("workout", instance1, concurrentInstance1)
+
+            WearAdaptiveStore.restoreWidgetNameTemplateIfMatches("workout", snapshot)
+
+            assertThat(WearAdaptiveStore.getWidgetNameTemplate("workout"))
+                .isSameInstanceAs(oldBroadcast)
+            assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance1))
+                .isSameInstanceAs(concurrentInstance1)
+            assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance2))
+                .isSameInstanceAs(oldInstance2)
+
+            val secondFailed = testTrackTemplate("Failed 2")
+            val newerBroadcast = testTrackTemplate("Newer")
+            val secondSnapshot = WearAdaptiveStore.putWidgetNameTemplate("workout", secondFailed)
+            val newerSnapshot = WearAdaptiveStore.putWidgetNameTemplate("workout", newerBroadcast)
+            WearAdaptiveStore.completeWidgetNameBroadcast("workout", newerSnapshot)
+
+            WearAdaptiveStore.restoreWidgetNameTemplateIfMatches("workout", secondSnapshot)
+
+            assertThat(WearAdaptiveStore.getWidgetNameTemplate("workout"))
+                .isSameInstanceAs(newerBroadcast)
+        }
+
+    @Test
+    fun restoreWidgetNameTemplateIfMatches_sameInstanceOverlappingWrite_keepsNewerWrite() =
+        runTest {
+            val previous = testTrackTemplate("Previous")
+            val shared = testTrackTemplate("Shared")
+            val prevSnapshot = WearAdaptiveStore.putWidgetNameTemplate("workout", previous)
+            WearAdaptiveStore.completeWidgetNameBroadcast("workout", prevSnapshot)
+
+            val olderSnapshot = WearAdaptiveStore.putWidgetNameTemplate("workout", shared)
+            val newerSnapshot = WearAdaptiveStore.putWidgetNameTemplate("workout", shared)
+            WearAdaptiveStore.completeWidgetNameBroadcast("workout", newerSnapshot)
+
+            // Older push fails after newer push with the same instance succeeded.
+            WearAdaptiveStore.restoreWidgetNameTemplateIfMatches("workout", olderSnapshot)
+
+            assertThat(WearAdaptiveStore.getWidgetNameTemplate("workout")).isSameInstanceAs(shared)
+        }
+
+    @Test
+    fun restoreWidgetNameTemplateIfMatches_instanceRemovedDuringBroadcast_skipsRemovedInstance() =
+        runTest {
+            val instance1 = WidgetInstanceId("carousel", 1)
+            val instance2 = WidgetInstanceId("carousel", 2)
+            val oldInstance1 = testTrackTemplate("Old 1")
+            val oldInstance2 = testTrackTemplate("Old 2")
+
+            WearAdaptiveStore.putInstanceTemplate("workout", instance1, oldInstance1)
+            WearAdaptiveStore.putInstanceTemplate("workout", instance2, oldInstance2)
+
+            val snapshot =
+                WearAdaptiveStore.putWidgetNameTemplate("workout", testTrackTemplate("Failed"))
+            WearAdaptiveStore.removeInstance("workout", instance1)
+
+            WearAdaptiveStore.restoreWidgetNameTemplateIfMatches("workout", snapshot)
+
+            assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance1)).isNull()
+            assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance2))
+                .isSameInstanceAs(oldInstance2)
+        }
+
+    @Test
+    fun restoreInstanceTemplateIfMatches_restoresOnlyWhenMatchingGeneration() = runTest {
+        val instance1 = WidgetInstanceId("carousel", 1)
+        val first = testTrackTemplate("First")
+        val failed = testTrackTemplate("Failed")
+        val newer = testTrackTemplate("Newer")
+
+        val initialSnapshot = WearAdaptiveStore.putInstanceTemplate("workout", instance1, first)
+        assertThat(initialSnapshot.previousTemplate).isNull()
+        WearAdaptiveStore.restoreInstanceTemplateIfMatches("workout", instance1, initialSnapshot)
+        assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance1)).isNull()
+
+        WearAdaptiveStore.putInstanceTemplate("workout", instance1, first)
+        val failedSnapshot = WearAdaptiveStore.putInstanceTemplate("workout", instance1, failed)
+        WearAdaptiveStore.restoreInstanceTemplateIfMatches("workout", instance1, failedSnapshot)
+        assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance1))
+            .isSameInstanceAs(first)
+
+        val olderSnapshot = WearAdaptiveStore.putInstanceTemplate("workout", instance1, failed)
+        WearAdaptiveStore.putInstanceTemplate("workout", instance1, newer)
+        WearAdaptiveStore.restoreInstanceTemplateIfMatches("workout", instance1, olderSnapshot)
+        assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance1))
+            .isSameInstanceAs(newer)
+
+        // Same-instance ABA / overlapping retry does not roll back over the newer succeeded push.
+        val overlappingOlder = WearAdaptiveStore.putInstanceTemplate("workout", instance1, newer)
+        WearAdaptiveStore.putInstanceTemplate("workout", instance1, newer)
+        WearAdaptiveStore.restoreInstanceTemplateIfMatches("workout", instance1, overlappingOlder)
+        assertThat(WearAdaptiveStore.getInstanceTemplate("workout", instance1))
+            .isSameInstanceAs(newer)
+    }
 }

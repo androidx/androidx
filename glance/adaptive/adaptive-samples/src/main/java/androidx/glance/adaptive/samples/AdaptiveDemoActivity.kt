@@ -116,6 +116,12 @@ class AdaptiveDemoActivity : ComponentActivity() {
         setContent { AdaptiveSamplesTheme { DemoScreen() } }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showWidgetAction(intent)
+    }
+
     /** Shows the Quick Actions or List widget element that [intent] was started from, if any. */
     private fun showWidgetAction(intent: Intent) {
         val quickActionLabel = intent.getStringExtra(QuickActionsSample.EXTRA_QUICK_ACTION)

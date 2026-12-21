@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="195dp"
+    android:height="59dp"
+    android:viewportWidth="212"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#272430"
+        android:pathData="M26,0h160a26,26 0,0 1,26 26v12a26,26 0,0 1,-26 26h-160a26,26 0,0 1,-26 -26v-12a26,26 0,0 1,26 -26z" />
+    <path
+        android:fillColor="#3D3849"
+        android:pathData="M28,10h38a18,18 0,0 1,18 18v8a18,18 0,0 1,-18 18h-38a18,18 0,0 1,-18 -18v-8a18,18 0,0 1,18 -18z" />
+    <path
+        android:fillColor="#3D3849"
+        android:pathData="M106,10h0a18,18 0,0 1,18 18v8a18,18 0,0 1,-18 18h0a18,18 0,0 1,-18 -18v-8a18,18 0,0 1,18 -18z" />
+    <path
+        android:fillColor="#3D3849"
+        android:pathData="M146,10h38a18,18 0,0 1,18 18v8a18,18 0,0 1,-18 18h-38a18,18 0,0 1,-18 -18v-8a18,18 0,0 1,18 -18z" />
+    <path
+        android:fillColor="#A8C7FA"
+        android:pathData="M47,26a6,6 0,1 1,0 12a6,6 0,1 1,0 -12zM106,26a6,6 0,1 1,0 12a6,6 0,1 1,0 -12zM165,26a6,6 0,1 1,0 12a6,6 0,1 1,0 -12z" />
+</vector>

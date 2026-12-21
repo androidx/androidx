@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="195dp"
+    android:height="114dp"
+    android:viewportWidth="212"
+    android:viewportHeight="124">
+    <path
+        android:fillColor="#272430"
+        android:pathData="M26,0h160a26,26 0,0 1,26 26v72a26,26 0,0 1,-26 26h-160a26,26 0,0 1,-26 -26v-72a26,26 0,0 1,26 -26z" />
+    <path
+        android:fillColor="#A8C7FA"
+        android:pathData="M20,16h12a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2h-12a2,2 0,0 1,-2 -2v-10a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#E4E2E6"
+        android:pathData="M42,19h74a4,4 0,0 1,0 8h-74a4,4 0,0 1,0 -8z" />
+    <path
+        android:fillColor="#3D3849"
+        android:pathData="M184,12a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+    <path
+        android:fillColor="#0842A0"
+        android:pathData="M26,44h160a16,16 0,0 1,16 16v34a16,16 0,0 1,-16 16h-160a16,16 0,0 1,-16 -16v-34a16,16 0,0 1,16 -16z" />
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M26,62h104a4,4 0,0 1,0 8h-104a4,4 0,0 1,0 -8z" />
+    <path
+        android:fillColor="#A8C7FA"
+        android:pathData="M26,80h70a3.5,3.5 0,0 1,0 7h-70a3.5,3.5 0,0 1,0 -7z" />
+    <path
+        android:pathData="M156,66h28a10,10 0,0 1,0 20h-28a10,10 0,0 1,0 -20z"
+        android:strokeColor="#D3E3FD"
+        android:strokeWidth="1.5" />
+</vector>
