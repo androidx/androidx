@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="195dp"
+    android:height="59dp"
+    android:viewportWidth="212"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#272430"
+        android:pathData="M26,0h160a26,26 0,0 1,26 26v12a26,26 0,0 1,-26 26h-160a26,26 0,0 1,-26 -26v-12a26,26 0,0 1,26 -26z" />
+    <path
+        android:pathData="M32,12a20,20 0,1 1,0 40a20,20 0,1 1,0 -40"
+        android:strokeColor="#3D3849"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M32,12A20,20 0,1 1,12.3 28.53"
+        android:strokeColor="#A8C7FA"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+    <group
+        android:scaleX="0.833"
+        android:scaleY="0.833"
+        android:translateX="22"
+        android:translateY="22">
+        <path
+            android:fillColor="#A8C7FA"
+            android:pathData="M13.5,5.5c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM9.8,8.9L7,23h2.1l1.8,-8 2.1,2v6h2v-7.5l-2.1,-2 0.6,-3C14.8,12 16.8,13 19,13v-2c-1.9,0 -3.5,-1 -4.3,-2.4l-1,-1.6c-0.4,-0.6 -1,-1 -1.7,-1 -0.3,0 -0.5,0.1 -0.8,0.1L6,8.3V13h2V9.6l1.8,-0.7z" />
+    </group>
+    <path
+        android:fillColor="#A8C7FA"
+        android:pathData="M69,16h78a7,7 0,0 1,0 14h-78a7,7 0,0 1,0 -14z" />
+    <path
+        android:fillColor="#C5C6D0"
+        android:pathData="M66,38h48a4,4 0,0 1,0 8h-48a4,4 0,0 1,0 -8z" />
+</vector>

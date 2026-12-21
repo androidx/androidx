@@ -258,5 +258,21 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/checklist_list_widget_info" />
         </receiver>
+
+        <service
+            android:name=".TrackWearWidgetService"
+            android:exported="true"
+            android:icon="@drawable/ic_track_wear_widget"
+            android:label="@string/track_wear_widget_name"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+
+            <meta-data
+                android:name="androidx.glance.wear.widget.provider"
+                android:resource="@xml/track_wear_widget_info" />
+        </service>
     </application>
 </manifest>

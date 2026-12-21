@@ -21,8 +21,9 @@ import androidx.glance.adaptive.core.templates.TemplateIcon
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 
 /**
- * Shared [trackTemplate] payload pushed by [TrackRemoteViewsWidgetReceiver] and
- * [TrackRemoteComposeWidgetReceiver] so the two renderers can be compared side by side.
+ * Shared [trackTemplate] payload used by [TrackRemoteViewsWidgetReceiver],
+ * [TrackRemoteComposeWidgetReceiver], and [TrackWearWidget] so the renderers can be compared side
+ * by side across Phone, XR, and Wear OS.
  */
 internal object TrackSample {
     private val WeeklySteps =

@@ -110,4 +110,8 @@
 
     <!-- Shown when a List demo widget opens the demo. %1$s is the tapped item or button label. -->
     <string name="list_action_tapped">List: %1$s</string>
+
+    <string name="track_wear_widget_name">Track Activity Widget (Wear)</string>
+    <string name="track_wear_widget_small_name">Track Activity Widget (Small)</string>
+    <string name="track_wear_widget_large_name">Track Activity Widget (Large)</string>
 </resources>

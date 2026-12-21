@@ -35,6 +35,7 @@ android {
 dependencies {
     implementation(project(":glance:adaptive:adaptive-core"))
     implementation(project(":glance:adaptive:adaptive-appwidget"))
+    implementation(project(":glance:adaptive:adaptive-wear"))
     implementation(project(":activity:activity"))
     implementation(project(":activity:activity-compose"))
     implementation("androidx.compose.ui:ui:1.13.1")
@@ -47,6 +48,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling:1.13.1")
     debugImplementation(project(":compose:remote:remote-creation-compose"))
     debugImplementation(project(":compose:remote:remote-tooling-preview"))
+    debugImplementation(project(":glance:wear:wear-tooling-preview"))
 }
 
 // Publish the release APK to dist/apks so the demo app is available from Android CI.
