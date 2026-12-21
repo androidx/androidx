@@ -18,7 +18,9 @@ package androidx.camera.video.internal
 
 import androidx.annotation.RestrictTo
 import androidx.camera.core.Logger
+import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraXComponentInitializer
+import androidx.camera.video.EncoderProfilesResolverFactory
 import androidx.camera.video.internal.utils.CodecUtil
 import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
@@ -41,14 +43,22 @@ import java.util.concurrent.RejectedExecutionException
 public class VideoComponentInitializer : CameraXComponentInitializer {
 
     override fun onCameraXInitialized(info: CameraXComponentInitializer.InitializationInfo) {
-        runSteps(info.backgroundExecutor, preloadSteps(), index = 0)
+        runSteps(info.backgroundExecutor, preloadSteps(info.cameraInfos), index = 0)
     }
 
-    private fun preloadSteps(): List<Step> =
+    private fun preloadSteps(cameraInfos: List<CameraInfoInternal>): List<Step> =
         listOf(
             // Only enumerates codecs and doesn't create any codec instance.
             Step("encoder infos") { CodecUtil.preloadEncoderInfos() }
-        )
+        ) +
+            // Resolving the video qualities of a camera queries EncoderProfiles for every quality
+            // and can be slow, and the first VideoCapture bind does it on the main thread. One step
+            // per camera keeps each step short.
+            cameraInfos.map { cameraInfo ->
+                Step("video qualities of ${cameraInfo.cameraId}") {
+                    EncoderProfilesResolverFactory.preloadDefaultResolver(cameraInfo)
+                }
+            }
 
     /** Runs the step at [index] on [executor], and then submits the next one. */
     private fun runSteps(executor: Executor, steps: List<Step>, index: Int) {
