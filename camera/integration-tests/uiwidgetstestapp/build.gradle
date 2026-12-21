@@ -46,7 +46,7 @@ dependencies {
     implementation(project(":camera:camera-view"))
     implementation(project(":camera:camera-video"))
     implementation(project(":camera:camera-mlkit-vision"))
-    implementation("com.google.mlkit:barcode-scanning:17.0.2")
+    implementation(libs.mlkitBarcode)
 
     // Android Support Library
     implementation("androidx.appcompat:appcompat:1.2.0")
