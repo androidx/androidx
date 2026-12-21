@@ -92,6 +92,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
+import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListAnchorType
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
@@ -914,6 +915,367 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
+    }
+
+    /**
+     * Verifies that recreating a composable via [key] with the same explicit `gestureId` keeps the
+     * new instance registered and able to receive gestures and show its indicator (b/597277229).
+     */
+    @Test
+    fun recreating_gesture_with_shared_id_keeps_gesture_active() {
+        var sessionKey by mutableStateOf(1)
+        val gesturedKeys = mutableListOf<Int>()
+        val indicatorShownKeys = mutableListOf<Int>()
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                key(sessionKey) {
+                    val currentKey = sessionKey
+                    GestureButton(
+                        label = "activate",
+                        gestureId = "shared_id",
+                        onIndicatorShown = { indicatorShownKeys.add(currentKey) },
+                        onGesture = { gesturedKeys.add(currentKey) },
+                    )
+                }
+            }
+        }
+
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.waitForIdle()
+        sessionKey++
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
+        rule.runOnIdle {
+            assertThat(gesturedKeys).containsExactly(1, 2).inOrder()
+            assertThat(indicatorShownKeys).containsExactly(1, 2).inOrder()
+            assertEquals(2, sdkGestureInputManager.notifyIndicatorShownCount)
+            assertTrue(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY))
+        }
+    }
+
+    /**
+     * Verifies that unregistering one of two gestures with equal [OneHandedGestureConfiguration]s
+     * leaves the surviving gesture registered and able to receive gestures and show its indicator
+     * (b/597277229).
+     */
+    @Test
+    fun unregistering_gesture_keeps_sibling_with_equal_configuration() {
+        var showSecond by mutableStateOf(true)
+        val gestured = mutableListOf<String>()
+        val indicatorsShown = mutableListOf<String>()
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                Column {
+                    GestureButton(
+                        label = "first",
+                        gestureId = "shared_id",
+                        onIndicatorShown = { indicatorsShown.add("first") },
+                        onGesture = { gestured.add("first") },
+                    )
+                    if (showSecond) {
+                        GestureButton(
+                            label = "second",
+                            gestureId = "shared_id",
+                            onIndicatorShown = { indicatorsShown.add("second") },
+                            onGesture = { gestured.add("second") },
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.waitForIdle()
+        // Remove the second sibling before the indicator delay elapses so only the first remains.
+        showSecond = false
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
+        val expectedFirstText =
+            gestureText(R.string.one_handed_gesture_primary_action_accessibility_text, "first")
+        val expectedSecondText =
+            gestureText(R.string.one_handed_gesture_primary_action_accessibility_text, "second")
+        rule.runOnIdle {
+            assertThat(gestured).containsExactly("first", "second", "first")
+            assertThat(indicatorsShown).containsExactly("first")
+            assertEquals(1, sdkGestureInputManager.notifyIndicatorShownCount)
+            assertTrue(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY))
+        }
+        onView(withContentDescription(expectedFirstText)).checkExists()
+        onView(withContentDescription(expectedSecondText)).checkDoesNotExist()
+    }
+
+    /**
+     * Verifies that removing all gestures sharing an equal [OneHandedGestureConfiguration]
+     * unsubscribes and removes the accessibility announcer view (b/597277229).
+     */
+    @Test
+    fun unregistering_all_equal_gestures_removes_accessibility_announcer() {
+        var showFirst by mutableStateOf(true)
+        var showSecond by mutableStateOf(true)
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val expectedText =
+            gestureText(R.string.one_handed_gesture_primary_action_accessibility_text, "activate")
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                Column {
+                    if (showFirst) {
+                        GestureButton(label = "activate", gestureId = "shared_id")
+                    }
+                    if (showSecond) {
+                        GestureButton(label = "activate", gestureId = "shared_id")
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        rule.waitForIdle()
+        onView(withContentDescription(expectedText)).checkExists()
+
+        // Phase 1 - remove the second sibling and verify the announcer stays attached.
+        showSecond = false
+        rule.waitForIdle()
+        onView(withContentDescription(expectedText)).checkExists()
+
+        // Phase 2 - remove the remaining sibling and verify the announcer is removed.
+        showFirst = false
+        rule.waitForIdle()
+        rule.runOnIdle { assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY)) }
+        onView(withContentDescription(expectedText)).checkDoesNotExist()
+    }
+
+    /**
+     * Verifies that updating a surviving gesture after a sibling with an equal
+     * [OneHandedGestureConfiguration] unregisters does not crash while another gesture keeps the
+     * view's registry alive, and applies the updated registration (b/597277229, b/596529613).
+     */
+    @Test
+    fun updating_surviving_gesture_after_equal_sibling_unregistered() {
+        var showSecond by mutableStateOf(true)
+        var firstLabel by mutableStateOf("first")
+        var firstGesturedCount = 0
+        var dismissGesturedCount = 0
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                Column {
+                    // Unrelated gesture keeps the per-View GestureRegistry alive after the sibling
+                    // unregisters.
+                    GestureButton(
+                        label = "dismiss",
+                        gestureId = "dismiss_id",
+                        action = OneHandedGestureAction.Dismiss,
+                        onGesture = { dismissGesturedCount++ },
+                    )
+                    GestureButton(
+                        label = firstLabel,
+                        gestureId = "shared_id",
+                        onGesture = { firstGesturedCount++ },
+                    )
+                    if (showSecond) {
+                        GestureButton(label = "second", gestureId = "shared_id")
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        showSecond = false
+        rule.waitForIdle()
+        firstLabel = "updated first"
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        sdkGestureInputManager.performGesture(SDK_ACTION_DISMISS)
+
+        val expectedUpdatedText =
+            gestureText(
+                R.string.one_handed_gesture_primary_action_accessibility_text,
+                "updated first",
+            )
+        rule.runOnIdle {
+            assertEquals(1, firstGesturedCount)
+            assertEquals(1, dismissGesturedCount)
+        }
+        onView(withContentDescription(expectedUpdatedText)).checkExists()
+    }
+
+    /**
+     * Verifies that updating a gesture does not leak its accessibility announcer view after the
+     * gesture is removed (b/597277229).
+     */
+    @Test
+    fun unregistering_updated_gesture_removes_accessibility_announcer() {
+        var show by mutableStateOf(true)
+        var label by mutableStateOf("first")
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val expectedText =
+            gestureText(R.string.one_handed_gesture_primary_action_accessibility_text, "updated")
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                if (show) {
+                    GestureButton(label = label, gestureId = "shared_id")
+                }
+            }
+        }
+        rule.waitForIdle()
+        label = "updated"
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        rule.waitForIdle()
+        onView(withContentDescription(expectedText)).checkExists()
+
+        show = false
+        rule.waitForIdle()
+
+        rule.runOnIdle { assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY)) }
+        onView(withContentDescription(expectedText)).checkDoesNotExist()
+    }
+
+    /**
+     * Verifies that changing a gesture's action replaces its accessibility announcer and removes
+     * the new announcer when the gesture leaves composition (b/597277229).
+     */
+    @Test
+    fun updating_gesture_action_replaces_accessibility_announcer() {
+        var show by mutableStateOf(true)
+        var action by mutableStateOf(OneHandedGestureAction.Primary)
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val expectedPrimaryText =
+            gestureText(R.string.one_handed_gesture_primary_action_accessibility_text, "activate")
+        val expectedDismissText =
+            gestureText(R.string.one_handed_gesture_dismiss_action_accessibility_text, "activate")
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                if (show) {
+                    GestureButton(label = "activate", gestureId = "shared_id", action = action)
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        rule.waitForIdle()
+        onView(withContentDescription(expectedPrimaryText)).checkExists()
+
+        // Phase 1 - change action from Primary to Dismiss and verify the announcer is replaced.
+        action = OneHandedGestureAction.Dismiss
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY))
+            assertTrue(sdkGestureInputManager.isSubscribed(SDK_ACTION_DISMISS))
+        }
+        onView(withContentDescription(expectedPrimaryText)).checkDoesNotExist()
+        onView(withContentDescription(expectedDismissText)).checkExists()
+
+        // Phase 2 - remove the gesture and verify the Dismiss announcer is removed.
+        show = false
+        rule.waitForIdle()
+        rule.runOnIdle { assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_DISMISS)) }
+        onView(withContentDescription(expectedDismissText)).checkDoesNotExist()
+    }
+
+    /**
+     * Verifies that when [LocalScreenIsActive] becomes false the gesture unsubscribes and clears
+     * its accessibility announcement while reusing the same announcer view when the screen becomes
+     * active again.
+     */
+    @Test
+    fun inactive_screen_clears_and_restores_accessibility_announcer() {
+        var isScreenActive by mutableStateOf(true)
+        var gesturedCount = 0
+        var initialAnnouncerView: View? = null
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val expectedText =
+            gestureText(R.string.one_handed_gesture_primary_action_accessibility_text, "activate")
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                CompositionLocalProvider(LocalScreenIsActive provides isScreenActive) {
+                    GestureButton(
+                        label = "activate",
+                        gestureId = "shared_id",
+                        onGesture = { gesturedCount++ },
+                    )
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        rule.waitForIdle()
+        onView(withContentDescription(expectedText)).checkExists().check { view, _ ->
+            initialAnnouncerView = view
+        }
+
+        // Phase 1 - deactivate the screen and verify the gesture and announcement are cleared.
+        isScreenActive = false
+        rule.waitForIdle()
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY))
+            assertEquals(0, gesturedCount)
+        }
+        onView(withContentDescription(expectedText)).checkDoesNotExist()
+
+        // Phase 2 - reactivate the screen and verify the gesture and announcement are restored.
+        isScreenActive = true
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertTrue(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY))
+            assertEquals(1, gesturedCount)
+        }
+        onView(withContentDescription(expectedText)).checkExists().check { view, _ ->
+            assertThat(view).isSameInstanceAs(initialAnnouncerView)
+        }
+    }
+
+    /**
+     * Verifies that updating one of two gestures sharing an equal [OneHandedGestureConfiguration]
+     * only updates that instance and does not overwrite its sibling (b/597277229).
+     */
+    @Test
+    fun updating_gesture_does_not_replace_sibling_with_equal_configuration() {
+        var secondAction by mutableStateOf(OneHandedGestureAction.Primary)
+        val gestured = mutableListOf<String>()
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                Column {
+                    GestureButton(
+                        label = "first",
+                        gestureId = "shared_id",
+                        onGesture = { gestured.add("first") },
+                    )
+                    GestureButton(
+                        label = "second",
+                        gestureId = "shared_id",
+                        action = secondAction,
+                        onGesture = { gestured.add("second") },
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        secondAction = OneHandedGestureAction.Dismiss
+        rule.waitForIdle()
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        val afterPrimary = rule.runOnIdle { gestured.toList() }
+        sdkGestureInputManager.performGesture(SDK_ACTION_DISMISS)
+
+        rule.runOnIdle {
+            assertThat(afterPrimary).containsExactly("first")
+            assertThat(gestured).containsExactly("first", "second").inOrder()
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -5145,6 +5507,49 @@ class OneHandedGestureTest {
         rule.waitForIdle()
     }
 
+    @Composable
+    private fun GestureButton(
+        label: String,
+        gestureId: String,
+        action: OneHandedGestureAction = OneHandedGestureAction.Primary,
+        onIndicatorShown: (() -> Unit)? = null,
+        onGesture: () -> Unit = {},
+    ) {
+        val gestureConfig =
+            rememberOneHandedGestureConfiguration(action = action, gestureId = gestureId)
+        val indicatorState = remember { OneHandedGestureClickIndicatorState() }
+        val coroutineScope = rememberCoroutineScope()
+        Button(
+            onClick = {},
+            modifier =
+                Modifier.oneHandedGesture(
+                    gestureConfiguration = gestureConfig,
+                    onGestureLabel = label,
+                    onGestureAvailable = {
+                        if (onIndicatorShown != null) {
+                            coroutineScope.launch {
+                                indicatorState.showIndicator()
+                                onIndicatorShown()
+                            }
+                        }
+                    },
+                ) {
+                    onGesture()
+                },
+        ) {
+            if (onIndicatorShown != null) {
+                OneHandedGestureClickIndicator(
+                    gestureConfiguration = gestureConfig,
+                    state = indicatorState,
+                ) {
+                    Text(label)
+                }
+            } else {
+                Text(label)
+            }
+        }
+    }
+
     /** Returns the expected accessibility text for a system-provided [gestureName]. */
     private fun systemGestureText(gestureName: String, onGestureLabel: String): String =
         ApplicationProvider.getApplicationContext<Context>()
@@ -5245,6 +5650,8 @@ class OneHandedGestureTest {
         fun performGesture(sdkGestureAction: Int) {
             gestureConsumers[sdkGestureAction]?.invoke(sdkGestureAction)
         }
+
+        fun isSubscribed(sdkGestureAction: Int): Boolean = sdkGestureAction in gestureConsumers
 
         override fun getGestureForAction(sdkGestureAction: Int, requireEnabled: Boolean): Int =
             gestureForAction[sdkGestureAction] ?: SDK_GESTURE_UNKNOWN

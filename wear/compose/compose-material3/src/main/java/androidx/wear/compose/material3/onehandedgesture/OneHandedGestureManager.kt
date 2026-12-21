@@ -79,9 +79,11 @@ internal val LocalOneHandedGestureManager: ProvidableCompositionLocal<OneHandedG
 
 internal interface OneHandedGestureManager {
     /**
-     * Registers a one-handed gesture.
+     * Registers a one-handed gesture, replacing any existing registration for the same [owner].
      *
      * @param view The [View] containing the gesturable content.
+     * @param owner Identity token (compared by reference) identifying the caller's registration, so
+     *   multiple registrations with equal [OneHandedGestureConfiguration]s remain independent.
      * @param haptic Provides the current [HapticFeedback] to trigger events, or null if the gesture
      *   node is not attached.
      * @param gestureConfiguration The [OneHandedGestureConfiguration] defining the gesture.
@@ -97,6 +99,7 @@ internal interface OneHandedGestureManager {
      */
     fun registerGesture(
         view: View,
+        owner: Any,
         haptic: () -> HapticFeedback?,
         gestureConfiguration: OneHandedGestureConfiguration,
         enabledInAmbient: Boolean,
@@ -111,19 +114,18 @@ internal interface OneHandedGestureManager {
     /**
      * Unregisters a previously registered one-handed gesture.
      *
-     * This stops the application from listening for the specified gesture
+     * This stops the application from listening for the specified gesture registration.
      *
      * @param view The [View] containing the gesturable content.
-     * @param gestureConfiguration The [OneHandedGestureConfiguration] defining the gesture.
+     * @param owner Identity token (compared by reference) passed to [registerGesture].
      */
-    fun unregisterGesture(view: View, gestureConfiguration: OneHandedGestureConfiguration)
+    fun unregisterGesture(view: View, owner: Any)
 
     /**
      * Updates a registered one-handed gesture.
      *
      * @param view The [View] containing the gesturable content.
-     * @param oldGestureConfiguration The [OneHandedGestureConfiguration] of the currently
-     *   registered gesture.
+     * @param owner Identity token (compared by reference) passed to [registerGesture].
      * @param newGestureConfiguration The new [OneHandedGestureConfiguration] to apply.
      * @param newOnGestureLabel An updated label for accessibility or debugging.
      * @param newOnGestureAvailable The updated callback invoked to signal that the gesture
@@ -134,7 +136,7 @@ internal interface OneHandedGestureManager {
      */
     fun updateGesture(
         view: View,
-        oldGestureConfiguration: OneHandedGestureConfiguration,
+        owner: Any,
         newGestureConfiguration: OneHandedGestureConfiguration,
         newEnabledInAmbient: Boolean,
         newOnGestureLabel: String?,
@@ -246,6 +248,7 @@ internal class OneHandedGestureManagerImpl(
 
     override fun registerGesture(
         view: View,
+        owner: Any,
         haptic: () -> HapticFeedback?,
         gestureConfiguration: OneHandedGestureConfiguration,
         enabledInAmbient: Boolean,
@@ -273,6 +276,7 @@ internal class OneHandedGestureManagerImpl(
             )
 
         gestureRegistry.register(
+            owner,
             haptic,
             gestureConfiguration,
             enabledInAmbient,
@@ -285,12 +289,9 @@ internal class OneHandedGestureManagerImpl(
         )
     }
 
-    override fun unregisterGesture(
-        view: View,
-        gestureConfiguration: OneHandedGestureConfiguration,
-    ) {
+    override fun unregisterGesture(view: View, owner: Any) {
         gestureRegistries[view]?.let { gestureRegistry ->
-            gestureRegistry.unregister(gestureConfiguration)
+            gestureRegistry.unregister(owner)
 
             if (gestureRegistry.numberOfRegisteredGestures == 0) {
                 gestureRegistry.dispose()
@@ -301,7 +302,7 @@ internal class OneHandedGestureManagerImpl(
 
     override fun updateGesture(
         view: View,
-        oldGestureConfiguration: OneHandedGestureConfiguration,
+        owner: Any,
         newGestureConfiguration: OneHandedGestureConfiguration,
         newEnabledInAmbient: Boolean,
         newOnGestureLabel: String?,
@@ -310,7 +311,7 @@ internal class OneHandedGestureManagerImpl(
         newShowIndicatorDelayMillis: Long,
     ) {
         gestureRegistries[view]?.update(
-            oldGestureConfiguration,
+            owner,
             newGestureConfiguration,
             newEnabledInAmbient,
             newOnGestureLabel,
@@ -436,6 +437,7 @@ internal class GestureRegistry(
         GestureAccessibilityAnnouncer(view, gestureInputManager)
 
     fun register(
+        owner: Any,
         haptic: () -> HapticFeedback?,
         gestureConfiguration: OneHandedGestureConfiguration,
         enabledInAmbient: Boolean,
@@ -446,42 +448,31 @@ internal class GestureRegistry(
         size: () -> IntSize,
         showIndicatorDelayMillis: Long,
     ) {
-        gestureAccessibilityAnnouncer.attach(gestureConfiguration.action)
-        registeredGestures.add(
-            RegisteredGesture(
-                haptic,
-                gestureConfiguration,
-                enabledInAmbient,
-                onGestureLabel,
-                onGestureAvailable,
-                onGesture,
-                isActive,
-                size,
-                isOverlayProvider,
-                showIndicatorDelayMillis,
-            )
+        registerAt(
+            existingIndex = indexOfOwner(owner),
+            owner = owner,
+            haptic = haptic,
+            gestureConfiguration = gestureConfiguration,
+            enabledInAmbient = enabledInAmbient,
+            onGestureLabel = onGestureLabel,
+            onGestureAvailable = onGestureAvailable,
+            onGesture = onGesture,
+            isActive = isActive,
+            size = size,
+            showIndicatorDelayMillis = showIndicatorDelayMillis,
         )
-        registeredGestures.sortWith { gesture1, gesture2 ->
-            gesture2.gestureConfiguration.priority.value -
-                gesture1.gestureConfiguration.priority.value
-        }
+    }
 
+    fun unregister(owner: Any) {
+        val index = indexOfOwner(owner)
+        if (index == -1) return
+        val removed = registeredGestures.removeAt(index)
+        gestureAccessibilityAnnouncer.detach(removed.gestureConfiguration.action)
         invalidate()
     }
 
-    fun unregister(gestureConfiguration: OneHandedGestureConfiguration) {
-        if (
-            registeredGestures.removeIf { registeredGesture ->
-                registeredGesture.gestureConfiguration == gestureConfiguration
-            }
-        ) {
-            gestureAccessibilityAnnouncer.detach(gestureConfiguration.action)
-            invalidate()
-        }
-    }
-
     fun update(
-        oldGestureConfiguration: OneHandedGestureConfiguration,
+        owner: Any,
         newGestureConfiguration: OneHandedGestureConfiguration,
         newEnabledInAmbient: Boolean,
         newOnGestureLabel: String?,
@@ -489,24 +480,22 @@ internal class GestureRegistry(
         newOnGesture: suspend (centerOffset: Offset) -> Unit,
         newShowIndicatorDelayMillis: Long,
     ) {
-        val index = registeredGestures.indexOfFirst { registeredGesture ->
-            registeredGesture.gestureConfiguration == oldGestureConfiguration
-        }
-        val haptic = registeredGestures[index].haptic
-        val isActive = registeredGestures[index].isActive
-        val size = registeredGestures[index].size
+        val index = indexOfOwner(owner)
+        if (index == -1) return
+        val existing = registeredGestures[index]
 
-        registeredGestures.removeAt(index)
-        register(
-            haptic,
-            newGestureConfiguration,
-            newEnabledInAmbient,
-            newOnGestureLabel,
-            newOnGestureAvailable,
-            newOnGesture,
-            isActive,
-            size,
-            newShowIndicatorDelayMillis,
+        registerAt(
+            existingIndex = index,
+            owner = owner,
+            haptic = existing.haptic,
+            gestureConfiguration = newGestureConfiguration,
+            enabledInAmbient = newEnabledInAmbient,
+            onGestureLabel = newOnGestureLabel,
+            onGestureAvailable = newOnGestureAvailable,
+            onGesture = newOnGesture,
+            isActive = existing.isActive,
+            size = existing.size,
+            showIndicatorDelayMillis = newShowIndicatorDelayMillis,
         )
     }
 
@@ -598,9 +587,59 @@ internal class GestureRegistry(
         showIndicatorJob?.cancel()
     }
 
+    private fun registerAt(
+        existingIndex: Int,
+        owner: Any,
+        haptic: () -> HapticFeedback?,
+        gestureConfiguration: OneHandedGestureConfiguration,
+        enabledInAmbient: Boolean,
+        onGestureLabel: String?,
+        onGestureAvailable: () -> Unit,
+        onGesture: suspend (centerOffset: Offset) -> Unit,
+        isActive: () -> Boolean,
+        size: () -> IntSize,
+        showIndicatorDelayMillis: Long,
+    ) {
+        val existing = if (existingIndex != -1) registeredGestures[existingIndex] else null
+        if (
+            existing == null || existing.gestureConfiguration.action != gestureConfiguration.action
+        ) {
+            gestureAccessibilityAnnouncer.attach(gestureConfiguration.action)
+            if (existing != null) {
+                gestureAccessibilityAnnouncer.detach(existing.gestureConfiguration.action)
+            }
+        }
+        val newEntry =
+            RegisteredGesture(
+                owner,
+                haptic,
+                gestureConfiguration,
+                enabledInAmbient,
+                onGestureLabel,
+                onGestureAvailable,
+                onGesture,
+                isActive,
+                size,
+                isOverlayProvider,
+                showIndicatorDelayMillis,
+            )
+        if (existingIndex != -1) {
+            registeredGestures[existingIndex] = newEntry
+        } else {
+            registeredGestures.add(newEntry)
+        }
+        registeredGestures.sortWith { gesture1, gesture2 ->
+            gesture2.gestureConfiguration.priority.value -
+                gesture1.gestureConfiguration.priority.value
+        }
+
+        invalidate()
+    }
+
     /**
      * Checks if enabledInAmbient for currently prioritized gesture action has changed and
-     * resubscribes if it does
+     * resubscribes if it does, or unsubscribes and clears its accessibility announcement when no
+     * active gesture remains.
      */
     private fun resubscribeToSdkGestureActionIfNeeded(sdkGestureAction: Int) {
         val gestureAction = fromSdkGestureAction(sdkGestureAction)
@@ -608,6 +647,7 @@ internal class GestureRegistry(
 
         if (!shouldListenToGesture(gestureAction)) {
             unsubscribeFromSdkGestureAction(sdkGestureAction)
+            gestureAccessibilityAnnouncer.clear(gestureAction)
         } else if (enabledInAmbient != gestureActionIsAmbientEnabled[gestureAction.value]) {
             unsubscribeFromSdkGestureAction(sdkGestureAction)
             subscribeToSdkGestureAction(sdkGestureAction)
@@ -700,6 +740,13 @@ internal class GestureRegistry(
         }
     }
 
+    private fun indexOfOwner(owner: Any): Int {
+        for (i in registeredGestures.indices) {
+            if (registeredGestures[i].owner === owner) return i
+        }
+        return -1
+    }
+
     /** Returns true if there are visible [action] gestures */
     private fun shouldListenToGesture(action: OneHandedGestureAction): Boolean {
         return registeredGestures.fastFirstOrNull { gesture ->
@@ -725,6 +772,7 @@ internal class GestureRegistry(
         mutableIntObjectMapOf()
 
     private class RegisteredGesture(
+        val owner: Any,
         val haptic: () -> HapticFeedback?,
         val gestureConfiguration: OneHandedGestureConfiguration,
         val enabledInAmbient: Boolean,
@@ -1122,6 +1170,11 @@ private class GestureAccessibilityAnnouncer(
             (container as? ViewGroup)?.removeView(viewRefCount.view)
             gestureAnnouncers.remove(action.value)
         }
+    }
+
+    /** Clears any accessibility announcement for [action] without detaching its view. */
+    fun clear(action: OneHandedGestureAction) {
+        gestureAnnouncers[action.value]?.view?.contentDescription = null
     }
 
     /**

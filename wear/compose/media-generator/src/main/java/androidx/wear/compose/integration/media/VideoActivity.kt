@@ -201,8 +201,8 @@ private fun rememberGestureManagerProxy(
                         when (method?.name) {
                             "registerGesture" -> {
                                 args?.let {
-                                    val onAvailable = it[5] as? () -> Unit
-                                    val onGesture = it[6] as? suspend (Offset) -> Unit
+                                    val onAvailable = it[6] as? () -> Unit
+                                    val onGesture = it[7] as? suspend (Offset) -> Unit
                                     onGestureRegistered(onGesture)
                                     scope.launch {
                                         delay(1000)
