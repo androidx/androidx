@@ -72,7 +72,6 @@ androidx {
     inceptionYear = "2024"
     description = "Create beautiful strokes"
     usePlatformSpecificCacheForJvmTests = true
-    metalavaIncludeReceiverKeyword = true
 }
 
 def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))

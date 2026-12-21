@@ -60,5 +60,4 @@ androidx {
     inceptionYear = "2021"
     description = "AndroidX RemoteViews Support"
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

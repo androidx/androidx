@@ -58,5 +58,4 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2018"
     description = "Android Navigation-UI"
-    metalavaIncludeReceiverKeyword = true
 }

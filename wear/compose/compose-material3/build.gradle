@@ -93,5 +93,4 @@ androidx {
             "the Jetpack Compose libraries."
     samples(project(":wear:compose:compose-material3-samples"))
     addGoldenImageAssets()
-    metalavaIncludeReceiverKeyword = true
 }

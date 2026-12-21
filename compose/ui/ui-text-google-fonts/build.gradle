@@ -57,7 +57,6 @@ androidx {
     deviceTests {
         maxShardCount = 1
     }
-    metalavaIncludeReceiverKeyword = true
 }
 
 android {

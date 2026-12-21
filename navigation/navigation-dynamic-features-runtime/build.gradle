@@ -69,5 +69,4 @@ androidx {
     inceptionYear = "2019"
     description = "Android Dynamic Feature Navigation Runtime"
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

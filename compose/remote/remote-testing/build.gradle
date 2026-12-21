@@ -30,7 +30,6 @@ androidx {
     enableRobolectric()
     addGoldenImageAssets()
     samples(project(":compose:remote:remote-testing-samples"))
-    metalavaIncludeReceiverKeyword = true
 }
 
 android {

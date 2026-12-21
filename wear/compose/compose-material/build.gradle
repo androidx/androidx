@@ -72,5 +72,4 @@ androidx {
             " libraries."
     samples(project(":wear:compose:compose-material-samples"))
     addGoldenImageAssets()
-    metalavaIncludeReceiverKeyword = true
 }

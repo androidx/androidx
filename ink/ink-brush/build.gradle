@@ -90,7 +90,6 @@ androidx {
     samples(project(":ink:ink-brush:ink-brush-samples"))
     enableRobolectric()
     usePlatformSpecificCacheForJvmTests = true
-    metalavaIncludeReceiverKeyword = true
 }
 
 def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))

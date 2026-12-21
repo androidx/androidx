@@ -82,5 +82,4 @@ androidx {
     description = "Compose libraries for the androidx.xr namespace."
     samples(project(":xr:compose:compose:compose-samples"))
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

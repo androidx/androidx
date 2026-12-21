@@ -119,5 +119,4 @@ androidx {
             "and reliable camera foundation that enables great camera driven experiences across " +
             "all of Android."
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

@@ -65,7 +65,6 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2017"
     description = "Android Navigation-Fragment"
-    metalavaIncludeReceiverKeyword = true
 }
 
 android {

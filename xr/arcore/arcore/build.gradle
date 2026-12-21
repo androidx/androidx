@@ -62,5 +62,4 @@ androidx {
     description = "Provides augmented reality (AR) functionality."
     samples(project(":xr:arcore:arcore-samples"))
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

@@ -81,6 +81,5 @@ androidx {
     type = SoftwareType.PUBLISHED_TEST_LIBRARY
     inceptionYear = "2022"
     description = "Test artifact for Paging implementation"
-    metalavaIncludeReceiverKeyword = true
 }
 

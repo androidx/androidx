@@ -78,7 +78,6 @@ androidx {
     description = "Create beautiful strokes"
     enableRobolectric()
     usePlatformSpecificCacheForJvmTests = true
-    metalavaIncludeReceiverKeyword = true
 }
 
 def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))

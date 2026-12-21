@@ -64,5 +64,4 @@ androidx {
     inceptionYear = "2017"
     description = "Android Paging-Runtime"
     samples(project(":paging:paging-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

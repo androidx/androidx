@@ -45,7 +45,6 @@ androidx {
     inceptionYear = "2019"
     description = "Android Paging Guava"
     samples(project(":paging:paging-samples"))
-    metalavaIncludeReceiverKeyword = true
 }
 
 android {

@@ -90,6 +90,5 @@ androidx {
     description = "Compose animation library"
     samples(project(":compose:animation:animation:animation-samples"))
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }
 

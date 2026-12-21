@@ -145,5 +145,4 @@ androidx {
         )
     }
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

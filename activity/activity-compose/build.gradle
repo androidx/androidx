@@ -75,7 +75,6 @@ androidx {
     inceptionYear = "2020"
     description = "Compose integration with Activity"
     samples(project(":activity:activity-compose:activity-compose-samples"))
-    metalavaIncludeReceiverKeyword = true
 }
 
 android {

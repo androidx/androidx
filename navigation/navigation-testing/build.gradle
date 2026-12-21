@@ -119,5 +119,4 @@ androidx {
     inceptionYear = "2017"
     description = "Android Navigation-Testing"
     enableRobolectric()
-    metalavaIncludeReceiverKeyword = true
 }

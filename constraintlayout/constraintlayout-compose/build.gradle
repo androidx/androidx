@@ -86,5 +86,4 @@ androidx {
     inceptionYear = "2022"
     description = "This library offers a flexible and adaptable way to position and animate widgets in Compose"
     samples(project(":constraintlayout:constraintlayout-compose:constraintlayout-compose-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

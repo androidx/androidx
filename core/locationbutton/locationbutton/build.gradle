@@ -45,5 +45,4 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2026"
     description = "LocationButton view library"
-    metalavaIncludeReceiverKeyword = true
 }

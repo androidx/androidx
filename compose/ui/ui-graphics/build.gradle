@@ -96,5 +96,4 @@ androidx {
     description = "Compose graphics"
     enableRobolectric()
     samples(project(":compose:ui:ui-graphics:ui-graphics-samples"))
-    metalavaIncludeReceiverKeyword = true
 }

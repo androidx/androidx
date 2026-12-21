@@ -108,13 +108,6 @@ internal abstract class SourceMetalavaTask(workerExecutor: WorkerExecutor) :
     @get:Input abstract val hasJvmOrAndroidTarget: Property<Boolean>
 
     /**
-     * Whether metalava should write the `receiver` pseudo-modifier before receiver parameters in
-     * generated signature files. This property is temporary until the receiver change is rolled out
-     * to all libraries.
-     */
-    @get:Input abstract val includeReceiverKeyword: Property<Boolean>
-
-    /**
      * Creates an XML file representing the project structure.
      *
      * This should only be called during task execution.
@@ -265,10 +258,6 @@ internal abstract class SourceMetalavaTask(workerExecutor: WorkerExecutor) :
                 "--format=5.0:surface=$apiSurfaceName",
                 "--warnings-as-errors",
             )
-        // Selectively include the receiver keyword without modifying the format header.
-        if (includeReceiverKeyword.get()) {
-            args += listOf("--format-defaults", "include-receiver-keyword=yes")
-        }
 
         // Generate public API txt if there is a jvm/android target. If there isn't, the
         // `generateApi`
