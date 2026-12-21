@@ -459,6 +459,42 @@ class TransformingLazyColumnSnapFlingBehaviorTest {
         }
     }
 
+    @Test
+    fun performFling_subFlingVelocityTowardStartBound_consumesVelocity() {
+        val h =
+            setUpList(
+                density = 1f,
+                expectedViewportPx = 200,
+                expectedItemPx = 120,
+                itemDp = 120.dp,
+                itemCount = 20,
+            )
+        rule.runOnIdle { h.scope.launch { h.state.scroll { scrollBy(-100_000f) } } }
+        rule.waitForIdle()
+        val (initialIndex, initialOffset) =
+            rule.runOnIdle { h.state.anchorItemIndex to h.state.anchorItemScrollOffset }
+
+        var remainingVelocity = Float.NaN
+        rule.runOnIdle {
+            h.scope.launch {
+                h.state.scroll {
+                    scrollBy(35f)
+                    // Sub-1 px/s residual velocity (e.g., from VelocityTracker on a zero-velocity
+                    // release) pointing back toward the start edge.
+                    remainingVelocity = with(h.fling) { performFling(-0.005f) }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(h.state.canScrollBackward).isFalse()
+            assertThat(h.state.anchorItemIndex).isEqualTo(initialIndex)
+            assertThat(h.state.anchorItemScrollOffset).isEqualTo(initialOffset)
+            assertThat(remainingVelocity).isEqualTo(0f)
+        }
+    }
+
     private fun assertFlingRestsAtSnapOffset(
         density: Float,
         expectedViewportPx: Int,
