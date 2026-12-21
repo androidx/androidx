@@ -34,5 +34,5 @@
 package androidx.car.app.media;
 @JavaPassthrough(annotation="@androidx.annotation.RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY)")
 interface IMediaPlaybackHost {
-  void registerMediaSessionToken(in androidx.car.app.serialization.Bundleable token);
+  void registerMediaSessionToken(in androidx.car.app.serialization.Bundleable token) = 0;
 }
