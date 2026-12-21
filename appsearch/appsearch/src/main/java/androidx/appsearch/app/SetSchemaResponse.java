@@ -115,9 +115,9 @@ public final class SetSchemaResponse extends AbstractSafeParcelable {
      * <p>A {@link MigrationFailure} will be generated if the system trying to save a post-migrated
      * {@link GenericDocument} but fail.
      *
-     * <p>{@link MigrationFailure} contains the namespace, id and schemaType of the post-migrated
-     * {@link GenericDocument} and the error reason. Mostly it will be mismatch the schema it
-     * migrated to.
+     * <p>{@link MigrationFailure} contains the namespace, id and {@code schemaType} of the
+     * post-migrated {@link GenericDocument} and the error reason. Mostly it will be mismatch the
+     * schema it migrated to.
      */
     public @NonNull List<MigrationFailure> getMigrationFailures() {
         return Collections.unmodifiableList(mMigrationFailures);

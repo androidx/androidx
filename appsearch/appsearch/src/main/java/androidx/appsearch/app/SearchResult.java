@@ -326,16 +326,16 @@ public final class SearchResult extends AbstractSafeParcelable {
     /**
      * Gets a list of {@link SearchResult} joined from the join operation.
      *
-     * <p> These joined documents match the outer document as specified in the {@link JoinSpec}
-     * with parentPropertyExpression and childPropertyExpression. They are ordered according to the
-     * {@link JoinSpec#getNestedSearchSpec}, and as many SearchResults as specified by
-     * {@link JoinSpec#getMaxJoinedResultCount} will be returned. If no {@link JoinSpec} was
-     * specified, this returns an empty list.
+     * <p>These joined documents match the outer document as specified in the {@link JoinSpec} with
+     * {@code parentPropertyExpression} and {@code childPropertyExpression}. They are ordered
+     * according to the {@link JoinSpec#getNestedSearchSpec}, and as many {@link SearchResults} as
+     * specified by {@link JoinSpec#getMaxJoinedResultCount} will be returned. If no
+     * {@link JoinSpec} was specified, this returns an empty list.
      *
      * <p> This method is inefficient to call repeatedly, as new {@link SearchResult} objects are
      * created each time.
      *
-     * @return a List of SearchResults containing joined documents.
+     * @return a List of {@link SearchResults} containing joined documents.
      */
     public @NonNull List<SearchResult> getJoinedResults() {
         return mJoinedResults;
@@ -420,7 +420,7 @@ public final class SearchResult extends AbstractSafeParcelable {
             return this;
         }
 
-        /** Adds another match to this SearchResult. */
+        /** Adds another match to this {@link SearchResult}. */
         @CanIgnoreReturnValue
         public @NonNull Builder addMatchInfo(@NonNull MatchInfo matchInfo) {
             Preconditions.checkState(
@@ -432,7 +432,7 @@ public final class SearchResult extends AbstractSafeParcelable {
             return this;
         }
 
-        /** Sets the ranking signal of the matched document in this SearchResult. */
+        /** Sets the ranking signal of the matched document in this {@link SearchResult}. */
         @CanIgnoreReturnValue
         public @NonNull Builder setRankingSignal(double rankingSignal) {
             resetIfBuilt();
@@ -440,7 +440,10 @@ public final class SearchResult extends AbstractSafeParcelable {
             return this;
         }
 
-        /** Adds the informational ranking signal of the matched document in this SearchResult. */
+        /**
+         * Adds the informational ranking signal of the matched document in this
+         * {@link SearchResult}.
+         */
         @CanIgnoreReturnValue
         @FlaggedApi(Flags.FLAG_ENABLE_INFORMATIONAL_RANKING_EXPRESSIONS)
         public @NonNull Builder addInformationalRankingSignal(double rankingSignal) {
@@ -712,7 +715,7 @@ public final class SearchResult extends AbstractSafeParcelable {
 
         /**
          * Gets the exact term of the given entry that matched the query. Returns an empty
-         * CharSequence if the match is not text-based.
+         * {@link CharSequence} if the match is not text-based.
          */
         public @NonNull CharSequence getExactMatch() {
             if (mTextMatch == null) {
@@ -745,7 +748,7 @@ public final class SearchResult extends AbstractSafeParcelable {
 
         /**
          * <p> Gets the exact term subsequence of the given entry that matched the query. Returns an
-         * empty CharSequence if the match is not text-based.
+         * empty {@link CharSequence} if the match is not text-based.
          *
          * <!--@exportToFramework:ifJetpack()-->
          * <p>This information may not be available depending on the backend and Android API
@@ -768,7 +771,7 @@ public final class SearchResult extends AbstractSafeParcelable {
         /**
          * <p>Gets the snippet {@link MatchRange} corresponding to the given entry. Returns [0,0]
          * if the match is not text-based.
-         * <p>Only populated when set maxSnippetSize > 0 in
+         * <p>Only populated when set {@code maxSnippetSize > 0} in
          * {@link SearchSpec.Builder#setMaxSnippetSize}.
          */
         public @NonNull MatchRange getSnippetRange() {
@@ -779,10 +782,10 @@ public final class SearchResult extends AbstractSafeParcelable {
         }
 
         /**
-         * <p>Gets the snippet corresponding to the given entry. Returns an empty CharSequence if
-         * the match is not text-based.
+         * <p>Gets the snippet corresponding to the given entry. Returns an empty
+         * {@link CharSequence} if the match is not text-based.
          * <p>Snippet - Provides a subset of the content to display. Only populated when requested
-         * maxSnippetSize > 0. The size of this content can be changed by
+         * {@code maxSnippetSize > 0}. The size of this content can be changed by
          * {@link SearchSpec.Builder#setMaxSnippetSize}. Windowing is centered around the middle of
          * the matched token with content on either side clipped to token boundaries.
          */
@@ -927,7 +930,7 @@ public final class SearchResult extends AbstractSafeParcelable {
      * <p>A document contains the following text in property "subject":
      * <p>"A commonly used fake word is foo. Another nonsense word that’s used a lot is bar."
      *
-     * <p>If the queryExpression is "foo" and {@link SearchSpec#getMaxSnippetSize}  is 10,
+     * <p>If the {@code queryExpression} is "foo" and {@link SearchSpec#getMaxSnippetSize}  is 10,
      * <ul>
      *      <li>{@link TextMatchInfo#getFullText()} returns "A commonly used fake word is foo.
      *      Another nonsense word that’s used a lot is bar."</li>
@@ -947,7 +950,7 @@ public final class SearchResult extends AbstractSafeParcelable {
      * <p>Let {@code sender.name = "Test Name Jr."} and
      * {@code subject = "Testing 1 2 3"}
      *
-     * <p>If the queryExpression is "Test" with {@link SearchSpec#TERM_MATCH_PREFIX} and
+     * <p>If the {@code queryExpression} is "Test" with {@link SearchSpec#TERM_MATCH_PREFIX} and
      * {@link SearchSpec#getMaxSnippetSize} is 10. We will have 2 matches:
      *
      * <p> Match-1
@@ -1007,7 +1010,7 @@ public final class SearchResult extends AbstractSafeParcelable {
         private @Nullable String mFullText;
 
         /**
-         * Creates a new immutable TextMatchInfo.
+         * Creates a new immutable {@link TextMatchInfo}.
          *
          * @param exactMatchRange the exact {@link MatchRange} for the entry.
          * @param submatchRange the sub-match {@link MatchRange} for the entry.
@@ -1115,7 +1118,7 @@ public final class SearchResult extends AbstractSafeParcelable {
 
         /**
          * Gets the snippet {@link TextMatchInfo} corresponding to the given entry.
-         * <p>Only populated when set maxSnippetSize > 0 in
+         * <p>Only populated when set {@code maxSnippetSize > 0} in
          * {@link SearchSpec.Builder#setMaxSnippetSize}.
          * <p>Class example 1: this returns [29, 41].
          * <p>Class example 2: for the first {@link TextMatchInfo}, this returns [0, 9] and, for the
@@ -1129,7 +1132,7 @@ public final class SearchResult extends AbstractSafeParcelable {
         /**
          * Gets the snippet corresponding to the given entry.
          * <p>Snippet - Provides a subset of the content to display. Only populated when requested
-         * maxSnippetSize > 0. The size of this content can be changed by
+         * {@code maxSnippetSize > 0}. The size of this content can be changed by
          * {@link SearchSpec.Builder#setMaxSnippetSize}. Windowing is centered around the middle of
          * the matched token with content on either side clipped to token boundaries.
          * <p>Class example 1: this returns "foo. Another".
@@ -1223,7 +1226,7 @@ public final class SearchResult extends AbstractSafeParcelable {
         private final int mEmbeddingSearchMetricType;
 
         /**
-         * Creates a new immutable EmbeddingMatchInfo.
+         * Creates a new immutable {@link EmbeddingMatchInfo}.
          *
          * @param semanticScore the semantic score of the embedding match against the query vector.
          * @param queryEmbeddingVectorIndex the index of the matched query embedding vector in
@@ -1287,7 +1290,7 @@ public final class SearchResult extends AbstractSafeParcelable {
      * <p> All ranges are finite, and the left side of the range is always {@code <=} the right
      * side of the range.
      *
-     * <p> Example: MatchRange(0, 100) represents hundred ints from 0 to 99."
+     * <p> Example: {@code MatchRange(0, 100)} represents one hundred ints from 0 to 99.
      */
     @SafeParcelable.Class(creator = "MatchRangeCreator")
     @SuppressWarnings("HiddenSuperclass")

@@ -37,7 +37,7 @@ import java.lang.annotation.RetentionPolicy;
  * <p>Every function node will have a function name and some arguments represented as fields on
  * the class extending {@link FunctionNode}.
  *
- * <p>FunctionNode should be implemented by a node that implements a specific function.
+ * <p>{@link FunctionNode} should be implemented by a node that implements a specific function.
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)

@@ -79,9 +79,9 @@ public class ShortcutAdapter {
      *
      * <p>See {@link androidx.appsearch.annotation.Document.Namespace}
      *
-     * <p>Note: The ShortcutID in {@link ShortcutInfoCompat.Builder} will be set to match the id
-     * of given document. So an unique id across all documents should be chosen if the document
-     * is to be used to create a shortcut.
+     * <p>Note: The {@code ShortcutID} in {@link ShortcutInfoCompat.Builder} will be set to match
+     * the id of given document. So an unique id across all documents should be chosen if the
+     * document is to be used to create a shortcut.
      *
      * <p>see {@link ShortcutInfoCompat#getId()}
      * <p>see {@link androidx.appsearch.annotation.Document.Id}

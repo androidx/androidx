@@ -144,8 +144,8 @@ public class MobileApplication extends Thing {
 
     /**
      * Returns the fully qualified name of the Application class for this mobile app. This would
-     * look something like "com.android.vending.SearchActivity". Combined with the package name, a
-     * launch intent can be created with <code>
+     * look something like {@code "com.android.vending.SearchActivity"}. Combined with the package
+     * name, a launch intent can be created with <code>
      *     Intent launcher = new Intent(Intent.ACTION_MAIN);
      *     launcher.setComponent(new ComponentName(app.getPackageName(), app.getClassName()));
      *     launcher.setPackage(app.getPackageName());

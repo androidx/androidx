@@ -31,10 +31,10 @@ import org.jspecify.annotations.NonNull;
 import java.util.Objects;
 
 /**
- * {@link FunctionNode} representing the `propertyDefined` query function.
+ * {@link FunctionNode} representing the {@code propertyDefined} query function.
  *
- * <p>The `propertyDefined` query function will return all documents of types that define the given
- * property. This will include documents that do not have the property itself, so long as that
+ * <p>The {@code propertyDefined} query function will return all documents of types that define the
+ * given property. This will include documents that do not have the property itself, so long as that
  * property is a part of the document's schema.
  *
  * <p>If you need to restrict to documents that have >=1 value(s) populated for that property, see
@@ -48,7 +48,7 @@ public final class PropertyDefinedNode implements FunctionNode {
 
     /**
      * Constructor for a {@link PropertyDefinedNode} representing the query function
-     * `propertyDefined` that takes in a {@link PropertyPath}.
+     * {@code propertyDefined} that takes in a {@link PropertyPath}.
      */
     public PropertyDefinedNode(@NonNull PropertyPath propertyPath) {
         mPropertyPath = Preconditions.checkNotNull(propertyPath);

@@ -40,8 +40,8 @@ import java.util.Objects;
  * <p>The search function is a convenience function that takes a query string and parses it
  * according to the supported query language, and can optionally take a list of property paths to
  * serve as property restricts. This means that the query
- * `search("foo bar", createList("subject", body")` is equivalent to
- * the query `(subject:foo OR body:foo) (subject:bar OR body:bar)`.
+ * {@code search("foo bar", createList("subject", body")} is equivalent to
+ * the query {@code (subject:foo OR body:foo) (subject:bar OR body:bar)}.
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
@@ -52,7 +52,7 @@ public final class SearchNode implements FunctionNode {
 
     /**
      * Create a {@link SearchNode} representing the query function
-     * `search(queryString, createList(listOfProperties)`.
+     * {@code search(queryString, createList(listOfProperties)}.
      *
      * @param childNode The query to search for represented as a {@link Node}.
      * @param propertyPaths A list of property paths to restrict results from the query. If the list
@@ -69,7 +69,7 @@ public final class SearchNode implements FunctionNode {
     }
 
     /**
-     * Create a {@link SearchNode} representing the query function `search(queryString)`.
+     * Create a {@link SearchNode} representing the query function {@code search(queryString)}.
      *
      * <p>By default, the query function search will have an empty list of restricts. The search
      * function will return all results from the query.
@@ -107,7 +107,8 @@ public final class SearchNode implements FunctionNode {
 
     /**
      * Returns the list of property restricts applied to the query. If the list is empty, there are
-     * no property restricts, which means that `search` will return all results from the query.
+     * no property restricts, which means that {@code search} will return all results from the
+     * query.
      */
     public @NonNull List<PropertyPath> getPropertyPaths() {
         return Collections.unmodifiableList(mPropertyPaths);
@@ -152,7 +153,7 @@ public final class SearchNode implements FunctionNode {
      * SearchNode searchNode = new SearchNode(node);
      * }</pre>
      *
-     * will be represented by the query string `search("(foo)")`.
+     * will be represented by the query string {@code search("(foo)")}.
      *
      * <p>If there are property restricts, i.e. {@link #getPropertyPaths()} is not empty, then in
      * addition to the string representation of the child subquery, the property restricts will be
@@ -165,7 +166,7 @@ public final class SearchNode implements FunctionNode {
      * SearchNode searchNode = new SearchNode(node, propertyPaths);
      * }</pre>
      *
-     * the query string will be `search("(foo)", createList("example.path", "anotherPath"))`.
+     * the query string will be {@code search("(foo)", createList("example.path", "anotherPath"))}.
      *
      * <p>Operators in the query string are supported. As such additional escaping are applied
      * to ensure that operators stay scoped to the search node. This applies recursively, so if we
@@ -178,7 +179,7 @@ public final class SearchNode implements FunctionNode {
      * SearchNode searchNode = new SearchNode(nestedSearchNode);
      * }</pre>
      *
-     * the query string of {@code searchNode} will be `search("search(\"(\\\"foo\\\")\")")`
+     * the query string of {@code searchNode} will be {@code search("search(\"(\\\"foo\\\")\")")}
      */
     @Override
     public @NonNull String toString() {

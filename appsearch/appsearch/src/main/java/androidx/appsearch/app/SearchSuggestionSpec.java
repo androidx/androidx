@@ -141,9 +141,9 @@ public final class SearchSuggestionSpec extends AbstractSafeParcelable {
      * <pre>Doc1 contains: term1 term2 term2 term2</pre>
      * <pre>Doc2 contains: term1</pre>
      *
-     * <p>Then, suppose that a search suggestion for "t" is issued with the DOCUMENT_COUNT, the
-     * returned {@link SearchSuggestionResult}s will be: term1, term2. The term1 will have higher
-     * score and appear in the results first.
+     * <p>Then, suppose that a search suggestion for "t" is issued with the {@code DOCUMENT_COUNT},
+     * the returned {@link SearchSuggestionResult}s will be: term1, term2. The term1 will have
+     * higher score and appear in the results first.
      */
     public static final int SUGGESTION_RANKING_STRATEGY_DOCUMENT_COUNT = 0;
     /**
@@ -153,7 +153,7 @@ public final class SearchSuggestionSpec extends AbstractSafeParcelable {
      * <pre>Doc1 contains: term1 term2 term2 term2</pre>
      * <pre>Doc2 contains: term1</pre>
      *
-     * <p>Then, suppose that a search suggestion for "t" is issued with the TERM_FREQUENCY,
+     * <p>Then, suppose that a search suggestion for "t" is issued with the {@code TERM_FREQUENCY},
      * the returned {@link SearchSuggestionResult}s will be: term2, term1. The term2 will have
      * higher score and appear in the results first.
      */

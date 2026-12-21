@@ -63,8 +63,9 @@ public class PropertyPath implements Iterable<PropertyPath.PathSegment> {
     }
 
     /**
-     * Constructor that parses a string representing the path to populate a List of PathSegments
-     * @param path the string to be validated and parsed into PathSegments
+     * Constructor that parses a string representing the path to populate a List of
+     * {@link PathSegment}s
+     * @param path the string to be validated and parsed into {@link PathSegment}s
      * @throws IllegalArgumentException when the path is invalid or malformed
      */
     public PropertyPath(@NonNull String path) {
@@ -170,12 +171,12 @@ public class PropertyPath implements Iterable<PropertyPath.PathSegment> {
     }
 
     /**
-     * Returns the {@link PathSegment} at a specified index of the PropertyPath.
+     * Returns the {@link PathSegment} at a specified index of the {@link PropertyPath}.
      *
      * <p> Calling {@code get(1)} on a {@link PropertyPath} representing "foo.bar[1]" will return
      * a {@link PathSegment} representing "bar[1]". {@link PathSegment}s both with and without a
      * property index of {@link PathSegment#NON_REPEATED_CARDINALITY} are retrieved the same.
-     * @param index the position into the PropertyPath
+     * @param index the position into the {@link PropertyPath}
      * @throws ArrayIndexOutOfBoundsException if index is not a valid index in the path list
      */
     // Allow use of the Kotlin indexing operator
@@ -186,7 +187,7 @@ public class PropertyPath implements Iterable<PropertyPath.PathSegment> {
     }
 
     /**
-     * Returns the number of {@link PathSegment}s in the PropertyPath.
+     * Returns the number of {@link PathSegment}s in the {@link PropertyPath}.
      *
      * <p> Paths representing "foo.bar" and "foo[1].bar[1]" will have the same size, as a property
      * and an index into that property are stored in one {@link PathSegment}.
@@ -236,8 +237,8 @@ public class PropertyPath implements Iterable<PropertyPath.PathSegment> {
     }
 
     /**
-     * A segment of a PropertyPath, which includes the name of the property and a 0-based index
-     * into this property.
+     * A segment of a {@link PropertyPath}, which includes the name of the property and a 0-based
+     * index into this property.
      *
      * <p> If the property index is not set to {@link #NON_REPEATED_CARDINALITY}, this represents a
      * schema property with the "repeated" cardinality, or a path like "foo[1]". Otherwise, this
@@ -245,8 +246,8 @@ public class PropertyPath implements Iterable<PropertyPath.PathSegment> {
      */
     public static class PathSegment {
         /**
-         * A marker variable to signify that a PathSegment represents a schema property that isn't
-         * indexed into. The value is chosen to be invalid if used as an array index.
+         * A marker variable to signify that a {@link PathSegment} represents a schema property that
+         * isn't indexed into. The value is chosen to be invalid if used as an array index.
          */
         public static final int NON_REPEATED_CARDINALITY = -1;
 
@@ -309,7 +310,7 @@ public class PropertyPath implements Iterable<PropertyPath.PathSegment> {
 
         /**
          * Returns the index into the property, or {@link #NON_REPEATED_CARDINALITY} if this does
-         * not represent a PathSegment with an index.
+         * not represent a {@link PathSegment} with an index.
          */
         public int getPropertyIndex() {
             return mPropertyIndex;

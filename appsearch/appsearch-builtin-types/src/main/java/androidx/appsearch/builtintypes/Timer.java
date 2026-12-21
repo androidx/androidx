@@ -133,8 +133,8 @@ public class Timer extends Thing {
     /**
      * Returns the total duration in milliseconds, including additional time added by the user.
      *
-     * <p>Applications may allow the user to add additional durations. The durationMillis will
-     * always return the new updated duration.
+     * <p>Applications may allow the user to add additional durations. The {@code durationMillis}
+     * will always return the new updated duration.
      */
     public long getDurationMillis() {
         return mDurationMillis;
@@ -144,7 +144,7 @@ public class Timer extends Thing {
      * Returns the original duration in milliseconds when the {@link Timer} was first created.
      *
      * <p>Applications may allow the user to add additional durations. The
-     * originalDurationMillis will always return the original duration before any change has
+     * {@code originalDurationMillis} will always return the original duration before any change has
      * taken place.
      */
     public long getOriginalDurationMillis() {
@@ -182,8 +182,8 @@ public class Timer extends Thing {
      * {@link #getRemainingDurationMillis()}. In milliseconds using the
      * {@link android.os.SystemClock#elapsedRealtime()} time base.
      *
-     * <p>ElapsedRealtime should only be used if the {@link #getBootCount()} matches the
-     * bootCount of the current device. It is used to calculate
+     * <p>{@code ElapsedRealtime} should only be used if the {@link #getBootCount()} matches the
+     * {@code bootCount} of the current device. It is used to calculate
      * {@link #calculateExpirationTimeMillis(Context).
      *
      * <p>The expire time of the Timer can be calculated using the sum of its base time and

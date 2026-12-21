@@ -31,17 +31,17 @@ import org.jspecify.annotations.NonNull;
  * <p>{@link #onDowngrade} or {@link #onUpgrade} will be triggered if the version number of the
  * schema stored in AppSearch is different with the version in the request.
  *
- * <p>If any error or Exception occurred in the {@link #onDowngrade} or {@link #onUpgrade}, all the
- * setSchema request will be rejected unless the schema changes are backwards-compatible, and stored
- * documents won't have any observable changes.
+ * <p>If any error or Exception occurred in the {@link #onDowngrade} or {@link #onUpgrade}, all
+ * the {@code setSchema} request will be rejected unless the schema changes are
+ * backwards-compatible, and stored documents won't have any observable changes.
  */
 public abstract class Migrator {
     /**
      * Returns {@code true} if this migrator's source type needs to be migrated to update from
-     * currentVersion to finalVersion.
+     * {@code currentVersion} to {@code finalVersion}.
      *
-     * <p>Migration won't be triggered if currentVersion is equal to finalVersion even if
-     * {@link #shouldMigrate} return true;
+     * <p>Migration won't be triggered if {@code currentVersion} is equal to {@code finalVersion}
+     * even if {@link #shouldMigrate} return true;
      */
     public abstract boolean shouldMigrate(int currentVersion, int finalVersion);
 

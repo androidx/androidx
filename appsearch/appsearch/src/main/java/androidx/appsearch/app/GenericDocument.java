@@ -1072,7 +1072,7 @@ public class GenericDocument {
 // @exportToFramework:startStrip()
 
     /**
-     * Converts this GenericDocument into an instance of the provided document class.
+     * Converts this {@link GenericDocument} into an instance of the provided document class.
      *
      * <p>It is the developer's responsibility to ensure the right kind of document class is being
      * supplied here, either by structuring the application code to ensure the document type is
@@ -1096,7 +1096,7 @@ public class GenericDocument {
     }
 
     /**
-     * Converts this GenericDocument into an instance of the provided document class.
+     * Converts this {@link GenericDocument} into an instance of the provided document class.
      *
      * <p>It is the developer's responsibility to ensure the right kind of document class is being
      * supplied here, either by structuring the application code to ensure the document type is
@@ -1106,11 +1106,11 @@ public class GenericDocument {
      * assigned into fields of the given document class. As such, the most likely outcome of
      * supplying the wrong document class would be an empty or partially populated result.
      *
-     * <p>If this GenericDocument's type is recorded as a subtype of the provided
+     * <p>If this {@link GenericDocument}'s type is recorded as a subtype of the provided
      * {@code documentClass}, the method will find an AppSearch document class, using the provided
      * {@code documentClassMappingContext}, that is the most concrete and assignable to
      * {@code documentClass}, and then deserialize to that class instead. This allows for more
-     * specific and accurate deserialization of GenericDocuments. If
+     * specific and accurate deserialization of {@link GenericDocument}s. If
      * {@code documentClassMappingContext} has information missing or we are not able to find a
      * candidate assignable to {@code documentClass}, the method will deserialize to
      * {@code documentClass} directly.
@@ -1372,10 +1372,11 @@ public class GenericDocument {
         }
 
         /**
-         * Creates a new {@link GenericDocument.Builder} from the given GenericDocument.
+         * Creates a new {@link GenericDocument.Builder} from the given {@link GenericDocument}.
          *
-         * <p>The GenericDocument is deep copied, that is, it changes to a new GenericDocument
-         * returned by this function and will NOT affect the original GenericDocument.
+         * <p>The {@link GenericDocument} is deep copied, that is, it changes to a new
+         * {@link GenericDocument} returned by this function and will NOT affect the original
+         * {@link GenericDocument}.
          */
         @FlaggedApi(Flags.FLAG_ENABLE_GENERIC_DOCUMENT_COPY_CONSTRUCTOR)
         @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)

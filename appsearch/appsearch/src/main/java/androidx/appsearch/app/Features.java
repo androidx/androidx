@@ -114,18 +114,18 @@ public interface Features {
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers the use of the
-     * "hasProperty" function in query expressions.
+     * {@code "hasProperty"} function in query expressions.
      *
-     * <p>For details on the "hasProperty" function in the query language, see
+     * <p>For details on the {@code "hasProperty"} function in the query language, see
      * {@link AppSearchSession#search}.
      */
     String LIST_FILTER_HAS_PROPERTY_FUNCTION = FeatureConstants.LIST_FILTER_HAS_PROPERTY_FUNCTION;
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers the use of the
-     * "matchScoreExpression" function in query expressions.
+     * {@code "matchScoreExpression"} function in query expressions.
      *
-     * <p>For details on the "matchScoreExpression" function in the query language, see
+     * <p>For details on the {@code "matchScoreExpression"} function in the query language, see
      * {@link AppSearchSession#search}.
      */
     @ExperimentalAppSearchApi
@@ -316,7 +316,7 @@ public interface Features {
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature indicates whether or not the
-     * MobileApplication corpus is being indexed.
+     * {@code MobileApplication} corpus is being indexed.
      *
      * <p>This corpus contains documents representing applications installed on the device, and each
      * document includes an icon uri, a package id, a display name, and nicknames of the app. This
@@ -365,7 +365,7 @@ public interface Features {
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers the use of the
-     * "minOrDefault" and "maxOrDefault" functions in ranking expressions.
+     * {@code "minOrDefault"} and {@code "maxOrDefault"} functions in ranking expressions.
      *
      * <p>For details on the functions in the ranking language, see
      * {@link SearchSpec.Builder#setRankingStrategy(String)}.
@@ -376,7 +376,7 @@ public interface Features {
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature covers the use of the
-     * "filterByRange" function in ranking expressions.
+     * {@code "filterByRange"} function in ranking expressions.
      *
      * <p>For details on the function in the ranking language, see
      * {@link SearchSpec.Builder#setRankingStrategy(String)}.
@@ -394,7 +394,7 @@ public interface Features {
 
     /**
      * Feature for {@link #isFeatureSupported(String)}. This feature check if
-     * READ_GLOBAL_APP_SEARCH_DATA permission is supported in this environment.
+     * {@code READ_GLOBAL_APP_SEARCH_DATA} permission is supported in this environment.
      * This permission allows documents to be visible on any system UI surface.
      * This feature covers {@link SetSchemaRequest.Builder#setSchemaTypeDisplayedBySystem}.
      */

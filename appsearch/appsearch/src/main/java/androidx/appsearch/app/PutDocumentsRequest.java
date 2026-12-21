@@ -162,7 +162,8 @@ public final class PutDocumentsRequest {
          * {@link TakenAction#getActionTimestampMillis} in chronological order.
          * <p>For example, if there are 2 search actions, with 1 click action associated with the
          * first and 2 click actions associated with the second, then clients should report
-         * [searchAction1, clickAction1, searchAction2, clickAction2, clickAction3].
+         * [{@code searchAction1}, {@code clickAction1}, {@code searchAction2},
+         * {@code clickAction2}, {@code clickAction3}].
          *
          * <p>Certain anonymized information about actions reported using this API may be uploaded
          * using statsd and may be used to improve the quality of the search algorithms. Most of

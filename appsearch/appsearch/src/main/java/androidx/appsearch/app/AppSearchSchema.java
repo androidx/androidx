@@ -175,8 +175,9 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
      * <p>Ex. The description for an Email type could be "A type of electronic message".
      *
      * <p>This information is purely to help apps consuming this type to understand its semantic
-     * meaning. This field has no effect in AppSearch - it is just stored with the AppSearchSchema.
-     * If {@link Builder#setDescription} is uncalled, then this method will return an empty string.
+     * meaning. This field has no effect in AppSearch - it is just stored with the
+     * {@link AppSearchSchema}. If {@link Builder#setDescription} is uncalled, then this method
+     * will return an empty string.
      */
     @FlaggedApi(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION)
     @ExperimentalAppSearchApi
@@ -380,7 +381,7 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
          *     schema type of the corresponding document property in Person, if such a property
          *     exists in Person. For example, if "awards" is a document property of type Award in
          *     Person, then the type of the "awards" property in Artist must be a subtype of
-         *     Award, say ArtAward. Note that every type is a subtype of itself.
+         *     Award, say {@code ArtAward}. Note that every type is a subtype of itself.
          *     <li>Every property in Artist must have a cardinality stricter than or equal to the
          *     cardinality of the corresponding property in Person, if such a property exists in
          *     Person. For example, if "awards" is a property in Person of cardinality OPTIONAL,
@@ -391,9 +392,10 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
          * </ul>
          *
          * <p>A type can be defined to have multiple parents, but it must be compatible with each
-         * of its parents based on the above rules. For example, if LocalBusiness is defined as a
-         * subtype of both Place and Organization, then the compatibility of LocalBusiness with
-         * Place and the compatibility of LocalBusiness with Organization will both be checked.
+         * of its parents based on the above rules. For example, if {@code LocalBusiness} is defined
+         * as a subtype of both Place and Organization, then the compatibility of
+         * {@code LocalBusiness} with Place and the compatibility of {@code LocalBusiness} with
+         * Organization will both be checked.
          */
         @CanIgnoreReturnValue
         @RequiresFeature(
@@ -643,13 +645,13 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
         /**
          * Returns a natural language description of this property.
          *
-         * <p>Ex. The description for the "homeAddress" property of a "Person" type could be "the
-         * address at which this person lives".
+         * <p>Ex. The description for the {@code "homeAddress"} property of a {@code "Person"} type
+         * could be "the address at which this person lives".
          *
          * <p>This information is purely to help apps consuming this type the semantic meaning of
          * its properties. This field has no effect in AppSearch - it is just stored with the
-         * AppSearchSchema. If the description is not set, then this method will return an empty
-         * string.
+         * {@link AppSearchSchema}. If the description is not set, then this method will return an
+         * empty string.
          */
         @FlaggedApi(Flags.FLAG_ENABLE_SCHEMA_DESCRIPTION)
         @ExperimentalAppSearchApi
@@ -789,8 +791,8 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
         /**
          * This value indicates that no tokens should be extracted from this property.
          *
-         * <p>It is only valid for tokenizer_type to be 'NONE' if {@link #getIndexingType} is
-         * {@link #INDEXING_TYPE_NONE}.
+         * <p>It is only valid for {@code tokenizer_type} to be 'NONE' if {@link #getIndexingType}
+         * is {@link #INDEXING_TYPE_NONE}.
          */
         public static final int TOKENIZER_TYPE_NONE = 0;
 
@@ -802,8 +804,8 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
          * <p>For example, a property with "foo bar. baz." will produce tokens for "foo", "bar" and
          * "baz". The segments " " and "." will not be considered tokens.
          *
-         * <p>It is only valid for tokenizer_type to be 'PLAIN' if {@link #getIndexingType} is
-         * {@link #INDEXING_TYPE_EXACT_TERMS} or {@link #INDEXING_TYPE_PREFIXES}.
+         * <p>It is only valid for {@code tokenizer_type} to be 'PLAIN' if {@link #getIndexingType}
+         * is {@link #INDEXING_TYPE_EXACT_TERMS} or {@link #INDEXING_TYPE_PREFIXES}.
          */
         public static final int TOKENIZER_TYPE_PLAIN = 1;
 
@@ -816,8 +818,9 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
          * preserving punctuation and capitalization, and not creating separate tokens between the
          * space.
          *
-         * <p>It is only valid for tokenizer_type to be 'VERBATIM' if {@link #getIndexingType} is
-         * {@link #INDEXING_TYPE_EXACT_TERMS} or {@link #INDEXING_TYPE_PREFIXES}.
+         * <p>It is only valid for {@code tokenizer_type} to be 'VERBATIM' if
+         * {@link #getIndexingType} is {@link #INDEXING_TYPE_EXACT_TERMS} or
+         * {@link #INDEXING_TYPE_PREFIXES}.
          */
         @RequiresFeature(
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
@@ -831,8 +834,9 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
          * <p>For example, a property with "alex.sav@google.com" will produce tokens for "alex",
          * "sav", "alex.sav", "google", "com", and "alexsav@google.com"
          *
-         * <p>It is only valid for tokenizer_type to be 'RFC822' if {@link #getIndexingType} is
-         * {@link #INDEXING_TYPE_EXACT_TERMS} or {@link #INDEXING_TYPE_PREFIXES}.
+         * <p>It is only valid for {@code tokenizer_type} to be 'RFC822' if
+         * {@link #getIndexingType} is {@link #INDEXING_TYPE_EXACT_TERMS} or
+         * {@link #INDEXING_TYPE_PREFIXES}.
          */
         @RequiresFeature(
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
@@ -1826,10 +1830,10 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
             /**
              * Adds one or more properties for indexing from the nested document. The added property
              * will be indexed according to that property's indexing configurations in the
-             * document's schema definition. All properties in this list will consume a sectionId
-             * regardless of its actual indexing config -- this includes properties added that
-             * do not actually exist, as well as properties that are not set as indexable in the
-             * nested schema type.
+             * document's schema definition. All properties in this list will consume a
+             * {@code sectionId} regardless of its actual indexing config -- this includes
+             * properties added that do not actually exist, as well as properties that are not set
+             * as indexable in the nested schema type.
              *
              * <p>Input strings should follow the format of the property path for the nested
              * property, with '.' as the path separator. This nested document's property name
@@ -1849,8 +1853,8 @@ public final class AppSearchSchema extends AbstractSafeParcelable {
              *
              * <p>{@link DocumentPropertyConfig.Builder#setShouldIndexNestedProperties} is
              * required to be false if any indexable nested property is added this way for the
-             * document property. Attempting to build a DocumentPropertyConfig when this is not
-             * true throws {@link IllegalArgumentException}.
+             * document property. Attempting to build a {@link DocumentPropertyConfig} when this is
+             * not true throws {@link IllegalArgumentException}.
              */
             @CanIgnoreReturnValue
             @RequiresFeature(

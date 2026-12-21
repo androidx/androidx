@@ -51,8 +51,8 @@ import java.util.Set;
  * A class to hold a all necessary Visibility information corresponding to the same schema. This
  * pattern allows for easier association of these documents.
  *
- * <p> This does not correspond to any schema, the properties held in this class are kept in two
- * separate schemas, VisibilityConfig and PublicAclOverlay.
+ * <p>This does not correspond to any schema, the properties held in this class are kept in two
+ * separate schemas, {@code VisibilityConfig} and {@code PublicAclOverlay}.
  */
 @FlaggedApi(Flags.FLAG_ENABLE_SET_SCHEMA_VISIBLE_TO_CONFIGS)
 @SafeParcelable.Class(creator = "VisibilityConfigCreator")
@@ -457,14 +457,14 @@ public final class SchemaVisibilityConfig extends AbstractSafeParcelable {
          * visibility to the package passed as a parameter. This visibility is determined by the
          * result of {@link android.content.pm.PackageManager#canPackageQuery}.
          *
-         * <p> It is possible for the packageIdentifier parameter to be different from the
+         * <p>It is possible for the {@code packageIdentifier} parameter to be different from the
          * package performing the indexing. This might happen in the case of an on-device indexer
          * processing information about various packages. The visibility will be the same
          * regardless of which package indexes the document, as the visibility is based on the
-         * packageIdentifier parameter.
+         * {@code packageIdentifier} parameter.
          *
-         * <p> Calling this with packageIdentifier set to null is valid, and will remove public
-         * visibility for the schema.
+         * <p>Calling this with {@code packageIdentifier} set to null is valid, and will remove
+         * public visibility for the schema.
          *
          * @param packageIdentifier the {@link PackageIdentifier} of the package that will be used
          *                          as the target package in a call to {@link

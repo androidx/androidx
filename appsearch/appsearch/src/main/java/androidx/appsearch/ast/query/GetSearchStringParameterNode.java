@@ -29,18 +29,19 @@ import androidx.core.util.Preconditions;
 import org.jspecify.annotations.NonNull;
 
 /**
- * {@link FunctionNode} that represents the getSearchStringParameter function.
+ * {@link FunctionNode} that represents the {@code getSearchStringParameter} function.
  *
- * <p>The getSearchStringParameter function retrieves the String parameter stored at the index in
- * the list provided by {@link SearchSpec#getSearchStringParameters()}.
+ * <p>The {@code getSearchStringParameter} function retrieves the String parameter stored at the
+ * index in the list provided by {@link SearchSpec#getSearchStringParameters()}.
  *
  * <p>The String parameter can be used in a query and is treated as plain text. It will be
  * segmented, normalized, and stripped of punctuation. Operators such as {@code AND} will be treated
  * as plain text while operators such as negation ("-") and property restricts (":") will be treated
  * as punctuation and removed.
  *
- * <p>So for the query `foo OR getSearchStringParameter(0)`, where getSearchStringParameter(0)
- * contains "bar AND sender:recipient", the string will be segmented into
+ * <p>So for the query {@code foo OR getSearchStringParameter(0)}, where
+ * {@code getSearchStringParameter(0)} contains "bar AND sender:recipient", the string will be
+ * segmented into
  * <ul>
  *     <li> bar
  *     <li> AND
@@ -49,7 +50,7 @@ import org.jspecify.annotations.NonNull;
  *     <li> recipient
  * </ul>
  * Then the punctuation will be removed and the remaining tokens ANDed together. This means the
- * resulting query is equivalent to the query `foo OR (bar AND and AND sender AND recipient)`.
+ * resulting query is equivalent to the query {@code foo OR (bar AND and AND sender AND recipient)}.
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
@@ -58,8 +59,8 @@ public final class GetSearchStringParameterNode implements FunctionNode {
     private int mSearchStringIndex;
 
     /**
-     * Constructor for {@link GetSearchStringParameterNode} that takes in the
-     * index of the SearchString parameter provided in {@link SearchSpec#getSearchStringParameters}.
+     * Constructor for {@link GetSearchStringParameterNode} that takes in the index of the
+     * {@code SearchString} parameter provided in {@link SearchSpec#getSearchStringParameters}.
      */
     public GetSearchStringParameterNode(int searchStringIndex) {
         Preconditions.checkArgument(searchStringIndex >= 0,
@@ -77,7 +78,7 @@ public final class GetSearchStringParameterNode implements FunctionNode {
     }
 
     /**
-     * Returns the index of the SearchString parameter to be retrieved from
+     * Returns the index of the {@code SearchString} parameter to be retrieved from
      * {@link SearchSpec#getSearchStringParameters}.
      */
     public int getSearchStringIndex() {
@@ -85,7 +86,7 @@ public final class GetSearchStringParameterNode implements FunctionNode {
     }
 
     /**
-     * Sets the index of the SearchString parameter provided in
+     * Sets the index of the {@code SearchString} parameter provided in
      * {@link SearchSpec#getSearchStringParameters} to be represented by
      * {@link GetSearchStringParameterNode}.
      */
@@ -100,7 +101,8 @@ public final class GetSearchStringParameterNode implements FunctionNode {
      *
      * <p>The string representation of {@link GetSearchStringParameterNode} is the function name
      * followed by the {@code searchStringIndex} surrounded by parentheses. For example, the string
-     * representation of {@code GetSearchStringParameterNode(1)} is `getSearchStringParameter(1)`.
+     * representation of {@code GetSearchStringParameterNode(1)} is
+     * {@code getSearchStringParameter(1)}.
      */
     @Override
     public @NonNull String toString() {
