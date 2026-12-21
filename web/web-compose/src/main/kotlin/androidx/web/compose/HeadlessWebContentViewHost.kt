@@ -183,9 +183,17 @@ internal class HeadlessViewHolder(
     fun dispatchGenericMotionEventToView(event: MotionEvent): Boolean =
         super.dispatchGenericMotionEvent(event)
 
-    // Drag-and-drop is handled by Compose (e.g. Modifier.dragAndDropTarget); prevent the holder
-    // at index 0 of AndroidComposeView from intercepting View drag events before Compose sees them.
-    override fun dispatchDragEvent(event: DragEvent): Boolean = false
+    // Compose handles drag-and-drop, but Chromium can start a drag itself and get stuck
+    // unless it receives drag end (which requires returning true on drag start).
+    override fun dispatchDragEvent(event: DragEvent): Boolean =
+        when (event.action) {
+            DragEvent.ACTION_DRAG_STARTED -> true
+            DragEvent.ACTION_DRAG_ENDED -> {
+                view?.onDragEvent(event)
+                false
+            }
+            else -> false
+        }
 
     // Window insets belong to the Compose hierarchy, so don't let the bridge, or listeners on it,
     // receive or consume the View tree's insets ahead of sibling AndroidViews. It gets bridgeInsets

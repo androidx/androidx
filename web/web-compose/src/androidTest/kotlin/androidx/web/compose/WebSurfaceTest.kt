@@ -1855,6 +1855,82 @@ class WebSurfaceTest {
     }
 
     @Test
+    fun testTapsStillWorkAfterLongPressingLink() {
+        lateinit var bridge: WebViewBridge
+        var dragStarted = false
+
+        composeTestRule.setContent {
+            WebSurface(
+                content = webContent,
+                modifier =
+                    Modifier.size(150.dp)
+                        .testTag("surface")
+                        .dragAndDropTarget(
+                            shouldStartDragAndDrop = {
+                                dragStarted = true
+                                false
+                            },
+                            target =
+                                object : DragAndDropTarget {
+                                    override fun onDrop(event: DragAndDropEvent) = false
+                                },
+                        ),
+                bridgeFactory = { WebViewBridge(it).also { b -> bridge = b } },
+            )
+        }
+
+        bridge.loadHtml(
+            """
+            <html>
+            <body style='margin:0;'>
+                <a href='https://example.com'
+                   style='display:block;width:100vw;height:100vh;'
+                   ondragend='window.dragEnds = (window.dragEnds || 0) + 1'
+                   onclick='event.preventDefault(); window.clicks = (window.clicks || 0) + 1'>
+                   Link
+                </a>
+            </body>
+            </html>
+            """
+        )
+
+        val location = IntArray(2)
+        composeTestRule.runOnIdle { bridge.getLocationOnScreen(location) }
+        val centerX = location[0] + bridge.width / 2f
+        val centerY = location[1] + bridge.height / 2f
+
+        // Real touch input so WindowManager runs the system drag lifecycle.
+        val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val downTime = SystemClock.uptimeMillis()
+        fun injectTouch(action: Int) {
+            val event =
+                MotionEvent.obtain(
+                    downTime,
+                    SystemClock.uptimeMillis(),
+                    action,
+                    centerX,
+                    centerY,
+                    0,
+                )
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            uiAutomation.injectInputEvent(event, /* sync= */ true)
+            event.recycle()
+        }
+
+        injectTouch(MotionEvent.ACTION_DOWN)
+        try {
+            composeTestRule.waitUntil(TIMEOUT_MS) { dragStarted }
+        } finally {
+            injectTouch(MotionEvent.ACTION_UP)
+        }
+
+        composeTestRule.waitUntil(TIMEOUT_MS) { bridge.evaluateJs("window.dragEnds") == "1" }
+
+        composeTestRule.onNodeWithTag("surface").performClick()
+        composeTestRule.waitUntil(TIMEOUT_MS) { bridge.evaluateJs("window.clicks") == "1" }
+    }
+
+    @Test
     fun testWindowInsetsDispatchedToBridgeAndPreservedForSiblingAndroidView() {
         lateinit var hostView: View
         var bridgeSawInsets = false
