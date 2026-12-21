@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -1884,6 +1885,68 @@ class ScaffoldTest {
             // Updating a standalone ScreenScaffoldState is a no-op and does not affect appState.
             baseStandaloneState.updateParentScale(0.5f)
             assertThat(typedAppState.parentScale.floatValue).isEqualTo(0.85f)
+        }
+    }
+
+    @Test
+    fun edgeButton_heightAnimation_doesNotRecompose_screenScaffold() {
+        val lastItemOffsetState = mutableFloatStateOf(0f)
+        val scrollInfoProvider =
+            object : ScrollInfoProvider {
+                override val isScrollAwayValid: Boolean = true
+                override val isScrollable: Boolean = true
+                override val isScrollInProgress: Boolean = false
+                override val anchorItemOffset: Float = 0f
+                override val lastItemOffset: Float
+                    get() = lastItemOffsetState.floatValue
+            }
+
+        rule.withCompositionTrace { recorder ->
+            rule.setContentWithTheme {
+                ScreenConfiguration(SCREEN_SIZE_SMALL) {
+                    AppScaffold {
+                        ScreenScaffold(
+                            scrollInfoProvider = scrollInfoProvider,
+                            edgeButton = {
+                                EdgeButton(onClick = {}, modifier = Modifier.testTag(TEST_TAG)) {
+                                    Text("Edge")
+                                }
+                            },
+                        ) {
+                            Box(Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            }
+            assertThat(recorder.eventsInMaterial3File("ScreenScaffold.kt")).isNotEmpty()
+            assertThat(recorder.eventsInMaterial3File("EdgeButton.kt")).isNotEmpty()
+            val initialHeight =
+                rule.onNodeWithTag(TEST_TAG).fetchSemanticsNode().boundsInRoot.height
+            rule.mainClock.autoAdvance = false
+
+            // Phase 1 - update lastItemOffset (so target height lands between the 16.dp threshold
+            // and 62.dp EdgeButton outer height cap across densities) and flush any initial
+            // target-update recomposition.
+            val targetOffsetPx = with(rule.density) { 72.dp.toPx() }
+            rule.runOnIdle { lastItemOffsetState.floatValue = targetOffsetPx }
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            recorder.reset()
+
+            // Phase 2 - advance partway into the height animation and verify EdgeButton grows
+            // without recomposing ScreenScaffold or EdgeButton.
+            rule.advanceFramesAndWaitForIdle(frameCount = 3)
+            val midHeight = rule.onNodeWithTag(TEST_TAG).fetchSemanticsNode().boundsInRoot.height
+            assertThat(midHeight).isGreaterThan(initialHeight)
+            assertThat(recorder.eventsInMaterial3File("ScreenScaffold.kt")).isEmpty()
+            assertThat(recorder.eventsInMaterial3File("EdgeButton.kt")).isEmpty()
+
+            // Phase 3 - step through completion across 1x-4x densities (~35-40 frames, below
+            // IDLE_DELAY = 2000ms) and verify no further recompositions occur.
+            rule.advanceFramesAndWaitForIdle(frameCount = 42)
+            val finalHeight = rule.onNodeWithTag(TEST_TAG).fetchSemanticsNode().boundsInRoot.height
+            assertThat(finalHeight).isGreaterThan(midHeight)
+            assertThat(recorder.eventsInMaterial3File("ScreenScaffold.kt")).isEmpty()
+            assertThat(recorder.eventsInMaterial3File("EdgeButton.kt")).isEmpty()
         }
     }
 }

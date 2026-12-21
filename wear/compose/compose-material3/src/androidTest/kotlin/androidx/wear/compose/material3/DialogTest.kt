@@ -55,6 +55,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.test.filters.SdkSuppress
 import androidx.wear.compose.foundation.LocalReduceMotion
+import com.google.common.truth.Truth.assertThat
 import org.junit.Assert
 import org.junit.Rule
 import org.junit.Test
@@ -793,6 +794,40 @@ class DialogTest {
                 isGestureInProgress = isSwipeInProgress(200f),
             ),
         )
+    }
+
+    @Test
+    fun show_animation_does_not_recompose_dialog() {
+        var visible by mutableStateOf(false)
+
+        rule.withCompositionTrace { recorder ->
+            rule.setContentWithTheme {
+                CompositionLocalProvider(LocalReduceMotion provides false) {
+                    Dialog(visible = visible, onDismissRequest = {}) {
+                        Box(Modifier.fillMaxSize().testTag(TEST_TAG))
+                    }
+                }
+            }
+            assertThat(recorder.eventsInMaterial3File("Dialog.kt")).isNotEmpty()
+            recorder.reset()
+            rule.mainClock.autoAdvance = false
+
+            // Phase 1 - show the dialog and flush entry composition + show-transition start.
+            rule.runOnIdle { visible = true }
+            rule.advanceFramesAndWaitForIdle(frameCount = 2)
+            assertThat(recorder.eventsInMaterial3File("Dialog.kt")).isNotEmpty()
+            // Dialog scales from 1.25f down to 1f around center, so left starts negative while
+            // mid-show and settles at 0.dp.
+            val midShowLeft = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().left
+            recorder.reset()
+
+            // Phase 2 - advance through the show animation and verify placement settles without
+            // recomposing Dialog.
+            rule.advanceFramesAndWaitForIdle(frameCount = 30)
+            val settledLeft = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().left
+            assertThat(midShowLeft).isLessThan(settledLeft)
+            assertThat(recorder.eventsInMaterial3File("Dialog.kt")).isEmpty()
+        }
     }
 }
 

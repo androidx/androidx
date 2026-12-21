@@ -29,6 +29,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
+import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 
@@ -109,6 +110,23 @@ class ArcProgressIndicatorTest {
         rule.mainClock.advanceTimeBy(250)
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customColor)
+    }
+
+    @Test
+    fun indeterminate_animation_does_not_recompose_arc_progress_indicator() {
+        rule.withCompositionTrace { recorder ->
+            rule.mainClock.autoAdvance = false
+            setContentWithTheme { ArcProgressIndicator(modifier = Modifier.size(COMPONENT_SIZE)) }
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            assertThat(recorder.eventsInMaterial3File("ArcProgressIndicator.kt")).isNotEmpty()
+            recorder.reset()
+
+            // Step past TailDelay (300ms) and across the full active head + tail sweep
+            // (HeadDuration = 600ms, TailDelay + TailDuration = 900ms).
+            rule.advanceFramesAndWaitForIdle(frameCount = 60)
+
+            assertThat(recorder.eventsInMaterial3File("ArcProgressIndicator.kt")).isEmpty()
+        }
     }
 
     private fun setContentWithTheme(composable: @Composable BoxScope.() -> Unit) {

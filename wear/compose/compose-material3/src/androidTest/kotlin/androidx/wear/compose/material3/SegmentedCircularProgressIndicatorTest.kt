@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.testutils.assertDoesNotContainColor
@@ -39,6 +40,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
+import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 
@@ -582,6 +584,33 @@ class SegmentedCircularProgressIndicatorTest {
             image.assertDoesNotContainColor(overflowColor)
             image.assertContainsColor(trackColor)
             image.assertContainsColor(indicatorColor)
+        }
+    }
+
+    @Test
+    fun progress_animation_does_not_recompose_segmented_circular_progress_indicator() {
+        val progress = mutableFloatStateOf(0.2f)
+
+        rule.withCompositionTrace { recorder ->
+            setContentWithTheme {
+                SegmentedCircularProgressIndicator(
+                    segmentCount = 5,
+                    progress = { progress.floatValue },
+                )
+            }
+            assertThat(recorder.eventsInMaterial3File("SegmentedCircularProgressIndicator.kt"))
+                .isNotEmpty()
+            rule.mainClock.autoAdvance = false
+
+            // Flush any target-update recomposition (updatedProgress() is read directly in
+            // composition today) and step through the animation.
+            rule.runOnIdle { progress.floatValue = 0.8f }
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            recorder.reset()
+            rule.advanceFramesAndWaitForIdle(frameCount = 30)
+
+            assertThat(recorder.eventsInMaterial3File("SegmentedCircularProgressIndicator.kt"))
+                .isEmpty()
         }
     }
 

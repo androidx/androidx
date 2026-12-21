@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -443,6 +444,47 @@ class ButtonGroupTest {
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(80.dp)
+    }
+
+    @Test
+    fun press_animation_does_not_recompose_button_group() {
+        val interactionSource = MutableInteractionSource()
+
+        rule.withCompositionTrace { recorder ->
+            rule.setContentWithTheme {
+                ButtonGroup(
+                    modifier = Modifier.size(150.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    spacing = 0.dp,
+                    expansionWidth = 20.dp,
+                ) {
+                    Box(Modifier.animateWidth(interactionSource).testTag("${TEST_TAG}0"))
+                    Box(Modifier.testTag("${TEST_TAG}1"))
+                }
+            }
+            assertThat(recorder.eventsInMaterial3File("ButtonGroup.kt")).isNotEmpty()
+            recorder.reset()
+            val initialWidth =
+                rule.onNodeWithTag("${TEST_TAG}0").fetchSemanticsNode().boundsInRoot.width
+            rule.mainClock.autoAdvance = false
+
+            // Phase 1 - press and verify the item expands without recomposing ButtonGroup.
+            val press = PressInteraction.Press(Offset.Zero)
+            rule.runOnIdle { interactionSource.tryEmit(press) }
+            rule.advanceFramesAndWaitForIdle(frameCount = 16)
+            val expandedWidth =
+                rule.onNodeWithTag("${TEST_TAG}0").fetchSemanticsNode().boundsInRoot.width
+            assertThat(expandedWidth).isGreaterThan(initialWidth)
+            assertThat(recorder.eventsInMaterial3File("ButtonGroup.kt")).isEmpty()
+
+            // Phase 2 - release and verify the item settles back without recomposing ButtonGroup.
+            rule.runOnIdle { interactionSource.tryEmit(PressInteraction.Release(press)) }
+            rule.advanceFramesAndWaitForIdle(frameCount = 36)
+            val releasedWidth =
+                rule.onNodeWithTag("${TEST_TAG}0").fetchSemanticsNode().boundsInRoot.width
+            assertThat(releasedWidth).isWithin(1f).of(initialWidth)
+            assertThat(recorder.eventsInMaterial3File("ButtonGroup.kt")).isEmpty()
+        }
     }
 
     private fun SemanticsNodeInteraction.getXRange() =

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -483,6 +484,62 @@ class PickerGroupTest {
         // are lifted (!anyPointerDown). This brand new gesture should be recognized as a valid
         // new interaction, successfully selecting Column 1.
         assertThat(selectedColumn.value).isEqualTo(1)
+    }
+
+    @Test
+    fun centering_animation_does_not_recompose_picker_group() {
+        val selectedColumn = mutableIntStateOf(0)
+        val talkBackOff = overrideTalkBackState(touchExplorationServiceState = false)
+
+        rule.withCompositionTrace { recorder ->
+            rule.setContentWithTheme {
+                CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOff) {
+                    PickerGroup(autoCenter = true) {
+                        PickerGroupItem(
+                            pickerState = rememberPickerState(10),
+                            selected = selectedColumn.intValue == 0,
+                            onSelected = { selectedColumn.intValue = 0 },
+                            modifier = Modifier.testTag(TEST_TAG_1),
+                        ) { index: Int, _: Boolean ->
+                            Box(modifier = Modifier.size(100.dp)) { Text(text = "$index") }
+                        }
+                        PickerGroupItem(
+                            pickerState = rememberPickerState(10),
+                            selected = selectedColumn.intValue == 1,
+                            onSelected = { selectedColumn.intValue = 1 },
+                            modifier = Modifier.testTag(TEST_TAG_2),
+                        ) { index: Int, _: Boolean ->
+                            Box(modifier = Modifier.size(100.dp)) { Text(text = "$index") }
+                        }
+                    }
+                }
+            }
+            assertThat(recorder.eventsInMaterial3File("PickerGroup.kt")).isNotEmpty()
+            recorder.reset()
+            val initialLeft = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot.left
+            rule.mainClock.autoAdvance = false
+
+            // Phase 1 - switch selection and flush the selection recomposition + layout-driven
+            // targetCenteringOffset update that starts the centering animation.
+            rule.runOnIdle { selectedColumn.intValue = 1 }
+            rule.advanceFramesAndWaitForIdle(frameCount = 2)
+            assertThat(recorder.eventsInMaterial3File("PickerGroup.kt")).isNotEmpty()
+            recorder.reset()
+
+            // Phase 2 - advance partway into the fastSpatialSpec animation and verify placement
+            // moves without recomposing PickerGroup.
+            rule.advanceFramesAndWaitForIdle(frameCount = 2)
+            val midLeft = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot.left
+            assertThat(midLeft).isLessThan(initialLeft)
+            assertThat(recorder.eventsInMaterial3File("PickerGroup.kt")).isEmpty()
+
+            // Phase 3 - advance through the rest of the centering animation and verify it settles
+            // without recomposing PickerGroup.
+            rule.advanceFramesAndWaitForIdle(frameCount = 30)
+            val finalLeft = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot.left
+            assertThat(finalLeft).isLessThan(midLeft)
+            assertThat(recorder.eventsInMaterial3File("PickerGroup.kt")).isEmpty()
+        }
     }
 }
 
