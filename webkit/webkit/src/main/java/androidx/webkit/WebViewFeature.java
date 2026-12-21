@@ -163,6 +163,7 @@ public class WebViewFeature {
             SERIALIZE_STATE,
             INSET_EXPERIMENTAL_V1,
             WEB_SEARCH_HANDLED_BY_APP,
+            SCREEN_ORIENTATION_LOCK,
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.PARAMETER, ElementType.METHOD})
@@ -1185,6 +1186,15 @@ public class WebViewFeature {
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final String WEB_SEARCH_HANDLED_BY_APP = "WEB_SEARCH_HANDLED_BY_APP";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebChromeClientCompat#onRequestScreenOrientationLock(WebView, int)} and
+     * {@link WebChromeClientCompat#onRequestScreenOrientationUnlock(WebView)}.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static final String SCREEN_ORIENTATION_LOCK = "SCREEN_ORIENTATION_LOCK";
 
     /**
      * Return whether a feature is supported at run-time. This will check whether a feature is
