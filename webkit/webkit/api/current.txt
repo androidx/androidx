@@ -549,6 +549,19 @@ package androidx.webkit {
     method public androidx.webkit.UserAgentMetadata.Builder setWow64(boolean);
   }
 
+  public class WebChromeClientCompat extends android.webkit.WebChromeClient {
+    ctor public WebChromeClientCompat();
+    method @UiThread public boolean onRequestScreenOrientationLock(android.webkit.WebView, int);
+    method @UiThread public void onRequestScreenOrientationUnlock(android.webkit.WebView);
+    field public static final int SCREEN_ORIENTATION_LOCK_ANY = 6; // 0x6
+    field public static final int SCREEN_ORIENTATION_LOCK_LANDSCAPE = 5; // 0x5
+    field public static final int SCREEN_ORIENTATION_LOCK_LANDSCAPE_PRIMARY = 2; // 0x2
+    field public static final int SCREEN_ORIENTATION_LOCK_LANDSCAPE_SECONDARY = 3; // 0x3
+    field public static final int SCREEN_ORIENTATION_LOCK_PORTRAIT = 4; // 0x4
+    field public static final int SCREEN_ORIENTATION_LOCK_PORTRAIT_PRIMARY = 0; // 0x0
+    field public static final int SCREEN_ORIENTATION_LOCK_PORTRAIT_SECONDARY = 1; // 0x1
+  }
+
   public final class WebGPU {
     method @AnyThread @CheckResult public static long getWGPUProcGetProcAddress(@IntRange(from=0, to=0xffffff) int, @IntRange(from=0, to=1099511627775L) long);
     field public static final long ERROR_APP_TOO_OLD = -1L; // 0xffffffffffffffffL
@@ -884,6 +897,7 @@ package androidx.webkit {
     field public static final String SAFE_BROWSING_RESPONSE_SHOW_INTERSTITIAL = "SAFE_BROWSING_RESPONSE_SHOW_INTERSTITIAL";
     field @Deprecated public static final String SAFE_BROWSING_WHITELIST = "SAFE_BROWSING_WHITELIST";
     field public static final String SAVE_STATE = "SAVE_STATE";
+    field public static final String SCREEN_ORIENTATION_LOCK = "SCREEN_ORIENTATION_LOCK";
     field public static final String SERIALIZE_STATE = "SERIALIZE_STATE";
     field public static final String SERVICE_WORKER_BASIC_USAGE = "SERVICE_WORKER_BASIC_USAGE";
     field public static final String SERVICE_WORKER_BLOCK_NETWORK_LOADS = "SERVICE_WORKER_BLOCK_NETWORK_LOADS";

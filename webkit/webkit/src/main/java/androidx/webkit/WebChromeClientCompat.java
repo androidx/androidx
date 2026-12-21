@@ -35,21 +35,24 @@ import java.lang.annotation.RetentionPolicy;
 
 /**
  * Compatibility version of {@link android.webkit.WebChromeClient}.
+ *
+ * <p>Attach an instance of this class to a {@link WebView} via
+ * {@link WebView#setWebChromeClient(WebChromeClient)}. Compatibility callbacks added by this
+ * class are only invoked when supported by the installed WebView, which can be checked using
+ * {@link WebViewFeature#isFeatureSupported(String)}.
  */
 @SuppressWarnings("HiddenSuperclass")
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class WebChromeClientCompat extends WebChromeClient implements
         WebChromeClientBoundaryInterface {
     private static final String[] sSupportedFeatures = new String[] {
         Features.THEME_COLOR_CALLBACK + Features.DEV_SUFFIX,
-        Features.SCREEN_ORIENTATION_LOCK + Features.DEV_SUFFIX,
+        Features.SCREEN_ORIENTATION_LOCK,
     };
 
     /**
      * Lock to the primary portrait orientation (W3C {@code "portrait-primary"}).
      * Typically maps to {@link ActivityInfo#SCREEN_ORIENTATION_PORTRAIT}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final int SCREEN_ORIENTATION_LOCK_PORTRAIT_PRIMARY =
             WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_PORTRAIT_PRIMARY;
 
@@ -57,7 +60,6 @@ public class WebChromeClientCompat extends WebChromeClient implements
      * Lock to the secondary portrait orientation (W3C {@code "portrait-secondary"}).
      * Typically maps to {@link ActivityInfo#SCREEN_ORIENTATION_REVERSE_PORTRAIT}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final int SCREEN_ORIENTATION_LOCK_PORTRAIT_SECONDARY =
             WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_PORTRAIT_SECONDARY;
 
@@ -65,7 +67,6 @@ public class WebChromeClientCompat extends WebChromeClient implements
      * Lock to the primary landscape orientation (W3C {@code "landscape-primary"}).
      * Typically maps to {@link ActivityInfo#SCREEN_ORIENTATION_LANDSCAPE}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final int SCREEN_ORIENTATION_LOCK_LANDSCAPE_PRIMARY =
             WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_LANDSCAPE_PRIMARY;
 
@@ -73,7 +74,6 @@ public class WebChromeClientCompat extends WebChromeClient implements
      * Lock to the secondary landscape orientation (W3C {@code "landscape-secondary"}).
      * Typically maps to {@link ActivityInfo#SCREEN_ORIENTATION_REVERSE_LANDSCAPE}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final int SCREEN_ORIENTATION_LOCK_LANDSCAPE_SECONDARY =
             WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_LANDSCAPE_SECONDARY;
 
@@ -81,7 +81,6 @@ public class WebChromeClientCompat extends WebChromeClient implements
      * Lock to either portrait orientation (W3C {@code "portrait"}).
      * Typically maps to {@link ActivityInfo#SCREEN_ORIENTATION_SENSOR_PORTRAIT}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final int SCREEN_ORIENTATION_LOCK_PORTRAIT =
             WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_PORTRAIT;
 
@@ -89,7 +88,6 @@ public class WebChromeClientCompat extends WebChromeClient implements
      * Lock to either landscape orientation (W3C {@code "landscape"}).
      * Typically maps to {@link ActivityInfo#SCREEN_ORIENTATION_SENSOR_LANDSCAPE}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final int SCREEN_ORIENTATION_LOCK_LANDSCAPE =
             WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_LANDSCAPE;
 
@@ -97,7 +95,6 @@ public class WebChromeClientCompat extends WebChromeClient implements
      * Allow any orientation (W3C {@code "any"}).
      * Typically maps to {@link ActivityInfo#SCREEN_ORIENTATION_FULL_USER}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final int SCREEN_ORIENTATION_LOCK_ANY =
             WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_ANY;
 
@@ -150,36 +147,49 @@ public class WebChromeClientCompat extends WebChromeClient implements
      */
     @Override
     @UiThread
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public void onReceivedThemeColor(@NonNull WebView view, @NonNull Color color) {}
 
     /**
      * Called when web content requests a screen orientation lock via
-     * {@code screen.orientation.lock()}.
+     * {@code screen.orientation.lock()} or automatically for fullscreen {@code <video>}
+     * auto-rotation.
      *
-     * <p>This callback is only invoked while the {@link WebView} is in fullscreen mode,
-     * and only if {@link WebViewFeature#isFeatureSupported(String)} returns {@code true}
-     * for {@link WebViewFeature#SCREEN_ORIENTATION_LOCK}.
+     * <p>This callback is only invoked while the {@link WebView} is in fullscreen mode (which
+     * requires overriding both {@link #onShowCustomView} and {@link #onHideCustomView}), and
+     * only if {@link WebViewFeature#isFeatureSupported(String)} returns {@code true} for
+     * {@link WebViewFeature#SCREEN_ORIENTATION_LOCK}.
+     *
+     * <p>This method may be invoked consecutively while an orientation lock is already active
+     * without an intervening {@link #onRequestScreenOrientationUnlock} call (for example, when
+     * changing the locked orientation or when fullscreen {@code <video>} transitions to
+     * {@link #SCREEN_ORIENTATION_LOCK_ANY}). If a subsequent request returns {@code false}, the
+     * previously active lock remains in effect. Apps that save the pre-lock orientation should
+     * avoid overwriting it when a lock is already active.
      *
      * <p>Apps should respect user and accessibility preferences when deciding whether to
-     * honor a lock request—for example, returning {@code false} when system auto-rotate is
+     * honor a lock request, for example, returning {@code false} when system auto-rotate is
      * disabled, on large screens or foldables, or in multi-window configurations where
      * Android ignores {@link Activity#setRequestedOrientation}.
      *
      * <p>If this method returns {@code true} and the orientation does not change to match
      * {@code requestedOrientation}, the JavaScript {@code Promise} will remain pending
-     * until it is canceled when the page unlocks orientation, requests a new lock, exits
-     * fullscreen, or navigates away.
+     * until the page unlocks orientation, requests a new lock, exits fullscreen, or navigates
+     * away, or it may eventually fail and trigger {@link #onRequestScreenOrientationUnlock}.
      *
      * @param view The {@link WebView} requesting the lock.
-     * @param requestedOrientation One of the {@code SCREEN_ORIENTATION_LOCK_*} constants
-     *     ({@code "natural"} is pre-resolved by Chromium).
+     * @param requestedOrientation One of the {@code SCREEN_ORIENTATION_LOCK_*} constants.
+     *     W3C {@code "natural"} is pre-resolved by WebView to
+     *     {@link #SCREEN_ORIENTATION_LOCK_PORTRAIT_PRIMARY} or
+     *     {@link #SCREEN_ORIENTATION_LOCK_LANDSCAPE_PRIMARY} depending on the device's natural
+     *     orientation. Callers should return {@code false} for unrecognized values in case
+     *     additional constants are added in the future.
      * @return {@code true} if the host app accepted and applied the orientation lock;
      *     {@code false} to reject the JS Promise with {@code NotSupportedError}.
      *     Default implementation returns {@code false}.
      */
     @Override
     @UiThread
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public boolean onRequestScreenOrientationLock(
             @NonNull WebView view,
             @ScreenOrientationLock int requestedOrientation) {
@@ -202,6 +212,5 @@ public class WebChromeClientCompat extends WebChromeClient implements
      */
     @Override
     @UiThread
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public void onRequestScreenOrientationUnlock(@NonNull WebView view) {}
 }
