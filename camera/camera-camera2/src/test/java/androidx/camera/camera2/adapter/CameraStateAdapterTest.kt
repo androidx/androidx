@@ -1046,7 +1046,7 @@ internal class CameraStateAdapterTest {
         cameraStateAdapter.onSurfaceSetupTimeout(cameraGraph1, TimeoutException())
         cameraStateAdapter.onGraphStateUpdated(
             cameraGraph1,
-            GraphStateError(CameraError.ERROR_CAMERA_OPEN_TIMEOUT, willAttemptRetry = false),
+            GraphStateError(CameraError.ERROR_CAMERA_SERVICE, willAttemptRetry = false),
         )
         assertThat(cameraStateAdapter.cameraState.value?.error?.code)
             .isEqualTo(CameraState.ERROR_CAMERA_FATAL_ERROR)
