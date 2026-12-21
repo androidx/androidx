@@ -42,6 +42,9 @@ dependencies {
     implementation(project(":compose:material3:material3-adaptive-navigation-suite:material3-adaptive-navigation-suite-samples"))
     implementation(project(":datastore:datastore-preferences"))
     implementation("androidx.navigation:navigation-compose:2.7.7")
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
 }
 
 androidx {

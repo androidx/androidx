@@ -44,6 +44,14 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun clearFavoriteRouteIfMatches(expectedRoute: String) {
+        context.dataStore.edit { preferences ->
+            if (preferences[FAVORITE_ROUTE] == expectedRoute) {
+                preferences.remove(FAVORITE_ROUTE)
+            }
+        }
+    }
+
     suspend fun getFavoriteRoute(): String? =
         context.dataStore.data.map { preferences -> preferences[FAVORITE_ROUTE] }.first()
 

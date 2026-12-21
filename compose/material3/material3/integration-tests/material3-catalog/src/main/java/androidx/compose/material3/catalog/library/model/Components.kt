@@ -27,6 +27,7 @@ import androidx.compose.material3.catalog.library.util.Material3SourceUrl
 import androidx.compose.material3.catalog.library.util.PackageSummaryUrl
 import androidx.compose.material3.catalog.library.util.StyleGuidelinesUrl
 import androidx.compose.runtime.Composable
+import java.util.Locale
 
 data class Component(
     val id: Int,
@@ -39,6 +40,7 @@ data class Component(
     val sourceUrl: String,
     val examples: List<Example>,
     val preview: (@Composable () -> Unit)? = null,
+    val routeKey: String = name.toRouteKey(),
 ) {
     /** True if the component has expressive examples, false otherwise. */
     val hasExpressiveExamples: Boolean
@@ -46,6 +48,11 @@ data class Component(
             return examples.any { it.isExpressive }
         }
 }
+
+private val NonAlphanumericRegex = Regex("[^a-z0-9]+")
+
+internal fun String.toRouteKey(): String =
+    lowercase(Locale.ROOT).replace(NonAlphanumericRegex, "-").trim('-')
 
 private var nextId: Int = 1
 

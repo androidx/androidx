@@ -25,6 +25,7 @@ import androidx.compose.material3.catalog.library.ui.component.Component
 import androidx.compose.material3.catalog.library.ui.example.Example
 import androidx.compose.material3.catalog.library.ui.home.Home
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +47,16 @@ fun NavGraph(initialFavoriteRoute: String?, theme: Theme, onThemeChange: (theme:
     val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
     val userPreferencesRepository = remember { UserPreferencesRepository(context) }
-    var favoriteRoute by rememberSaveable { mutableStateOf(initialFavoriteRoute) }
+    val resolvedInitialFavorite =
+        remember(initialFavoriteRoute) { resolveFavoriteRoute(initialFavoriteRoute) }
+    var favoriteRoute by rememberSaveable { mutableStateOf(resolvedInitialFavorite?.route()) }
+
+    LaunchedEffect(initialFavoriteRoute, resolvedInitialFavorite) {
+        if (initialFavoriteRoute != null && resolvedInitialFavorite == null) {
+            userPreferencesRepository.clearFavoriteRouteIfMatches(initialFavoriteRoute)
+        }
+    }
+
     NavHost(navController = navController, startDestination = HomeRoute) {
         composable(HomeRoute) {
             Home(
@@ -64,12 +74,21 @@ fun NavGraph(initialFavoriteRoute: String?, theme: Theme, onThemeChange: (theme:
             )
         }
         composable(
-            route = "$ComponentRoute/" + "{$ComponentIdArgName}",
-            arguments = listOf(navArgument(ComponentIdArgName) { type = NavType.IntType }),
+            route = "$ComponentRoute/{$ComponentKeyArgName}",
+            arguments = listOf(navArgument(ComponentKeyArgName) { type = NavType.StringType }),
         ) { navBackStackEntry ->
-            val arguments = requireNotNull(navBackStackEntry.arguments) { "No arguments" }
-            val componentId = arguments.getInt(ComponentIdArgName)
-            val component = Components.first { component -> component.id == componentId }
+            val componentKey = navBackStackEntry.arguments?.getString(ComponentKeyArgName)
+            val component = Components.firstOrNull { component ->
+                component.routeKey == componentKey
+            }
+            if (component == null) {
+                LaunchedEffect(componentKey) {
+                    if (!navController.popBackStack(HomeRoute, inclusive = false)) {
+                        navController.navigate(HomeRoute)
+                    }
+                }
+                return@composable
+            }
             val componentRoute = component.route()
             Component(
                 component = component,
@@ -87,18 +106,28 @@ fun NavGraph(initialFavoriteRoute: String?, theme: Theme, onThemeChange: (theme:
             )
         }
         composable(
-            route = "$ExampleRoute/" + "{$ComponentIdArgName}/" + "{$ExampleIndexArgName}",
+            route = "$ExampleRoute/{$ComponentKeyArgName}/{$ExampleNameArgName}",
             arguments =
                 listOf(
-                    navArgument(ComponentIdArgName) { type = NavType.IntType },
-                    navArgument(ExampleIndexArgName) { type = NavType.IntType },
+                    navArgument(ComponentKeyArgName) { type = NavType.StringType },
+                    navArgument(ExampleNameArgName) { type = NavType.StringType },
                 ),
         ) { navBackStackEntry ->
-            val arguments = requireNotNull(navBackStackEntry.arguments) { "No arguments" }
-            val componentId = arguments.getInt(ComponentIdArgName)
-            val exampleIndex = arguments.getInt(ExampleIndexArgName)
-            val component = Components.first { component -> component.id == componentId }
-            val example = component.examples[exampleIndex]
+            val componentKey = navBackStackEntry.arguments?.getString(ComponentKeyArgName)
+            val exampleName = navBackStackEntry.arguments?.getString(ExampleNameArgName)
+            val component = Components.firstOrNull { component ->
+                component.routeKey == componentKey
+            }
+            val example =
+                component?.examples?.firstOrNull { example -> example.name == exampleName }
+            if (component == null || example == null) {
+                LaunchedEffect(componentKey, exampleName) {
+                    if (!navController.popBackStack(HomeRoute, inclusive = false)) {
+                        navController.navigate(HomeRoute)
+                    }
+                }
+                return@composable
+            }
             val exampleRoute = example.route(component)
             Example(
                 component = component,
@@ -119,33 +148,83 @@ fun NavGraph(initialFavoriteRoute: String?, theme: Theme, onThemeChange: (theme:
 
     var initialLaunch by rememberSaveable { mutableStateOf(true) }
     if (initialLaunch) {
-        // Navigate to the favorite route only on initial launch, if there is one saved.
-        maybeNavigate(navController, initialFavoriteRoute)
+        // Navigate to the favorite route only on initial launch, if there is a valid one saved.
+        maybeNavigate(navController, resolvedInitialFavorite)
         initialLaunch = false
     }
 }
 
-private fun maybeNavigate(navController: NavHostController, route: String?) {
-    if (route == null || navController.currentDestination?.route == route) {
-        // Never navigate to a null route or the current route if we're already there.
-        return
-    }
-    if (route.startsWith(ExampleRoute)) {
-        // Navigate to the Component screen first so it's in the back stack as expected.
-        val componentRoute = route.replace(ExampleRoute, ComponentRoute).substringBeforeLast("/")
-        navController.navigate(componentRoute)
-    }
-    navController.navigate(route)
+internal sealed interface FavoriteDestination {
+    data object Home : FavoriteDestination
+
+    data class ComponentDestination(val component: Component) : FavoriteDestination
+
+    data class ExampleDestination(val component: Component, val example: Example) :
+        FavoriteDestination
 }
 
-private fun Component.route() = "$ComponentRoute/$id"
+internal fun FavoriteDestination.route(): String =
+    when (this) {
+        FavoriteDestination.Home -> HomeRoute
+        is FavoriteDestination.ComponentDestination -> component.route()
+        is FavoriteDestination.ExampleDestination -> example.route(component)
+    }
 
-private fun Example.route(component: Component) =
-    "$ExampleRoute/${component.id}/${component.examples.indexOf(this)}"
+internal fun resolveFavoriteRoute(
+    route: String?,
+    components: List<Component> = Components,
+): FavoriteDestination? {
+    if (route == null) {
+        return null
+    }
+    if (route == HomeRoute) {
+        return FavoriteDestination.Home
+    }
+    val segments = route.split("/")
+    return when {
+        segments.size == 2 && segments[0] == ComponentRoute -> {
+            val componentKey = segments[1]
+            components
+                .firstOrNull { it.routeKey == componentKey }
+                ?.let { FavoriteDestination.ComponentDestination(it) }
+        }
+        segments.size == 3 && segments[0] == ExampleRoute -> {
+            val componentKey = segments[1]
+            val exampleName = segments[2]
+            val component = components.firstOrNull { it.routeKey == componentKey }
+            val example = component?.examples?.firstOrNull { it.name == exampleName }
+            if (component != null && example != null) {
+                FavoriteDestination.ExampleDestination(component, example)
+            } else {
+                null
+            }
+        }
+        else -> null
+    }
+}
+
+private fun maybeNavigate(navController: NavHostController, destination: FavoriteDestination?) {
+    when (destination) {
+        null,
+        FavoriteDestination.Home -> return
+        is FavoriteDestination.ComponentDestination -> {
+            navController.navigate(destination.component.route())
+        }
+        is FavoriteDestination.ExampleDestination -> {
+            // Navigate to the Component screen first so it's in the back stack as expected.
+            navController.navigate(destination.component.route())
+            navController.navigate(destination.example.route(destination.component))
+        }
+    }
+}
+
+internal fun Component.route() = "$ComponentRoute/$routeKey"
+
+internal fun Example.route(component: Component) = "$ExampleRoute/${component.routeKey}/$name"
 
 const val Material3Route = "material3"
-private const val HomeRoute = "home"
-private const val ComponentRoute = "component"
-private const val ExampleRoute = "example"
-private const val ComponentIdArgName = "componentId"
-private const val ExampleIndexArgName = "exampleIndex"
+internal const val HomeRoute = "home"
+internal const val ComponentRoute = "component"
+internal const val ExampleRoute = "example"
+private const val ComponentKeyArgName = "componentKey"
+private const val ExampleNameArgName = "exampleName"
