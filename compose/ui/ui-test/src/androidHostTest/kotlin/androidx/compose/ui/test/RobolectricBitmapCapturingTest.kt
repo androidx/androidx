@@ -51,7 +51,6 @@ import androidx.compose.ui.window.Popup
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
 import org.junit.Assert.assertThrows
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,7 +78,6 @@ class RobolectricBitmapCapturingTest {
     private val colorBottomRight = Color.Yellow
     private val colorBg = Color.Black
 
-    @Ignore("b/537021813")
     @Test
     fun captureIndividualRects_checkSizeAndColors() {
         composeCheckerboard()
@@ -110,7 +108,6 @@ class RobolectricBitmapCapturingTest {
         }
     }
 
-    @Ignore("b/537021813")
     @Test
     fun captureRootContainer_checkSizeAndColors() {
         composeCheckerboard()
@@ -155,7 +152,6 @@ class RobolectricBitmapCapturingTest {
             .assertDoesNotContainColor(Color.Red)
     }
 
-    @Ignore("b/537021813")
     @Test
     fun captureComposable_withDialog_verifyBackground() {
         setContent {
@@ -216,7 +212,6 @@ class RobolectricBitmapCapturingTest {
         }
     }
 
-    @Ignore("b/537021813")
     @Test
     fun capturePopupWithAnchor_verifyColors() {
         setContent {
@@ -233,7 +228,6 @@ class RobolectricBitmapCapturingTest {
         }
     }
 
-    @Ignore("b/537021813")
     @Test
     fun captureDialogWithAnchor_verifyColors() {
         setContent {
@@ -271,7 +265,6 @@ class RobolectricBitmapCapturingTest {
         assertThat(bitmap.height).isGreaterThan(0)
     }
 
-    @Ignore("b/537021813")
     @Test
     fun captureMultiplePopups_verifyColors() {
         setContent {
