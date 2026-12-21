@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.testutils.assertDoesNotContainColor
@@ -40,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
+import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 
@@ -228,6 +230,78 @@ class CircularProgressIndicatorTest {
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Red)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Blue)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Green)
+    }
+
+    @Test
+    fun indeterminate_animation_does_not_recompose_circular_progress_indicator() {
+        rule.withCompositionTrace { recorder ->
+            rule.mainClock.autoAdvance = false
+            setContentWithTheme {
+                CircularProgressIndicator(modifier = Modifier.size(COMPONENT_SIZE))
+            }
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            assertThat(recorder.eventsInMaterial3File("CircularProgressIndicator.kt")).isNotEmpty()
+            recorder.reset()
+
+            // Advance past the 1250ms hold in circularIndeterminateRotationAnimationSpec so
+            // globalRotation, additionalRotation, and progressAnimation are all animating.
+            rule.mainClock.advanceTimeBy(1250L)
+            rule.advanceFramesAndWaitForIdle(frameCount = 30)
+
+            assertThat(recorder.eventsInMaterial3File("CircularProgressIndicator.kt")).isEmpty()
+        }
+    }
+
+    @Test
+    fun determinate_progress_animation_does_not_recompose_circular_progress_indicator() {
+        val progress = mutableFloatStateOf(0.2f)
+
+        rule.withCompositionTrace { recorder ->
+            setContentWithTheme {
+                CircularProgressIndicator(
+                    progress = { progress.floatValue },
+                    modifier = Modifier.size(COMPONENT_SIZE),
+                )
+            }
+            assertThat(recorder.eventsInMaterial3File("CircularProgressIndicator.kt")).isNotEmpty()
+            rule.mainClock.autoAdvance = false
+
+            // Flush any initial target-update recomposition (remember reads progress() on first
+            // composition) and step through the animation.
+            rule.runOnIdle { progress.floatValue = 0.8f }
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            recorder.reset()
+            rule.advanceFramesAndWaitForIdle(frameCount = 30)
+
+            assertThat(recorder.eventsInMaterial3File("CircularProgressIndicator.kt")).isEmpty()
+        }
+    }
+
+    @Test
+    fun determinate_overflow_progress_animation_does_not_recompose_circular_progress_indicator() {
+        val progress = mutableFloatStateOf(0.2f)
+
+        rule.withCompositionTrace { recorder ->
+            setContentWithTheme {
+                CircularProgressIndicator(
+                    progress = { progress.floatValue },
+                    allowProgressOverflow = true,
+                    modifier = Modifier.size(COMPONENT_SIZE),
+                )
+            }
+            assertThat(recorder.eventsInMaterial3File("CircularProgressIndicator.kt")).isNotEmpty()
+            rule.mainClock.autoAdvance = false
+
+            // Delta > 1f exercises the 3-phase createOverflowProgressAnimationSpec (~1117ms) and
+            // animatedOverflowColor. Flush any target-update frame (updatedProgress() is read
+            // directly in composition today) and step through the animation.
+            rule.runOnIdle { progress.floatValue = 1.5f }
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            recorder.reset()
+            rule.advanceFramesAndWaitForIdle(frameCount = 75)
+
+            assertThat(recorder.eventsInMaterial3File("CircularProgressIndicator.kt")).isEmpty()
+        }
     }
 
     private fun setContentWithTheme(composable: @Composable BoxScope.() -> Unit) {

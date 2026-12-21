@@ -904,6 +904,36 @@ class ScrollIndicatorTest {
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customTrackColor)
     }
 
+    @Test
+    fun scroll_animation_does_not_recompose_scroll_indicator() {
+        lateinit var scrollState: ScrollState
+
+        rule.withCompositionTrace { recorder ->
+            rule.setContentWithTheme {
+                scrollState = rememberScrollState()
+                Box(modifier = Modifier.requiredSize(viewportSizeDp)) {
+                    Column(modifier = Modifier.verticalScroll(scrollState)) {
+                        repeat(10) { Box(Modifier.requiredSize(itemSizeDp)) }
+                    }
+                    ScrollIndicator(
+                        state = scrollState,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
+            }
+            Truth.assertThat(recorder.eventsInMaterial3File("ScrollIndicator.kt")).isNotEmpty()
+            recorder.reset()
+            rule.mainClock.autoAdvance = false
+
+            // Scroll and step across ScrollIndicatorDefaults.PositionAnimationSpec (500ms).
+            rule.runOnIdle { runBlocking { scrollState.scrollBy(itemSizePx * 4f) } }
+            rule.advanceFramesAndWaitForIdle(frameCount = 36)
+
+            rule.runOnIdle { Truth.assertThat(scrollState.value).isGreaterThan(0) }
+            Truth.assertThat(recorder.eventsInMaterial3File("ScrollIndicator.kt")).isEmpty()
+        }
+    }
+
     private fun verifySlcScrollToCenter(expectedIndicatorSize: Float, itemsCount: Int) {
         verifySlcPositionAndSize(
             expectedIndicatorPosition = { Truth.assertThat(it).isWithin(0.05f).of(0.5f) },

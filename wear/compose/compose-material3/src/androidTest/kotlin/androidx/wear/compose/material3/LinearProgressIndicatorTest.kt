@@ -17,6 +17,7 @@
 package androidx.wear.compose.material3
 
 import android.os.Build
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.testutils.assertDoesNotContainColor
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
+import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 
@@ -170,5 +172,27 @@ class LinearProgressIndicatorTest {
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Red)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Blue)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Green)
+    }
+
+    @Test
+    fun progress_animation_does_not_recompose_linear_progress_indicator() {
+        val progress = mutableFloatStateOf(0.2f)
+
+        rule.withCompositionTrace { recorder ->
+            rule.setContentWithTheme {
+                LinearProgressIndicator(progress = { progress.floatValue })
+            }
+            assertThat(recorder.eventsInMaterial3File("LinearProgressIndicator.kt")).isNotEmpty()
+            rule.mainClock.autoAdvance = false
+
+            // Flush any initial target-update recomposition (remember reads progress() on first
+            // composition) and step through the animation.
+            rule.runOnIdle { progress.floatValue = 0.8f }
+            rule.advanceFramesAndWaitForIdle(frameCount = 1)
+            recorder.reset()
+            rule.advanceFramesAndWaitForIdle(frameCount = 30)
+
+            assertThat(recorder.eventsInMaterial3File("LinearProgressIndicator.kt")).isEmpty()
+        }
     }
 }
