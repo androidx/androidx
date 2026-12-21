@@ -1085,7 +1085,7 @@ public object IconButtonDefaults {
                         IconButtonXSmallTokens.NarrowTrailingSpace
                 IconButtonWidthOption.Uniform ->
                     IconButtonXSmallTokens.DefaultLeadingSpace +
-                        IconButtonXSmallTokens.DefaultLeadingSpace
+                        IconButtonXSmallTokens.DefaultTrailingSpace
                 IconButtonWidthOption.Wide ->
                     IconButtonXSmallTokens.WideLeadingSpace +
                         IconButtonXSmallTokens.WideTrailingSpace
@@ -1112,7 +1112,7 @@ public object IconButtonDefaults {
                         IconButtonSmallTokens.NarrowTrailingSpace
                 IconButtonWidthOption.Uniform ->
                     IconButtonSmallTokens.DefaultLeadingSpace +
-                        IconButtonSmallTokens.DefaultLeadingSpace
+                        IconButtonSmallTokens.DefaultTrailingSpace
                 IconButtonWidthOption.Wide ->
                     IconButtonSmallTokens.WideLeadingSpace + IconButtonSmallTokens.WideTrailingSpace
                 else -> 0.dp
@@ -1138,7 +1138,7 @@ public object IconButtonDefaults {
                         IconButtonMediumTokens.NarrowTrailingSpace
                 IconButtonWidthOption.Uniform ->
                     IconButtonMediumTokens.DefaultLeadingSpace +
-                        IconButtonMediumTokens.DefaultLeadingSpace
+                        IconButtonMediumTokens.DefaultTrailingSpace
                 IconButtonWidthOption.Wide ->
                     IconButtonMediumTokens.WideLeadingSpace +
                         IconButtonMediumTokens.WideTrailingSpace
@@ -1165,7 +1165,7 @@ public object IconButtonDefaults {
                         IconButtonLargeTokens.NarrowTrailingSpace
                 IconButtonWidthOption.Uniform ->
                     IconButtonLargeTokens.DefaultLeadingSpace +
-                        IconButtonLargeTokens.DefaultLeadingSpace
+                        IconButtonLargeTokens.DefaultTrailingSpace
                 IconButtonWidthOption.Wide ->
                     IconButtonLargeTokens.WideLeadingSpace + IconButtonLargeTokens.WideTrailingSpace
                 else -> 0.dp
@@ -1191,7 +1191,7 @@ public object IconButtonDefaults {
                         IconButtonXLargeTokens.NarrowTrailingSpace
                 IconButtonWidthOption.Uniform ->
                     IconButtonXLargeTokens.DefaultLeadingSpace +
-                        IconButtonXLargeTokens.DefaultLeadingSpace
+                        IconButtonXLargeTokens.DefaultTrailingSpace
                 IconButtonWidthOption.Wide ->
                     IconButtonXLargeTokens.WideLeadingSpace +
                         IconButtonXLargeTokens.WideTrailingSpace
