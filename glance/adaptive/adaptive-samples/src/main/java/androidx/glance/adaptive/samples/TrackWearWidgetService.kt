@@ -16,12 +16,14 @@
 
 package androidx.glance.adaptive.samples
 
+import android.content.Context
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.wear.GlanceAdaptiveWearWidget
 import androidx.glance.wear.AssociateWithGlanceWearWidget
 import androidx.glance.wear.GlanceWearWidget
 import androidx.glance.wear.GlanceWearWidgetService
+import androidx.glance.wear.core.WearWidgetParams
 
 /**
  * Wear OS widget service for the Track adaptive demo widget.
@@ -41,7 +43,10 @@ class TrackWearWidgetService : GlanceWearWidgetService() {
 internal class TrackWearWidget : GlanceAdaptiveWearWidget() {
     override val widgetName: String = WIDGET_NAME
 
-    override val initialTemplate: TrackTemplate = TrackSample.SampleData
+    override suspend fun provideTemplate(
+        context: Context,
+        params: WearWidgetParams,
+    ): TrackTemplate = TrackSample.SampleData
 
     internal companion object {
         const val WIDGET_NAME: String = "track_widget"

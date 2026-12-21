@@ -16,6 +16,7 @@
 
 package androidx.glance.adaptive.samples
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -44,5 +45,9 @@ private fun WearListChecklistLargePreview(
 
 private class ChecklistPreviewWearWidget : GlanceAdaptiveWearWidget() {
     override val widgetName: String = "list_checklist_preview"
-    override val initialTemplate: ListTemplate = ListSample.ChecklistSampleData
+
+    override suspend fun provideTemplate(
+        context: Context,
+        params: WearWidgetParams,
+    ): ListTemplate = ListSample.ChecklistSampleData
 }

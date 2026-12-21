@@ -16,12 +16,14 @@
 
 package androidx.glance.adaptive.samples
 
+import android.content.Context
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
 import androidx.glance.adaptive.wear.GlanceAdaptiveWearWidget
 import androidx.glance.wear.AssociateWithGlanceWearWidget
 import androidx.glance.wear.GlanceWearWidget
 import androidx.glance.wear.GlanceWearWidgetService
+import androidx.glance.wear.core.WearWidgetParams
 
 /**
  * Wear OS widget service for the Workouts Quick Actions adaptive demo widget.
@@ -42,6 +44,8 @@ class WorkoutsQuickActionsWearWidgetService : GlanceWearWidgetService() {
 internal class WorkoutsQuickActionsWearWidget : GlanceAdaptiveWearWidget() {
     override val widgetName: String = WorkoutsQuickActionsWidgetReceiver.WIDGET_NAME
 
-    override val initialTemplate: QuickActionsTemplate =
-        WorkoutsQuickActionsWidgetReceiver.SampleData
+    override suspend fun provideTemplate(
+        context: Context,
+        params: WearWidgetParams,
+    ): QuickActionsTemplate = WorkoutsQuickActionsWidgetReceiver.SampleData
 }

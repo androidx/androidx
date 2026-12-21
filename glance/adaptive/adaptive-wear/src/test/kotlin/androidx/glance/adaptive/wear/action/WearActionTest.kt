@@ -377,8 +377,11 @@ class WearActionTest {
         val widget =
             object : GlanceAdaptiveWearWidget() {
                 override val widgetName: String = "workout_widget"
-                override val initialTemplate: GlanceAdaptiveTemplate =
-                    ActionTestTemplate(callbackAction)
+
+                override suspend fun provideTemplate(
+                    context: Context,
+                    params: WearWidgetParams,
+                ): GlanceAdaptiveTemplate = ActionTestTemplate(callbackAction)
             }
         val instanceId = WidgetInstanceId(WidgetInstanceId.WIDGET_CAROUSEL_NAMESPACE, 42)
         val wearParams =

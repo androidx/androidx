@@ -40,8 +40,6 @@ class ListWearWidgetService : GlanceWearWidgetService() {
 internal class ListWearWidget : GlanceAdaptiveWearWidget() {
     override val widgetName: String = WIDGET_NAME
 
-    override val initialTemplate: ListTemplate = ListSample.SampleData
-
     override suspend fun provideTemplate(
         context: Context,
         params: WearWidgetParams,

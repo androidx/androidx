@@ -29,11 +29,11 @@ import androidx.glance.wear.core.ActiveWearWidgetHandle
 import androidx.glance.wear.core.WearWidgetParams
 
 /**
- * Object that handles providing the Glance Adaptive templated contents of a Wear Widget.
+ * Provides Glance Adaptive templated contents for a Wear Widget.
  *
- * Subclasses declare a [widgetName] identifier and provide initial template data by overriding
- * [initialTemplate] (for static default data) and additionally overriding [provideTemplate] for
- * pull-refresh data.
+ * Subclasses declare a [widgetName] identifier and override [provideTemplate] to supply the
+ * widget's latest template data when the host requests an update. Apps can also push updated
+ * templates through [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.pushUpdate].
  *
  * Subclasses must provide a no-argument constructor whose constructor, initializers, and
  * [widgetName] do not throw, so the library can instantiate the widget to read [widgetName] and
@@ -46,7 +46,6 @@ import androidx.glance.wear.core.WearWidgetParams
  * [androidx.glance.wear.GlanceWearWidgetService] for receiving content requests and events from the
  * Host.
  */
-// TODO(b/567223794): Revisit push updates strategy.
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public abstract class GlanceAdaptiveWearWidget : GlanceWearWidget() {
 
@@ -69,33 +68,22 @@ public abstract class GlanceAdaptiveWearWidget : GlanceWearWidget() {
     public abstract val widgetName: String
 
     /**
-     * Optional static template rendered before any push update arrives or when [provideTemplate] is
-     * not overridden.
-     */
-    public open val initialTemplate: GlanceAdaptiveTemplate? = null
-
-    /**
-     * Provides the [GlanceAdaptiveTemplate] to render when no pushed template is cached in
-     * [WearAdaptiveStore] for the requested widget instance.
+     * Returns the latest [GlanceAdaptiveTemplate] to render for this widget.
      *
-     * By default, returns [initialTemplate] if non-null, or throws [IllegalStateException] if
-     * neither [initialTemplate] nor [provideTemplate] is overridden.
+     * Override this method to return up-to-date widget data even if your app also pushes updates
+     * via [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.pushUpdate]. Pushed templates
+     * are cached in memory and can be lost (for example, after process death or before the first
+     * push), in which case the library falls back to this method.
      *
      * @param context The application [Context].
      * @param params Host-supplied [WearWidgetParams] for this render request.
-     * @return The [GlanceAdaptiveTemplate] to render.
+     * @return The latest [GlanceAdaptiveTemplate] to render.
      */
-    // TODO(b/567223794): Revisit push updates strategy.
     @MainThread
-    public open suspend fun provideTemplate(
+    public abstract suspend fun provideTemplate(
         context: Context,
         params: WearWidgetParams,
-    ): GlanceAdaptiveTemplate =
-        initialTemplate
-            ?: throw IllegalStateException(
-                "Either initialTemplate or provideTemplate must be overridden in " +
-                    "${this::class.qualifiedName} (widgetName=$widgetName)"
-            )
+    ): GlanceAdaptiveTemplate
 
     @MainThread
     final override suspend fun provideWidgetData(
@@ -114,9 +102,7 @@ public abstract class GlanceAdaptiveWearWidget : GlanceWearWidget() {
             )
     }
 
-    /**
-     * Cleans up any cached template data for the removed widget instance in [WearAdaptiveStore].
-     */
+    /** Cleans up any cached template data for the removed widget instance. */
     @CallSuper
     @MainThread
     override suspend fun onRemoved(context: Context, widgetHandle: ActiveWearWidgetHandle) {

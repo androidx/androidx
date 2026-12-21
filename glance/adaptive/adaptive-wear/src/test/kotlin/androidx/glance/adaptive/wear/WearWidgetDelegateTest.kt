@@ -836,7 +836,11 @@ class WearWidgetDelegateTest {
 
     class AnnotatedAdaptiveWidget : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "annotated_workout"
-        override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate("Default")
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate("Default")
     }
 
     @AssociateWithGlanceWearWidget(AnnotatedAdaptiveWidget::class)
@@ -846,7 +850,11 @@ class WearWidgetDelegateTest {
 
     class LateInitNoArgAdaptiveWidget : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "lateinit_noarg_workout"
-        override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate("Injected")
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate("Injected")
     }
 
     @AssociateWithGlanceWearWidget(LateInitNoArgAdaptiveWidget::class)
@@ -856,7 +864,11 @@ class WearWidgetDelegateTest {
 
     class DirectNoArgAdaptiveWidget : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "direct_noarg_workout"
-        override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate("Direct")
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate("Direct")
     }
 
     @AssociateWithGlanceWearWidget(DirectNoArgAdaptiveWidget::class)
@@ -871,7 +883,11 @@ class WearWidgetDelegateTest {
 
     class LateEnabledAdaptiveWidget : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "late_enabled_workout"
-        override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate("Late")
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate("Late")
     }
 
     @AssociateWithGlanceWearWidget(LateEnabledAdaptiveWidget::class)
@@ -881,7 +897,11 @@ class WearWidgetDelegateTest {
 
     class CtorArgAdaptiveWidget(private val repositoryName: String) : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "ctor_arg_workout"
-        override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate(repositoryName)
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate(repositoryName)
     }
 
     @AssociateWithGlanceWearWidget(CtorArgAdaptiveWidget::class)
@@ -895,6 +915,11 @@ class WearWidgetDelegateTest {
         init {
             throw IllegalArgumentException("Broken constructor")
         }
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate("Unreachable")
     }
 
     @AssociateWithGlanceWearWidget(ThrowingCtorAdaptiveWidget::class)
@@ -904,6 +929,11 @@ class WearWidgetDelegateTest {
 
     class BlankWidgetNameAdaptiveWidget : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "   "
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate("Blank")
     }
 
     @AssociateWithGlanceWearWidget(BlankWidgetNameAdaptiveWidget::class)
@@ -913,7 +943,11 @@ class WearWidgetDelegateTest {
 
     class DuplicateAnnotatedAdaptiveWidget : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "annotated_workout"
-        override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate("Duplicate")
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate("Duplicate")
     }
 
     @AssociateWithGlanceWearWidget(DuplicateAnnotatedAdaptiveWidget::class)
@@ -923,7 +957,11 @@ class WearWidgetDelegateTest {
 
     class FallbackAdaptiveWidget(private val label: String) : GlanceAdaptiveWearWidget() {
         override val widgetName: String = "fallback_workout"
-        override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate(label)
+
+        override suspend fun provideTemplate(
+            context: Context,
+            params: WearWidgetParams,
+        ): GlanceAdaptiveTemplate = testTrackTemplate(label)
     }
 
     class FallbackPropertyAdaptiveService : GlanceWearWidgetService() {

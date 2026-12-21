@@ -73,12 +73,16 @@ class GlanceAdaptiveWearWidgetTest {
     }
 
     @Test
-    fun provideWidgetData_usesInitialTemplateWhenNoPushStateCached() = runTest {
+    fun provideWidgetData_usesProvideTemplateWhenNoPushStateCached() = runTest {
         val initial = testTrackTemplate("Initial")
         val widget =
             object : GlanceAdaptiveWearWidget() {
                 override val widgetName: String = "fitness_widget"
-                override val initialTemplate: GlanceAdaptiveTemplate = initial
+
+                override suspend fun provideTemplate(
+                    context: Context,
+                    params: WearWidgetParams,
+                ): GlanceAdaptiveTemplate = initial
             }
         val params = createParams(instanceId = 1, widthDp = 180f, heightDp = 110f)
 
@@ -129,22 +133,16 @@ class GlanceAdaptiveWearWidgetTest {
         assertThat(renderedTemplate).isSameInstanceAs(subsequentBroadcast)
     }
 
-    @Test(expected = IllegalStateException::class)
-    fun provideWidgetData_neitherInitialTemplateNorProvideTemplateOverridden_throws() = runTest {
-        val widget =
-            object : GlanceAdaptiveWearWidget() {
-                override val widgetName: String = "broken_widget"
-            }
-
-        widget.provideWidgetData(context, createParams(instanceId = 1))
-    }
-
     @Test
     fun onRemoved_cleansUpInstanceFromStore() = runTest {
         val widget =
             object : GlanceAdaptiveWearWidget() {
                 override val widgetName: String = "fitness_widget"
-                override val initialTemplate: GlanceAdaptiveTemplate = testTrackTemplate("Initial")
+
+                override suspend fun provideTemplate(
+                    context: Context,
+                    params: WearWidgetParams,
+                ): GlanceAdaptiveTemplate = testTrackTemplate("Initial")
             }
         val instanceId = WidgetInstanceId("carousel", 42)
         WearAdaptiveStore.putInstanceTemplate(
