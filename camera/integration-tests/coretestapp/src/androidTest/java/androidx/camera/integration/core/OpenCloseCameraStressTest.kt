@@ -20,6 +20,7 @@ package androidx.camera.integration.core
 
 import android.content.Context
 import android.hardware.camera2.CameraDevice
+import androidx.annotation.GuardedBy
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -109,11 +110,9 @@ class OpenCloseCameraStressTest(
     }
 
     @After
-    fun cleanUp(): Unit = runBlocking {
+    fun cleanUp() {
         if (::cameraProvider.isInitialized) {
-            withContext(Dispatchers.Main) {
-                cameraProvider.shutdownAsync()[10000, TimeUnit.MILLISECONDS]
-            }
+            cameraProvider.shutdownAsync()[10000, TimeUnit.MILLISECONDS]
         }
     }
 
@@ -248,38 +247,57 @@ class OpenCloseCameraStressTest(
     }
 
     private class CameraDeviceStateMonitor : CameraDevice.StateCallback() {
-        private var openCameraLatch = CountDownLatch(1)
-        private var closeCameraLatch = CountDownLatch(1)
+        private val lock = Any()
+        @GuardedBy("lock") private var openCameraLatch = CountDownLatch(1)
+        @GuardedBy("lock") private var closeCameraLatch = CountDownLatch(1)
+        @GuardedBy("lock") private var openedDevice: CameraDevice? = null
 
-        override fun onOpened(p0: CameraDevice) {
-            openCameraLatch.countDown()
+        override fun onOpened(camera: CameraDevice) {
+            synchronized(lock) {
+                openedDevice = camera
+                if (closeCameraLatch.count == 0L) {
+                    closeCameraLatch = CountDownLatch(1)
+                }
+                openCameraLatch.countDown()
+            }
         }
 
         override fun onClosed(camera: CameraDevice) {
-            closeCameraLatch.countDown()
+            synchronized(lock) {
+                // Only count close events for the CameraDevice that actually opened in this
+                // iteration; failed open attempts (e.g. ERROR_CAMERA_IN_USE retries) also deliver
+                // onClosed() for the unopened device and must not satisfy closeCameraLatch early.
+                if (camera === openedDevice) {
+                    openedDevice = null
+                    closeCameraLatch.countDown()
+                }
+            }
         }
 
-        override fun onDisconnected(p0: CameraDevice) {
+        override fun onDisconnected(camera: CameraDevice) {
             // No op.
         }
 
-        override fun onError(p0: CameraDevice, p1: Int) {
+        override fun onError(camera: CameraDevice, error: Int) {
             // No op.
         }
 
         fun reset() {
-            openCameraLatch = CountDownLatch(1)
-            closeCameraLatch = CountDownLatch(1)
+            synchronized(lock) {
+                openCameraLatch = CountDownLatch(1)
+                closeCameraLatch = CountDownLatch(1)
+                openedDevice = null
+            }
         }
 
         fun awaitCameraOpenedAndAssert() {
-            assertThat(openCameraLatch.await(CAMERA_OPEN_TIMEOUT_MS, TimeUnit.MILLISECONDS))
-                .isTrue()
+            val latch = synchronized(lock) { openCameraLatch }
+            assertThat(latch.await(CAMERA_OPEN_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
         }
 
         fun awaitCameraClosedAndAssert() {
-            assertThat(closeCameraLatch.await(CAMERA_CLOSE_TIMEOUT_MS, TimeUnit.MILLISECONDS))
-                .isTrue()
+            val latch = synchronized(lock) { closeCameraLatch }
+            assertThat(latch.await(CAMERA_CLOSE_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
         }
     }
 }
