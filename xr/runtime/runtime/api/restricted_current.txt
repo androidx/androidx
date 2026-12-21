@@ -204,6 +204,17 @@ package androidx.xr.runtime {
     property public androidx.xr.runtime.FaceTrackingMode DISABLED;
   }
 
+  public final class FormFactor {
+    field public static final androidx.xr.runtime.FormFactor.Companion Companion;
+    field public static final androidx.xr.runtime.FormFactor HANDHELD;
+    field public static final androidx.xr.runtime.FormFactor HEAD_MOUNTED;
+  }
+
+  public static final class FormFactor.Companion {
+    property public androidx.xr.runtime.FormFactor HANDHELD;
+    property public androidx.xr.runtime.FormFactor HEAD_MOUNTED;
+  }
+
   public final class GeospatialMode {
     method @InaccessibleFromKotlin public int getMode();
     property public int mode;
@@ -447,16 +458,22 @@ package androidx.xr.runtime {
   }
 
   public final class XrDevice {
+    method @InaccessibleFromKotlin public android.content.Context getContext();
     method public static androidx.xr.runtime.XrDevice getCurrentDevice(android.content.Context context);
     method public static androidx.xr.runtime.XrDevice getCurrentDevice(android.content.Context context, optional kotlin.coroutines.CoroutineContext coroutineContext);
+    method @InaccessibleFromKotlin public androidx.xr.runtime.FormFactor getFormFactor();
     method public androidx.lifecycle.Lifecycle getLifecycle();
     method public androidx.xr.runtime.DisplayBlendMode getPreferredDisplayBlendMode();
+    method @InaccessibleFromKotlin public int getPrimaryDisplayId();
     method public boolean isDepthEstimationModeSupported(androidx.xr.runtime.DepthEstimationMode mode);
     method public boolean isEyeTrackingModeSupported(androidx.xr.runtime.EyeTrackingMode mode);
     method public boolean isGeospatialModeSupported(androidx.xr.runtime.GeospatialMode mode);
     method public boolean isHandTrackingModeSupported(androidx.xr.runtime.HandTrackingMode mode);
     method public static boolean isProjectedServiceAvailable(android.content.Context context);
     method public boolean isRenderingModeSupported(androidx.xr.runtime.RenderingMode mode);
+    property public android.content.Context context;
+    property public androidx.xr.runtime.FormFactor formFactor;
+    property public int primaryDisplayId;
     field public static final androidx.xr.runtime.XrDevice.Companion Companion;
   }
 
@@ -465,6 +482,30 @@ package androidx.xr.runtime {
     method public androidx.xr.runtime.XrDevice getCurrentDevice(android.content.Context context, optional kotlin.coroutines.CoroutineContext coroutineContext);
     method @BytecodeOnly public static androidx.xr.runtime.XrDevice! getCurrentDevice$default(androidx.xr.runtime.XrDevice.Companion!, android.content.Context!, kotlin.coroutines.CoroutineContext!, int, Object!);
     method public boolean isProjectedServiceAvailable(android.content.Context context);
+  }
+
+  public interface XrDeviceConnectionCallback {
+    method public default void onAvailableDeviceConnected(androidx.xr.runtime.XrDevice device);
+    method public default void onAvailableDeviceDisconnected(androidx.xr.runtime.XrDevice device);
+  }
+
+  public final class XrDeviceManager {
+    method public void addPreferredDeviceChangedListener(androidx.xr.runtime.FormFactor formFactor, kotlin.jvm.functions.Function1<? super androidx.xr.runtime.XrDevice?,kotlin.Unit> listener);
+    method public void addXrDeviceConnectionCallback(androidx.xr.runtime.XrDeviceConnectionCallback callback);
+    method public void close();
+    method public static androidx.xr.runtime.XrDeviceManager create(android.content.Context context);
+    method public static androidx.xr.runtime.XrDeviceManager create(android.content.Context context, optional kotlin.coroutines.CoroutineContext coroutineContext);
+    method public suspend Object? getAvailableDevices(kotlin.coroutines.Continuation<? super java.util.List<androidx.xr.runtime.XrDevice>>);
+    method public suspend Object? getPreferredDevice(androidx.xr.runtime.FormFactor formFactor, kotlin.coroutines.Continuation<? super androidx.xr.runtime.XrDevice?>);
+    method public void removePreferredDeviceChangedListener(kotlin.jvm.functions.Function1<? super androidx.xr.runtime.XrDevice?,kotlin.Unit> listener);
+    method public void removeXrDeviceConnectionCallback(androidx.xr.runtime.XrDeviceConnectionCallback callback);
+    field public static final androidx.xr.runtime.XrDeviceManager.Companion Companion;
+  }
+
+  public static final class XrDeviceManager.Companion {
+    method public androidx.xr.runtime.XrDeviceManager create(android.content.Context context);
+    method public androidx.xr.runtime.XrDeviceManager create(android.content.Context context, optional kotlin.coroutines.CoroutineContext coroutineContext);
+    method @BytecodeOnly public static androidx.xr.runtime.XrDeviceManager! create$default(androidx.xr.runtime.XrDeviceManager.Companion!, android.content.Context!, kotlin.coroutines.CoroutineContext!, int, Object!);
   }
 
   @SuppressCompatibility @androidx.xr.runtime.ExperimentalXrFlagsApi public final class XrFlags {

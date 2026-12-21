@@ -20,7 +20,6 @@
 package androidx.xr.runtime
 
 import android.content.Context
-import androidx.annotation.RestrictTo
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
@@ -49,7 +48,9 @@ import kotlinx.coroutines.launch
  * [XrDeviceManager] open for as long as the [XrDevice]s obtained from it are in use; closing the
  * last open instance releases the resources backing those [XrDevice]s.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+// Intentionally does not implement AutoCloseable so callers don't scope it with use {} and
+// unexpectedly release XrDevices that are still in use.
+@Suppress("NotCloseable")
 public class XrDeviceManager
 private constructor(private val tracker: DeviceTracker, coroutineContext: CoroutineContext) {
     private val closed = AtomicBoolean(false)
@@ -67,10 +68,15 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
      * Returns all currently available [XrDevice]s connected to the system, in no guaranteed order.
      * Suspends until the [XrDevice]s of the available devices are created.
      *
+     * Creating [XrDevice]s can block and runs on the dispatcher from the `coroutineContext` passed
+     * to [create], or on the caller's dispatcher if none was specified. Avoid calling this from the
+     * main thread unless a non-main dispatcher was passed to [create].
+     *
      * Use [getPreferredDevice] to obtain the system's currently preferred [XrDevice].
      *
      * Projected devices require SDK >= 37 to be discoverable as an [XrDevice].
      *
+     * @return all currently available [XrDevice]s
      * @throws IllegalStateException if this [XrDeviceManager] has been closed
      */
     public suspend fun getAvailableDevices(): List<XrDevice> {
@@ -80,14 +86,19 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
 
     /**
      * Returns the system's currently preferred connected [XrDevice] for the given [formFactor] (for
-     * example, the most-recently active connected projected device or XR headset for
+     * example, the most-recently active connected Projected device or XR headset for
      * [FormFactor.HEAD_MOUNTED], or the host phone for [FormFactor.HANDHELD]), or `null` if no
      * device matching [formFactor] is currently connected. Suspends until the [XrDevice]s of the
      * available devices are created.
      *
+     * Creating [XrDevice]s can block and runs on the dispatcher from the `coroutineContext` passed
+     * to [create], or on the caller's dispatcher if none was specified. Avoid calling this from the
+     * main thread unless a non-main dispatcher was passed to [create].
+     *
      * Projected devices require SDK >= 37 to be discoverable as an [XrDevice].
      *
      * @param formFactor the [FormFactor] to query the preferred device for
+     * @return the preferred [XrDevice] for [formFactor], or `null` if none is connected
      * @throws IllegalStateException if this [XrDeviceManager] has been closed
      */
     public suspend fun getPreferredDevice(formFactor: FormFactor): XrDevice? =
@@ -258,11 +269,13 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
          *
          * If [coroutineContext] contains a [Job], cancelling it closes this instance, stopping its
          * listeners and callbacks and releasing its resources. Calling [close] stops them without
-         * cancelling that [Job].
+         * cancelling that [Job]. The passed [Job] will not complete until this instance is closed
+         * or the [Job] is cancelled.
          *
          * @param context a [Context] associated with the current device
          * @param coroutineContext the [CoroutineContext] that runs the returned instance's
          *   listeners, callbacks, and background work. Defaults to [EmptyCoroutineContext].
+         * @return a new [XrDeviceManager] instance
          */
         @JvmStatic
         @JvmOverloads

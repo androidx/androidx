@@ -25,12 +25,6 @@ import org.junit.runner.RunWith
 class FormFactorTest {
 
     @Test
-    fun toString_returnsName() {
-        assertThat(FormFactor.HEAD_MOUNTED.toString()).isEqualTo("HEAD_MOUNTED")
-        assertThat(FormFactor.HANDHELD.toString()).isEqualTo("HANDHELD")
-    }
-
-    @Test
     fun formFactors_areDistinct() {
         assertThat(FormFactor.HEAD_MOUNTED).isNotEqualTo(FormFactor.HANDHELD)
     }

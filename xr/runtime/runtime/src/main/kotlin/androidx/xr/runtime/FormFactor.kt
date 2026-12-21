@@ -16,16 +16,11 @@
 
 package androidx.xr.runtime
 
-import androidx.annotation.RestrictTo
-
 /** The form factor of an [XrDevice]. */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class FormFactor private constructor(private val value: Int) {
 
     public companion object {
-        /**
-         * The device is worn on the user's head (for example, an XR headset or a projected device).
-         */
+        /** The device is worn on the user's head (for example, an XR headset or eyewear). */
         @JvmField public val HEAD_MOUNTED: FormFactor = FormFactor(1)
 
         /**
@@ -34,12 +29,4 @@ public class FormFactor private constructor(private val value: Int) {
          */
         @JvmField public val HANDHELD: FormFactor = FormFactor(2)
     }
-
-    /** Returns a string representation of [FormFactor] for debugging. */
-    override fun toString(): String =
-        when (value) {
-            1 -> "HEAD_MOUNTED"
-            2 -> "HANDHELD"
-            else -> "UNKNOWN($value)"
-        }
 }
