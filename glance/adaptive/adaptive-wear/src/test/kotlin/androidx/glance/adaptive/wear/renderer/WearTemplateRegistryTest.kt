@@ -23,8 +23,9 @@ import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.TemplateIcon
 import androidx.glance.adaptive.core.templates.list.ListTemplate
-import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
+import androidx.glance.adaptive.core.templates.quickactions.quickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import androidx.glance.wear.core.ContainerInfo
@@ -75,8 +76,6 @@ class WearTemplateRegistryTest {
                 .filter {
                     GlanceAdaptiveTemplate::class.java.isAssignableFrom(it) &&
                         !Modifier.isAbstract(it.modifiers) &&
-                        // TODO(b/594453800): Register QuickActionsTemplate on Wear.
-                        it != QuickActionsTemplate::class.java &&
                         // TODO(b/587426369): Register ListTemplate on Wear.
                         it != ListTemplate::class.java
                 }
@@ -99,6 +98,26 @@ class WearTemplateRegistryTest {
                     targetSurface.withDimensions(GlanceSurfaceSize(166, 60)),
                 )
             assertThat(output.background).isNull()
+        }
+    }
+
+    @Test
+    fun defaultTemplates_includeQuickActionsTemplate() {
+        val template = quickActionsTemplate {
+            leading { icon(TemplateIcon.fromResource(android.R.drawable.ic_lock_power_off)) }
+            primary { text("Start a workout") }
+            actions {
+                action(TemplateIcon.fromResource(android.R.drawable.ic_lock_power_off), "Run")
+                action(TemplateIcon.fromResource(android.R.drawable.ic_lock_power_off), "Walk")
+            }
+        }
+        for (targetSurface in WearWidgetSurface.ALL) {
+            val output =
+                WearTemplateRegistry.render(
+                    template,
+                    targetSurface.withDimensions(GlanceSurfaceSize(212, 124)),
+                )
+            assertThat(output).isInstanceOf(WearWidgetRenderOutput::class.java)
         }
     }
 

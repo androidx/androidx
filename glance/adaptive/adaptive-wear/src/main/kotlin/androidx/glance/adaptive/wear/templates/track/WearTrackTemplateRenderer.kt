@@ -34,9 +34,7 @@ import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.compose.text.RemoteTextDecoration
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
-import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.core.slots.ActionComponent
@@ -49,6 +47,7 @@ import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.wear.renderer.WearRemoteComposeTemplateRenderer
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
+import androidx.glance.adaptive.wear.templates.withStrikethrough
 import androidx.wear.compose.remote.material3.RemoteCircularProgressIndicator
 import androidx.wear.compose.remote.material3.RemoteIcon
 import androidx.wear.compose.remote.material3.RemoteMaterialTheme
@@ -244,6 +243,3 @@ internal fun formatSupportingText(supporting: List<ActionComponent>, maxItems: I
     }
     return builder?.toString()
 }
-
-private fun RemoteTextStyle.withStrikethrough(isStruckThrough: Boolean): RemoteTextStyle =
-    if (isStruckThrough) copy(textDecoration = RemoteTextDecoration.LineThrough) else this
