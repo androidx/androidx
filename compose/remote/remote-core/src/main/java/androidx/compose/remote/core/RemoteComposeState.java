@@ -750,14 +750,7 @@ public class RemoteComposeState implements CollectionsAccess {
 
     @Override
     public int getPropertyValue(int componentId, int propertyKey, int defaultValue) {
-        if (mRemoteContext == null) {
-            return defaultValue;
-        }
-        CoreDocument document = mRemoteContext.getDocument();
-        if (document == null) {
-            return defaultValue;
-        }
-        Component component = document.getComponent(componentId);
+        Component component = mRemoteContext.getDocument().getComponent(componentId);
         if (component == null) {
             return defaultValue;
         }
