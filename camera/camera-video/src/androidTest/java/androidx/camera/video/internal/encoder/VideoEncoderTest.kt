@@ -50,6 +50,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
@@ -488,6 +489,49 @@ class VideoEncoderTest(private val implName: String, private val cameraConfig: C
             .isAtLeast(preStartCutoffTimeUs.get())
         assertThat(captor.allValues.first().isKeyFrame).isTrue()
 
+        videoEncoder.stop()
+        inOrder.verify(videoEncoderCallback, timeout(5000L)).onEncodeStop()
+        verify(videoEncoderCallback, never()).onEncodeError(any())
+    }
+
+    @Test
+    fun stopVideoEncoder_withoutSourceStopped_previewContinuesWithoutBlocking() {
+        // No-regression liveness check (b/597974919): stopping a video encoder while the camera
+        // is still streaming into its persistent input surface must continue discarding frames
+        // without stalling preview before signalSourceStopped() is called.
+        val postStopPreviewLatch = CountDownLatch(60)
+        val countPostStopFrames = AtomicBoolean(false)
+        instrumentation.runOnMainSync {
+            preview.surfaceProvider =
+                SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider {
+                    if (countPostStopFrames.get()) {
+                        postStopPreviewLatch.countDown()
+                    }
+                }
+        }
+        initVideoEncoder()
+
+        videoEncoder.start()
+        var inOrder = inOrder(videoEncoderCallback)
+        inOrder.verify(videoEncoderCallback, timeout(15000L)).onEncodeStart()
+        inOrder.verify(videoEncoderCallback, timeout(15000L).atLeast(5)).onEncodedData(any())
+
+        videoEncoder.stop()
+        inOrder.verify(videoEncoderCallback, timeout(5000L)).onEncodeStop()
+        verify(videoEncoderCallback, never()).onEncodeError(any())
+
+        // Without calling signalSourceStopped(), verify preview continues receiving far more
+        // frames than the input surface BufferQueue depth (allow a 2 fps floor for low-light
+        // enclosures or slow emulators).
+        countPostStopFrames.set(true)
+        assertThat(postStopPreviewLatch.await(30, TimeUnit.SECONDS)).isTrue()
+
+        // Encoder must still restart and stop cleanly afterwards.
+        clearInvocations(videoEncoderCallback)
+        videoEncoder.start()
+        inOrder = inOrder(videoEncoderCallback)
+        inOrder.verify(videoEncoderCallback, timeout(15000L)).onEncodeStart()
+        inOrder.verify(videoEncoderCallback, timeout(15000L).atLeast(5)).onEncodedData(any())
         videoEncoder.stop()
         inOrder.verify(videoEncoderCallback, timeout(5000L)).onEncodeStop()
         verify(videoEncoderCallback, never()).onEncodeError(any())
