@@ -23,6 +23,8 @@ import androidx.glance.adaptive.core.renderer.defaultRenderer
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
+import androidx.glance.adaptive.wear.templates.list.WearListSizeSelector
+import androidx.glance.adaptive.wear.templates.list.WearListTemplateRenderer
 import androidx.glance.adaptive.wear.templates.quickactions.WearQuickActionsSizeSelector
 import androidx.glance.adaptive.wear.templates.quickactions.WearQuickActionsTemplateRenderer
 import androidx.glance.adaptive.wear.templates.track.WearTrackSizeSelector
@@ -34,11 +36,17 @@ internal object WearTemplateRegistry {
         templateRenderer(WearTrackSizeSelector, WearTrackTemplateRenderer)
     private val defaultQuickActionsRenderer =
         templateRenderer(WearQuickActionsSizeSelector, WearQuickActionsTemplateRenderer)
+    private val defaultListRenderer =
+        templateRenderer(WearListSizeSelector, WearListTemplateRenderer)
 
     @VisibleForTesting
     internal val builtInTemplates:
         List<DefaultRendererRegistration<*, WearWidgetSurface, WearWidgetRenderOutput>> =
-        listOf(defaultRenderer(defaultTrackRenderer), defaultRenderer(defaultQuickActionsRenderer))
+        listOf(
+            defaultRenderer(defaultTrackRenderer),
+            defaultRenderer(defaultQuickActionsRenderer),
+            defaultRenderer(defaultListRenderer),
+        )
 
     private val registry =
         TemplateRegistry(surfaces = WearWidgetSurface.ALL, defaultRenderers = builtInTemplates)

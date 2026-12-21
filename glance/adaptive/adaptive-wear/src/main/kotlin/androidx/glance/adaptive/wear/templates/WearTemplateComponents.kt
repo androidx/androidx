@@ -29,6 +29,7 @@ import androidx.compose.remote.creation.compose.modifier.contentDescription
 import androidx.compose.remote.creation.compose.modifier.role
 import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
+import androidx.compose.remote.creation.compose.modifier.text
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
@@ -48,24 +49,46 @@ internal fun RemoteTextStyle.withStrikethrough(isStruckThrough: Boolean): Remote
     if (isStruckThrough) copy(textDecoration = RemoteTextDecoration.LineThrough) else this
 
 /**
+ * Merges an icon's [description] as semantic text rather than `contentDescription`.
+ *
+ * Inside a `semantics(mergeDescendants = true)` container, emitting `contentDescription` on a child
+ * icon sets `AccessibilityNodeInfo.contentDescription` on the merged node and shadows sibling text
+ * in TalkBack.
+ */
+internal fun RemoteModifier.mergedIconSemantics(description: String?): RemoteModifier =
+    if (description != null) semantics { text = description.rs } else this
+
+/**
  * Renders a compact header leading [icon], drawing a circular container when [Icon.contained] is
  * `true` or a bare glyph otherwise.
+ *
+ * Pass [mergeIntoRowText] = `true` when rendering inside a `semantics(mergeDescendants = true)` row
+ * so non-null [Icon.contentDescription] is merged as semantic text instead of shadowing the row's
+ * text via `AccessibilityNodeInfo.contentDescription`.
  */
 @RemoteComposable
 @Composable
-internal fun WearHeaderLeadingIcon(icon: Icon, containerSize: Dp, glyphSize: Dp) {
+internal fun WearHeaderLeadingIcon(
+    icon: Icon,
+    containerSize: Dp,
+    glyphSize: Dp,
+    mergeIntoRowText: Boolean = false,
+) {
     val colorScheme = RemoteMaterialTheme.colorScheme
+    val iconContentDescription = if (mergeIntoRowText) null else icon.contentDescription?.rs
+    val mergedDescription = if (mergeIntoRowText) icon.contentDescription else null
     if (icon.contained) {
         RemoteBox(
             modifier =
                 RemoteModifier.size(containerSize.rdp)
                     .clip(RemoteCircleShape)
-                    .background(colorScheme.surfaceContainerHigh),
+                    .background(colorScheme.surfaceContainerHigh)
+                    .mergedIconSemantics(mergedDescription),
             contentAlignment = RemoteAlignment.Center,
         ) {
             RemoteIcon(
                 imageVector = RemoteImageVector.vectorResource(icon.icon),
-                contentDescription = icon.contentDescription?.rs,
+                contentDescription = iconContentDescription,
                 modifier = RemoteModifier.size(glyphSize.rdp),
                 tint = colorScheme.primary,
             )
@@ -73,8 +96,8 @@ internal fun WearHeaderLeadingIcon(icon: Icon, containerSize: Dp, glyphSize: Dp)
     } else {
         RemoteIcon(
             imageVector = RemoteImageVector.vectorResource(icon.icon),
-            contentDescription = icon.contentDescription?.rs,
-            modifier = RemoteModifier.size(glyphSize.rdp),
+            contentDescription = iconContentDescription,
+            modifier = RemoteModifier.size(glyphSize.rdp).mergedIconSemantics(mergedDescription),
             tint = colorScheme.primary,
         )
     }
