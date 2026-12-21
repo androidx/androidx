@@ -19,7 +19,6 @@ package androidx.glance.adaptive.wear
 import android.content.Context
 import androidx.annotation.CallSuper
 import androidx.annotation.MainThread
-import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.wear.renderer.WearTemplateRegistry
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface.Companion.toWearWidgetSurface
@@ -46,7 +45,6 @@ import androidx.glance.wear.core.WearWidgetParams
  * [androidx.glance.wear.GlanceWearWidgetService] for receiving content requests and events from the
  * Host.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public abstract class GlanceAdaptiveWearWidget : GlanceWearWidget() {
 
     /**
@@ -102,7 +100,15 @@ public abstract class GlanceAdaptiveWearWidget : GlanceWearWidget() {
             )
     }
 
-    /** Cleans up any cached template data for the removed widget instance. */
+    /**
+     * Cleans up cached template data when a widget instance is removed.
+     *
+     * Called on the main thread when a placement is removed from the host. Subclasses overriding
+     * this method must call `super.onRemoved`.
+     *
+     * @param context context from which this method is called
+     * @param widgetHandle handle of the removed widget instance
+     */
     @CallSuper
     @MainThread
     override suspend fun onRemoved(context: Context, widgetHandle: ActiveWearWidgetHandle) {
