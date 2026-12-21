@@ -199,14 +199,15 @@ applicable. Prioritize clarity and conciseness.
           migrations, and design antipatterns.
         - **Style & Formatting**: Line-length violations, Kotlin idioms, and
           documentation wrapping.
-        - **Testing, Coverage & Tested-Rate**: Missing test cases, assertion
-          improvements, and—for non-test library changes exercising camera/HAL
-          execution paths without a provably narrow single-device, quirk, or
-          chart-only scope—verification of comprehensive related module +
-          `integration-tests` `androidTest` suites across broad multi-OEM device
-          pools against fleet baselines (plus calibrated chart rigs for
-          `@LabTestRule.LabTestFrontCamera` / `@LabTestRule.LabTestRearCamera`
-          suites; see `camerax-testing` Section 3).
+        - **Testing, Coverage & Tested-Rate**: Missing tests, assertions, and
+          (for runtime library changes without a provably narrow single-device,
+          quirk, or chart-only scope) comprehensive multi-OEM `androidTest`
+          pools vs. baselines (chart rigs for `@LabTestRule.LabTest*Camera`),
+          changed-path proof beyond happy-path suites, and temporary
+          host/device probes rather than trusting Javadoc/CTS alone
+          (`camerax-testing` Section 3 &
+          `camera/.agents/skills/camerax-testing/VERIFICATION_AND_PROBES.md`
+          Section 10).
         - **Clean-Context Elegance (`1–10`), Safe-to-Go (`1–10`) &
           Anti-Quirk-Shortcut Gate (`>= 9/10` Target)**: Every full-depth Mode 1
           review (prose/typo-only reviews exempt) must score both **`Elegance

@@ -159,13 +159,16 @@ CameraX involves complex hardware interactions, making robust testing essential.
 - **Read Documentation & API Contracts**: Carefully read the JavaDoc and API
   contracts of the class/interface you are modifying. Understand the design
   intent and constraints.
-- **Camera2 API Check**: If the change interacts with or modifies behavior
-  relying on Android Camera2 APIs, read the official Camera2 API reference
-  (e.g.,
+- **Camera2 API Check & Framework/CTS Skepticism**: If the change interacts
+  with or modifies behavior relying on Android Camera2/MediaCodec/Extensions
+  APIs, read the official API reference (e.g.,
   [`StreamConfigurationMap`](https://developer.android.com/reference/android/hardware/camera2/params/StreamConfigurationMap),
   [`CameraCharacteristics`](https://developer.android.com/reference/android/hardware/camera2/CameraCharacteristics))
-  to verify that the proposed changes align with the documented framework
-  behavior and constraints.
+  to verify spec alignment—**and never assume framework Javadoc, host fakes,
+  or even CTS verification guarantees 100% uniform OEM HAL behavior** (verify
+  empirically on real multi-OEM hardware; see
+  `camera/.agents/skills/camerax-testing/VERIFICATION_AND_PROBES.md` Section
+  10).
 - **Read CameraX Code Widely (Structure, Object Job & Intentional Code)**:
   Do not look only at the target lines you plan to edit. Read surrounding
   classes, package/module hierarchies, and callers widely to understand the
@@ -524,17 +527,21 @@ CameraX involves complex hardware interactions, making robust testing essential.
     FPS; and re-run the **exact original failing test** and affected device
     suites on the current `PSn+1` patchset whenever post-review or rebase edits
     rewrite production logic or locking.
-  - **Broad Multi-OEM Pool Verification & Quality-First Suite Rubric**:
+  - **Broad Multi-OEM Pools, Changed-Path Proof & Temporary Probes**:
     When a non-test CameraX library change exercises camera or HAL execution
     paths without a provably narrow single-device, quirk, or chart-only blast
-    radius, do **not** rely on 1–2 smoke-test classes or narrow flagship-only
-    sampling as the sole pre-submit gate. Instead, run **comprehensive related
-    module + `integration-tests` `androidTest` suites** across a **broad
-    multi-OEM physical device pool** (scaling parallel execution with available
-    host memory and multi-unit pool capacity, comparing against continuous-CI
-    fleet baselines, and pairing chart-calibrated rigs whenever
-    `@LabTestRule.LabTestFrontCamera` / `@LabTestRule.LabTestRearCamera` suites
-    apply; see `AGENTS_INTERNAL.md` when internal lab runners are configured):
+    radius, do **not** rely on 1–2 smoke-test classes, narrow flagship-only
+    sampling, or existing happy-path suites that never reach the changed branch
+    as the sole pre-submit gate. Run **comprehensive related module +
+    `integration-tests` `androidTest` suites** across a **broad multi-OEM
+    physical device pool** (`>= 3` OEMs, `>= 2` API levels incl. boundaries,
+    vs. fleet baselines, scaling parallel execution with available host memory
+    and multi-unit pool capacity, and pairing calibrated chart rigs for
+    `@LabTestRule.LabTestFrontCamera` / `@LabTestRule.LabTestRearCamera`; see
+    `AGENTS_INTERNAL.md`), and write temporary host Before/After repros or
+    standalone device probes when existing suites omit changed paths (see
+    `camera/.agents/skills/camerax-testing/VERIFICATION_AND_PROBES.md` Section
+    10):
     - *`@CameraScope` controls, 3A & rebind*: `CameraControlAdapterDeviceTest`,
       `CaptureConfigAdapterDeviceTest` (`camera-camera2`),
       `FocusMeteringDeviceTest`, `ZoomControlDeviceTest`,
@@ -606,56 +613,22 @@ CameraX involves complex hardware interactions, making robust testing essential.
     `shadowOf(getMainLooper()).idle()`.
 
 
-#### 9. Solution Engineering & Test Pyramid Modernization Protocol
+#### 9. Solution Engineering & Probes (`VERIFICATION_AND_PROBES.md`)
 
-When evolving CameraX architecture, refactoring legacy components, or optimizing
-test execution across the development lifecycle, apply this 4-step protocol to
-engineer robust, maintainable solutions while preserving hardware testability:
+Read `camera/.agents/skills/camerax-testing/VERIFICATION_AND_PROBES.md` in full
+for:
 
-1. **Deconstruct Algorithmic Logic from Hardware Platform Dependencies**:
-   - Complex configuration pipelines (e.g. video/audio profile resolvers, stream
-     combination sort algorithms, dynamic range mapping, format selection)
-     often entangle pure algorithmic calculations with physical HAL queries.
-   - Separate pure deterministic calculations (resolving bitrates, sample rates,
-     clamping ranges, sorting candidate resolutions) from hardware state
-     accessors (`CamcorderProfile`, `CameraCharacteristics`, `MediaCodecList`).
-   - Pure algorithmic and resolver logic can be tested deterministically across
-     dozens of permutations on the host JVM without device flakiness, while
-     hardware interaction is cleanly isolated behind minimal interfaces.
-
-2. **Review-Driven Refactoring & Domain Boundary Hygiene**:
-   - Maintain strict domain boundaries: constants and domain semantics belonging
-     to one media format (e.g. video profile bitrates vs. audio bitrates, or
-     camera sensor properties vs. encoder profiles) must never leak across
-     format boundaries.
-   - Heed reviewer signals: when code reviews reveal out-of-place constants,
-     leaky abstractions, or misplaced defaults, resist applying ad-hoc patches
-     or local suppressions. Instead, treat reviewer feedback as a prompt for
-     structural refactoring that places domain knowledge in its rightful owner.
-
-3. **Two-Tier Test Modernization & The Single Smoke Test Guardrail**:
-   - To optimize CI lab resources and accelerate local developer velocity, apply
-     the test pyramid:
-     a. **Host-Side Migration (Robolectric / JVM)**: Migrate pure calculation,
-        data specification (`MediaSpec`, `OutputOptions`), buffer manipulations,
-        and profile resolver permutation suites from `androidTest/` to `test/`.
-     b. **The Single Smoke Test Guardrail**: When migrating resolver or config
-        test suites from `androidTest` to `test` (Robolectric), NEVER completely
-        eliminate device-level testing if the component interfaces with real OEM
-        framework profiles (`CamcorderProfile`, `MediaCodecList`). Always retain
-        at least **one end-to-end smoke test on real devices** in `androidTest/`
-        (e.g. verifying that resolving profiles against real device hardware
-        produces valid, non-crashing configurations). This ensures real OEM
-        hardware idiosyncrasies remain guarded while offloading combinatorial
-        testing to fast host unit tests.
-
-4. **Cross-Repository Downstream CI Synchronization**:
-   - Maintain lifecycle awareness across repository boundaries. When migrating,
-     renaming, or deleting test classes in `androidTest/`, downstream continuous
-     testing suites may depend on these target mappings.
-   - When internal tooling is configured, refer to `AGENTS_INTERNAL.md`
-     (Section 4.5) to audit and synchronize downstream test target definitions
-     simultaneously to prevent broken references in daily CI pipelines.
+- **Section 9 — Solution Engineering & Test Pyramid Modernization Protocol**:
+  deconstructing algorithmic logic from hardware dependencies, review-driven
+  refactoring, two-tier host migration with the **Single Smoke Test Guardrail**
+  on real devices (`CamcorderProfile`, `MediaCodecList`), and cross-repo
+  downstream CI synchronization (`AGENTS_INTERNAL.md` Section 4.5).
+- **Section 10 — Android Framework & CTS Skepticism, Changed-Path Proof &
+  Reviewer Probes**: multi-OEM verification beyond Javadoc/CTS (`>= 3` OEMs,
+  `>= 2` API levels incl. boundaries), branch-to-test reachability beyond
+  existing happy-path suites, temporary reviewer Before/After host repros and
+  device probes (reverted before upload), and high-blast-radius / stack-tip
+  checks (`AndroidManifest.xml`, startup hooks, shared executors, `api/*.txt`).
 
 
 
