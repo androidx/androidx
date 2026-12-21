@@ -38,14 +38,10 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * A proxy wrapper for [WorkManager] that defers creation of [WorkManagerImpl] when retrieved via
- * [getInstance] while the user is locked (in direct boot mode) or when [WorkManagerImpl.initialize]
- * defers creation under multiprocess isolation.
+ * [getInstance] while the user is locked (in direct boot mode).
  *
  * Note that invoking any [WorkManager] API on a deferred wrapper while the user is still locked
- * will immediately attempt to initialize [WorkManagerImpl] and result in a direct boot failure,
- * except reading [configuration] when a pending deferred configuration has already been recorded
- * via [WorkManagerImpl.initialize], which returns that configuration without materializing
- * [WorkManagerImpl].
+ * will immediately attempt to initialize [WorkManagerImpl] and result in a direct boot failure.
  */
 internal class WorkManagerWrapper : WorkManager {
 
@@ -89,22 +85,7 @@ internal class WorkManagerWrapper : WorkManager {
     }
 
     override val configuration: Configuration
-        get() {
-            cachedImpl?.let {
-                return it.configuration
-            }
-            synchronized(WorkManagerImpl.sLock) {
-                cachedImpl?.let {
-                    return it.configuration
-                }
-                if (this === instance) {
-                    WorkManagerImpl.getAssignedConfiguration()?.let {
-                        return it
-                    }
-                }
-                return getWorkManagerImplLocked().configuration
-            }
-        }
+        get() = getWorkManagerImpl().configuration
 
     /** Single choke point for accessing the internal [WorkManagerImpl]. */
     private fun getWorkManagerImpl(): WorkManagerImpl {
@@ -112,53 +93,48 @@ internal class WorkManagerWrapper : WorkManager {
             return it
         }
         synchronized(WorkManagerImpl.sLock) {
-            return getWorkManagerImplLocked()
-        }
-    }
-
-    @GuardedBy("WorkManagerImpl.sLock")
-    private fun getWorkManagerImplLocked(): WorkManagerImpl {
-        cachedImpl?.let {
-            return it
-        }
-        // TODO(b/514165396): Evaluate failing fast when the user is still locked instead of
-        //  invoking implSingletonSupplier and caching a WorkManagerImpl whose ForceStopRunnable
-        //  fails asynchronously in direct boot. Note: RemoteWorkManager deferral is out
-        //  of scope for this change.
-        val supplier =
-            checkNotNull(implSingletonSupplier) {
-                "This WorkManager instance was reset (e.g. via setDelegate(null) or " +
-                    "resetInstanceForTesting()); call WorkManager.getInstance(Context) " +
-                    "again."
+            cachedImpl?.let {
+                return it
             }
-        val resolved =
-            try {
-                supplier.invoke()
-            } catch (e: ProcessIsolationConfigurationException) {
-                throw e
-            } catch (e: IllegalStateException) {
-                val appContext = context
-                val isLocked =
-                    appContext != null &&
-                        try {
-                            !UserManagerCompat.isUserUnlocked(appContext)
-                        } catch (_: RuntimeException) {
-                            false
-                        }
-                if (isLocked) {
-                    throw IllegalStateException(
-                        "WorkManager can't be accessed from direct boot, because " +
-                            "credential encrypted storage isn't accessible.\n" +
-                            "Don't access or initialize WorkManager from directBootAware " +
-                            "components. See " +
-                            "https://developer.android.com/training/articles/direct-boot",
-                        e,
-                    )
+            // TODO(b/514165396): Evaluate failing fast when the user is still locked instead of
+            //  invoking implSingletonSupplier and caching a WorkManagerImpl whose ForceStopRunnable
+            //  fails asynchronously in direct boot. Note: RemoteWorkManager deferral is out
+            //  of scope for this change.
+            val supplier =
+                checkNotNull(implSingletonSupplier) {
+                    "This WorkManager instance was reset (e.g. via setDelegate(null) or " +
+                        "resetInstanceForTesting()); call WorkManager.getInstance(Context) " +
+                        "again."
                 }
-                throw e
-            }
-        bindImplLocked(resolved)
-        return resolved
+            val resolved =
+                try {
+                    supplier.invoke()
+                } catch (e: ProcessIsolationConfigurationException) {
+                    throw e
+                } catch (e: IllegalStateException) {
+                    val appContext = context
+                    val isLocked =
+                        appContext != null &&
+                            try {
+                                !UserManagerCompat.isUserUnlocked(appContext)
+                            } catch (_: RuntimeException) {
+                                false
+                            }
+                    if (isLocked) {
+                        throw IllegalStateException(
+                            "WorkManager can't be accessed from direct boot, because " +
+                                "credential encrypted storage isn't accessible.\n" +
+                                "Don't access or initialize WorkManager from directBootAware " +
+                                "components. See " +
+                                "https://developer.android.com/training/articles/direct-boot",
+                            e,
+                        )
+                    }
+                    throw e
+                }
+            bindImplLocked(resolved)
+            return resolved
+        }
     }
 
     @GuardedBy("WorkManagerImpl.sLock")
@@ -343,27 +319,6 @@ internal class WorkManagerWrapper : WorkManager {
             }
         }
 
-        /**
-         * Ensures the singleton [WorkManagerWrapper] is a deferred wrapper backed by [appContext],
-         * called when [WorkManagerImpl.initialize] records a deferred configuration or when
-         * [WorkManagerImpl.setDelegate]`(null)` restores deferred fallback after a test delegate.
-         */
-        @JvmStatic
-        fun onDeferredInitialized(appContext: Context) {
-            synchronized(WorkManagerImpl.sLock) {
-                val current = instance
-                if (current == null || current.cachedImpl != null) {
-                    instance =
-                        WorkManagerWrapper(appContext) {
-                            WorkManagerImpl.getInstance(appContext)
-                        }
-                } else {
-                    current.context = appContext
-                    current.implSingletonSupplier = { WorkManagerImpl.getInstance(appContext) }
-                }
-            }
-        }
-
         @JvmStatic
         fun getInstance(): WorkManager? {
             synchronized(WorkManagerImpl.sLock) {
@@ -406,11 +361,9 @@ internal class WorkManagerWrapper : WorkManager {
         }
 
         /**
-         * Initializes [WorkManagerImpl] and ensures the singleton [WorkManagerWrapper] is populated
-         * without eagerly triggering [tryInitializeEagerly]. When initialization is eager (the
-         * default), initializing while the user is locked throws an [IllegalStateException]
-         * synchronously if the application context is device-protected storage, or results in an
-         * asynchronous [IllegalStateException] delivered to
+         * Initialization is *not* deferred here. Initializing while the user is locked throws an
+         * [IllegalStateException] synchronously if the application context is device-protected
+         * storage, or results in an asynchronous [IllegalStateException] delivered to
          * [Configuration.initializationExceptionHandler] (or thrown on the task thread if none is
          * set).
          */
@@ -419,9 +372,8 @@ internal class WorkManagerWrapper : WorkManager {
             synchronized(WorkManagerImpl.sLock) {
                 WorkManagerImpl.initialize(context, configuration)
                 // WorkManagerImpl.initialize() guarantees WorkManagerWrapper.instance is populated
-                // (via onDefaultInitialized, onDeferredInitialized when process isolation defers
-                // creation, or already set via onDelegateChanged when a test delegate made
-                // initialize() a no-op).
+                // (via onDefaultInitialized, or already set via onDelegateChanged when a test
+                // delegate made initialize() a no-op).
                 checkNotNull(instance) {
                     "WorkManagerWrapper singleton must be initialized after " +
                         "WorkManagerImpl.initialize"

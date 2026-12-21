@@ -595,4 +595,27 @@ class WorkManagerDirectBootTest {
         assertTrue(WorkManager.isInitialized())
         assertSame(configuration, wm.configuration)
     }
+
+    @Test
+    fun testGetInstance_reentrantProviderCallingInitialize_throwsAndKeepsSingletonUsable() {
+        shadowUserManager.setUserUnlocked(true)
+        val reentrantProviderContext =
+            object : ContextWrapper(realContext), Configuration.Provider {
+                override val workManagerConfiguration: Configuration
+                    get() {
+                        WorkManager.initialize(realContext, configuration)
+                        return configuration
+                    }
+
+                override fun getApplicationContext(): Context = this
+            }
+
+        assertThrows(IllegalStateException::class.java) {
+            WorkManager.getInstance(reentrantProviderContext)
+        }
+        assertTrue(WorkManager.isInitialized())
+
+        val wm = WorkManager.getInstance(realContext)
+        assertSame(configuration, wm.configuration)
+    }
 }

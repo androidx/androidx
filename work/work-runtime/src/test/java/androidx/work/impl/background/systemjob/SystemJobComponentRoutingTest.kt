@@ -16,9 +16,12 @@
 
 package androidx.work.impl.background.systemjob
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.UserManager
+import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.impl.ProcessIsolationConfigurationException
@@ -136,30 +139,47 @@ class SystemJobComponentRoutingTest {
     }
 
     @Test
+    fun initialize_isolationEnabled_missingServiceFailsFast() {
+        installOnlyOtherProcessService()
+
+        val error =
+            assertThrows(ProcessIsolationConfigurationException::class.java) {
+                WorkManager.initialize(harness.context, harness.configuration())
+            }
+        assertThat(error).hasMessageThat().contains(harness.packageName)
+        assertThat(WorkManager.isInitialized()).isFalse()
+    }
+
+    @Test
     fun serviceAndReceiverEntrypoints_doNotSwallowConfigurationException() {
         installOnlyOtherProcessService()
-        WorkManagerImpl.initialize(harness.context, harness.configuration())
+        val providerContext = ProviderContext(harness.context, harness.configuration())
 
-        assertThrows(ProcessIsolationConfigurationException::class.java) {
-            Robolectric.buildService(SystemJobService::class.java).create()
+        ProviderSystemJobService.providerContext = providerContext
+        try {
+            assertThrows(ProcessIsolationConfigurationException::class.java) {
+                Robolectric.buildService(ProviderSystemJobService::class.java).create()
+            }
+        } finally {
+            ProviderSystemJobService.providerContext = null
         }
         assertThrows(ProcessIsolationConfigurationException::class.java) {
-            RescheduleReceiver().onReceive(harness.context, Intent(Intent.ACTION_BOOT_COMPLETED))
+            RescheduleReceiver().onReceive(providerContext, Intent(Intent.ACTION_BOOT_COMPLETED))
         }
         assertThrows(ProcessIsolationConfigurationException::class.java) {
             DiagnosticsReceiver()
-                .onReceive(harness.context, Intent("androidx.work.diagnostics.REQUEST_DIAGNOSTICS"))
+                .onReceive(providerContext, Intent("androidx.work.diagnostics.REQUEST_DIAGNOSTICS"))
         }
     }
 
     @Test
     fun workManagerWrapper_directBootLocked_doesNotWrapConfigurationException() {
         installOnlyOtherProcessService()
+        val providerContext = ProviderContext(harness.context, harness.configuration())
         val shadowUserManager = shadowOf(harness.context.getSystemService(UserManager::class.java))
         shadowUserManager.setUserUnlocked(false)
         try {
-            WorkManager.initialize(harness.context, harness.configuration())
-            val wrapper = WorkManager.getInstance(harness.context)
+            val wrapper = WorkManager.getInstance(providerContext)
             @Suppress("DEPRECATION") assertThat(WorkManagerImpl.getInstance()).isNull()
 
             val error =
@@ -334,6 +354,22 @@ class SystemJobComponentRoutingTest {
         } finally {
             close()
         }
+
+    private class ProviderContext(
+        base: Context,
+        override val workManagerConfiguration: Configuration,
+    ) : ContextWrapper(base), Configuration.Provider {
+        override fun getApplicationContext(): Context = this
+    }
+
+    internal class ProviderSystemJobService : SystemJobService() {
+        override fun getApplicationContext(): Context =
+            providerContext ?: super.getApplicationContext()
+
+        companion object {
+            var providerContext: Context? = null
+        }
+    }
 
     internal class TestIsolatedJobService : SystemJobService()
 
