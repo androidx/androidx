@@ -11,6 +11,10 @@ package androidx.glance.adaptive.wear {
     property public abstract String widgetName;
   }
 
+  public final class GlanceAdaptiveWearWidgetManagerKt {
+    method public static androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager GlanceAdaptiveWidgetManager(android.content.Context context);
+  }
+
 }
 
 package androidx.glance.adaptive.wear.selection {

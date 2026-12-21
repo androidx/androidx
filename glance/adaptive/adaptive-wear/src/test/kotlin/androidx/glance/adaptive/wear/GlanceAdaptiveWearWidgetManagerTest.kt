@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.wear
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
 import androidx.glance.adaptive.core.renderer.TemplateRenderResult
@@ -367,5 +368,43 @@ class GlanceAdaptiveWearWidgetManagerTest {
                 surface = WearWidgetSurface.LARGE,
             )
         }
+    }
+
+    @Test
+    fun glanceAdaptiveWidgetManager_unwrapsApplicationContext() {
+        val activityLikeContext =
+            object : ContextWrapper(context) {
+                override fun getApplicationContext(): Context = context
+            }
+
+        val manager = GlanceAdaptiveWidgetManager(activityLikeContext)
+        val delegate = manager.delegate as WearWidgetDelegate
+
+        assertThat(delegate.context).isSameInstanceAs(context)
+    }
+
+    @Test
+    fun glanceAdaptiveWidgetManager_whenApplicationContextIsNull_usesProvidedContext() {
+        val nullAppContextWrapper =
+            object : ContextWrapper(context) {
+                override fun getApplicationContext(): Context? = null
+            }
+
+        val manager = GlanceAdaptiveWidgetManager(nullAppContextWrapper)
+        val delegate = manager.delegate as WearWidgetDelegate
+
+        assertThat(delegate.context).isSameInstanceAs(nullAppContextWrapper)
+    }
+
+    @Test
+    fun wearWidgetDelegate_unwrapsApplicationContext() {
+        val activityLikeContext =
+            object : ContextWrapper(context) {
+                override fun getApplicationContext(): Context = context
+            }
+
+        val delegate = WearWidgetDelegate(activityLikeContext)
+
+        assertThat(delegate.context).isSameInstanceAs(context)
     }
 }

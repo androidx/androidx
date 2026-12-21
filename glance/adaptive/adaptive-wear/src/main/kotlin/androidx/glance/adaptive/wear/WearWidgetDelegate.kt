@@ -60,7 +60,7 @@ import kotlinx.coroutines.withContext
 internal class WearWidgetDelegate
 @VisibleForTesting
 internal constructor(
-    private val context: Context,
+    @get:VisibleForTesting internal val context: Context,
     private val fetchActiveWidgetsImpl:
         suspend (KClass<out GlanceWearWidget>) -> List<ActiveWearWidgetHandle>,
     private val triggerUpdateImpl: suspend (GlanceAdaptiveWearWidget, WidgetInstanceId) -> Unit,
@@ -73,16 +73,21 @@ internal constructor(
     private val backgroundCoroutineContext: CoroutineContext =
         Dispatchers.IO + backgroundCoroutineContext.minusKey(Job)
 
-    constructor(context: Context) : this(context, lazyWearWidgetManager(context))
+    constructor(
+        context: Context
+    ) : this(
+        appContext = context.applicationContext ?: context,
+        manager = lazyWearWidgetManager(context.applicationContext ?: context),
+    )
 
     private constructor(
-        context: Context,
+        appContext: Context,
         manager: Lazy<GlanceWearWidgetManager>,
     ) : this(
-        context = context,
+        context = appContext,
         fetchActiveWidgetsImpl = { widgetClass -> manager.value.fetchActiveWidgets(widgetClass) },
-        triggerUpdateImpl = { widget, instanceId -> widget.triggerUpdate(context, instanceId) },
-        triggerUpdateAllImpl = { widget -> widget.triggerUpdateAll(context) },
+        triggerUpdateImpl = { widget, instanceId -> widget.triggerUpdate(appContext, instanceId) },
+        triggerUpdateAllImpl = { widget -> widget.triggerUpdateAll(appContext) },
     )
 
     /**

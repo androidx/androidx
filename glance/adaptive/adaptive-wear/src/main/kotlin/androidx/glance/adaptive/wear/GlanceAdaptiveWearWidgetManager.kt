@@ -17,15 +17,14 @@
 package androidx.glance.adaptive.wear
 
 import android.content.Context
-import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager
 
 /**
- * Creates a [GlanceAdaptiveWidgetManager] configured with the Wear OS widget delegate.
+ * Creates a [GlanceAdaptiveWidgetManager] for Wear OS widgets.
  *
- * @param context The application [Context].
- * @return A [GlanceAdaptiveWidgetManager] backed by [WearWidgetDelegate].
+ * @param context the [Context] used to resolve and update active Wear OS widget instances; its
+ *   `applicationContext` is retained when available
+ * @return a [GlanceAdaptiveWidgetManager] configured for Wear OS widget surfaces
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun GlanceAdaptiveWidgetManager(context: Context): GlanceAdaptiveWidgetManager =
-    GlanceAdaptiveWidgetManager(WearWidgetDelegate(context))
+    GlanceAdaptiveWidgetManager(WearWidgetDelegate(context.applicationContext ?: context))
