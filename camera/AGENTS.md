@@ -20,9 +20,9 @@ description: >-
 > 1. **Technical/Architectural Questions, Codebase Explanations, Code Review, PR
 >    Audit, Plan/Report Audit, or Multi-Model Verification** *(Steps 1-7 & Modes
 >    1-5)* -> Read `camera/.agents/skills/camerax-code-review/SKILL.md`
->    ([`camerax-code-review`][skill-review]; plus
->    `camera/.agents/skills/camerax-code-review/MULTI_MODEL_HARNESS.md` when
->    orchestrating verifier sub-agents).
+>    ([`camerax-code-review`][skill-review]; plus `MULTI_MODEL_HARNESS.md` for
+>    orchestrators and [`VERIFICATION_AND_PROBES.md`][probes-ref] for Mode 1
+>    probes).
 > 2. **Writing/Modifying Code, API/Design Questions, Refactoring, Preparing
 >    Commits / CLs, or Updating Docs** *(Standards Hierarchy, 4-Layer
 >    Package/Object-Job Map, Pre-Placement, Workflow, Commit Rules, &
@@ -33,11 +33,11 @@ description: >-
 >    [`PROMPT_GOVERNANCE.md`][prompt-gov-ref] when updating docs, and
 >    `camerax-testing/SKILL.md` Section 1 when modifying code or fixing bugs).
 > 3. **Writing/Running Unit (Robolectric) or Device (`androidTest`) Tests, Test
->    Strategy Questions, Debugging Leaks, or Migrating Tests Across the Test
->    Pyramid** *(`Testing` & `Skill: CameraX Troubleshooting & Code
->    Verification` Sections 1-4 & Section 9)* -> Read
->    `camera/.agents/skills/camerax-testing/SKILL.md`
->    ([`camerax-testing`][skill-test]).
+>    Strategy, Debugging Leaks, or Test Pyramid / Probes** *(Sections 1-4 &
+>    9-10)* -> Read `camera/.agents/skills/camerax-testing/SKILL.md`
+>    ([`camerax-testing`][skill-test]; plus
+>    [`VERIFICATION_AND_PROBES.md`][probes-ref] for Sections 9-10 pyramid,
+>    framework/CTS skepticism & probes).
 > 4. **Bug Triage, Behavioral/HAL Inquiries, Device-Specific Failures, `Quirk`
 >    Scoping, or Hardware Capability Abstraction** *(`Skill: CameraX
 >    Troubleshooting & Code Verification` Sections 5, 6 (`6.A`-`6.H`), 7, & 8)*
@@ -217,8 +217,8 @@ invariants:
 
 ## Core Testing, Triage & Multi-Model Verification Gate
 
-- **Testing Standards (Sections 1-4 & Section 9)** (full guide in
-  [`camerax-testing`][skill-test]):
+- **Testing Standards (Sections 1-4 & 9-10)** (full guide in
+  [`camerax-testing`][skill-test] & [`VERIFICATION_AND_PROBES.md`][probes-ref]):
   - Use Google **Truth** assertions and fakes (`camera-testing`,
     `camera-camera2-pipe-testing`) over Mockito.
   - Use `@Config(sdk = [Config.TARGET_SDK])` or `Config.ALL_SDKS` in
@@ -237,7 +237,7 @@ invariants:
     `integration-tests` `androidTest` suites across broad multi-OEM device pools
     against fleet baselines rather than narrow smoke runs
     ([`camerax-testing`][skill-test]).
-  - **Section 9 Test Pyramid & Smoke Guardrail**: When migrating resolver/config
+  - **Sections 9-10 Test Pyramid & Probes**: When migrating resolver/config
     tests from `androidTest/` to `test/`, retain at least **one end-to-end smoke
     test on real devices** in `androidTest/` (and sync downstream CI targets per
     `AGENTS_INTERNAL.md` Section 4.5 when internal tools are configured).
@@ -375,6 +375,7 @@ committing:
 [skill-review]: .agents/skills/camerax-code-review/SKILL.md
 [skill-gov]: .agents/skills/camerax-guidelines-governance/SKILL.md
 [skill-test]: .agents/skills/camerax-testing/SKILL.md
+[probes-ref]: .agents/skills/camerax-testing/VERIFICATION_AND_PROBES.md
 [skill-triage]: .agents/skills/camerax-triage-and-quirks/SKILL.md
 [commit-ref]: .agents/skills/camerax-guidelines-governance/references/COMMIT_AND_AMEND.md
 [prompt-gov-ref]: .agents/skills/camerax-guidelines-governance/references/PROMPT_GOVERNANCE.md
