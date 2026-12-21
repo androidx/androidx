@@ -879,6 +879,38 @@ class EncoderImplTest {
 
     @Test
     @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun signalSourceStoppedAfterFlushIllegalStateException_doesNotBypassFlushOnNextRecording() =
+        withVideoEncoder { videoEncoder, videoCallback ->
+            // Flush throws during stop -> finishCodecStop() resets codec to CONFIGURED with
+            // mIsFlushedAfterEndOfStream = false.
+            videoEncoder.start()
+            FaultInjectingShadowMediaCodec.throwOnFlush = true
+            videoEncoder.stop()
+            idle(1_000L)
+            assertThat(videoCallback.stopCount).isEqualTo(1)
+            assertThat(videoEncoder.mState).isEqualTo(EncoderImpl.InternalState.CONFIGURED)
+
+            // A late signalSourceStopped() arrives while already CONFIGURED and reset.
+            FaultInjectingShadowMediaCodec.throwOnFlush = false
+            videoEncoder.signalSourceStopped()
+            idle()
+
+            // Starting a second recording must clear mSourceStoppedSignalled so the next stop
+            // still defers reset() via flush() instead of eagerly calling stop() + reset().
+            videoEncoder.start()
+            val shadowCodec =
+                Shadow.extract<FaultInjectingShadowMediaCodec>(videoEncoder.mMediaCodec)
+            val callbackBeforeStop = shadowCodec.capturedCallback
+            videoEncoder.stop()
+            idle(1_000L)
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(videoCallback.stopCount).isEqualTo(2)
+            assertThat(shadowCodec.capturedCallback).isSameInstanceAs(callbackBeforeStop)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
     fun videoNonKeyFrameRequestKeyFrameIllegalStateException_skipsReleaseOutputBuffer() =
         withVideoEncoder { videoEncoder, videoCallback ->
             videoEncoder.start()

@@ -3170,6 +3170,184 @@ class RecorderTest {
     }
 
     @Test
+    fun signalSourceStopped_fastStop_signalsOnceOnSourceNonStreaming() {
+        val (recorder, encoders) = createRecorderWithStopDeferringVideoEncoders()
+        val videoEncoder = encoders.single()
+
+        createRecording(recorder = recorder).startAndVerify().sendFrames().stopAndVerify()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(0)
+
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+
+        // Subsequent transitions must not signal again without another stop.
+        recorder.onSourceStateChanged(ACTIVE_STREAMING)
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun signalSourceStopped_slowStopExceedingOneSecond_stillSignalsOnSourceNonStreaming() {
+        val (recorder, encoders) = createRecorderWithStopDeferringVideoEncoders()
+        val videoEncoder = encoders.single()
+        val recording = createRecording(recorder = recorder).startAndVerify().sendFrames()
+
+        // Hold back encoder stop past the old 1000 ms timeout before finalizing.
+        videoEncoder.deferStop = true
+        recording.stop()
+        shadowOf(Looper.getMainLooper()).idleFor(1_500, TimeUnit.MILLISECONDS)
+        recording.verifyNoFinalize()
+
+        videoEncoder.completeDeferredStop()
+        idleMainLooper()
+        recording.verifyFinalize()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(0)
+
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun signalSourceStopped_slowStopThenSurfaceReleased_signalsOnce() {
+        val (recorder, encoders) = createRecorderWithStopDeferringVideoEncoders()
+        val videoEncoder = encoders.single()
+        val surfaceRequest = checkNotNull(latestSurfaceRequest)
+        val recording = createRecording(recorder = recorder).startAndVerify().sendFrames()
+
+        videoEncoder.deferStop = true
+        recording.stop()
+        shadowOf(Looper.getMainLooper()).idleFor(1_500, TimeUnit.MILLISECONDS)
+
+        recorder.onSourceStateChanged(INACTIVE)
+        surfaceRequest.deferrableSurface.close()
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+
+        videoEncoder.completeDeferredStop()
+        idleMainLooper()
+        recording.verifyFinalize()
+
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun signalSourceStopped_newRecordingStartsBeforeSourceNonStreaming_doesNotSignalNewRecording() {
+        val (recorder, encoders) = createRecorderWithStopDeferringVideoEncoders()
+        val videoEncoder = encoders.single()
+
+        // Stop recording 1 without ACTIVE_NON_STREAMING arriving, then start and pause recording 2.
+        createRecording(recorder = recorder).startAndVerify().sendFrames().stopAndVerify()
+        val secondRecording =
+            createRecording(recorder = recorder).startAndVerify().sendFrames().pauseAndVerify()
+
+        // ACTIVE_NON_STREAMING arriving for paused recording 2 must not signal the encoder.
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(0)
+
+        secondRecording.stopAndVerify()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun signalSourceStopped_encodeErrorDuringStop_doesNotSignalOnSourceNonStreaming() {
+        val (recorder, encoders) = createRecorderWithStopDeferringVideoEncoders()
+        val videoEncoder = encoders.single()
+        val fakeEncoder = checkNotNull(latestVideoEncoder)
+        val recording = createRecording(recorder = recorder).startAndVerify().sendFrames()
+
+        videoEncoder.deferStop = true
+        recording.stop()
+        fakeEncoder.triggerEncodeError(EncodeException.ERROR_CODEC, "Simulated stop error")
+        idleMainLooper()
+        recording.verifyFinalize(error = Finalize.ERROR_ENCODING_FAILED)
+
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(0)
+    }
+
+    @Test
+    fun signalSourceStopped_alreadyNonStreamingOnStop_signalsImmediatelyOnce() {
+        val (recorder, encoders) =
+            createRecorderWithStopDeferringVideoEncoders(initSourceState = ACTIVE_NON_STREAMING)
+        val videoEncoder = encoders.single()
+        val recording = createRecording(recorder = recorder)
+
+        recording.startAndVerify()
+        recording.stopAndVerify(error = ERROR_NO_VALID_DATA)
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+
+        recorder.onSourceStateChanged(ACTIVE_STREAMING)
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun signalSourceStopped_nextRecordingFailsInsufficientStorage_stillSignalsStoppedEncoder() {
+        var availableBytes = Long.MAX_VALUE
+        val (recorder, encoders) =
+            createRecorderWithStopDeferringVideoEncoders(
+                outputStorageFactory =
+                    object : OutputStorage.Factory {
+                        override fun create(outputOptions: OutputOptions): OutputStorage =
+                            object : OutputStorage {
+                                override fun getOutputOptions(): OutputOptions = outputOptions
+
+                                override fun getAvailableBytes(): Long = availableBytes
+                            }
+                    },
+                requiredFreeStorageBytes = 1024L,
+            )
+        val videoEncoder = encoders.single()
+
+        // Stop recording 1 without ACTIVE_NON_STREAMING arriving.
+        createRecording(recorder = recorder).startAndVerify().sendFrames().stopAndVerify()
+
+        // Recording 2 fails early in startInternal() before mVideoEncoder.start() is called.
+        availableBytes = 0L
+        createRecording(recorder = recorder)
+            .start()
+            .verifyFinalize(error = ERROR_INSUFFICIENT_STORAGE)
+
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(videoEncoder.signalSourceStoppedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun signalSourceStopped_surfaceReleasedWhileRecording_clearsPendingOnEncoderRelease() {
+        val (recorder, encoders) = createRecorderWithStopDeferringVideoEncoders()
+        val firstEncoder = encoders.single()
+        val firstSurfaceRequest = checkNotNull(latestSurfaceRequest)
+        val recording = createRecording(recorder = recorder).startAndVerify().sendFrames()
+
+        // Closing the surface while RECORDING triggers readyToReleaseFuture before stopInternal(),
+        // then requestReset() -> stopInternal() sets pending source stop, and finalization runs
+        // tryReleaseVideoEncoder() which must clear the pending reference to the released encoder.
+        firstSurfaceRequest.deferrableSurface.close()
+        idleMainLooper()
+        recording.verifyFinalize(error = ERROR_SOURCE_INACTIVE)
+        assertThat(firstEncoder.signalSourceStoppedCount).isEqualTo(0)
+
+        // Configure a new encoder and transition to ACTIVE_NON_STREAMING: neither the released
+        // encoder nor the new encoder should be signalled.
+        recorder.sendSurfaceRequest()
+        assertThat(encoders).hasSize(2)
+        val secondEncoder = encoders[1]
+        recorder.onSourceStateChanged(ACTIVE_NON_STREAMING)
+        idleMainLooper()
+        assertThat(firstEncoder.signalSourceStoppedCount).isEqualTo(0)
+        assertThat(secondEncoder.signalSourceStoppedCount).isEqualTo(0)
+    }
+
+    @Test
     fun recordingWithSetTargetVideoEncodingBitRateOutOfRange() {
         testRecorderIsConfiguredBasedOnTargetVideoEncodingBitrate(1000_000_000)
     }
@@ -3401,6 +3579,34 @@ class RecorderTest {
         return recorder
     }
 
+    private fun createRecorderWithStopDeferringVideoEncoders(
+        initSourceState: VideoOutput.SourceState = ACTIVE_STREAMING,
+        outputStorageFactory: OutputStorage.Factory? = null,
+        requiredFreeStorageBytes: Long? = null,
+    ): Pair<Recorder, List<StopDeferringEncoder>> {
+        val encoders = mutableListOf<StopDeferringEncoder>()
+        val recorder =
+            createRecorder(
+                initSourceState = initSourceState,
+                videoEncoderFactory =
+                    FakeVideoEncoderFactory { _, config ->
+                        val encoder =
+                            FakeEncoder(
+                                    encoderInfo =
+                                        FakeVideoEncoderInfo(
+                                            supportedBitrateRange = Range(1, 100_000_000)
+                                        ),
+                                    encoderConfig = config,
+                                )
+                                .also { latestVideoEncoder = it }
+                        StopDeferringEncoder(encoder).also { encoders.add(it) }
+                    },
+                outputStorageFactory = outputStorageFactory,
+                requiredFreeStorageBytes = requiredFreeStorageBytes,
+            )
+        return recorder to encoders
+    }
+
     private fun createFakeAudioEncoder(): FakeEncoder {
         val byteBufferInput = FakeByteBufferInput()
         return FakeEncoder(
@@ -3512,8 +3718,14 @@ class RecorderTest {
      */
     private class StopDeferringEncoder(private val delegate: FakeEncoder) : Encoder by delegate {
         var deferStop = false
+        var signalSourceStoppedCount = 0
         private var deferredStopTimeUs: Long? = null
         private var isReleaseDeferred = false
+
+        override fun signalSourceStopped() {
+            signalSourceStoppedCount++
+            delegate.signalSourceStopped()
+        }
 
         override fun stop(expectedStopTimeUs: Long) {
             if (deferStop) {
