@@ -62,6 +62,8 @@ dependencies {
     docs(project(":camera:featurecombinationquery:featurecombinationquery-play-services"))
     docs(project(":camera:camera-lifecycle"))
     docs(project(":camera:camera-mlkit-vision"))
+    docs(project(":camera:camera-motionphoto"))
+    docs(project(":camera:camera-motionphoto-recorder"))
     docs(project(":camera:camera-testing"))
     docs(project(":camera:camera-video"))
     docs(project(":camera:camera-view"))
