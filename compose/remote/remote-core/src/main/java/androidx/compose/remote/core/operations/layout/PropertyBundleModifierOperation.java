@@ -161,6 +161,30 @@ public class PropertyBundleModifierOperation extends Operation implements Modifi
     }
 
     /**
+     * Replaces the value for an existing {@code propertyId} without notifying listeners.
+     *
+     * <p>Does nothing if {@code propertyId} is not present in this bundle.
+     *
+     * @param propertyId the property identifier
+     * @param value the value to restore
+     */
+    public void resetValue(int propertyId, int value) {
+        if (!mProperties.containsKey(propertyId)) {
+            return;
+        }
+        Integer previous = mProperties.put(propertyId, value);
+        if (previous != null && previous == value) {
+            return;
+        }
+        if (mListeners != null) {
+            PropertyListeners entry = mListeners.get(propertyId);
+            if (entry != null) {
+                entry.mGeneration++;
+            }
+        }
+    }
+
+    /**
      * Adds a listener that is notified when {@code propertyId} changes. Adding the same listener
      * for the same property again does nothing.
      *

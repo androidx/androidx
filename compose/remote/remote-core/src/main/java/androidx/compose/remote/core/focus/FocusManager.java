@@ -20,13 +20,8 @@ import androidx.annotation.RestrictTo;
 import androidx.compose.remote.core.CoreDocument;
 import androidx.compose.remote.core.Operation;
 import androidx.compose.remote.core.RemoteContext;
-import androidx.compose.remote.core.operations.layout.CanvasContent;
-import androidx.compose.remote.core.operations.layout.CanvasOperations;
 import androidx.compose.remote.core.operations.layout.Component;
-import androidx.compose.remote.core.operations.layout.Container;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
-import androidx.compose.remote.core.operations.layout.LayoutComponentContent;
-import androidx.compose.remote.core.operations.layout.PropertyBundleLookupOperation;
 import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation;
 import androidx.compose.remote.core.operations.layout.PropertyKeys;
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent;
@@ -36,9 +31,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Focus manager that traverses a {@link CoreDocument}'s {@link Component} tree and moves focus
@@ -48,9 +41,9 @@ import java.util.Map;
  * FocusDirection#EXIT}) across visible components carrying the {@link PropertyKeys#FOCUSED}
  * property in their {@link PropertyBundleModifierOperation}.
  *
- * <p>Focus updates are propagated to document expressions and modifiers by overriding the output
- * integer variables of matching {@link PropertyBundleLookupOperation}s via {@link
- * RemoteContext#overrideInteger(int, int)}.
+ * <p>Focus updates are propagated by setting {@link PropertyKeys#FOCUSED} on the affected
+ * components' {@link PropertyBundleModifierOperation}s via {@link
+ * PropertyBundleModifierOperation#setValue(RemoteContext, int, int)}.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class FocusManager {
@@ -147,8 +140,8 @@ public class FocusManager {
         /** Entry into a target group was cancelled via {@code onEnter = CANCEL} (may skip). */
         CANCELLED_ON_ENTER,
         /**
-         * Exit was cancelled, a custom redirect failed, or owner focus was rejected (stop
-         * searching immediately).
+         * Exit was cancelled, a custom redirect failed, or owner focus was rejected (stop searching
+         * immediately).
          */
         STOPPED
     }
@@ -165,11 +158,20 @@ public class FocusManager {
         @NonNull FocusAssignResult onCandidate(@NonNull Component candidate);
     }
 
+    /**
+     * Maximum nested focus operation depth allowed from synchronous {@link
+     * PropertyBundleModifierOperation} listener callbacks to prevent unbounded recursion.
+     */
+    private static final int MAX_FOCUS_REENTRANCY_DEPTH = 32;
+
     private final @NonNull CoreDocument mDocument;
     private @Nullable Component mFocusedComponent = null;
     private boolean mHasFocusableContent = false;
     private @Nullable OwnerFocusCallback mOwnerFocusCallback = null;
     private int mLastNotifiedFocusedComponentId = -1;
+    private int mReentrancyDepth = 0;
+    private int mFocusGeneration = 0;
+    private boolean mIsForceClearing = false;
 
     /**
      * Creates a {@link FocusManager} bound to {@code document}.
@@ -198,10 +200,39 @@ public class FocusManager {
         return mHasFocusableContent;
     }
 
-    /** Clears any tracked focus state held by this manager. */
+    /**
+     * Clears any tracked focus state held by this manager and silently resets {@link
+     * PropertyKeys#FOCUSED} back to {@link #FOCUSED_FALSE} on any previously focused component via
+     * {@link PropertyBundleModifierOperation#resetValue(int, int)}.
+     *
+     * <p>Unlike {@link #clearFocus(RemoteContext)}, this does not require a {@link RemoteContext}
+     * and intentionally does not fire {@link PropertyBundleModifierOperation} listeners or {@link
+     * OwnerFocusCallback} notifications. It is used during non-interactive lifecycle transitions
+     * where no valid {@link RemoteContext} for this document is available and document actions must
+     * not run:
+     *
+     * <ul>
+     *   <li>Document inflation ({@link CoreDocument#initFromBuffer}), before a {@link
+     *       RemoteContext} exists.
+     *   <li>Context initialization and document re-binding ({@link
+     *       CoreDocument#initializeContext}), before data operations initialize variables.
+     *   <li>Switching away from a previously bound document in a host player, after the player's
+     *       {@link RemoteContext} has already been bound to the replacement document.
+     * </ul>
+     *
+     * <p>Preserves {@link #getOwnerFocusCallback()} and {@link #setHasFocusableContent(boolean)}.
+     */
     public void reset() {
+        mFocusGeneration++;
+        Component previousTracked = mFocusedComponent;
         mFocusedComponent = null;
         mLastNotifiedFocusedComponentId = -1;
+        if (previousTracked != null) {
+            PropertyBundleModifierOperation bundle = previousTracked.getPropertyBundle();
+            if (bundle != null) {
+                bundle.resetValue(PropertyKeys.FOCUSED, FOCUSED_FALSE);
+            }
+        }
     }
 
     /**
@@ -241,7 +272,7 @@ public class FocusManager {
      * Populates {@code outBounds} with {@code [left, top, right, bottom]} in document root
      * coordinates for the currently focused visible component.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used to resolve component visibility
      * @param outBounds 4-element array receiving {@code [left, top, right, bottom]}
      * @return {@code true} if a focused component with non-empty bounds was found
      */
@@ -259,7 +290,8 @@ public class FocusManager {
      * component ({@code true} / {@code 1}), wrapping around to the first focusable component after
      * the last.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @return {@code true} if at least one focusable component was found and focus was updated
      */
     public boolean moveFocus(@NonNull RemoteContext context) {
@@ -273,7 +305,8 @@ public class FocusManager {
      * <p>If the target component is a deactivated focus group ({@code PropertyKeys.CAN_FOCUS ==
      * 0}), focus is granted to its best eligible focusable descendant.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param targetComponentId component identifier of the focus target or focus group
      * @return {@code true} if focus was granted to the target (or an eligible descendant)
      */
@@ -287,7 +320,8 @@ public class FocusManager {
      * <p>If the target component is a deactivated focus group ({@code PropertyKeys.CAN_FOCUS ==
      * 0}), {@code direction} selects the best eligible focusable descendant to enter.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param targetComponentId component identifier of the focus target or focus group
      * @param direction one of the {@link FocusDirection} constants
      * @return {@code true} if focus was granted to the target (or an eligible descendant)
@@ -295,6 +329,8 @@ public class FocusManager {
     public boolean requestFocus(
             @NonNull RemoteContext context, int targetComponentId, int direction) {
         if (!mHasFocusableContent
+                || mIsForceClearing
+                || mReentrancyDepth >= MAX_FOCUS_REENTRANCY_DEPTH
                 || !FocusDirection.isValid(direction)
                 || targetComponentId == FOCUS_CANCEL_ID) {
             return false;
@@ -304,27 +340,32 @@ public class FocusManager {
             return false;
         }
 
-        ArrayList<Component> focusTargets = new ArrayList<>();
-        collectFocusTargetComponents(context, root, focusTargets);
-        if (focusTargets.isEmpty()) {
-            return false;
-        }
+        mReentrancyDepth++;
+        try {
+            ArrayList<Component> focusTargets = new ArrayList<>();
+            collectFocusTargetComponents(context, root, focusTargets);
+            if (focusTargets.isEmpty()) {
+                return false;
+            }
 
-        return requestFocusInternal(
-                context,
-                root,
-                focusTargets,
-                targetComponentId,
-                direction,
-                new ArrayList<>(),
-                new ArrayList<>());
+            return requestFocusInternal(
+                    context,
+                    root,
+                    focusTargets,
+                    targetComponentId,
+                    direction,
+                    new ArrayList<>(),
+                    new ArrayList<>());
+        } finally {
+            mReentrancyDepth--;
+        }
     }
 
     /**
      * Returns {@code true} if the document currently has a visible focusable component with {@link
      * PropertyKeys#FOCUSED} set to a non-zero value.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used to resolve component visibility
      * @return {@code true} if a visible component is currently focused
      */
     public boolean hasFocusedComponent(@NonNull RemoteContext context) {
@@ -335,7 +376,7 @@ public class FocusManager {
      * Returns the component ID of the currently focused visible focusable component, or {@code -1}
      * if no visible focusable component is currently focused.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used to resolve component visibility
      * @return currently focused component ID, or {@code -1} if none
      */
     public int getFocusedComponentId(@NonNull RemoteContext context) {
@@ -361,7 +402,8 @@ public class FocusManager {
      * component in the document and notifies the {@link OwnerFocusCallback} to clear host view
      * focus.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @return {@code true} if any component's focus state was cleared
      */
     public boolean clearFocus(@NonNull RemoteContext context) {
@@ -377,10 +419,11 @@ public class FocusManager {
      * are checked bottom-up for custom {@code onExit} properties using {@link FocusDirection#EXIT}:
      * an ancestor specifying {@link #FOCUS_CANCEL_ID} vetoes clearing focus, and an ancestor
      * specifying a target component ID redirects focus to that target instead of clearing. When
-     * {@code forced} is {@code true}, {@code onExit} properties are bypassed and focus is cleared
-     * unconditionally.
+     * {@code forced} is {@code true}, {@code onExit} properties are bypassed, re-entrant focus
+     * operations triggered by property listeners are ignored, and focus is cleared unconditionally.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param forced whether to bypass ancestor {@code onExit} interception and force clearing focus
      * @return {@code true} if an active component's focus state was cleared
      */
@@ -396,10 +439,11 @@ public class FocusManager {
      * are checked bottom-up for custom {@code onExit} properties using {@link FocusDirection#EXIT}:
      * an ancestor specifying {@link #FOCUS_CANCEL_ID} vetoes clearing focus, and an ancestor
      * specifying a target component ID redirects focus to that target instead of clearing. When
-     * {@code forced} is {@code true}, {@code onExit} properties are bypassed and focus is cleared
-     * unconditionally.
+     * {@code forced} is {@code true}, {@code onExit} properties are bypassed, re-entrant focus
+     * operations triggered by property listeners are ignored, and focus is cleared unconditionally.
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param forced whether to bypass ancestor {@code onExit} interception and force clearing focus
      * @param clearOwnerFocus if {@code true}, invokes {@link
      *     OwnerFocusCallback#onClearOwnerFocus()} on the registered callback
@@ -407,56 +451,77 @@ public class FocusManager {
      */
     public boolean clearFocus(
             @NonNull RemoteContext context, boolean forced, boolean clearOwnerFocus) {
-        if (!mHasFocusableContent) {
+        if (!mHasFocusableContent
+                || mIsForceClearing
+                || mReentrancyDepth >= MAX_FOCUS_REENTRANCY_DEPTH) {
             return false;
         }
+        mReentrancyDepth++;
+        if (forced) {
+            mIsForceClearing = true;
+        }
+        try {
+            return clearFocusInternal(context, forced, clearOwnerFocus);
+        } finally {
+            if (forced) {
+                mIsForceClearing = false;
+            }
+            mReentrancyDepth--;
+        }
+    }
+
+    private boolean clearFocusInternal(
+            @NonNull RemoteContext context, boolean forced, boolean clearOwnerFocus) {
         Component previousTracked = mFocusedComponent;
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
 
-        if (!forced && root != null && previousTracked != null && canFocus(previousTracked)) {
-            ArrayList<Component> focusTargets = new ArrayList<>();
+        boolean hadActiveFocused = false;
+        int prevComponentId = -1;
+        ArrayList<Component> focusTargets = null;
+        if (previousTracked != null && root != null && canFocus(previousTracked)) {
+            focusTargets = new ArrayList<>();
             collectFocusTargetComponents(context, root, focusTargets);
             if (containsReference(focusTargets, previousTracked)) {
-                SearchResult exitResult =
-                        performCustomExitOnAncestors(
-                                context,
-                                root,
-                                focusTargets,
-                                previousTracked,
-                                FocusDirection.EXIT,
-                                new ArrayList<>(),
-                                new ArrayList<>());
-                if (exitResult != SearchResult.NOT_FOUND) {
-                    return false;
-                }
+                hadActiveFocused = true;
+                prevComponentId = previousTracked.getComponentId();
             }
         }
 
+        if (!forced && hadActiveFocused) {
+            SearchResult exitResult =
+                    performCustomExitOnAncestors(
+                            context,
+                            root,
+                            focusTargets,
+                            previousTracked,
+                            FocusDirection.EXIT,
+                            new ArrayList<>(),
+                            new ArrayList<>());
+            if (exitResult != SearchResult.NOT_FOUND) {
+                return false;
+            }
+        }
+
+        int generation = ++mFocusGeneration;
         mFocusedComponent = null;
 
-        boolean hadActiveFocused = false;
-        int prevComponentId = -1;
         if (previousTracked != null) {
-            Map<Component, List<PropertyBundleLookupOperation>> focusedLookups = new HashMap<>();
-            collectFocusedLookups(mDocument.getOperations(), focusedLookups);
-            setComponentFocused(context, FOCUSED_FALSE, focusedLookups.get(previousTracked));
-            if (root != null && canFocus(previousTracked)) {
-                ArrayList<Component> focusTargets = new ArrayList<>();
-                collectFocusTargetComponents(context, root, focusTargets);
-                if (containsReference(focusTargets, previousTracked)) {
-                    hadActiveFocused = true;
-                    prevComponentId = previousTracked.getComponentId();
-                }
+            setComponentFocused(context, previousTracked, FOCUSED_FALSE);
+            if (mFocusGeneration != generation) {
+                context.needsRepaint();
+                return mFocusedComponent == null && hadActiveFocused;
             }
         }
 
         int notifiedPrevId =
-                prevComponentId != -1 ? prevComponentId : mLastNotifiedFocusedComponentId;
+                mLastNotifiedFocusedComponentId != -1
+                        ? mLastNotifiedFocusedComponentId
+                        : prevComponentId;
         mLastNotifiedFocusedComponentId = -1;
         if (mOwnerFocusCallback != null && notifiedPrevId != -1) {
             mOwnerFocusCallback.onFocusedComponentChanged(notifiedPrevId, -1);
         }
-        if (clearOwnerFocus && mOwnerFocusCallback != null) {
+        if (clearOwnerFocus && mOwnerFocusCallback != null && mFocusGeneration == generation) {
             mOwnerFocusCallback.onClearOwnerFocus();
         }
         if (previousTracked != null) {
@@ -472,7 +537,8 @@ public class FocusManager {
      * FocusDirection#DOWN}, without wrapping), or hierarchically ({@link FocusDirection#ENTER},
      * {@link FocusDirection#EXIT}).
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param direction one of the {@link FocusDirection} constants
      * @return {@code true} if focus was updated
      */
@@ -486,7 +552,8 @@ public class FocusManager {
      * FocusDirection#RIGHT}, {@link FocusDirection#UP}, {@link FocusDirection#DOWN}), or
      * hierarchically ({@link FocusDirection#ENTER}, {@link FocusDirection#EXIT}).
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param direction one of the {@link FocusDirection} constants
      * @param wrapAround whether 1D traversal ({@link FocusDirection#NEXT} / {@link
      *     FocusDirection#PREVIOUS}) wraps around at the ends; ignored for 2D directional and
@@ -503,7 +570,8 @@ public class FocusManager {
      * focus ({@link #MOVE_RESULT_MOVED}), reaching a boundary with no candidate ({@link
      * #MOVE_RESULT_NOT_FOUND}), and explicit cancellation ({@link #MOVE_RESULT_CANCELLED}).
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param direction one of the {@link FocusDirection} constants
      * @param wrapAround whether 1D traversal wraps around at the ends
      * @return one of {@link #MOVE_RESULT_MOVED}, {@link #MOVE_RESULT_NOT_FOUND}, or {@link
@@ -519,36 +587,45 @@ public class FocusManager {
      * leaving the document in {@code direction} (for example, before an Android host View hands
      * focus off to an external sibling view).
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param direction one of the {@link FocusDirection} constants
      * @return {@link #MOVE_RESULT_MOVED} if an ancestor redirected focus, {@link
      *     #MOVE_RESULT_CANCELLED} if an ancestor cancelled exit (or its redirect failed), or {@link
      *     #MOVE_RESULT_NOT_FOUND} if no ancestor intercepted exit
      */
     public int interceptFocusExit(@NonNull RemoteContext context, int direction) {
-        if (!mHasFocusableContent || !FocusDirection.isValid(direction)) {
+        if (!mHasFocusableContent
+                || mIsForceClearing
+                || mReentrancyDepth >= MAX_FOCUS_REENTRANCY_DEPTH
+                || !FocusDirection.isValid(direction)) {
             return MOVE_RESULT_NOT_FOUND;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
         if (root == null) {
             return MOVE_RESULT_NOT_FOUND;
         }
-        ArrayList<Component> focusTargets = new ArrayList<>();
-        collectFocusTargetComponents(context, root, focusTargets);
-        Component currentComponent = findCurrentlyFocusedComponent(focusTargets);
-        if (currentComponent == null) {
-            return MOVE_RESULT_NOT_FOUND;
+        mReentrancyDepth++;
+        try {
+            ArrayList<Component> focusTargets = new ArrayList<>();
+            collectFocusTargetComponents(context, root, focusTargets);
+            Component currentComponent = findCurrentlyFocusedComponent(focusTargets);
+            if (currentComponent == null) {
+                return MOVE_RESULT_NOT_FOUND;
+            }
+            SearchResult exitResult =
+                    performCustomExitOnAncestors(
+                            context,
+                            root,
+                            focusTargets,
+                            currentComponent,
+                            direction,
+                            new ArrayList<>(),
+                            new ArrayList<>());
+            return toMoveResult(exitResult);
+        } finally {
+            mReentrancyDepth--;
         }
-        SearchResult exitResult =
-                performCustomExitOnAncestors(
-                        context,
-                        root,
-                        focusTargets,
-                        currentComponent,
-                        direction,
-                        new ArrayList<>(),
-                        new ArrayList<>());
-        return toMoveResult(exitResult);
     }
 
     /**
@@ -556,7 +633,8 @@ public class FocusManager {
      * {@code [left, top, right, bottom]} in document coordinates for 2D directional search (for
      * example, when focus enters the document from an adjacent host view).
      *
-     * @param context evaluation context holding property lookup variable states
+     * @param context evaluation context used for visibility checks, property notifications, and
+     *     repaint requests
      * @param direction one of the {@link FocusDirection} constants
      * @param sourceBounds optional origin rect {@code [left, top, right, bottom]} in document root
      *     coordinates; ignored for 1D and enter/exit directions
@@ -577,13 +655,44 @@ public class FocusManager {
         boolean is2d = TwoDimensionalFocusSearch.isSupportedDirection(direction);
         boolean isEnter = direction == FocusDirection.ENTER;
         boolean isExit = direction == FocusDirection.EXIT;
-        if (!mHasFocusableContent || (!is1d && !is2d && !isEnter && !isExit)) {
+        if (!mHasFocusableContent
+                || mIsForceClearing
+                || mReentrancyDepth >= MAX_FOCUS_REENTRANCY_DEPTH
+                || (!is1d && !is2d && !isEnter && !isExit)) {
             return MOVE_RESULT_NOT_FOUND;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
         if (root == null) {
             return MOVE_RESULT_NOT_FOUND;
         }
+
+        mReentrancyDepth++;
+        try {
+            return performMoveFocus(
+                    context,
+                    root,
+                    direction,
+                    wrapAround,
+                    sourceBounds,
+                    is1d,
+                    is2d,
+                    isEnter,
+                    isExit);
+        } finally {
+            mReentrancyDepth--;
+        }
+    }
+
+    private int performMoveFocus(
+            @NonNull RemoteContext context,
+            @NonNull RootLayoutComponent root,
+            int direction,
+            boolean wrapAround,
+            float @Nullable [] sourceBounds,
+            boolean is1d,
+            boolean is2d,
+            boolean isEnter,
+            boolean isExit) {
 
         ArrayList<Component> focusTargets = new ArrayList<>();
         collectFocusTargetComponents(context, root, focusTargets);
@@ -871,10 +980,8 @@ public class FocusManager {
             }
         }
 
-        Map<Component, List<PropertyBundleLookupOperation>> focusedLookups = new HashMap<>();
-        collectFocusedLookups(mDocument.getOperations(), focusedLookups);
         Component currentForApply = findCurrentlyFocusedComponent(focusTargets);
-        return applyFocusChange(context, focusedLookups, currentForApply, target)
+        return applyFocusChange(context, currentForApply, target)
                 ? FocusAssignResult.GRANTED
                 : FocusAssignResult.STOPPED;
     }
@@ -1089,7 +1196,6 @@ public class FocusManager {
 
     private boolean applyFocusChange(
             @NonNull RemoteContext context,
-            @NonNull Map<Component, List<PropertyBundleLookupOperation>> focusedLookups,
             @Nullable Component currentComponent,
             @NonNull Component nextComponent) {
         if (mOwnerFocusCallback != null && !mOwnerFocusCallback.onRequestOwnerFocus()) {
@@ -1101,21 +1207,31 @@ public class FocusManager {
         int nextComponentId = nextComponent.getComponentId();
 
         boolean changed = previousTracked != nextComponent;
-        if (previousTracked != null && previousTracked != nextComponent) {
-            setComponentFocused(context, FOCUSED_FALSE, focusedLookups.get(previousTracked));
-        }
-        mFocusedComponent = nextComponent;
         if (changed) {
-            setComponentFocused(context, FOCUSED_TRUE, focusedLookups.get(nextComponent));
+            int generation = ++mFocusGeneration;
+            mFocusedComponent = null;
+            if (previousTracked != null) {
+                setComponentFocused(context, previousTracked, FOCUSED_FALSE);
+                if (mFocusGeneration != generation) {
+                    context.needsRepaint();
+                    return true;
+                }
+            }
+            mFocusedComponent = nextComponent;
+            setComponentFocused(context, nextComponent, FOCUSED_TRUE);
+            if (mFocusGeneration != generation) {
+                context.needsRepaint();
+                return true;
+            }
+        } else {
+            mFocusedComponent = nextComponent;
         }
 
-        if (mOwnerFocusCallback != null
-                && (prevComponentId != nextComponentId
-                        || mLastNotifiedFocusedComponentId != nextComponentId)) {
+        if (mOwnerFocusCallback != null && mLastNotifiedFocusedComponentId != nextComponentId) {
             int notifiedPrevId =
-                    prevComponentId != -1 && prevComponentId != nextComponentId
-                            ? prevComponentId
-                            : mLastNotifiedFocusedComponentId;
+                    mLastNotifiedFocusedComponentId != -1
+                            ? mLastNotifiedFocusedComponentId
+                            : (prevComponentId != nextComponentId ? prevComponentId : -1);
             mLastNotifiedFocusedComponentId = nextComponentId;
             mOwnerFocusCallback.onFocusedComponentChanged(notifiedPrevId, nextComponentId);
         }
@@ -1174,53 +1290,11 @@ public class FocusManager {
     }
 
     private static void setComponentFocused(
-            @NonNull RemoteContext context,
-            int newValue,
-            @Nullable List<PropertyBundleLookupOperation> lookups) {
-        if (lookups != null) {
-            for (int i = 0; i < lookups.size(); i++) {
-                context.overrideInteger(lookups.get(i).getValueId(), newValue);
-            }
+            @NonNull RemoteContext context, @NonNull Component component, int newValue) {
+        PropertyBundleModifierOperation bundle = component.getPropertyBundle();
+        if (bundle != null) {
+            bundle.setValue(context, PropertyKeys.FOCUSED, newValue);
         }
-    }
-
-    private void collectFocusedLookups(
-            @NonNull List<Operation> operations,
-            @NonNull Map<Component, List<PropertyBundleLookupOperation>> focusedLookups) {
-        for (int i = 0; i < operations.size(); i++) {
-            Operation op = operations.get(i);
-            if (op instanceof PropertyBundleLookupOperation) {
-                PropertyBundleLookupOperation lookup = (PropertyBundleLookupOperation) op;
-                if (lookup.getPropertyId() == PropertyKeys.FOCUSED) {
-                    Component target = resolveLookupTarget(lookup);
-                    if (target != null) {
-                        List<PropertyBundleLookupOperation> list = focusedLookups.get(target);
-                        if (list == null) {
-                            list = new ArrayList<>(1);
-                            focusedLookups.put(target, list);
-                        }
-                        list.add(lookup);
-                    }
-                }
-            }
-            if (op instanceof LayoutComponent) {
-                CanvasOperations canvasOps = ((LayoutComponent) op).getCanvasOperations();
-                if (canvasOps != null) {
-                    collectFocusedLookups(canvasOps.getList(), focusedLookups);
-                }
-            }
-            if (op instanceof Container) {
-                collectFocusedLookups(((Container) op).getList(), focusedLookups);
-            }
-        }
-    }
-
-    private @Nullable Component resolveLookupTarget(@NonNull PropertyBundleLookupOperation lookup) {
-        Component target = mDocument.getComponent(lookup.getComponentId());
-        if (target instanceof LayoutComponentContent || target instanceof CanvasContent) {
-            target = target.getParent();
-        }
-        return target;
     }
 
     static boolean getComponentBounds(@NonNull Component component, float @NonNull [] outBounds) {

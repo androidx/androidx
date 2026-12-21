@@ -727,6 +727,39 @@ class PropertyBundleModifierOperationTest {
         assertThat(canvas.propertyBundle).isSameInstanceAs(box.propertyBundle)
     }
 
+    @Test
+    fun `resetValue replaces existing property without notifying listeners and ignores missing keys`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(7), intArrayOf(1))
+        val changes = mutableListOf<Pair<Int, Int>>()
+        bundle.addListener(7) { _, key, value -> changes.add(key to value) }
+
+        bundle.resetValue(7, 0)
+        bundle.resetValue(99, 1)
+
+        assertThat(bundle.getValue(7)).isEqualTo(0)
+        assertThat(bundle.hasProperty(99)).isFalse()
+        assertThat(changes).isEmpty()
+
+        // Subsequent setValue to 1 sees the reset value (0) and notifies listeners again.
+        bundle.setValue(context, 7, 1)
+        assertThat(changes).containsExactly(7 to 1)
+    }
+
+    @Test
+    fun `resetValue during listener notification aborts remaining listeners for stale value`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(7), intArrayOf(0))
+        val secondSeen = mutableListOf<Int>()
+        bundle.addListener(7) { _, _, _ -> bundle.resetValue(7, 0) }
+        bundle.addListener(7) { _, _, value -> secondSeen.add(value) }
+
+        bundle.setValue(context, 7, 1)
+
+        assertThat(bundle.getValue(7)).isEqualTo(0)
+        assertThat(secondSeen).isEmpty()
+    }
+
     private fun RemoteComposeBuffer.useExperimental(): RemoteComposeBuffer = apply {
         val profileMask = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
         val map = Operations.getOperations(CoreDocument.DOCUMENT_API_LEVEL, profileMask)!!

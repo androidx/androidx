@@ -1684,6 +1684,7 @@ public class CoreDocument implements Serializable {
         mRemoteComposeState.reset();
         mRemoteComposeState.setContext(context);
         mClickAreas.clear();
+        mFocusManager.reset();
         mRemoteComposeState.setNextId(RemoteComposeState.START_ID);
         if (bitmapMap != null) {
             for (Integer i : bitmapMap.keySet()) {

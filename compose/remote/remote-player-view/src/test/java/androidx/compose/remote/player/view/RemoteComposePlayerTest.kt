@@ -1297,9 +1297,7 @@ class RemoteComposePlayerTest {
                     RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
                 ),
             )
-        var lookup1 = 0
-        var lookup2 = 0
-        var lookup3 = 0
+        val boxIds = intArrayOf(101, 102, 103)
         writer.root {
             writer.column(RecordingModifier().fillMaxSize(), ColumnLayout.START, ColumnLayout.TOP) {
                 val titleId = writer.addText("Title virtual view")
@@ -1319,6 +1317,7 @@ class RemoteComposePlayerTest {
                 val label1 = writer.addText("Box 1")
                 writer.box(
                     RecordingModifier()
+                        .componentId(boxIds[0])
                         .size(80, 80)
                         .propertyBundle(
                             1,
@@ -1329,12 +1328,6 @@ class RemoteComposePlayerTest {
                     BoxLayout.CENTER,
                     BoxLayout.CENTER,
                 ) {
-                    lookup1 =
-                        (writer.addPropertyBundleLookup(
-                                PropertyKeys.FOCUSED,
-                                FocusManager.FOCUSED_FALSE,
-                            ) - 0x100000000L)
-                            .toInt()
                     writer.textComponent(
                         RecordingModifier(),
                         label1,
@@ -1352,6 +1345,7 @@ class RemoteComposePlayerTest {
                 val label2 = writer.addText("Box 2")
                 writer.box(
                     RecordingModifier()
+                        .componentId(boxIds[1])
                         .size(80, 80)
                         .propertyBundle(
                             2,
@@ -1362,12 +1356,6 @@ class RemoteComposePlayerTest {
                     BoxLayout.CENTER,
                     BoxLayout.CENTER,
                 ) {
-                    lookup2 =
-                        (writer.addPropertyBundleLookup(
-                                PropertyKeys.FOCUSED,
-                                FocusManager.FOCUSED_FALSE,
-                            ) - 0x100000000L)
-                            .toInt()
                     writer.textComponent(
                         RecordingModifier(),
                         label2,
@@ -1385,6 +1373,7 @@ class RemoteComposePlayerTest {
                 val label3 = writer.addText("Box 3")
                 writer.box(
                     RecordingModifier()
+                        .componentId(boxIds[2])
                         .size(80, 80)
                         .propertyBundle(
                             3,
@@ -1395,12 +1384,6 @@ class RemoteComposePlayerTest {
                     BoxLayout.CENTER,
                     BoxLayout.CENTER,
                 ) {
-                    lookup3 =
-                        (writer.addPropertyBundleLookup(
-                                PropertyKeys.FOCUSED,
-                                FocusManager.FOCUSED_FALSE,
-                            ) - 0x100000000L)
-                            .toInt()
                     writer.textComponent(
                         RecordingModifier(),
                         label3,
@@ -1432,10 +1415,8 @@ class RemoteComposePlayerTest {
         parent.draw(Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)))
 
         assertThat(player.requestFocus()).isTrue()
-        val rc = player.mInner.remoteContext
-        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+        val doc = player.mInner.remoteContext.document!!
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 0)
 
         // 1st single TAB tap moves focus immediately from Box 1 -> Box 2 (not swallowed by a11y
         // text virtual views)
@@ -1443,27 +1424,21 @@ class RemoteComposePlayerTest {
             .isTrue()
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
             .isFalse()
-        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(1)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 1)
 
         // 2nd single TAB tap moves focus immediately from Box 2 -> Box 3
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
             .isTrue()
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
             .isFalse()
-        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 2)
 
         // 3rd single TAB tap wraps focus back from Box 3 -> Box 1
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
             .isTrue()
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
             .isFalse()
-        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 0)
 
         // Shift+TAB wraps focus backward from Box 1 -> Box 3
         assertThat(
@@ -1481,9 +1456,7 @@ class RemoteComposePlayerTest {
             .isTrue()
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
             .isFalse()
-        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 2)
 
         // Arrow keys navigate vertically between boxes without falling through to a11y text
         // virtual views, and stop at edges / directions with no neighbor.
@@ -1493,36 +1466,32 @@ class RemoteComposePlayerTest {
             .isTrue()
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP)))
             .isFalse()
-        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(1)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 1)
 
         assertThat(
                 parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
             )
             .isTrue()
-        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 0)
 
         // Pressing UP at Box 1 stops at the edge and must not focus the title text virtual view.
         assertThat(
                 parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
             )
             .isFalse()
-        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 0)
 
         // Pressing DOWN moves Box 1 -> Box 2 -> Box 3, then stops at the bottom edge.
         assertThat(
                 parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
             )
             .isTrue()
-        assertThat(rc.getInteger(lookup2)).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 1)
         assertThat(
                 parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
             )
             .isTrue()
-        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 2)
         assertThat(
                 parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
             )
@@ -1535,9 +1504,7 @@ class RemoteComposePlayerTest {
             assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, horizontalKey)))
                 .isFalse()
         }
-        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
-        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 2)
     }
 
     @Test
@@ -1593,12 +1560,13 @@ class RemoteComposePlayerTest {
                     RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
                 ),
             )
-        val lookups = IntArray(3)
+        val boxIds = intArrayOf(201, 202, 203)
         writer.root {
             writer.column(RecordingModifier().fillMaxSize(), ColumnLayout.START, ColumnLayout.TOP) {
-                for (i in 0 until 3) {
+                for (i in boxIds.indices) {
                     writer.box(
                         RecordingModifier()
+                            .componentId(boxIds[i])
                             .size(80, 80)
                             .propertyBundle(
                                 i + 1,
@@ -1608,14 +1576,7 @@ class RemoteComposePlayerTest {
                             ),
                         BoxLayout.CENTER,
                         BoxLayout.CENTER,
-                    ) {
-                        lookups[i] =
-                            (writer.addPropertyBundleLookup(
-                                    PropertyKeys.FOCUSED,
-                                    FocusManager.FOCUSED_FALSE,
-                                ) - 0x100000000L)
-                                .toInt()
-                    }
+                    ) {}
                 }
             }
         }
@@ -1639,7 +1600,7 @@ class RemoteComposePlayerTest {
         parent.layout(0, 0, 300, 350)
         parent.draw(Canvas(Bitmap.createBitmap(300, 350, Bitmap.Config.ARGB_8888)))
 
-        val rc = player.mInner.remoteContext
+        val doc = player.mInner.remoteContext.document!!
         assertThat(player.mInner.defaultFocusHighlightEnabled).isFalse()
 
         val focusables = ArrayList<View>()
@@ -1649,33 +1610,25 @@ class RemoteComposePlayerTest {
         // While external sibling holds focus, no box inside the player is focused.
         assertThat(externalSibling.requestFocus()).isTrue()
         assertThat(player.mInner.isFocused).isFalse()
-        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = -1)
 
         // Focusing the player forward focuses Box 0 immediately on entry.
         assertThat(player.requestFocus(View.FOCUS_FORWARD, null)).isTrue()
         assertThat(player.mInner.isFocused).isTrue()
-        assertThat(rc.getInteger(lookups[0])).isEqualTo(1)
-        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 0)
 
         // TAB advances Box 0 -> Box 1 -> Box 2, then returns false at end to hand off focus.
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
             .isTrue()
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
             .isFalse()
-        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[1])).isEqualTo(1)
-        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 1)
 
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
             .isTrue()
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
             .isFalse()
-        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[2])).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 2)
 
         assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
             .isFalse()
@@ -1683,16 +1636,29 @@ class RemoteComposePlayerTest {
         // Moving focus back to the external sibling clears focus inside the document.
         assertThat(externalSibling.requestFocus()).isTrue()
         assertThat(player.mInner.isFocused).isFalse()
-        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = -1)
 
         // Focusing the player backward focuses the last box (Box 2) immediately on entry.
         assertThat(player.requestFocus(View.FOCUS_BACKWARD, null)).isTrue()
         assertThat(player.mInner.isFocused).isTrue()
-        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
-        assertThat(rc.getInteger(lookups[2])).isEqualTo(1)
+        assertFocusedPropertyOnly(doc, boxIds, expectedIndex = 2)
+    }
+
+    private fun assertFocusedPropertyOnly(
+        doc: CoreDocument,
+        componentIds: IntArray,
+        expectedIndex: Int,
+    ) {
+        for (i in componentIds.indices) {
+            val expected =
+                if (i == expectedIndex) FocusManager.FOCUSED_TRUE else FocusManager.FOCUSED_FALSE
+            assertThat(
+                    doc.getComponent(componentIds[i])!!
+                        .propertyBundle!!
+                        .getValue(PropertyKeys.FOCUSED)
+                )
+                .isEqualTo(expected)
+        }
     }
 
     companion object {
