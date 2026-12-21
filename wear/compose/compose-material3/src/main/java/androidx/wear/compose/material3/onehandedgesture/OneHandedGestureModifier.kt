@@ -396,7 +396,7 @@ private class GestureNode(
     override fun onObservedReadsChanged() = updateCompositionLocals(true)
 
     override fun onDetach() {
-        unregisterGesture(gestureManager, currentView, gestureConfiguration)
+        unregisterGesture(gestureManager, currentView)
         gestureManager = null
         localScreenIsActive = false
         currentView = null
@@ -443,7 +443,7 @@ private class GestureNode(
         val managerChanged = oldGestureManager != gestureManager
         val viewChanged = oldView != currentView
         if (!isEnabled || managerChanged || viewChanged) {
-            unregisterGesture(oldGestureManager, oldView, oldConfig)
+            unregisterGesture(oldGestureManager, oldView)
         }
 
         if (isEnabled && isAttached) {
@@ -453,14 +453,14 @@ private class GestureNode(
                 // The registration details changed, so the registered gesture must be updated.
                 currentView?.let { view ->
                     gestureManager?.updateGesture(
-                        view,
-                        oldConfig,
-                        newConfig,
-                        newEnabledInAmbient,
-                        newOnGestureLabel,
-                        handleGestureAvailable,
-                        handleGesture,
-                        newShowIndicatorDelayMillis,
+                        view = view,
+                        owner = this,
+                        newGestureConfiguration = newConfig,
+                        newEnabledInAmbient = newEnabledInAmbient,
+                        newOnGestureLabel = newOnGestureLabel,
+                        newOnGestureAvailable = handleGestureAvailable,
+                        newOnGesture = handleGesture,
+                        newShowIndicatorDelayMillis = newShowIndicatorDelayMillis,
                     )
                 }
             }
@@ -479,7 +479,9 @@ private class GestureNode(
             isEnabled = currentValueOf(LocalOneHandedGestureEnabled)
             val newGestureManager = currentValueOf(LocalOneHandedGestureManager)
             if (reregister) {
-                unregisterGesture(gestureManager, oldView, gestureConfiguration)
+                if (!isEnabled || gestureManager != newGestureManager || oldView != currentView) {
+                    unregisterGesture(gestureManager, oldView)
+                }
                 registerGesture(newGestureManager, currentView)
             }
             gestureManager = newGestureManager
@@ -491,6 +493,7 @@ private class GestureNode(
 
         manager?.registerGesture(
             view = view,
+            owner = this,
             haptic = { if (isAttached) currentValueOf(LocalHapticFeedback) else null },
             gestureConfiguration = gestureConfiguration,
             enabledInAmbient = enabledInAmbient,
@@ -503,13 +506,9 @@ private class GestureNode(
         )
     }
 
-    private fun unregisterGesture(
-        manager: OneHandedGestureManager?,
-        view: View?,
-        gestureConfiguration: OneHandedGestureConfiguration,
-    ) {
+    private fun unregisterGesture(manager: OneHandedGestureManager?, view: View?) {
         if (view == null) return
 
-        manager?.unregisterGesture(view, gestureConfiguration)
+        manager?.unregisterGesture(view, owner = this)
     }
 }
