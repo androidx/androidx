@@ -21,12 +21,17 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.location.Location;
+import android.os.IBinder;
+import android.os.IInterface;
 import android.os.RemoteException;
 
+import androidx.car.app.constraints.IConstraintHost;
+import androidx.car.app.media.IMediaPlaybackHost;
 import androidx.car.app.navigation.INavigationHost;
 import androidx.car.app.serialization.Bundleable;
 import androidx.car.app.suggestion.ISuggestionHost;
@@ -130,17 +135,7 @@ public class HostDispatcherTest {
             }
         };
 
-        mSuggestionHost = new ISuggestionHost.Stub() {
-            @Override
-            public void updateSuggestions(Bundleable suggestions){
-
-            }
-
-            @Override
-            public int getInterfaceVersion() {
-                return super.VERSION;
-            }
-        };
+        mSuggestionHost = createSuggestionHost();
 
         when(mMockCarHost.getHost(CarContext.APP_SERVICE)).thenReturn(mAppHost.asBinder());
         when(mMockCarHost.getHost(CarContext.NAVIGATION_SERVICE)).thenReturn(
@@ -315,5 +310,90 @@ public class HostDispatcherTest {
         mHostDispatcher = new HostDispatcher();
 
         assertThat(mHostDispatcher.getHost(CarContext.APP_SERVICE)).isNull();
+    }
+
+    @Test
+    public void setCarHost_resetsCachedConstraintHost() throws RemoteException {
+        IBinder initialBinder = createConstraintHost().asBinder();
+        IBinder newBinder = createConstraintHost().asBinder();
+        assertHostBinderReset(CarContext.CONSTRAINT_SERVICE, initialBinder, newBinder);
+    }
+
+    @Test
+    public void setCarHost_resetsCachedSuggestionHost() throws RemoteException {
+        IBinder initialBinder = mSuggestionHost.asBinder();
+        IBinder newBinder = createSuggestionHost().asBinder();
+        assertHostBinderReset(CarContext.SUGGESTION_SERVICE, initialBinder, newBinder);
+    }
+
+    @Test
+    public void setCarHost_resetsCachedMediaPlaybackHost() throws RemoteException {
+        IBinder initialBinder = createMediaPlaybackHost().asBinder();
+        IBinder newBinder = createMediaPlaybackHost().asBinder();
+        assertHostBinderReset(CarContext.MEDIA_PLAYBACK_SERVICE, initialBinder, newBinder);
+    }
+
+    private void assertHostBinderReset(String hostType, IBinder initialBinder, IBinder newBinder)
+            throws RemoteException {
+        assertThat(newBinder).isNotSameInstanceAs(initialBinder);
+        ICarHost newMockCarHost = mock(ICarHost.class);
+        when(mMockCarHost.getHost(hostType)).thenReturn(initialBinder);
+        when(newMockCarHost.getHost(hostType)).thenReturn(newBinder);
+
+        IInterface initialHost = mHostDispatcher.getHost(hostType);
+        assertThat(initialHost).isNotNull();
+        assertThat(initialHost.asBinder()).isEqualTo(initialBinder);
+
+        mHostDispatcher.setCarHost(newMockCarHost);
+
+        IInterface newHost = mHostDispatcher.getHost(hostType);
+        assertThat(newHost).isNotNull();
+        assertThat(newHost.asBinder()).isEqualTo(newBinder);
+        verify(newMockCarHost).getHost(hostType);
+    }
+
+    private static IConstraintHost createConstraintHost() {
+        return new IConstraintHost.Stub() {
+            @Override
+            public int getContentLimit(int contentType) {
+                return 0;
+            }
+
+            @Override
+            public boolean isAppDrivenRefreshEnabled() {
+                return false;
+            }
+
+            @Override
+            public int getInterfaceVersion() {
+                return super.VERSION;
+            }
+        };
+    }
+
+    private static ISuggestionHost createSuggestionHost() {
+        return new ISuggestionHost.Stub() {
+            @Override
+            public void updateSuggestions(Bundleable suggestions) {
+            }
+
+            @Override
+            public int getInterfaceVersion() {
+                return super.VERSION;
+            }
+        };
+    }
+
+    private static IMediaPlaybackHost createMediaPlaybackHost() {
+        return new IMediaPlaybackHost.Stub() {
+            @Override
+            public void registerMediaSessionToken(Bundleable token) {
+            }
+
+            @Override
+            public int getInterfaceVersion() {
+                return super.VERSION;
+            }
+        };
     }
 }

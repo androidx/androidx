@@ -119,7 +119,10 @@ public final class HostDispatcher {
 
         mCarHost = null;
         mAppHost = null;
+        mConstraintHost = null;
         mNavigationHost = null;
+        mSuggestionHost = null;
+        mPlaybackMediaHost = null;
     }
 
     /**

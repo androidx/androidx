@@ -22,5 +22,5 @@ interface IMediaPlaybackHost {
     /**
      * Registers a media playback token to the host.
      */
-    void registerMediaSessionToken(in Bundleable token);
+    void registerMediaSessionToken(in Bundleable token) = 0;
 }
