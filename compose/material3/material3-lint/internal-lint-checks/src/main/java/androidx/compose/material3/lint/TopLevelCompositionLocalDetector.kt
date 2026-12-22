@@ -82,7 +82,6 @@ class TopLevelCompositionLocalDetector : Detector(), SourceCodeScanner {
             setOf(
                 "LocalTonalElevationEnabled",
                 "LocalContentColor",
-                "LocalMinimumInteractiveComponentEnforcement",
                 "LocalMinimumInteractiveComponentSize",
                 "LocalRippleThemeConfiguration",
                 "LocalRippleConfiguration",
