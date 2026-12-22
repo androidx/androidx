@@ -499,13 +499,18 @@ public class IconButton(
  * A grid with fewer [tiles] than cells leaves the trailing cells of its last row empty, so the
  * tiles keep the size they have in a full grid.
  *
+ * With [heroFirstTile], the first tile is the hero: it fills the width its row leaves, and that row
+ * holds one tile less, so the grid has one cell less. The other tiles keep the width they have in a
+ * row without a hero.
+ *
  * @property tiles The tiles, leading to trailing and top to bottom.
- * @property columns Number of tiles in a row.
+ * @property columns Number of tiles in a row without a hero.
  * @property rows Number of rows.
  * @property showLabels Whether each tile draws its label beneath the glyph. Set it to `false` when
  *   a row is too short for a label line; accessibility services announce the label either way.
- * @throws IllegalArgumentException if [columns] or [rows] is not positive, or there are no tiles or
- *   more tiles than cells.
+ * @property heroFirstTile Whether the first tile is the hero, filling the rest of the first row.
+ * @throws IllegalArgumentException if [columns] or [rows] is not positive, [heroFirstTile] is set
+ *   with a single column, or there are no tiles or more tiles than cells.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class IconGrid(
@@ -513,6 +518,7 @@ public class IconGrid(
     public val columns: Int,
     public val rows: Int,
     public val showLabels: Boolean = true,
+    public val heroFirstTile: Boolean = false,
 ) : HeroComponent {
 
     /** The tiles, leading to trailing and top to bottom. */
@@ -522,10 +528,17 @@ public class IconGrid(
         require(columns > 0 && rows > 0) {
             "An icon grid needs at least one row and one column, had $columns x $rows."
         }
-        require(this.tiles.size in 1..columns * rows) {
-            "An icon grid of $columns x $rows needs 1 to ${columns * rows} tiles, had ${this.tiles.size}."
+        require(!heroFirstTile || columns > 1) {
+            "An icon grid with a hero tile needs at least two columns, had $columns."
+        }
+        val cells = columns * rows - if (heroFirstTile) 1 else 0
+        require(this.tiles.size in 1..cells) {
+            "An icon grid of $columns x $rows needs 1 to $cells tiles, had ${this.tiles.size}."
         }
     }
+
+    /** Number of cells in [row]: one less in the first row when it holds the hero. */
+    public fun cellsInRow(row: Int): Int = if (heroFirstTile && row == 0) columns - 1 else columns
 
     override val capabilities: Set<Capability>
         get() {
@@ -535,14 +548,14 @@ public class IconGrid(
 
     /**
      * The tile in the cell at [row] and [column], or `null` when the cell is empty or out of
-     * bounds.
+     * bounds. With [heroFirstTile], the hero is the first row's column 0, and that row has
+     * [cellsInRow] columns.
      */
-    public fun tileAt(row: Int, column: Int): IconTile? =
-        if (row in 0 until rows && column in 0 until columns) {
-            tiles.getOrNull(row * columns + column)
-        } else {
-            null
-        }
+    public fun tileAt(row: Int, column: Int): IconTile? {
+        if (row !in 0 until rows || column !in 0 until cellsInRow(row)) return null
+        val heroShift = if (heroFirstTile && row > 0) 1 else 0
+        return tiles.getOrNull(row * columns + column - heroShift)
+    }
 }
 
 /**

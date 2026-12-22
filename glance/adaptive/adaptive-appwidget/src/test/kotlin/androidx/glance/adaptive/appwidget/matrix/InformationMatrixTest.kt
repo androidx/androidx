@@ -515,6 +515,31 @@ class InformationMatrixTest {
     }
 
     @Test
+    fun card_redactedGridKeepsItsHeroTile() {
+        val grid =
+            IconGrid(
+                listOf(
+                    IconTile(GLYPH, "Call Alex", ACTION, sensitiveReplacement = "Call"),
+                    IconTile(GLYPH, "Run", ACTION),
+                ),
+                columns = 3,
+                rows = 1,
+                heroFirstTile = true,
+            )
+
+        val locked =
+            resolve(
+                    MatrixCardContent(hero = grid),
+                    at(348, 176, AppWidgetSurface.MOBILE_LOCK_SCREEN),
+                )
+                .hero as IconGrid
+
+        assertThat(locked).isNotSameInstanceAs(grid)
+        assertThat(locked.tiles[0].label).isEqualTo("Call")
+        assertThat(locked.heroFirstTile).isTrue()
+    }
+
+    @Test
     fun card_sensitiveButtonTextIsReplacedOnlyOnTheLockScreen() {
         val content =
             MatrixCardContent(
