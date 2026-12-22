@@ -989,6 +989,59 @@ class BackupDeviceShellTest {
     }
 
     @Test
+    fun restoreTestingFlowsTypeSkipsNullAndLogsWarningOnNonZeroExitOrFailure() = runBlocking {
+        device.onShell { command ->
+            when (command) {
+                "settings get secure backup_testing_flows_type" -> shellOutput(exitCode = 1)
+                "settings delete secure backup_testing_flows_type" ->
+                    shellOutput(stderr = "SecurityException: denied\n", exitCode = 1)
+                "settings put secure backup_testing_flows_type 1" ->
+                    shellOutput(stdout = "Invalid value\n", exitCode = 2)
+                "settings put secure backup_testing_flows_type 2" ->
+                    throw IOException("device offline")
+                else -> null
+            }
+        }
+
+        val (_, warnings) =
+            warningsOf {
+                val unreadable = shell.readTestingFlowsType()
+                assertNull(unreadable)
+                shell.restoreTestingFlowsType(unreadable)
+                shell.restoreTestingFlowsType(BackupDeviceShell.SecureSettingState.Unset)
+                shell.restoreTestingFlowsType(BackupDeviceShell.SecureSettingState.Value("1"))
+                shell.restoreTestingFlowsType(BackupDeviceShell.SecureSettingState.Value("2"))
+            }
+
+        assertEquals(
+            listOf(
+                "settings get secure backup_testing_flows_type",
+                "settings delete secure backup_testing_flows_type",
+                "settings put secure backup_testing_flows_type 1",
+                "settings put secure backup_testing_flows_type 2",
+            ),
+            device.commands,
+        )
+        assertEquals(3, warnings.size, "$warnings")
+        assertTrue(
+            "backup_testing_flows_type" in warnings[0] &&
+                "exit code 1" in warnings[0] &&
+                "SecurityException: denied" in warnings[0],
+            warnings[0],
+        )
+        assertTrue(
+            "backup_testing_flows_type" in warnings[1] &&
+                "exit code 2" in warnings[1] &&
+                "Invalid value" in warnings[1],
+            warnings[1],
+        )
+        assertTrue(
+            "backup_testing_flows_type" in warnings[2] && "device offline" in warnings[2],
+            warnings[2],
+        )
+    }
+
+    @Test
     fun backupManagerStateTellsWhetherBackupIsEnabledAndTheSelectedTransport() = runBlocking {
         device.onShell { shellOutput(backupDump(enabled = true, GMS_TRANSPORT)) }
         assertEquals(
