@@ -77,6 +77,7 @@ class TextButtonTest {
     @Test
     fun contains_text() {
         val text = "Test"
+
         rule.setContentWithTheme { TextButton(onClick = {}) { Text("Test") } }
 
         rule.onNodeWithText(text).assertExists()
@@ -85,6 +86,7 @@ class TextButtonTest {
     @Test
     fun matches_has_text_for_button() {
         val text = "Test"
+
         rule.setContentWithTheme { TextButton(onClick = {}) { Text("Test") } }
 
         rule.onNode(hasText(text)).assertExists()
@@ -137,7 +139,6 @@ class TextButtonTest {
     @Test
     fun responds_to_click_when_enabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             TextButton(
                 onClick = { clicked = true },
@@ -156,7 +157,6 @@ class TextButtonTest {
     @Test
     fun responds_to_long_click_when_enabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             TextButton(
                 onClick = { /* Do nothing */ },
@@ -177,7 +177,6 @@ class TextButtonTest {
     fun triggers_haptic_when_long_clicked() {
         val results = mutableMapOf<HapticFeedbackType, Int>()
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 TextButton(
@@ -217,7 +216,6 @@ class TextButtonTest {
     @Test
     fun does_not_respond_to_click_when_disabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             TextButton(
                 onClick = { clicked = true },
@@ -236,7 +234,6 @@ class TextButtonTest {
     @Test
     fun does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             TextButton(
                 onClick = { /* Do nothing */ },

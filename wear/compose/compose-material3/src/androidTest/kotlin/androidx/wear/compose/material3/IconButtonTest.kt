@@ -125,7 +125,6 @@ class IconButtonTest {
     @Test
     fun responds_to_click_when_enabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             IconButton(
                 onClick = { clicked = true },
@@ -144,7 +143,6 @@ class IconButtonTest {
     @Test
     fun responds_to_long_click_when_enabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             IconButton(
                 onClick = { /* Do nothing */ },
@@ -165,7 +163,6 @@ class IconButtonTest {
     fun triggers_haptic_when_long_clicked() {
         val results = mutableMapOf<HapticFeedbackType, Int>()
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 IconButton(
@@ -205,7 +202,6 @@ class IconButtonTest {
     @Test
     fun does_not_respond_to_click_when_disabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             IconButton(
                 onClick = { clicked = true },
@@ -224,7 +220,6 @@ class IconButtonTest {
     @Test
     fun does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             IconButton(
                 onClick = { /* Do nothing */ },
@@ -346,7 +341,6 @@ class IconButtonTest {
     fun animates_corners_to_75_percent_on_click() {
         val baseShape = RoundedCornerShape(20.dp)
         val pressedShape = RoundedCornerShape(0.dp)
-
         // Ignore the color transition from enabled to disabled color
         val colors = IconButtonColors(Color.Black, Color.Black, Color.Black, Color.Black)
 
@@ -575,6 +569,7 @@ class IconButtonTest {
     @Test
     fun button_positioned_correctly() {
         var isScreenRound = false
+
         rule.setContentWithTheme {
             isScreenRound = LocalConfiguration.current.isScreenRound
             Box(Modifier.testTag(TEST_TAG).background(Color.Black).padding(1.dp)) {
@@ -586,7 +581,6 @@ class IconButtonTest {
                 ) {}
             }
         }
-
         // Skip test on non-round devices - see b/394103579, failing repeated on Pixel 2.
         Assume.assumeTrue(isScreenRound)
 

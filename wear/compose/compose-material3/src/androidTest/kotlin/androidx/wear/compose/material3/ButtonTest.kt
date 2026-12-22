@@ -161,7 +161,6 @@ class ButtonTest {
     @Test
     fun responds_to_click_when_enabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             Button(
                 onClick = { clicked = true },
@@ -212,7 +211,6 @@ class ButtonTest {
     @Test
     fun does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             Button(
                 onClick = { /* Do nothing */ },
@@ -287,6 +285,7 @@ class ButtonTest {
                 secondaryLabel = { actualSecondaryLabelTextStyle = LocalTextStyle.current },
             )
         }
+
         assertEquals(expectedTextStyle, actualLabelTextStyle)
         assertEquals(expectedSecondaryTextStyle, actualSecondaryLabelTextStyle)
     }
@@ -319,55 +318,55 @@ class ButtonTest {
 
     @Test
     fun gives_base_button_correct_height() {
-        rule
-            .setContentWithThemeForSizeAssertions { Button(onClick = {}) {} }
-            .assertHeightIsEqualTo(ButtonDefaults.Height)
+        val node = rule.setContentWithThemeForSizeAssertions { Button(onClick = {}) {} }
+
+        node.assertHeightIsEqualTo(ButtonDefaults.Height)
     }
 
     @Test
     fun gives_base_button_has_adjustable_height() {
         val minHeight = ButtonDefaults.Height + 1.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                Button(onClick = {}) {
-                    Text(
-                        text =
-                            "Button with multiple lines of text to exceed default" +
-                                " minimum height. This should exceed the minimum height for the button."
-                    )
-                }
+        val node = rule.setContentWithThemeForSizeAssertions {
+            Button(onClick = {}) {
+                Text(
+                    text =
+                        "Button with multiple lines of text to exceed default" +
+                            " minimum height. This should exceed the minimum height for the button."
+                )
             }
-            .assertHeightIsAtLeast(minHeight)
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun gives_three_slot_button_correct_height() {
-        rule
-            .setContentWithThemeForSizeAssertions {
-                Button(onClick = {}, label = { Text("Label") })
-            }
-            .assertHeightIsEqualTo(ButtonDefaults.Height)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            Button(onClick = {}, label = { Text("Label") })
+        }
+
+        node.assertHeightIsEqualTo(ButtonDefaults.Height)
     }
 
     @Test
     fun gives_three_slot_button_has_adjustable_height() {
         val minHeight = ButtonDefaults.Height + 1.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                Button(
-                    onClick = {},
-                    label = {
-                        Text(
-                            text =
-                                "Button with multiple lines of text to exceed default" +
-                                    " minimum height. This should exceed the minimum height for the button."
-                        )
-                    },
-                )
-            }
-            .assertHeightIsAtLeast(minHeight)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            Button(
+                onClick = {},
+                label = {
+                    Text(
+                        text =
+                            "Button with multiple lines of text to exceed default" +
+                                " minimum height. This should exceed the minimum height for the button."
+                    )
+                },
+            )
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
@@ -376,7 +375,6 @@ class ButtonTest {
         val frames = 14
         val animationMillis = frames * 16
         val buttonPadding = ButtonDefaults.ButtonVerticalPadding
-
         rule.setContentWithTheme {
             Button(onClick = {}, modifier = Modifier.testTag(TEST_TAG).fillMaxWidth()) {
                 Box(
@@ -389,6 +387,7 @@ class ButtonTest {
                 ) {}
             }
         }
+
         // Verify initial height
         rule
             .onNodeWithTag(TEST_TAG)
@@ -400,7 +399,6 @@ class ButtonTest {
         // Advance to the actual start of the animation
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-
         // Advance to middle of animation
         rule.mainClock.advanceTimeBy(animationMillis / 2L)
         rule.waitForIdle()
@@ -421,6 +419,7 @@ class ButtonTest {
     @Test
     fun has_icon_in_correct_location_for_three_slot_button_and_label_only() {
         val iconTag = "TestIcon"
+
         rule.setContentWithThemeForSizeAssertions(useUnmergedTree = true) {
             Button(
                 onClick = {},
@@ -429,10 +428,10 @@ class ButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         val itemBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
         val iconBounds =
             rule.onNodeWithTag(iconTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-
         rule
             .onNodeWithContentDescription(iconTag, useUnmergedTree = true)
             .assertTopPositionInRootIsEqualTo((itemBounds.height - iconBounds.height) / 2)
@@ -788,7 +787,6 @@ class ButtonTest {
         val enabledBorderColor = Color.Green
         val disabledBorderColor = Color.Red
         val testBackground = Color.Black
-
         rule.setContent {
             MaterialTheme {
                 Box(Modifier.background(testBackground)) {
@@ -828,12 +826,14 @@ class ButtonTest {
             expectedTextStyle = MaterialTheme.typography.labelSmall
             CompactButton(onClick = {}, label = { actualLabelTextStyle = LocalTextStyle.current })
         }
+
         assertEquals(expectedTextStyle, actualLabelTextStyle)
     }
 
     @Test
     fun icon_only_compact_button_has_correct_default_width_and_height() {
         val iconTag = "TestIcon"
+
         rule.setContentWithThemeForSizeAssertions(useUnmergedTree = true) {
             CompactButton(
                 onClick = {},
@@ -903,7 +903,6 @@ class ButtonTest {
     @Test
     fun single_slot_compact_button_responds_to_click_when_enabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             CompactButton(
                 onClick = { clicked = true },
@@ -921,7 +920,6 @@ class ButtonTest {
     @Test
     fun single_slot_compact_button_does_not_respond_to_click_when_disabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             CompactButton(
                 onClick = { clicked = true },
@@ -939,7 +937,6 @@ class ButtonTest {
     @Test
     fun single_slot_compact_button_responds_to_long_click_when_enabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             CompactButton(
                 onClick = {},
@@ -958,7 +955,6 @@ class ButtonTest {
     @Test
     fun single_slot_compact_button_does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             CompactButton(
                 onClick = {},
@@ -1007,6 +1003,7 @@ class ButtonTest {
     @Test
     fun icon_only_compact_button_can_have_width_overridden() {
         val iconTag = "TestIcon"
+
         rule.setContentWithThemeForSizeAssertions(useUnmergedTree = true) {
             CompactButton(
                 onClick = {},
@@ -1021,6 +1018,7 @@ class ButtonTest {
     @Test
     fun has_icon_in_correct_location_in_compact_button() {
         val iconTag = "TestIcon"
+
         rule.setContentWithThemeForSizeAssertions(useUnmergedTree = true) {
             CompactButton(
                 onClick = {},
@@ -1029,10 +1027,10 @@ class ButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         val itemBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
         val iconBounds =
             rule.onNodeWithTag(iconTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-
         rule
             .onNodeWithContentDescription(iconTag, useUnmergedTree = true)
             .assertTopPositionInRootIsEqualTo(
@@ -1044,6 +1042,7 @@ class ButtonTest {
     @Test
     fun has_icon_in_correct_location_when_icon_only_compact_button() {
         val iconTag = "TestIcon"
+
         rule.setContentWithThemeForSizeAssertions(useUnmergedTree = true) {
             CompactButton(
                 onClick = {},
@@ -1051,10 +1050,10 @@ class ButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         val itemBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
         val iconBounds =
             rule.onNodeWithTag(iconTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-
         rule
             .onNodeWithContentDescription(iconTag, useUnmergedTree = true)
             .assertTopPositionInRootIsEqualTo(
@@ -1498,7 +1497,6 @@ class ButtonTest {
     fun button_long_click_triggers_haptic() {
         val results = mutableMapOf<HapticFeedbackType, Int>()
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 Button(
@@ -1522,7 +1520,6 @@ class ButtonTest {
     fun compactbutton_long_click_triggers_haptic() {
         val results = mutableMapOf<HapticFeedbackType, Int>()
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 CompactButton(
@@ -1547,7 +1544,6 @@ class ButtonTest {
         onLongClick: () -> Unit,
         assert: () -> Unit,
     ) {
-
         rule.setContentWithTheme {
             Button(
                 onClick = { /* Do nothing */ },
@@ -1571,7 +1567,6 @@ class ButtonTest {
         var actualIconColor: Color = Color.Transparent
         var actualLabelStyle: TextStyle = TextStyle.Default
         var actualSecondaryLabelStyle: TextStyle = TextStyle.Default
-
         var expectedLabelColor: Color = Color.Transparent
         var expectedSecondaryLabelColor: Color = Color.Transparent
         var expectedIconColor: Color = Color.Transparent
@@ -1617,7 +1612,6 @@ class ButtonTest {
         var actualIconColor: Color = Color.Transparent
         var actualLabelStyle: TextStyle = TextStyle.Default
         var actualSecondaryLabelStyle: TextStyle = TextStyle.Default
-
         var expectedLabelColor: Color = Color.Transparent
         var expectedSecondaryLabelColor: Color = Color.Transparent
         var expectedIconColor: Color = Color.Transparent
@@ -1661,7 +1655,6 @@ class ButtonTest {
         var actualLabelColor: Color = Color.Transparent
         var actualSecondaryLabelColor: Color = Color.Transparent
         var actualIconColor: Color = Color.Transparent
-
         var expectedLabelColor: Color = Color.Transparent
         var expectedSecondaryLabelColor: Color = Color.Transparent
         var expectedIconColor: Color = Color.Transparent
@@ -1691,7 +1684,6 @@ class ButtonTest {
         var actualLabelColor: Color = Color.Transparent
         var actualSecondaryLabelColor: Color = Color.Transparent
         var actualIconColor: Color = Color.Transparent
-
         var expectedLabelColor: Color = Color.Transparent
         var expectedSecondaryLabelColor: Color = Color.Transparent
         var expectedIconColor: Color = Color.Transparent
@@ -1721,7 +1713,6 @@ class ButtonTest {
         var actualLabelColor: Color = Color.Transparent
         var actualSecondaryLabelColor: Color = Color.Transparent
         var actualIconColor: Color = Color.Transparent
-
         var expectedLabelColor: Color = Color.Transparent
         var expectedSecondaryLabelColor: Color = Color.Transparent
         var expectedIconColor: Color = Color.Transparent
@@ -1750,7 +1741,6 @@ class ButtonTest {
     fun compact_button_content_slots_have_correct_colors_when_enabled() {
         var actualLabelColor: Color = Color.Transparent
         var actualIconColor: Color = Color.Transparent
-
         var expectedLabelColor: Color = Color.Transparent
         var expectedIconColor: Color = Color.Transparent
 
@@ -1775,7 +1765,6 @@ class ButtonTest {
     fun compact_button_content_slots_have_correct_colors_when_disabled() {
         var actualLabelColor: Color = Color.Transparent
         var actualIconColor: Color = Color.Transparent
-
         var expectedLabelColor: Color = Color.Transparent
         var expectedIconColor: Color = Color.Transparent
 
@@ -2022,7 +2011,6 @@ private fun ComposeContentTestRule.verifyThreeSlotButtonColors(
     assertEquals(threeSlotButtonColors.labelColor, labelColor)
     assertEquals(threeSlotButtonColors.secondaryLabelColor, secondaryLabelColor)
     assertEquals(threeSlotButtonColors.iconColor, iconColor)
-
     onNodeWithTag(TEST_TAG)
         .captureToImage()
         .assertContainsColor(
@@ -2178,7 +2166,6 @@ private fun ComposeContentTestRule.verifyCompactButtonColors(
 
     assertEquals(actualLabelColor, labelColor)
     assertEquals(actualIconColor, iconColor)
-
     onNodeWithTag(TEST_TAG)
         .captureToImage()
         .assertContainsColor(
@@ -2213,7 +2200,6 @@ private fun ComposeContentTestRule.verifySingleSlotCompactButtonColors(
     }
 
     assertEquals(actualContentColor, contentColor)
-
     onNodeWithTag(TEST_TAG)
         .captureToImage()
         .assertContainsColor(
