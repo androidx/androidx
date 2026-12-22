@@ -162,9 +162,15 @@ public class Configuration internal constructor(builder: Builder) {
     public val isRemoteCancellationPropagationFixEnabled: Boolean
 
     /**
-     * `true` if multiprocess isolation is enabled. When enabled, every process owns an independent
-     * [WorkManager] instance and database, [defaultProcessName] is ignored, and initialization is
-     * deferred until [WorkManager.getInstance] is first called.
+     * `true` if multiprocess isolation is enabled. When enabled, every worker process owns an
+     * independent [WorkManager] instance and database, and [defaultProcessName] is ignored.
+     *
+     * Multi-process apps opting into isolation must supply this [Configuration] via
+     * [Configuration.Provider] on their [android.app.Application] (and disable the default
+     * `WorkManagerInitializer`) so each worker process initializes on demand and non-worker
+     * processes can read [Configuration] without constructing a local [WorkManager] instance.
+     * Explicit [WorkManager.initialize] remains eager and fails fast in processes without a
+     * declared WorkManager job service.
      *
      * Note: `internal` + `@JvmSynthetic` while the feature is validated, so [Configuration] gains
      * no non-synthetic accessor for it before the public API shape is finalized. Java callers in
@@ -845,9 +851,14 @@ public class Configuration internal constructor(builder: Builder) {
 
         /**
          * Specifies whether multiprocess isolation is enabled for [WorkManager]. When enabled,
-         * every process owns an independent [WorkManager] instance and database,
-         * [defaultProcessName] is ignored, and initialization is deferred until
-         * [WorkManager.getInstance] is first called.
+         * every worker process owns an independent [WorkManager] instance and database, and
+         * [defaultProcessName] is ignored.
+         *
+         * Multi-process apps opting into isolation must implement [Configuration.Provider] on their
+         * [android.app.Application] (and disable the default `WorkManagerInitializer`) so worker
+         * processes initialize on demand and non-worker processes can read [Configuration] without
+         * constructing a local [WorkManager] instance. Explicit [WorkManager.initialize] remains
+         * eager and fails fast in processes without a declared WorkManager job service.
          *
          * Note: `internal` + `@JvmSynthetic` while the feature is validated, so this function is
          * not part of the public or restricted API surface of [Configuration.Builder] and does not
