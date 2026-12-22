@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.ExpandedDockedSearchBarWithGap
 import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.ExpandedFullScreenSearchBar
@@ -57,6 +57,7 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SearchBarWidth
+import androidx.compose.material3.SearchTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -122,8 +123,8 @@ fun FullScreenSearchBarScaffoldSample() {
     val searchBarState = rememberContainedSearchBarState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
-    val appBarWithSearchColors =
-        SearchBarDefaults.appBarWithSearchColors(
+    val searchTopAppBarColors =
+        SearchBarDefaults.searchTopAppBarColors(
             searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
         )
     val inputField =
@@ -131,7 +132,7 @@ fun FullScreenSearchBarScaffoldSample() {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
-                colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                colors = searchTopAppBarColors.searchBarColors.inputFieldColors,
                 onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
                 placeholder = {
                     Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
@@ -144,10 +145,10 @@ fun FullScreenSearchBarScaffoldSample() {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            AppBarWithSearch(
+            SearchTopAppBar(
                 scrollBehavior = scrollBehavior,
                 state = searchBarState,
-                colors = appBarWithSearchColors,
+                colors = searchTopAppBarColors,
                 inputField = inputField,
                 navigationIcon = { SampleNavigationIcon(searchBarState, isAnimated = true) },
                 actions = { SampleActions(searchBarState, isAnimated = true) },
@@ -155,7 +156,7 @@ fun FullScreenSearchBarScaffoldSample() {
             ExpandedFullScreenContainedSearchBar(
                 state = searchBarState,
                 inputField = inputField,
-                colors = appBarWithSearchColors.searchBarColors,
+                colors = searchTopAppBarColors.searchBarColors,
             ) {
                 SampleSearchResults(
                     onResultClick = { result ->
@@ -186,13 +187,13 @@ fun DockedSearchBarScaffoldSample() {
     val searchBarState = rememberSearchBarWithGapState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
-    val appBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors()
+    val searchTopAppBarColors = SearchBarDefaults.searchTopAppBarColors()
     val inputField =
         @Composable {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
-                colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                colors = searchTopAppBarColors.searchBarColors.inputFieldColors,
                 onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
                 placeholder = {
                     Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
@@ -205,10 +206,10 @@ fun DockedSearchBarScaffoldSample() {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            AppBarWithSearch(
+            SearchTopAppBar(
                 scrollBehavior = scrollBehavior,
                 state = searchBarState,
-                colors = appBarWithSearchColors,
+                colors = searchTopAppBarColors,
                 searchBarHorizontalAlignment = Alignment.Start,
                 searchBarWidth = SearchBarWidth.adaptive(),
                 inputField = inputField,
@@ -226,6 +227,79 @@ fun DockedSearchBarScaffoldSample() {
         },
     ) { padding ->
         LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val list = List(100) { "Text $it" }
+            items(count = list.size) {
+                Text(
+                    text = list[it],
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Preview
+@Sampled
+@Composable
+fun EnterAlwaysSearchBarWithReverseScrollingSample() {
+    val textFieldState = rememberTextFieldState()
+    val searchBarState = rememberContainedSearchBarState()
+    val scope = rememberCoroutineScope()
+    val lazyListState = rememberLazyListState()
+    val scrollBehavior =
+        // Pass this state to ensure the search bar color updates correctly when content has
+        // reverse layout.
+        SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(scrollableState = lazyListState)
+    val searchTopAppBarColors =
+        SearchBarDefaults.searchTopAppBarColors(
+            searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
+        )
+    val inputField =
+        @Composable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                colors = searchTopAppBarColors.searchBarColors.inputFieldColors,
+                onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                placeholder = {
+                    Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
+                },
+                leadingIcon = { SampleLeadingIcon(searchBarState, scope) },
+                trailingIcon = { SampleTrailingIcon() },
+            )
+        }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            SearchTopAppBar(
+                scrollBehavior = scrollBehavior,
+                state = searchBarState,
+                colors = searchTopAppBarColors,
+                inputField = inputField,
+                navigationIcon = { SampleNavigationIcon(searchBarState, isAnimated = true) },
+                actions = { SampleActions(searchBarState, isAnimated = true) },
+            )
+            ExpandedFullScreenContainedSearchBar(
+                state = searchBarState,
+                inputField = inputField,
+                colors = searchTopAppBarColors.searchBarColors,
+            ) {
+                SampleSearchResults(
+                    onResultClick = { result ->
+                        textFieldState.setTextAndPlaceCursorAtEnd(result)
+                        scope.launch { searchBarState.animateToCollapsed() }
+                    }
+                )
+            }
+        },
+    ) { padding ->
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = padding,
+            reverseLayout = true,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             val list = List(100) { "Text $it" }
             items(count = list.size) {
                 Text(

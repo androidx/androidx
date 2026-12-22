@@ -87,6 +87,7 @@ import androidx.compose.material3.samples.ElevatedFilterChipWithCornerMorphingSa
 import androidx.compose.material3.samples.ElevatedSplitButtonSample
 import androidx.compose.material3.samples.ElevatedSuggestionChipSample
 import androidx.compose.material3.samples.ElevatedToggleButtonSample
+import androidx.compose.material3.samples.EnterAlwaysSearchBarWithReverseScrollingSample
 import androidx.compose.material3.samples.EnterAlwaysTopAppBar
 import androidx.compose.material3.samples.EnterAlwaysTopAppBarWithReverseScrolling
 import androidx.compose.material3.samples.ExitAlwaysBottomAppBar
@@ -2204,6 +2205,14 @@ val SearchBarExamples =
             isExpressive = true,
         ) {
             DockedSearchBarScaffoldSample()
+        },
+        Example(
+            name = "EnterAlwaysSearchBarWithReverseScrollingSample",
+            description = SearchBarExampleDescription,
+            sourceUrl = SearchBarExampleSourceUrl,
+            isExpressive = true,
+        ) {
+            EnterAlwaysSearchBarWithReverseScrollingSample()
         },
     )
 
