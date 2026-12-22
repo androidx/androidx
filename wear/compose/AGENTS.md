@@ -29,8 +29,9 @@ applicable to; see
     (placed before `modifier`, avoiding `@Deprecated(HIDDEN)` and
     `current.ignore`).
 *   File ordering: `public` declarations at the top (primary overload first for
-    DAC docs), `*Defaults` below composables, and `internal`/`private` at the
-    bottom.
+    DAC docs), `*Defaults` below composables, and `internal`/`private` helpers
+    at the bottom. Same-name `internal`/`private` overloads may stay grouped
+    with their `public` counterpart.
 *   Strip redundant component or `Default` prefixes on single-variant
     `*Defaults` members (e.g., `colors()`, not `durationPickerColors()`).
 *   Use `@RememberInComposition` on state constructors instead of trivial
