@@ -35,7 +35,8 @@ public const val NAMESPACE_ANDROID: String = "http://schemas.android.com/apk/res
  * These bounds will be subsequently clamped to the unit square and converted to screen space
  * coordinates. NB 0 and 1 are included in the unit square.
  *
- * One bound is expected per [ComplicationType] to allow [androidx.wear.watchface.ComplicationSlot]s
+ * One bound is expected per [ComplicationType] to allow
+ * [ComplicationSlot](https://developer.android.com/reference/androidx/wear/watchface/ComplicationSlot)s
  * to change shape depending on the type.
  *
  * Taps on the watch are tested first against each ComplicationSlot's [perComplicationTypeBounds]
