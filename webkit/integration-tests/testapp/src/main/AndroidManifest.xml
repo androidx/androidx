@@ -114,6 +114,7 @@
             android:exported="true" />
         <activity
             android:name=".FullscreenActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true" />
         <activity
             android:name=".JsJavaInteractionActivity"
