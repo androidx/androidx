@@ -115,7 +115,6 @@ class CardTest {
     @Test
     fun responds_to_click_when_enabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             Card(
                 onClick = { clicked = true },
@@ -134,7 +133,6 @@ class CardTest {
     @Test
     fun does_not_respond_to_click_when_disabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             Card(
                 onClick = { clicked = true },
@@ -153,7 +151,6 @@ class CardTest {
     @Test
     fun card_responds_to_long_click_when_enabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             Card(
                 onClick = { /* Do nothing */ },
@@ -174,7 +171,6 @@ class CardTest {
     fun card_long_click_triggers_haptic() {
         val results = mutableMapOf<HapticFeedbackType, Int>()
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 Card(
@@ -196,7 +192,6 @@ class CardTest {
     @Test
     fun card_does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             Card(
                 onClick = { /* Do nothing */ },
@@ -216,7 +211,6 @@ class CardTest {
     @Test
     fun appCard_responds_to_long_click_when_enabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             AppCard(
                 onClick = { /* Do nothing */ },
@@ -239,7 +233,6 @@ class CardTest {
     fun appCard_triggers_haptic_when_long_clicked() {
         val results = mutableMapOf<HapticFeedbackType, Int>()
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 AppCard(
@@ -265,7 +258,6 @@ class CardTest {
     @Test
     fun appCard_does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             AppCard(
                 onClick = { /* Do nothing */ },
@@ -287,7 +279,6 @@ class CardTest {
     @Test
     fun titleCard_responds_to_long_click_when_enabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             TitleCard(
                 onClick = { /* Do nothing */ },
@@ -309,7 +300,6 @@ class CardTest {
     fun titleCard_triggers_haptic_when_long_clicked() {
         val results = mutableMapOf<HapticFeedbackType, Int>()
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 TitleCard(
@@ -334,7 +324,6 @@ class CardTest {
     @Test
     fun titleCard_does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             TitleCard(
                 onClick = { /* Do nothing */ },
@@ -355,7 +344,6 @@ class CardTest {
     @Test
     fun outlinedCard_responds_to_long_click_when_enabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             OutlinedCard(
                 onClick = { /* Do nothing */ },
@@ -375,7 +363,6 @@ class CardTest {
     @Test
     fun outlinedCard_does_not_respond_to_long_click_when_disabled() {
         var longClicked = false
-
         rule.setContentWithTheme {
             OutlinedCard(
                 onClick = { /* Do nothing */ },
@@ -543,6 +530,7 @@ class CardTest {
                 ) {}
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(outlineColor)
         // As the color of the OutlinedCard is transparent, we expect to see a
         // testBackground color covering everything except border.
@@ -569,6 +557,7 @@ class CardTest {
                 ) {}
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(outlineColor)
         // As the color of the OutlinedCard is transparent, we expect to see a
         // testBackground color covering everything except border.
@@ -596,6 +585,7 @@ class CardTest {
                 ) {}
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(outlineColor)
         // As the color of the OutlinedCard is transparent, we expect to see a
         // testBackground color covering everything except border.
@@ -609,6 +599,7 @@ class CardTest {
     fun gives_correct_text_styles() {
         var actualTextStyle = TextStyle.Default
         var expectedTextStyle = TextStyle.Default
+
         rule.setContentWithTheme {
             expectedTextStyle = MaterialTheme.typography.titleMedium
             Card(
@@ -618,6 +609,7 @@ class CardTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         assertEquals(expectedTextStyle, actualTextStyle)
     }
 
@@ -648,6 +640,7 @@ class CardTest {
                 actualContentTextStyle = LocalTextStyle.current
             }
         }
+
         assertEquals(expectedAppTextStyle, actualAppTextStyle)
         assertEquals(expectedTimeTextStyle, actualTimeTextStyle)
         assertEquals(expectedTitleTextStyle, actualTitleTextStyle)
@@ -677,6 +670,7 @@ class CardTest {
                 actualContentTextStyle = LocalTextStyle.current
             }
         }
+
         assertEquals(expectedTimeTextStyle, actualTimeTextStyle)
         assertEquals(expectedTitleTextStyle, actualTitleTextStyle)
         assertEquals(expectedContentTextStyle, actualContentTextStyle)
@@ -710,6 +704,7 @@ class CardTest {
                 actualContentTextStyle = LocalTextStyle.current
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage()
         assertEquals(expectedAppTextStyle, actualAppTextStyle)
         assertEquals(expectedTimeTextStyle, actualTimeTextStyle)
@@ -835,6 +830,7 @@ class CardTest {
                 actualContentTextStyle = LocalTextStyle.current
             }
         }
+
         assertEquals(expectedAppTextStyle, actualAppTextStyle)
         assertEquals(expectedTimeTextStyle, actualTimeTextStyle)
         assertEquals(expectedTitleTextStyle, actualTitleTextStyle)
@@ -865,6 +861,7 @@ class CardTest {
                 content = { actualContentTextStyle = LocalTextStyle.current },
             )
         }
+
         assertEquals(expectedTimeTextStyle, actualTimeTextStyle)
         assertEquals(expectedTitleTextStyle, actualTitleTextStyle)
         assertEquals(expectedContentTextStyle, actualContentTextStyle)
@@ -875,6 +872,7 @@ class CardTest {
     fun clickable_app_card_provides_local_content_color_to_slots() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardColors()
             expectedColor = colors.contentColor
@@ -890,6 +888,7 @@ class CardTest {
                 }
             }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
@@ -897,6 +896,7 @@ class CardTest {
     fun clickable_title_card_provides_local_content_color_to_content() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardColors()
             expectedColor = colors.contentColor
@@ -910,6 +910,7 @@ class CardTest {
                 }
             }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
@@ -919,6 +920,7 @@ class CardTest {
         var titleColor = Color.Unspecified
         var expectedAppNameColor = Color.Unspecified
         var expectedTitleColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardColors()
             expectedAppNameColor = colors.appNameColor
@@ -932,6 +934,7 @@ class CardTest {
                 Text("Body")
             }
         }
+
         assertEquals(expectedAppNameColor, appNameColor)
         assertEquals(expectedTitleColor, titleColor)
     }
@@ -940,6 +943,7 @@ class CardTest {
     fun standalone_title_card_content_formats_correctly_when_time_and_subtitle_null() {
         var titleColor = Color.Unspecified
         var expectedTitleColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardColors()
             expectedTitleColor = colors.titleColor
@@ -951,6 +955,7 @@ class CardTest {
                 Text("Body")
             }
         }
+
         assertEquals(expectedTitleColor, titleColor)
     }
 
@@ -958,11 +963,13 @@ class CardTest {
     fun single_slot_card_provides_local_content_color() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardColors()
             expectedColor = colors.titleColor
             Card(onClick = {}, colors = colors) { actualColor = LocalContentColor.current }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
@@ -970,11 +977,13 @@ class CardTest {
     fun single_slot_outlined_card_provides_local_content_color() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.outlinedCardColors()
             expectedColor = colors.contentColor
             OutlinedCard(onClick = {}, colors = colors) { actualColor = LocalContentColor.current }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
@@ -982,6 +991,7 @@ class CardTest {
     fun card_container_painter_overload_propagates_local_content_color() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardWithContainerPainterColors()
             expectedColor = colors.contentColor
@@ -994,6 +1004,7 @@ class CardTest {
                 Text("Body")
             }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
@@ -1001,6 +1012,7 @@ class CardTest {
     fun title_card_container_painter_overload_propagates_local_content_color() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardWithContainerPainterColors()
             expectedColor = colors.contentColor
@@ -1013,6 +1025,7 @@ class CardTest {
                 actualColor = LocalContentColor.current
             }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
@@ -1026,7 +1039,9 @@ class CardTest {
 }
 
 private fun ComposeContentTestRule.verifyHeight(expected: Dp, content: @Composable () -> Unit) {
-    setContentWithThemeForSizeAssertions { content() }.assertHeightIsEqualTo(expected, Dp(1.0f))
+    val node = setContentWithThemeForSizeAssertions { content() }
+
+    node.assertHeightIsEqualTo(expected, Dp(1.0f))
 }
 
 private enum class CardStatus {

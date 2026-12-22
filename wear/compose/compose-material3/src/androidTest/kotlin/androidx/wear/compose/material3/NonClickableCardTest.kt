@@ -99,6 +99,7 @@ class NonClickableCardTest {
     fun non_clickable_app_card_provides_local_content_color_to_slots() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardColors()
             expectedColor = colors.contentColor
@@ -113,6 +114,7 @@ class NonClickableCardTest {
                 }
             }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
@@ -120,6 +122,7 @@ class NonClickableCardTest {
     fun non_clickable_title_card_provides_local_content_color_to_content() {
         var actualColor = Color.Unspecified
         var expectedColor = Color.Unspecified
+
         rule.setContentWithTheme {
             val colors = CardDefaults.cardColors()
             expectedColor = colors.contentColor
@@ -129,6 +132,7 @@ class NonClickableCardTest {
                 }
             }
         }
+
         assertEquals(expectedColor, actualColor)
     }
 
