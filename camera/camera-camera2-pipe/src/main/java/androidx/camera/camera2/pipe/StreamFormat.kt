@@ -46,6 +46,7 @@ public value class StreamFormat(@ImageFormat public val value: Int) {
         public val NV21: StreamFormat = StreamFormat(0x11)
         public val RAW10: StreamFormat = StreamFormat(0x25)
         public val RAW12: StreamFormat = StreamFormat(0x26)
+        public val RAW14: StreamFormat = StreamFormat(0x2c)
         public val RAW_DEPTH: StreamFormat = StreamFormat(0x1002)
         public val RAW_DEPTH10: StreamFormat = StreamFormat(0x1003)
         public val RAW_PRIVATE: StreamFormat = StreamFormat(0x24)
@@ -73,8 +74,8 @@ public value class StreamFormat(@ImageFormat public val value: Int) {
         }
 
         /**
-         * Returns if image format is one of the raw type, RAW10, RAW12, RAW_PRIVATE, RAW_SENSOR,
-         * RAW_DEPTH, or RAW_DEPTH10.
+         * Returns if image format is one of the raw type, RAW10, RAW12, RAW14, RAW_PRIVATE,
+         * RAW_SENSOR, RAW_DEPTH, or RAW_DEPTH10.
          */
         @JvmStatic
         public fun isRaw(format: StreamFormat): Boolean {

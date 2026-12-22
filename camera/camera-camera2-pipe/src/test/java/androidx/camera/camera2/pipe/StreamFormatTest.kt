@@ -26,12 +26,14 @@ internal class StreamFormatTest {
     @Test
     fun streamFormatsAreEqual() {
         assertThat(StreamFormat(0x23)).isEqualTo(StreamFormat.YUV_420_888)
+        assertThat(StreamFormat(0x2c)).isEqualTo(StreamFormat.RAW14)
     }
 
     @Test
     fun streamFormatsHaveNames() {
         assertThat(StreamFormat(0x23).name).isEqualTo("YUV_420_888")
         assertThat(StreamFormat.RAW10.name).isEqualTo("RAW10")
+        assertThat(StreamFormat.RAW14.name).isEqualTo("RAW14")
         assertThat(StreamFormat.BLOB.name).isEqualTo("BLOB")
     }
 
@@ -47,6 +49,7 @@ internal class StreamFormatTest {
     fun streamFormatsHaveBitsPerPixel() {
         assertThat(StreamFormat(0x23).bitsPerPixel).isEqualTo(12)
         assertThat(StreamFormat.RAW10.bitsPerPixel).isEqualTo(10)
+        assertThat(StreamFormat.RAW14.bitsPerPixel).isEqualTo(14)
     }
 
     @Test
@@ -63,6 +66,7 @@ internal class StreamFormatTest {
     @Test
     fun isRaw_identifiesRawFormats() {
         assertThat(StreamFormat.isRaw(StreamFormat.RAW10)).isTrue()
+        assertThat(StreamFormat.isRaw(StreamFormat.RAW14)).isTrue()
         assertThat(StreamFormat.isRaw(StreamFormat.RAW_SENSOR)).isTrue()
         assertThat(StreamFormat.isRaw(StreamFormat.RAW_DEPTH10)).isTrue()
 
@@ -84,6 +88,10 @@ internal class StreamFormatTest {
         // RAW10 has 10 bpp.
         // Formula: (100 * 10 * 100) / 8 = 12500
         assertThat(StreamFormat.bytesPerImage(StreamFormat.RAW10, width, height)).isEqualTo(12500L)
+
+        // RAW14 has 14 bpp.
+        // Formula: (100 * 14 * 100) / 8 = 17500
+        assertThat(StreamFormat.bytesPerImage(StreamFormat.RAW14, width, height)).isEqualTo(17500L)
     }
 
     @Test
