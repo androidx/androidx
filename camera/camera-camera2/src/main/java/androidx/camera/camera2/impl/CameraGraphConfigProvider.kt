@@ -170,6 +170,16 @@ constructor(
                 }
             }
         }
+        // Compute video stabilization mode and target FPS range for sessionParameters and
+        // defaultParameters.
+        val videoStabilizationMode = sessionConfig?.let {
+            getVideoStabilizationModeFromCaptureConfig(it.repeatingCaptureConfig)
+        }
+        val targetFpsRange =
+            sessionConfig?.expectedFrameRateRange.takeIf {
+                it != StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
+            }
+
         sessionConfig?.let { sessionConfig ->
             val templateType =
                 sessionConfig
@@ -179,6 +189,14 @@ constructor(
                 sessionTemplate = RequestTemplate(templateType)
             }
             sessionParameters.putAll(templateParamsOverride.getOverrideParams(sessionTemplate))
+            // Set UseCase-derived session parameters before merging Camera2Interop overrides so
+            // Camera2Interop options take precedence consistently with repeating CaptureRequests.
+            targetFpsRange?.let {
+                sessionParameters[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] = it
+            }
+            videoStabilizationMode?.let {
+                sessionParameters[CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE] = it
+            }
             sessionParameters.putAll(sessionConfig.implementationOptions.toParameters())
             sessionParameters.putAll(
                 sessionConfig.repeatingCaptureConfig.implementationOptions
@@ -309,21 +327,10 @@ constructor(
             }
         }
 
-        // Set video stabilization mode to capture request
-        var videoStabilizationMode: Int? = null
-        if (sessionConfig != null) {
-            val config = sessionConfig.repeatingCaptureConfig
-            videoStabilizationMode = getVideoStabilizationModeFromCaptureConfig(config)
-        }
-
-        // Set fps range to capture request
-        val targetFpsRange =
-            sessionConfig?.expectedFrameRateRange.takeIf {
-                it != StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
-            }
-
         // TODO: b/427615304 - Pass the same params in both sessionParameters and
-        //  defaultParameters to reduce duplicate code.
+        //  defaultParameters to reduce duplicate code. Note: defaultParameters keeps CameraX
+        //  UseCase defaults (overridden per-request by Camera2Interop options), whereas
+        //  sessionParameters merges Camera2Interop overrides above.
         val defaultParameters =
             buildMap<Any, Any?> {
                 if (isExtensions) {
@@ -340,18 +347,6 @@ constructor(
                     set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, targetFpsRange)
                 }
             }
-
-        // Explicitly set session parameters which aren't included in CameraX
-        // SessionConfig.implementationOptions
-        // TODO: b/427615304 - Improve the design so that these params are included in
-        //  implementationOptions and don't have to be set separately which is a bit errorprone
-        targetFpsRange?.let {
-            sessionParameters[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] = targetFpsRange
-        }
-        videoStabilizationMode?.let {
-            sessionParameters[CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE] =
-                videoStabilizationMode
-        }
 
         val postviewStream = sessionConfig?.let { config ->
             val physicalCameraIdForAllStreams =

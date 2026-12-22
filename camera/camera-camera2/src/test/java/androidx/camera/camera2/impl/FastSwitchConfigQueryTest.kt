@@ -18,9 +18,11 @@ package androidx.camera.camera2.impl
 
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF
 import android.hardware.camera2.CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW
 import android.hardware.camera2.CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_STILL_CAPTURE
 import android.hardware.camera2.CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE
+import android.hardware.camera2.CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE
 import android.util.Range
 import android.util.Size
 import androidx.camera.camera2.adapter.CameraUseCaseAdapter
@@ -51,6 +53,7 @@ import androidx.camera.core.impl.ResolvedStreamInfo
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
+import androidx.camera.core.impl.stabilization.StabilizationMode
 import androidx.camera.core.streamsharing.StreamSharing
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraControl
@@ -586,6 +589,59 @@ class FastSwitchConfigQueryTest {
 
         assertThat(result).isEqualTo(HardwareConfigQueryResult.SUPPORTED)
         assertThat(capturedFps).isEqualTo(Range(30, 30))
+    }
+
+    @Test
+    fun isConfigSupported_withInteropStabilizationAndFps_preservesInteropInSessionParameters() {
+        val useCaseConfig =
+            FakeUseCaseConfig.Builder(
+                    FakeUseCaseConfigFactory()
+                        .getConfig(
+                            CaptureType.VIDEO_CAPTURE,
+                            ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                        ),
+                    CaptureType.VIDEO_CAPTURE,
+                    ImageFormat.PRIVATE,
+                )
+                .apply {
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_VIDEO_STABILIZATION_MODE,
+                        StabilizationMode.ON,
+                    )
+                }
+                .useCaseConfig
+        val streams =
+            listOf(
+                ResolvedStreamInfo(
+                    useCaseConfig,
+                    StreamSpec.builder(SMALL_SIZE).setExpectedFrameRateRange(Range(30, 30)).build(),
+                )
+            )
+        val sessionInteropConfig =
+            SessionConfig.Builder(Preview.Builder().build())
+                .setFrameRateRange(Range(30, 30))
+                .setInterop { builder ->
+                    builder.interopMutableConfig.insertOption(
+                        CONTROL_AE_TARGET_FPS_RANGE.createCaptureRequestOption(),
+                        OptionPriority.ALWAYS_OVERRIDE,
+                        Range(15, 30),
+                    )
+                    builder.interopMutableConfig.insertOption(
+                        CONTROL_VIDEO_STABILIZATION_MODE.createSessionParameterOption(),
+                        OptionPriority.ALWAYS_OVERRIDE,
+                        CONTROL_VIDEO_STABILIZATION_MODE_OFF,
+                    )
+                }
+                .build()
+
+        val result = query.isConfigSupported(sessionInteropConfig, streams)
+
+        assertThat(result).isEqualTo(HardwareConfigQueryResult.SUPPORTED)
+        val graphConfig = cameraPipe.isConfigSupportedHistory.single()
+        assertThat(graphConfig.sessionParameters[CONTROL_AE_TARGET_FPS_RANGE])
+            .isEqualTo(Range(15, 30))
+        assertThat(graphConfig.sessionParameters[CONTROL_VIDEO_STABILIZATION_MODE])
+            .isEqualTo(CONTROL_VIDEO_STABILIZATION_MODE_OFF)
     }
 
     private fun createStream(
