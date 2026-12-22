@@ -133,26 +133,40 @@ public class Ring(
  *
  * @property text Caption text (for example, `"7 Day Avg"` or `"13,843"`).
  * @property icon Optional drawable resource displayed immediately before [text].
- * @throws IllegalArgumentException if [text] is blank.
+ * @property sensitiveReplacement Text shown instead of [text] and [icon] on the lock screen, or
+ *   `null` when [text] is not sensitive.
+ * @throws IllegalArgumentException if [text] or [sensitiveReplacement] is blank.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class ChartLabel(
     public val text: String,
     @param:DrawableRes @get:DrawableRes public val icon: Int? = null,
+    public val sensitiveReplacement: String? = null,
 ) {
     init {
         require(text.isNotBlank()) { "Chart label must not be blank." }
+        require(sensitiveReplacement == null || sensitiveReplacement.isNotBlank()) {
+            "Sensitive replacement must not be blank."
+        }
     }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ChartLabel) return false
-        return text == other.text && icon == other.icon
+        return text == other.text &&
+            icon == other.icon &&
+            sensitiveReplacement == other.sensitiveReplacement
     }
 
-    override fun hashCode(): Int = 31 * text.hashCode() + (icon ?: 0)
+    override fun hashCode(): Int {
+        var result = text.hashCode()
+        result = 31 * result + (icon ?: 0)
+        result = 31 * result + (sensitiveReplacement?.hashCode() ?: 0)
+        return result
+    }
 
-    override fun toString(): String = "ChartLabel(text=$text, icon=$icon)"
+    override fun toString(): String =
+        "ChartLabel(text=$text, icon=$icon, sensitiveReplacement=$sensitiveReplacement)"
 }
 
 /**
