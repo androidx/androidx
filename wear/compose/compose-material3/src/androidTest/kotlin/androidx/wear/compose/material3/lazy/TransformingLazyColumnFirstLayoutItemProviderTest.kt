@@ -167,14 +167,13 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             }
         }
 
-        // Scroll to item 5, so visible items should be [4, 5, 6] (first visible is 4)
+        // Scroll to item 5 (visible items [4, 5, 6], first is 4), verify initial item,
+        // and remove item 5 below it
         runBlocking {
             withContext(Dispatchers.Main + AutoTestFrameClock()) { state.scrollToItem(5) }
         }
-
         lateinit var firstVisibleBefore: TransformingLazyColumnVisibleItemInfo
         lateinit var firstVisibleAfter: TransformingLazyColumnVisibleItemInfo
-
         rule.runOnIdle {
             firstVisibleBefore = state.layoutInfo.visibleItems.first()
             assertThat(firstVisibleBefore.index).isEqualTo(4)
@@ -184,6 +183,7 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             itemsList.removeAt(5)
         }
 
+        // Verify first visible item remains "key4" at index 4 with the same offset
         rule.runOnIdle {
             firstVisibleAfter = state.layoutInfo.visibleItems.first()
             // The first visible item should still be "key4", but now item 5 (index 5) is removed,
@@ -214,14 +214,13 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             }
         }
 
-        // Scroll to item 5, so visible items should be [4, 5, 6] (first visible is 4)
+        // Scroll to item 5 (visible items [4, 5, 6], first is 4), verify initial item,
+        // and remove it
         runBlocking {
             withContext(Dispatchers.Main + AutoTestFrameClock()) { state.scrollToItem(5) }
         }
-
         lateinit var firstVisibleBefore: TransformingLazyColumnVisibleItemInfo
         lateinit var firstVisibleAfter: TransformingLazyColumnVisibleItemInfo
-
         rule.runOnIdle {
             firstVisibleBefore = state.layoutInfo.visibleItems.first()
             assertThat(firstVisibleBefore.index).isEqualTo(4)
@@ -231,6 +230,7 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             itemsList.removeAt(4)
         }
 
+        // Verify next item ("key5") becomes first visible at index 4 with the same offset
         rule.runOnIdle {
             firstVisibleAfter = state.layoutInfo.visibleItems.first()
             // The old "key4" was removed.
@@ -367,10 +367,10 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             }
         }
 
+        // Scroll to item 5 and verify initial reverse-layout first visible item and bounds
         runBlocking {
             withContext(Dispatchers.Main + AutoTestFrameClock()) { state.scrollToItem(5) }
         }
-
         lateinit var firstVisibleBefore: TransformingLazyColumnVisibleItemInfo
         rule.runOnIdle {
             firstVisibleBefore = state.layoutInfo.visibleItems.first()
@@ -387,10 +387,9 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             .isWithin(with(rule.density) { tolerance.toPx() })
             .of(firstVisibleBefore.offset.toFloat())
 
-        // Remove "key5", the scroll anchor centered by scrollToItem(5); "key4" stays anchored at
-        // the same offset and visual bottom edge.
+        // Remove "key5", the scroll anchor centered by scrollToItem(5); verify "key4"
+        // stays anchored at the same offset and visual bottom edge
         rule.runOnIdle { itemsList.removeAt(5) }
-
         rule.runOnIdle {
             val afterOtherDelete = state.layoutInfo.visibleItems.first()
             assertThat(afterOtherDelete.key).isEqualTo("key4")
@@ -402,10 +401,9 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             .isAtLeast(-tolerance)
         assertThat(key4BoundsAfterOtherDelete.bottom - key4BoundsBefore.bottom).isAtMost(tolerance)
 
-        // Delete "key4" itself; replacement item ("key6", since "key5" was already deleted) moves
-        // to index 4 and keeps "key4"'s offset and visual bottom edge.
+        // Delete "key4" itself; verify replacement item ("key6", since "key5" was already
+        // deleted) moves to index 4 and keeps "key4"'s offset and visual bottom edge
         rule.runOnIdle { itemsList.removeAt(4) }
-
         rule.runOnIdle {
             val afterAnchorDelete = state.layoutInfo.visibleItems.first()
             assertThat(afterAnchorDelete.key).isEqualTo("key6")
@@ -442,10 +440,10 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             }
         }
 
+        // Scroll to item 5 and verify initial "key6" Start-edge anchor offset
         runBlocking {
             withContext(Dispatchers.Main + AutoTestFrameClock()) { state.scrollToItem(5) }
         }
-
         val fallbackSentinel =
             TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
                 index = 0,
@@ -470,11 +468,10 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
         val tolerance = 1.dp
         val key6BoundsBefore = rule.onNodeWithTag("key6").getUnclippedBoundsInRoot()
 
-        // Expanding the default center anchor ("key5") would push "key6" without
-        // firstLayoutItemProvider; anchoring "key6" at ItemEdge.Start pins its Start offset
-        // (visual bottom under reverseLayout) and grows "key5" toward lower indices instead.
+        // Expand "key5" and verify "key6" stays anchored at ItemEdge.Start (visual bottom
+        // under reverseLayout) while "key5" grows toward lower indices (expanding the default
+        // center anchor would push "key6" without firstLayoutItemProvider)
         rule.runOnIdle { key5Height = 150.dp }
-
         rule.runOnIdle {
             val item5After = state.layoutInfo.visibleItems.first { it.key == "key5" }
             val item6After = state.layoutInfo.visibleItems.first { it.key == "key6" }
@@ -510,10 +507,10 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
             }
         }
 
+        // Scroll to item 5 and verify initial "key5" End-edge anchor offset
         runBlocking {
             withContext(Dispatchers.Main + AutoTestFrameClock()) { state.scrollToItem(5) }
         }
-
         val fallbackSentinel =
             TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
                 index = 0,
@@ -539,10 +536,9 @@ public class TransformingLazyColumnFirstLayoutItemProviderTest {
         val tolerance = 1.dp
         val key5BoundsBefore = rule.onNodeWithTag("key5").getUnclippedBoundsInRoot()
 
-        // Expanding key5 keeps its End edge (visual top under reverseLayout) anchored at the same
-        // position while its Start edge (visual bottom) grows downward.
+        // Expand "key5" and verify its End edge (visual top under reverseLayout) stays
+        // anchored while its Start edge (visual bottom) grows downward
         rule.runOnIdle { key5Height = 150.dp }
-
         rule.runOnIdle {
             val item5After = state.layoutInfo.visibleItems.first { it.key == "key5" }
             assertThat(item5After.transformedHeight).isGreaterThan(initialKey5Height)
