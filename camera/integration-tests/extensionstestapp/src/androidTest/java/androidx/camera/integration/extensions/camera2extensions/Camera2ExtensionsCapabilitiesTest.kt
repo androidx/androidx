@@ -124,6 +124,14 @@ class Camera2ExtensionsCapabilitiesTest(private val config: CameraIdExtensionMod
             config.extensionMode == CameraExtensionCharacteristics.EXTENSION_NIGHT &&
                 isMotorolaModel("motorola razr plus 2024"),
         )
+        // OnePlus 12 (CPH2583) OEM Bokeh extension implementation omits zoom and CONTROL_AF_*
+        // keys from getAvailableCaptureRequestKeys (b/598384064).
+        assumeFalse(
+            "OnePlus 12 (CPH2583) Bokeh omits zoom/AF request keys (b/598384064)",
+            config.extensionMode == CameraExtensionCharacteristics.EXTENSION_BOKEH &&
+                "oneplus".equals(Build.BRAND, ignoreCase = true) &&
+                "cph2583".equals(Build.MODEL, ignoreCase = true),
+        )
     }
 
     /**
