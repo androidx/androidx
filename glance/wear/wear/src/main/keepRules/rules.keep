@@ -1,0 +1,26 @@
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# GlanceWearWidgetManager reads @AssociateWithGlanceWearWidget at runtime via
+# Class.getAnnotation(...) to map GlanceWearWidgetService subclasses to GlanceWearWidget classes.
+-keepattributes RuntimeVisibleAnnotations
+-keep,allowobfuscation,allowshrinking @interface androidx.glance.wear.AssociateWithGlanceWearWidget { *; }
+-keep,allowobfuscation,allowshrinking @androidx.glance.wear.AssociateWithGlanceWearWidget class *
+
+# GlanceWearWidgetManager keys WearWidgetCache entries by widget class name (this::class) and
+# persists them in DataStore across releases. Omitting allowoptimization prevents R8 from
+# horizontally merging distinct stateless GlanceWearWidget subclasses, and deliberately omitting
+# allowobfuscation keeps persisted cache keys stable across app updates (clearing the cached
+# mapping on app update to allow obfuscation could be explored as a follow-up).
+-keep,allowshrinking class * extends androidx.glance.wear.GlanceWearWidget
