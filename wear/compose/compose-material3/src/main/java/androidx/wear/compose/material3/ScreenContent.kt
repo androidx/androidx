@@ -20,11 +20,9 @@ import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
@@ -129,22 +127,24 @@ internal class ScreenContent(
     /**
      * Renders the active time text element, wrapping it with scroll-away behavior if a
      * [ScrollInfoProvider] is present on the active screen.
+     *
+     * @param screenStage The reactive [ScreenStage] driving scroll-away visibility.
      */
-    val timeText: @Composable (() -> Unit)
-        get() = {
-            if (!shouldAppWindowShowStatusBar.value) {
-                val timeText = currentTimeText.value
-                val scrollInfoProvider = currentScrollInfoProvider.value
-                Box(
-                    modifier =
-                        scrollInfoProvider?.let {
-                            Modifier.fillMaxSize().scrollAway(it) { screenStage.value }
-                        } ?: Modifier
-                ) {
-                    timeText()
-                }
+    @Composable
+    fun ScreenTimeText(screenStage: State<ScreenStage>) {
+        if (!shouldAppWindowShowStatusBar.value) {
+            val timeText = currentTimeText.value
+            val scrollInfoProvider = currentScrollInfoProvider.value
+            Box(
+                modifier =
+                    scrollInfoProvider?.let {
+                        Modifier.fillMaxSize().scrollAway(it) { screenStage.value }
+                    } ?: Modifier
+            ) {
+                timeText()
             }
         }
+    }
 
     /**
      * Removes the screen content associated with [key] from the screen stack.
@@ -229,13 +229,6 @@ internal class ScreenContent(
     fun cleanupAllOrchestrators() {
         orchestrators.fastForEach { it.restoreInitialStatusBarState() }
         orchestrators.clear()
-    }
-
-    internal val screenStage: MutableState<ScreenStage> = mutableStateOf(ScreenStage.New)
-
-    @Composable
-    internal fun UpdateIdlingDetectorIfNeeded() {
-        UpdateIdlingDetectorIfNeeded(currentScrollInfoProvider.value, screenStage)
     }
 
     /**
