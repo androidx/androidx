@@ -24,6 +24,7 @@ WARN: Couldn't resolve link: \[awaitDeferredWatchFaceThenRunOnBinderThread\] in 
 WARN: Couldn't resolve link: \[ComparisonType\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/health\/services\/client\/ExerciseClient\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[ComparisonType\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/health\/services\/client\/ExerciseClientExtension\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[ComplicationSlot\.id\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/wear\/watchface\/style\/UserStyleFlavors\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
+WARN: Couldn't resolve link: \[ComplicationType\.ICON\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/wear\/watchface\/complications\/SystemDataSources\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[db\] in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/commonMain\/androidx\/room\/paging\/util\/RoomPagingUtil\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[DeoubcendGoal\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/health\/services\/client\/data\/ExerciseConfig\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[Engine\.onPropertiesChanged\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/android\/support\/wearable\/watchface\/Constants\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)

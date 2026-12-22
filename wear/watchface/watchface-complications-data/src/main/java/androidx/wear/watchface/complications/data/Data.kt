@@ -2602,7 +2602,8 @@ internal constructor(
  *
  * It is recommended that, where possible, tapping on the complication when in this state should
  * trigger a permission request. Note this is done by
- * [androidx.wear.watchface.ComplicationSlotsManager] for androidx watch faces.
+ * [ComplicationSlotsManager](https://developer.android.com/reference/androidx/wear/watchface/ComplicationSlotsManager)
+ * for androidx watch faces.
  *
  * @property text The body [ComplicationText] of the complication. The length of the text, including
  *   any time-dependent values at any valid time, is expected to not exceed seven characters. When
