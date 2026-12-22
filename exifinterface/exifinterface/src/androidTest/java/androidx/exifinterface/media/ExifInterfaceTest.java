@@ -3224,6 +3224,20 @@ public class ExifInterfaceTest {
 
     @Test
     @SmallTest
+    public void testRationalFromDouble_smallestRepresentableInverseMaxLong() {
+        ExifInterface.Rational positive =
+                ExifInterface.Rational.createFromDouble(1.0 / Long.MAX_VALUE);
+        expect.that(positive.numerator).isEqualTo(1);
+        expect.that(positive.denominator).isEqualTo(Long.MAX_VALUE);
+
+        ExifInterface.Rational negative =
+                ExifInterface.Rational.createFromDouble(-1.0 / Long.MAX_VALUE);
+        expect.that(negative.numerator).isEqualTo(-1);
+        expect.that(negative.denominator).isEqualTo(Long.MAX_VALUE);
+    }
+
+    @Test
+    @SmallTest
     public void testByteOrderedDataOutputStream_writeMethodsIncrementSize() throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ExifInterface.ByteOrderedDataOutputStream stream =
