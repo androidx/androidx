@@ -169,7 +169,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val hapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val gestureLabel = "click"
-
         rule.setContentWithTheme {
             val interactionSource = remember { MutableInteractionSource() }
             val gestureConfig =
@@ -208,17 +207,15 @@ class OneHandedGestureTest {
 
         // It takes at least a second for indicator to be shown. Fast-forward 3s to allow some delay
         rule.mainClock.advanceTimeBy(3000)
-
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle {
             assertEquals(true, gestured)
             assertEquals(true, indicatorShown)
             assertEquals(textSize.center.toOffset(), pressCoordinates)
-
             assertThat(hapticResults).hasSize(1)
             assertEquals(hapticResults[HapticFeedbackType.LongPress], 1)
         }
-
         // Verify that correct content description is set for a11y
         val context = ApplicationProvider.getApplicationContext<Context>()
         val expectedText =
@@ -236,7 +233,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val hapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val gestureLabel = "click"
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager, hapticResults) {
                 // Disable gestures with LocalOneHandedGestureEnabled
@@ -260,11 +256,11 @@ class OneHandedGestureTest {
         }
 
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle {
             assertEquals(false, gestured)
             assertThat(hapticResults).hasSize(0)
         }
-
         // Verify that correct content description is not set for a11y if gestures are disabled
         val context = ApplicationProvider.getApplicationContext<Context>()
         val expectedText =
@@ -285,7 +281,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val hapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val gestureLabel = "dismiss"
-
         rule.setContentWithTheme {
             val interactionSource = remember { MutableInteractionSource() }
             val gestureConfig =
@@ -323,18 +318,15 @@ class OneHandedGestureTest {
 
         // It takes at least a second for indicator to be shown. Fast-forward 3s to allow some delay
         rule.mainClock.advanceTimeBy(3000)
-
         sdkGestureInputManager.performGesture(SDK_ACTION_DISMISS)
 
         rule.runOnIdle {
             assertEquals(true, gestured)
             assertEquals(true, indicatorShown)
             assertEquals(textSize.center.toOffset(), pressCoordinates)
-
             assertThat(hapticResults).hasSize(1)
             assertEquals(hapticResults[HapticFeedbackType.LongPress], 1)
         }
-
         // Verify that correct content description is set
         val context = ApplicationProvider.getApplicationContext<Context>()
         val expectedText =
@@ -546,17 +538,17 @@ class OneHandedGestureTest {
                 gestureNames = mapOf(SDK_GESTURE_DOUBLE_PINCH to "Custom pinch")
             )
         var gestureLabel by mutableStateOf<String?>("click")
-
         setOneHandedGestureContent(sdkGestureInputManager, OneHandedGestureAction.Primary) {
             gestureLabel
         }
 
+        // Verify initial accessibility announcement for "click"
         onView(withContentDescription(systemGestureText("Custom pinch", "click"))).checkExists()
 
+        // Update onGestureLabel to "share" and verify updated announcement
         gestureLabel = "share"
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
-
         onView(withContentDescription(systemGestureText("Custom pinch", "share"))).checkExists()
         onView(withContentDescription(systemGestureText("Custom pinch", "click")))
             .checkDoesNotExist()
@@ -565,7 +557,6 @@ class OneHandedGestureTest {
         gestureLabel = null
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
-
         onView(withContentDescription(systemGestureText("Custom pinch", "share")))
             .checkDoesNotExist()
     }
@@ -609,7 +600,6 @@ class OneHandedGestureTest {
         var textIndicatorShown = false
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val buttonGestureLabel = "click"
-
         rule.setContentWithTheme {
             val scrollGestureConfig =
                 rememberOneHandedGestureConfiguration(
@@ -681,15 +671,14 @@ class OneHandedGestureTest {
 
         // It takes at least a second for indicator to be shown. Wait for 3s to allow some delay
         rule.mainClock.advanceTimeBy(3000)
-
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle {
             assertEquals(false, scrollIndicatorShown)
             assertEquals(false, scrollGestured)
             assertEquals(true, textIndicatorShown)
             assertEquals(true, textGestured)
         }
-
         // Verify that correct content description is set
         val context = ApplicationProvider.getApplicationContext<Context>()
         val expectedText =
@@ -707,7 +696,6 @@ class OneHandedGestureTest {
         val textGestured = mutableListOf(false, false)
         val textIndicatorShown = mutableListOf(false, false)
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.setContentWithTheme {
             val coroutineScope = rememberCoroutineScope()
 
@@ -767,8 +755,8 @@ class OneHandedGestureTest {
 
         // It takes at least a second for indicator to be shown. Wait for 3s to allow some delay
         rule.mainClock.advanceTimeBy(3000)
-
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle {
             assertEquals(false, tlcGestured)
             // Since all Texts have the same priority, verify that all of them have been gestured
@@ -804,7 +792,6 @@ class OneHandedGestureTest {
         var primaryAvailable = false
         var dismissAvailable = false
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -834,12 +821,14 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Advance past primary delay (500ms) and verify only primary is available
         rule.mainClock.advanceTimeBy(1000)
         rule.runOnIdle {
             assertEquals(true, primaryAvailable)
             assertEquals(false, dismissAvailable)
         }
 
+        // Advance past dismiss delay (2000ms) and verify both gestures are available
         rule.mainClock.advanceTimeBy(1500)
         rule.runOnIdle {
             assertEquals(true, primaryAvailable)
@@ -851,7 +840,6 @@ class OneHandedGestureTest {
     fun show_indicator_same_priority_different_delays() {
         val availableOrder = mutableListOf<String>()
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -878,12 +866,15 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Advance 900ms (before both delays) and verify neither gesture is available
         rule.mainClock.advanceTimeBy(900)
         rule.runOnIdle { assertThat(availableOrder).isEmpty() }
 
+        // Advance to 1100ms (past 1000ms delay) and verify fast is available first
         rule.mainClock.advanceTimeBy(200)
         rule.runOnIdle { assertThat(availableOrder).containsExactly("fast") }
 
+        // Advance to 2100ms (past 2000ms delay) and verify slow becomes available next
         rule.mainClock.advanceTimeBy(1000)
         rule.runOnIdle { assertThat(availableOrder).containsExactly("fast", "slow").inOrder() }
     }
@@ -1037,16 +1028,18 @@ class OneHandedGestureTest {
                 }
             }
         }
+
+        // Verify initial accessibility announcer is attached
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
         onView(withContentDescription(expectedText)).checkExists()
 
-        // Phase 1 - remove the second sibling and verify the announcer stays attached.
+        // Remove the second sibling and verify the announcer stays attached.
         showSecond = false
         rule.waitForIdle()
         onView(withContentDescription(expectedText)).checkExists()
 
-        // Phase 2 - remove the remaining sibling and verify the announcer is removed.
+        // Remove the remaining sibling and verify the announcer is removed.
         showFirst = false
         rule.waitForIdle()
         rule.runOnIdle { assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY)) }
@@ -1128,15 +1121,17 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
+
+        // Update gesture label and verify updated accessibility announcer exists
         label = "updated"
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
         onView(withContentDescription(expectedText)).checkExists()
 
+        // Remove gesture and verify unsubscription and announcer removal
         show = false
         rule.waitForIdle()
-
         rule.runOnIdle { assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_PRIMARY)) }
         onView(withContentDescription(expectedText)).checkDoesNotExist()
     }
@@ -1161,11 +1156,13 @@ class OneHandedGestureTest {
                 }
             }
         }
+
+        // Verify initial Primary accessibility announcer is attached
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
         onView(withContentDescription(expectedPrimaryText)).checkExists()
 
-        // Phase 1 - change action from Primary to Dismiss and verify the announcer is replaced.
+        // Change action from Primary to Dismiss and verify the announcer is replaced.
         action = OneHandedGestureAction.Dismiss
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
@@ -1177,7 +1174,7 @@ class OneHandedGestureTest {
         onView(withContentDescription(expectedPrimaryText)).checkDoesNotExist()
         onView(withContentDescription(expectedDismissText)).checkExists()
 
-        // Phase 2 - remove the gesture and verify the Dismiss announcer is removed.
+        // Remove the gesture and verify the Dismiss announcer is removed.
         show = false
         rule.waitForIdle()
         rule.runOnIdle { assertFalse(sdkGestureInputManager.isSubscribed(SDK_ACTION_DISMISS)) }
@@ -1208,13 +1205,15 @@ class OneHandedGestureTest {
                 }
             }
         }
+
+        // Verify initial accessibility announcer is attached and record its view
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
         onView(withContentDescription(expectedText)).checkExists().check { view, _ ->
             initialAnnouncerView = view
         }
 
-        // Phase 1 - deactivate the screen and verify the gesture and announcement are cleared.
+        // Deactivate the screen and verify the gesture and announcement are cleared.
         isScreenActive = false
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
@@ -1224,7 +1223,7 @@ class OneHandedGestureTest {
         }
         onView(withContentDescription(expectedText)).checkDoesNotExist()
 
-        // Phase 2 - reactivate the screen and verify the gesture and announcement are restored.
+        // Reactivate the screen and verify the gesture and announcement are restored.
         isScreenActive = true
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
@@ -1336,7 +1335,6 @@ class OneHandedGestureTest {
         val numberOfPages = 10
         val textGestured = MutableList(numberOfPages) { false }
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.setContentWithTheme {
             val state = rememberPagerState { numberOfPages }
 
@@ -1381,7 +1379,6 @@ class OneHandedGestureTest {
     fun updating_one_handed_gesture_modifier() {
         val buttonGestured = MutableList(2) { 0 }
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.setContentWithTheme {
             var invertPriorities by remember { mutableStateOf(false) }
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -1441,16 +1438,17 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform gesture with default priorities and verify second button triggers
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
-
         rule.runOnIdle {
             // By default, 2nd button has higher priority and should be gestured
             assertEquals(buttonGestured[0], 0)
             assertEquals(buttonGestured[1], 1)
         }
+
+        // Invert priorities, perform gesture, and verify first button triggers
         rule.onNodeWithTag("InvertPriorityButton").performClick()
         rule.waitForIdle()
-
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             // After inverting priority, first button should be gestured. Number of gestures
@@ -1472,7 +1470,6 @@ class OneHandedGestureTest {
         var gesturedCount = 0
         var pressCount = 0
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             val interactionSource = remember { MutableInteractionSource() }
@@ -1498,9 +1495,11 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Advance past indicator delay and verify indicator is shown once
         rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis + 100)
         rule.runOnIdle { assertEquals(1, indicatorShownCount) }
 
+        // Trigger recompositions and verify indicator is not replayed
         repeat(3) { index ->
             recompositionTrigger++
             rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis + 100)
@@ -1510,6 +1509,7 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform gesture and verify gesture callback and press interaction fire
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(1, gesturedCount)
@@ -1531,7 +1531,6 @@ class OneHandedGestureTest {
         val firstSource = MutableInteractionSource()
         val secondSource = MutableInteractionSource()
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -1556,17 +1555,20 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Advance past indicator delay and verify onGestureAvailable fires once
         rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis + 100)
         rule.runOnIdle {
             assertEquals(1, gestureAvailableCount)
         }
 
+        // Update callbacks and interactionSource and verify indicator is not replayed
         repeat(3) {
             step++
             rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis + 100)
             rule.runOnIdle { assertEquals(1, gestureAvailableCount) }
         }
 
+        // Perform gesture and verify latest callbacks and interactionSource are used
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(1, gestureCount)
@@ -1581,7 +1583,6 @@ class OneHandedGestureTest {
         var priority by mutableStateOf(OneHandedGesturePriority.Clickable)
         var indicatorShownCount = 0
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -1601,9 +1602,11 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Advance past indicator delay and verify initial indicator is shown
         rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis + 100)
         rule.runOnIdle { assertEquals(1, indicatorShownCount) }
 
+        // Change gesture priority and verify indicator is replayed
         priority = OneHandedGesturePriority.Scrollable
         rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis + 100)
         rule.runOnIdle { assertEquals(2, indicatorShownCount) }
@@ -1618,7 +1621,6 @@ class OneHandedGestureTest {
         var gestureAvailableCount = 0
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val displayMonitor = FakeDisplayMonitor()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(
@@ -1639,17 +1641,17 @@ class OneHandedGestureTest {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis / 2)
 
+        // Enter ambient mode before delay elapses and verify indicator is skipped
         rule.runOnUiThread { displayMonitor.setDisplayOn(false) }
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(0, gestureAvailableCount)
             assertEquals(0, sdkGestureInputManager.shouldShowIndicatorCount)
         }
 
+        // Exit ambient mode and verify skipped indicator is still not shown
         rule.runOnUiThread { displayMonitor.setDisplayOn(true) }
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(0, gestureAvailableCount)
             assertEquals(0, sdkGestureInputManager.shouldShowIndicatorCount)
@@ -1667,7 +1669,6 @@ class OneHandedGestureTest {
         var dismissGestureAvailableCount = 0
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val displayMonitor = FakeDisplayMonitor()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(
@@ -1701,15 +1702,16 @@ class OneHandedGestureTest {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(500L)
 
-        // Enter ambient mode while the first (primary) delay elapses at 1000ms...
+        // Enter ambient mode while the first (primary) delay elapses at 1000ms and verify
+        // it is skipped.
         rule.runOnUiThread { displayMonitor.setDisplayOn(false) }
         rule.mainClock.advanceTimeBy(1000L)
         rule.runOnIdle { assertEquals(0, primaryGestureAvailableCount) }
 
-        // ...and exit it before the second (dismiss) delay elapses at 2000ms.
+        // Exit ambient mode before the second (dismiss) delay elapses at 2000ms and verify
+        // only dismiss becomes available.
         rule.runOnUiThread { displayMonitor.setDisplayOn(true) }
         rule.mainClock.advanceTimeBy(600L)
-
         rule.runOnIdle {
             assertEquals(0, primaryGestureAvailableCount)
             assertEquals(1, dismissGestureAvailableCount)
@@ -1726,7 +1728,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val displayMonitor = FakeDisplayMonitor()
         val indicatorState = OneHandedGestureClickIndicatorState()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             val coroutineScope = rememberCoroutineScope()
@@ -1751,6 +1752,8 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
+
+        // Advance into click indicator animation and verify it is active
         rule.mainClock.advanceTimeBy(
             OneHandedGestureDefaults.ShowIndicatorDelayMillis +
                 INDICATOR_ANIMATION_START_DELAY_MILLIS +
@@ -1761,8 +1764,8 @@ class OneHandedGestureTest {
             assertTrue(displayMonitor.hasListeners)
         }
 
+        // Enter ambient mode and verify animation is cancelled and state is reset
         rule.runOnUiThread { displayMonitor.setDisplayOn(false) }
-
         rule.runOnIdle {
             assertEquals(false, indicatorState.active)
             assertEquals(1f, indicatorState.contentAlpha.value)
@@ -1771,17 +1774,17 @@ class OneHandedGestureTest {
             assertFalse(displayMonitor.hasListeners)
         }
 
+        // Advance clock while in ambient mode and verify indicator does not restart
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(false, indicatorState.active)
             assertEquals(0, sdkGestureInputManager.notifyIndicatorShownCount)
             assertEquals(1, gestureAvailableCount)
         }
 
+        // Exit ambient mode and verify cancelled indicator is not replayed or reported
         rule.runOnUiThread { displayMonitor.setDisplayOn(true) }
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(1, gestureAvailableCount)
             assertEquals(0, sdkGestureInputManager.notifyIndicatorShownCount)
@@ -1798,7 +1801,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val displayMonitor = FakeDisplayMonitor()
         lateinit var scrollIndicatorState: OneHandedGestureScrollIndicatorState
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             val coroutineScope = rememberCoroutineScope()
@@ -1836,6 +1838,8 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
+
+        // Advance into scroll indicator animation and verify it is active
         rule.mainClock.advanceTimeBy(
             OneHandedGestureDefaults.ShowIndicatorDelayMillis +
                 INDICATOR_ANIMATION_START_DELAY_MILLIS +
@@ -1846,8 +1850,8 @@ class OneHandedGestureTest {
             assertTrue(displayMonitor.hasListeners)
         }
 
+        // Enter ambient mode and verify animation is cancelled and state is reset
         rule.runOnUiThread { displayMonitor.setDisplayOn(false) }
-
         rule.runOnIdle {
             assertEquals(false, scrollIndicatorState.active)
             assertEquals(0f, scrollIndicatorState.scaleAnimatable.value)
@@ -1857,17 +1861,17 @@ class OneHandedGestureTest {
             assertFalse(displayMonitor.hasListeners)
         }
 
+        // Advance clock while in ambient mode and verify indicator does not restart
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(false, scrollIndicatorState.active)
             assertEquals(0, sdkGestureInputManager.notifyIndicatorShownCount)
             assertEquals(1, gestureAvailableCount)
         }
 
+        // Exit ambient mode and verify cancelled indicator is not replayed or reported
         rule.runOnUiThread { displayMonitor.setDisplayOn(true) }
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(1, gestureAvailableCount)
             assertEquals(0, sdkGestureInputManager.notifyIndicatorShownCount)
@@ -1884,7 +1888,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val displayMonitor = FakeDisplayMonitor()
         val pageIndicatorState = OneHandedGesturePageIndicatorState()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             val coroutineScope = rememberCoroutineScope()
@@ -1924,6 +1927,8 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
+
+        // Advance into page indicator animation and verify it is active
         rule.mainClock.advanceTimeBy(
             OneHandedGestureDefaults.ShowIndicatorDelayMillis +
                 INDICATOR_ANIMATION_START_DELAY_MILLIS +
@@ -1934,8 +1939,8 @@ class OneHandedGestureTest {
             assertTrue(displayMonitor.hasListeners)
         }
 
+        // Enter ambient mode and verify animation is cancelled and state is reset
         rule.runOnUiThread { displayMonitor.setDisplayOn(false) }
-
         rule.runOnIdle {
             assertEquals(false, pageIndicatorState.active)
             assertEquals(0f, pageIndicatorState.scaleAnimatable.value)
@@ -1943,17 +1948,17 @@ class OneHandedGestureTest {
             assertFalse(displayMonitor.hasListeners)
         }
 
+        // Advance clock while in ambient mode and verify indicator does not restart
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(false, pageIndicatorState.active)
             assertEquals(0, sdkGestureInputManager.notifyIndicatorShownCount)
             assertEquals(1, gestureAvailableCount)
         }
 
+        // Exit ambient mode and verify cancelled indicator is not replayed or reported
         rule.runOnUiThread { displayMonitor.setDisplayOn(true) }
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
-
         rule.runOnIdle {
             assertEquals(1, gestureAvailableCount)
             assertEquals(0, sdkGestureInputManager.notifyIndicatorShownCount)
@@ -1970,7 +1975,6 @@ class OneHandedGestureTest {
         val displayMonitor = FakeDisplayMonitor(initiallyOn = false)
         val indicatorState = OneHandedGestureClickIndicatorState()
         lateinit var coroutineScope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             coroutineScope = rememberCoroutineScope()
@@ -2014,7 +2018,6 @@ class OneHandedGestureTest {
         val displayMonitor = FakeDisplayMonitor(initiallyOn = false)
         lateinit var gestureManager: OneHandedGestureManager
         lateinit var gestureConfig: OneHandedGestureConfiguration
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(
                 sdkGestureInputManager,
@@ -2053,7 +2056,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         lateinit var gestureManager: OneHandedGestureManager
         lateinit var coroutineScope: CoroutineScope
-
         rule.setContentWithTheme {
             coroutineScope = rememberCoroutineScope()
             MockSdkGestureInputManager(
@@ -2089,7 +2091,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         lateinit var gestureManager: OneHandedGestureManager
         lateinit var coroutineScope: CoroutineScope
-
         rule.setContentWithTheme {
             coroutineScope = rememberCoroutineScope()
             MockSdkGestureInputManager(
@@ -2128,7 +2129,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         lateinit var gestureManager: OneHandedGestureManager
         lateinit var coroutineScope: CoroutineScope
-
         rule.setContentWithTheme {
             coroutineScope = rememberCoroutineScope()
             MockSdkGestureInputManager(
@@ -2139,17 +2139,17 @@ class OneHandedGestureTest {
             }
         }
 
+        // Start indicator coroutine and verify display listener is registered
         lateinit var indicatorJob: Job
         rule.runOnIdle {
             indicatorJob = coroutineScope.launch {
                 gestureManager.runIndicator { awaitCancellation() }
             }
         }
-
         rule.runOnIdle { assertTrue(displayMonitor.hasListeners) }
 
+        // Cancel indicator coroutine and verify display listener is unregistered
         rule.runOnIdle { indicatorJob.cancel() }
-
         rule.runOnIdle { assertFalse(displayMonitor.hasListeners) }
     }
 
@@ -2159,7 +2159,6 @@ class OneHandedGestureTest {
         var gestured = false
         var moveContent by mutableStateOf(false)
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 val gesturableContent = remember {
@@ -2190,17 +2189,17 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform gesture before moving content and verify it triggers
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(true, gestured)
             gestured = false
         }
 
-        // Move the content - the gesture node is detached, updated and attached again.
+        // Move content (the gesture node is detached, updated, and attached again) and
+        // verify that the gesture is still registered after the move.
         rule.runOnIdle { moveContent = true }
         rule.waitForIdle()
-
-        // Verify that the gesture is still registered after the move.
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(true, gestured) }
     }
@@ -2243,6 +2242,7 @@ class OneHandedGestureTest {
                 break
             }
         }
+
         assert(confirmButtonClicked)
     }
 
@@ -2287,6 +2287,7 @@ class OneHandedGestureTest {
             sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
             rule.waitForIdle()
         }
+
         rule.runOnIdle { assertEquals(false, confirmButtonClicked) }
     }
 
@@ -2297,7 +2298,6 @@ class OneHandedGestureTest {
         var offsetX by mutableStateOf(0.dp)
         var gestureEnabled by mutableStateOf(false)
         var gestureVisibilityThreshold by mutableFloatStateOf(0f)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 Box(
@@ -2313,13 +2313,13 @@ class OneHandedGestureTest {
             }
         }
 
-        // When gestureEnabled = false, the gesture is disabled even when fully visible with
-        // gestureVisibilityThreshold = 0f.
+        // When gestureEnabled = false, the gesture is disabled even when fully visible
+        // with gestureVisibilityThreshold = 0f.
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, confirmButtonClicked) }
 
-        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, the gesture activates
-        // even when only a small fraction (~5%) of the button is visible.
+        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, the gesture
+        // activates even when only a small fraction (~5%) of the button is visible.
         gestureEnabled = true
         offsetX = (-60).dp
         rule.waitForIdle()
@@ -2336,17 +2336,17 @@ class OneHandedGestureTest {
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, confirmButtonClicked) }
 
-        // Shift the 63.dp-wide ConfirmButton left by 21.dp across the left window edge (x = 0) so
-        // two-thirds (~67%) of the button remains inside the window. With threshold = 0.9f, the
-        // gesture is not active.
+        // Shift the 63.dp-wide ConfirmButton left by 21.dp across the left window edge
+        // (x = 0) so two-thirds (~67%) of the button remains inside the window. With
+        // threshold = 0.9f, the gesture is not active.
         offsetX = (-21).dp
         gestureVisibilityThreshold = 0.9f
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, confirmButtonClicked) }
 
-        // Lowering gestureVisibilityThreshold to 0.5f at the same -21.dp offset activates the
-        // gesture.
+        // Lowering gestureVisibilityThreshold to 0.5f at the same -21.dp offset activates
+        // the gesture.
         gestureVisibilityThreshold = 0.5f
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
@@ -2355,15 +2355,15 @@ class OneHandedGestureTest {
             confirmButtonClicked = false
         }
 
-        // Shifting the button further left to -42.dp (~33% visible) deactivates the gesture for a
-        // 0.5f threshold.
+        // Shifting the button further left to -42.dp (~33% visible) deactivates the
+        // gesture for a 0.5f threshold.
         offsetX = (-42).dp
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, confirmButtonClicked) }
 
-        // Returning the button to full visibility (offsetX = 0.dp) with threshold = 0.9f activates
-        // the gesture.
+        // Returning the button to full visibility (offsetX = 0.dp) with threshold = 0.9f
+        // activates the gesture.
         offsetX = 0.dp
         gestureVisibilityThreshold = 0.9f
         rule.waitForIdle()
@@ -2375,7 +2375,6 @@ class OneHandedGestureTest {
     fun alert_dialog_edge_button_without_gesture_does_not_click() {
         val sdkGestureInputManager = SdkGestureInputManagerMock(false)
         var edgeButtonClicked = false
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 AlertDialog(
@@ -2390,6 +2389,7 @@ class OneHandedGestureTest {
         }
 
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
     }
 
@@ -2397,7 +2397,6 @@ class OneHandedGestureTest {
     fun alert_dialog_edge_button_with_gesture(@TestParameter useTransformingLazyColumn: Boolean) {
         val sdkGestureInputManager = SdkGestureInputManagerMock(false)
         var edgeButtonClicked = false
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 if (useTransformingLazyColumn) {
@@ -2432,6 +2431,7 @@ class OneHandedGestureTest {
         }
 
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle { assertEquals(true, edgeButtonClicked) }
     }
 
@@ -2584,12 +2584,13 @@ class OneHandedGestureTest {
             }
         }
 
-        // First gesture should scroll down while EdgeButton is hidden, not click EdgeButton.
+        // First gesture should scroll down while EdgeButton is hidden, not click
+        // EdgeButton.
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
 
-        // Continue scrolling through alert dialog with one-handed gestures until edge button is
-        // gestured.
+        // Continue scrolling through alert dialog with one-handed gestures until edge
+        // button is gestured.
         for (i in 1..10) {
             sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
             rule.waitForIdle()
@@ -2607,7 +2608,6 @@ class OneHandedGestureTest {
         var buttonHeight by mutableStateOf(16.dp)
         var gestureEnabled by mutableStateOf(false)
         var gestureVisibilityThreshold by mutableFloatStateOf(0f)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 Box(modifier = Modifier.height(buttonHeight)) {
@@ -2620,22 +2620,22 @@ class OneHandedGestureTest {
             }
         }
 
-        // gestureEnabled = false disables the gesture and ignores gestureVisibilityThreshold even
-        // at non-zero height.
+        // gestureEnabled = false disables the gesture and ignores
+        // gestureVisibilityThreshold even at non-zero height.
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
 
-        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, zero inner button height
-        // does not activate the gesture. Computed in px to match AlertDialogDefaults.EdgeButton's
-        // onSizeChanged padding rounding on fractional densities.
+        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, zero inner
+        // button height does not activate the gesture. Computed in px to match
+        // AlertDialogDefaults.EdgeButton's onSizeChanged padding rounding on fractional densities.
         gestureEnabled = true
         buttonHeight = with(rule.density) { (EdgeButtonVerticalPadding.roundToPx() * 2).toDp() }
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
 
-        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, any non-zero inner
-        // button height activates the gesture.
+        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, any non-zero
+        // inner button height activates the gesture.
         buttonHeight = 16.dp
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
@@ -2644,9 +2644,9 @@ class OneHandedGestureTest {
             edgeButtonClicked = false
         }
 
-        // At 16.dp total height (10.dp inner button height after 6.dp vertical padding, ~14.3% of
-        // EdgeButtonSize.Medium's 70.dp maximumHeight), gestureVisibilityThreshold = 0.1f
-        // activates the gesture.
+        // At 16.dp total height (10.dp inner button height after 6.dp vertical padding,
+        // ~14.3% of EdgeButtonSize.Medium's 70.dp maximumHeight),
+        // gestureVisibilityThreshold = 0.1f activates the gesture.
         gestureVisibilityThreshold = 0.1f
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
@@ -2672,8 +2672,8 @@ class OneHandedGestureTest {
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
 
-        // Lowering gestureVisibilityThreshold to 0.4f at the same 50% inner height activates the
-        // gesture (exceeds threshold).
+        // Lowering gestureVisibilityThreshold to 0.4f at the same 50% inner height
+        // activates the gesture (exceeds threshold).
         gestureVisibilityThreshold = 0.4f
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
@@ -2682,7 +2682,8 @@ class OneHandedGestureTest {
             edgeButtonClicked = false
         }
 
-        // Raising gestureVisibilityThreshold to 1.0f at 50% inner height deactivates the gesture.
+        // Raising gestureVisibilityThreshold to 1.0f at 50% inner height deactivates the
+        // gesture.
         gestureVisibilityThreshold = 1.0f
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
@@ -2704,8 +2705,8 @@ class OneHandedGestureTest {
             edgeButtonClicked = false
         }
 
-        // Even at full height with gestureVisibilityThreshold = 0f, setting gestureEnabled = false
-        // disables the gesture.
+        // Even at full height with gestureVisibilityThreshold = 0f, setting
+        // gestureEnabled = false disables the gesture.
         gestureVisibilityThreshold = 0f
         gestureEnabled = false
         rule.waitForIdle()
@@ -2755,7 +2756,6 @@ class OneHandedGestureTest {
         var useDefaultLabel by mutableStateOf(true)
         var customLabel by mutableStateOf<String?>("share once")
         var gestureEnabled by mutableStateOf(true)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 AlertDialog(
@@ -2782,9 +2782,9 @@ class OneHandedGestureTest {
             }
         }
 
+        // Verify default accessibility announcement exists.
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
-
         val context = ApplicationProvider.getApplicationContext<Context>()
         val defaultConfirmLabel =
             context.getString(
@@ -2801,7 +2801,6 @@ class OneHandedGestureTest {
         useDefaultLabel = false
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
-
         val customExpectedText =
             context.getString(
                 R.string.one_handed_gesture_primary_action_accessibility_text,
@@ -2816,8 +2815,8 @@ class OneHandedGestureTest {
         onView(withContentDescription(customExpectedText)).checkDoesNotExist()
         onView(withContentDescription(defaultExpectedText)).checkDoesNotExist()
 
-        // Disabling the gesture with gestureEnabled = false also suppresses the accessibility
-        // indicator view even when using the default label.
+        // Disabling the gesture with gestureEnabled = false also suppresses the
+        // accessibility indicator view even when using the default label.
         useDefaultLabel = true
         gestureEnabled = false
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
@@ -2831,7 +2830,6 @@ class OneHandedGestureTest {
         var useDefaultLabel by mutableStateOf(true)
         var customLabel by mutableStateOf<String?>("approve")
         var gestureEnabled by mutableStateOf(true)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 AlertDialog(
@@ -2858,9 +2856,9 @@ class OneHandedGestureTest {
             }
         }
 
+        // Verify default accessibility announcement exists.
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
-
         val context = ApplicationProvider.getApplicationContext<Context>()
         val defaultConfirmLabel =
             context.getString(
@@ -2877,7 +2875,6 @@ class OneHandedGestureTest {
         useDefaultLabel = false
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
-
         val customExpectedText =
             context.getString(
                 R.string.one_handed_gesture_primary_action_accessibility_text,
@@ -2892,8 +2889,8 @@ class OneHandedGestureTest {
         onView(withContentDescription(customExpectedText)).checkDoesNotExist()
         onView(withContentDescription(defaultExpectedText)).checkDoesNotExist()
 
-        // Disabling the gesture with gestureEnabled = false also suppresses the accessibility
-        // indicator view.
+        // Disabling the gesture with gestureEnabled = false also suppresses the
+        // accessibility indicator view.
         useDefaultLabel = true
         gestureEnabled = false
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
@@ -2904,7 +2901,6 @@ class OneHandedGestureTest {
     @Test
     fun alert_dialog_edge_button_click_indicator_shown() {
         val sdkGestureInputManager = SdkGestureInputManagerMock(showIndicator = true)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 AlertDialog(
@@ -2937,7 +2933,6 @@ class OneHandedGestureTest {
     fun alert_dialog_edge_button_click_indicator_uses_content_color() {
         val sdkGestureInputManager = SdkGestureInputManagerMock(showIndicator = true)
         val expectedContentColor = Color.Yellow
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -2955,21 +2950,20 @@ class OneHandedGestureTest {
                 }
             }
         }
-
         rule.waitForIdle()
-        // Before ShowIndicatorDelayMillis elapses, expectedContentColor is not yet rendered
-        // since the button content is an empty Spacer.
+
+        // Before ShowIndicatorDelayMillis elapses, expectedContentColor is not yet
+        // rendered since the button content is an empty Spacer.
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertDoesNotContainColor(expectedContentColor)
 
-        // Advance past ShowIndicatorDelayMillis to trigger showIndicator(), then advance past the
-        // fade-in delay so the gesture indicator is actively rendered using LocalContentColor.
+        // Advance past ShowIndicatorDelayMillis to trigger showIndicator(), then advance
+        // past the fade-in delay so the gesture indicator renders using LocalContentColor.
         rule.mainClock.advanceTimeBy(OneHandedGestureDefaults.ShowIndicatorDelayMillis)
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedContentColor)
     }
 
@@ -2985,7 +2979,6 @@ class OneHandedGestureTest {
                 action = OneHandedGestureAction.Primary,
                 gestureId = "GestureId",
             )
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3037,7 +3030,6 @@ class OneHandedGestureTest {
                 action = OneHandedGestureAction.Primary,
                 gestureId = "GestureId",
             )
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3087,7 +3079,6 @@ class OneHandedGestureTest {
                 action = OneHandedGestureAction.Primary,
                 gestureId = "GestureId",
             )
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3135,7 +3126,6 @@ class OneHandedGestureTest {
                 gestureId = "GestureId",
             )
         val scrollFraction = 0.25f
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3197,7 +3187,6 @@ class OneHandedGestureTest {
                 gestureId = "GestureId",
             )
         val scrollFraction = 0.25f
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3260,7 +3249,6 @@ class OneHandedGestureTest {
                 action = OneHandedGestureAction.Primary,
                 gestureId = "GestureId",
             )
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3285,10 +3273,10 @@ class OneHandedGestureTest {
                 }
             }
         }
+
         // On screen load, item 4 is the anchor item. At the top of the list, the gesture always
         // moves to the next item, even if the anchor item is not aligned with the viewport center.
         val initialAnchorIndex = 4
-
         var expectedIndex = initialAnchorIndex
         repeat(numberOfItems * 2) {
             rule.waitForIdle()
@@ -3325,7 +3313,6 @@ class OneHandedGestureTest {
                 action = OneHandedGestureAction.Primary,
                 gestureId = "GestureId",
             )
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3351,7 +3338,6 @@ class OneHandedGestureTest {
                 }
             }
         }
-
         rule.runOnIdle {
             assertThat(listState.canScrollBackward).isFalse()
             assertEquals(0, listState.anchorItemIndex)
@@ -3373,7 +3359,6 @@ class OneHandedGestureTest {
                 action = OneHandedGestureAction.Primary,
                 gestureId = "GestureId",
             )
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_SMALL) {
                 MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -3413,7 +3398,6 @@ class OneHandedGestureTest {
     @Test
     fun gesture_id_uniqueness() {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         var clickableGestureConfig: OneHandedGestureConfiguration? = null
         var scrollableGestureConfig: OneHandedGestureConfiguration? = null
 
@@ -3441,7 +3425,6 @@ class OneHandedGestureTest {
         var gestured = false
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         var enabled by mutableStateOf(false)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 CompositionLocalProvider(LocalOneHandedGestureEnabled provides enabled) {
@@ -3463,13 +3446,14 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform gesture while disabled and verify it does not trigger
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, gestured) }
 
+        // Enable gesture, perform it again, and verify it triggers
         enabled = true
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
-
         rule.runOnIdle { assertEquals(true, gestured) }
     }
 
@@ -3478,7 +3462,6 @@ class OneHandedGestureTest {
         var gestured = false
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         var enabled by mutableStateOf(true)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 CompositionLocalProvider(LocalOneHandedGestureEnabled provides enabled) {
@@ -3500,14 +3483,15 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform gesture while enabled and verify it triggers
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(true, gestured) }
 
+        // Disable gesture, perform it again, and verify it does not trigger
         gestured = false
         enabled = false
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
-
         rule.runOnIdle { assertEquals(false, gestured) }
     }
 
@@ -3627,7 +3611,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val primaryLabel = "primary"
         val dismissLabel = "dismiss"
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 Text(
@@ -3682,7 +3665,6 @@ class OneHandedGestureTest {
         val primaryLabelScrollable = "primary scroll"
         val primaryLabelClickable = "primary button"
         var showClickable by mutableStateOf(true)
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 Text(
@@ -3715,10 +3697,9 @@ class OneHandedGestureTest {
             }
         }
 
-        // It takes at least a second for accessibility to trigger. Fast-forward 3s to allow some
-        // delay
+        // Fast-forward 3s (a11y takes at least 1s to trigger) and verify Clickable text
+        // is active over Scrollable.
         rule.mainClock.advanceTimeBy(3000)
-
         val context = ApplicationProvider.getApplicationContext<Context>()
         val primaryExpectedClickableText =
             context.getString(
@@ -3733,13 +3714,14 @@ class OneHandedGestureTest {
         onView(withContentDescription(primaryExpectedClickableText)).checkExists()
         onView(withContentDescription(primaryExpectedScrollableText)).checkDoesNotExist()
 
-        // Hide Button with Clickable priority and test that a11y text was updated to Scrollable
+        // Hide Button with Clickable priority and verify a11y text updates to Scrollable
         showClickable = false
         rule.mainClock.advanceTimeBy(3000)
         onView(withContentDescription(primaryExpectedClickableText)).checkDoesNotExist()
         onView(withContentDescription(primaryExpectedScrollableText)).checkExists()
 
-        // Show Button with Clickable priority and test that a11y text was updated back to Clickable
+        // Show Button with Clickable priority and verify a11y text updates back to
+        // Clickable
         showClickable = true
         rule.mainClock.advanceTimeBy(3000)
         onView(withContentDescription(primaryExpectedClickableText)).checkExists()
@@ -3749,7 +3731,6 @@ class OneHandedGestureTest {
     @Test
     fun test_accessibility_null() {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 Text(
@@ -4031,7 +4012,6 @@ class OneHandedGestureTest {
         lateinit var coroutineScope: CoroutineScope
         val scrollState = TransformingLazyColumnState()
         val indicatorState = OneHandedGestureScrollIndicatorState()
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             val gestureConfig =
@@ -4059,11 +4039,12 @@ class OneHandedGestureTest {
         val initialIndex = scrollState.anchorItemIndex
         val initialOffset = scrollState.anchorItemScrollOffset
 
+        // Start indicator, advance mid-animation, and verify offset is unchanged
         coroutineScope.launch { indicatorState.showIndicator() }
-        // Advance mid-animation and verify offset is unchanged
         rule.mainClock.advanceTimeBy(1000)
         assertThat(scrollState.anchorItemScrollOffset).isEqualTo(initialOffset)
         assertThat(scrollState.anchorItemIndex).isEqualTo(initialIndex)
+
         // Advance to completion and verify offset is still unchanged
         rule.mainClock.advanceTimeBy(3000)
         rule.waitForIdle()
@@ -4076,7 +4057,6 @@ class OneHandedGestureTest {
         lateinit var coroutineScope: CoroutineScope
         val scrollState = TransformingLazyColumnState()
         val indicatorState = OneHandedGestureScrollIndicatorState()
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             val gestureConfig =
@@ -4101,12 +4081,15 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
-        assertThat(indicatorState.keepIndicatorVisible?.value).isFalse()
-        coroutineScope.launch { indicatorState.showIndicator() }
 
-        // Advance to mid-animation and verify keepIndicatorVisible is true
+        // Verify keepIndicatorVisible is initially false
+        assertThat(indicatorState.keepIndicatorVisible?.value).isFalse()
+
+        // Start animation, advance mid-animation, and verify keepIndicatorVisible is true
+        coroutineScope.launch { indicatorState.showIndicator() }
         rule.mainClock.advanceTimeBy(1000)
         assertThat(indicatorState.keepIndicatorVisible?.value).isTrue()
+
         // Advance to completion and verify keepIndicatorVisible is false
         rule.mainClock.advanceTimeBy(3000)
         rule.waitForIdle()
@@ -4118,7 +4101,6 @@ class OneHandedGestureTest {
         lateinit var coroutineScope: CoroutineScope
         val scrollState = TransformingLazyColumnState()
         val indicatorState = OneHandedGestureScrollIndicatorState()
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             val gestureConfig =
@@ -4142,10 +4124,12 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
-        assertThat(indicatorState.keepIndicatorVisible?.value).isFalse()
-        val hintJob = coroutineScope.launch { indicatorState.showIndicator() }
 
-        // Advance to mid-animation and verify keepIndicatorVisible is true
+        // Verify keepIndicatorVisible is initially false
+        assertThat(indicatorState.keepIndicatorVisible?.value).isFalse()
+
+        // Start animation, advance mid-animation, and verify keepIndicatorVisible is true
+        val hintJob = coroutineScope.launch { indicatorState.showIndicator() }
         rule.mainClock.advanceTimeBy(1000)
         assertThat(indicatorState.keepIndicatorVisible?.value).isTrue()
 
@@ -4163,7 +4147,6 @@ class OneHandedGestureTest {
         val indicatorState = OneHandedGestureScrollIndicatorState()
         var showIndicatorComposable by mutableStateOf(true)
         lateinit var scaffoldState: ScaffoldState
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             AppScaffold {
@@ -4192,6 +4175,8 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
+
+        // Verify keepIndicatorVisible is initially false on indicator and scaffold
         assertThat(indicatorState.keepIndicatorVisible?.value).isFalse()
         assertThat(scaffoldState.keepIndicatorVisible.value).isFalse()
 
@@ -4201,10 +4186,9 @@ class OneHandedGestureTest {
         assertThat(indicatorState.keepIndicatorVisible?.value).isTrue()
         assertThat(scaffoldState.keepIndicatorVisible.value).isTrue()
 
-        // Dispose the indicator composable while animating
+        // Dispose the indicator composable while animating and verify state is cleared
         rule.runOnIdle { showIndicatorComposable = false }
         rule.waitForIdle()
-
         // Verify keepIndicatorVisible reference is cleared and scaffold state is reset to false
         assertThat(indicatorState.keepIndicatorVisible).isNull()
         assertThat(scaffoldState.keepIndicatorVisible.value).isFalse()
@@ -4219,7 +4203,6 @@ class OneHandedGestureTest {
         val primaryHapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val dismissHaptic = hapticFeedback(collectResultsFromHapticFeedback(dismissHapticResults))
         val primaryHaptic = hapticFeedback(collectResultsFromHapticFeedback(primaryHapticResults))
-
         rule.setContentWithTheme {
             val dismissConfig =
                 rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Dismiss)
@@ -4253,6 +4236,7 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform dismiss gesture and verify only outer dismiss haptic fires
         sdkGestureInputManager.performGesture(SDK_ACTION_DISMISS)
         rule.runOnIdle {
             assertEquals(true, dismissGestured)
@@ -4261,6 +4245,7 @@ class OneHandedGestureTest {
             assertThat(primaryHapticResults).isEmpty()
         }
 
+        // Perform primary gesture and verify inner primary haptic fires
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(true, primaryGestured)
@@ -4278,7 +4263,6 @@ class OneHandedGestureTest {
         val dismissHapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val primaryHaptic = hapticFeedback(collectResultsFromHapticFeedback(primaryHapticResults))
         val dismissHaptic = hapticFeedback(collectResultsFromHapticFeedback(dismissHapticResults))
-
         rule.setContentWithTheme {
             val primaryConfig =
                 rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
@@ -4312,6 +4296,7 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform primary gesture and verify only outer primary haptic fires
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(true, primaryGestured)
@@ -4320,6 +4305,7 @@ class OneHandedGestureTest {
             assertThat(dismissHapticResults).isEmpty()
         }
 
+        // Perform dismiss gesture and verify inner dismiss haptic fires
         sdkGestureInputManager.performGesture(SDK_ACTION_DISMISS)
         rule.runOnIdle {
             assertEquals(true, dismissGestured)
@@ -4336,7 +4322,6 @@ class OneHandedGestureTest {
         val secondHapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val firstHaptic = hapticFeedback(collectResultsFromHapticFeedback(firstHapticResults))
         val secondHaptic = hapticFeedback(collectResultsFromHapticFeedback(secondHapticResults))
-
         rule.setContentWithTheme {
             val gestureConfig =
                 rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
@@ -4359,6 +4344,7 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform gesture with first haptic, verify it fires, then switch to second
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
@@ -4367,6 +4353,7 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Perform gesture again and verify second haptic fires
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
@@ -4381,7 +4368,6 @@ class OneHandedGestureTest {
         val outerHapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val customHapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val customHaptic = hapticFeedback(collectResultsFromHapticFeedback(customHapticResults))
-
         rule.setContentWithTheme {
             val gestureConfig =
                 rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
@@ -4401,8 +4387,8 @@ class OneHandedGestureTest {
 
         rule.runOnIdle { gestureLabel = "second" }
         rule.waitForIdle()
-
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle {
             assertThat(outerHapticResults).isEmpty()
             assertEquals(1, customHapticResults[HapticFeedbackType.LongPress])
@@ -4418,7 +4404,6 @@ class OneHandedGestureTest {
         val secondHapticResults = mutableMapOf<HapticFeedbackType, Int>()
         val firstHaptic = hapticFeedback(collectResultsFromHapticFeedback(firstHapticResults))
         val secondHaptic = hapticFeedback(collectResultsFromHapticFeedback(secondHapticResults))
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 val gesturableContent = remember {
@@ -4456,6 +4441,7 @@ class OneHandedGestureTest {
             }
         }
 
+        // Perform gesture before move, verify first haptic fires, then move content
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
@@ -4464,6 +4450,7 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Perform gesture after move and verify second haptic fires
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle {
             assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
@@ -4477,7 +4464,6 @@ class OneHandedGestureTest {
         var secondGestured = false
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val hapticResults = mutableMapOf<HapticFeedbackType, Int>()
-
         rule.setContentWithTheme {
             val firstConfig =
                 rememberOneHandedGestureConfiguration(
@@ -4515,6 +4501,7 @@ class OneHandedGestureTest {
         }
 
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+
         rule.runOnIdle {
             assertEquals(true, firstGestured)
             assertEquals(true, secondGestured)
@@ -4541,7 +4528,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock(showIndicator = true)
         var localGestureManager: OneHandedGestureManager? = null
         lateinit var gestureConfig: OneHandedGestureConfiguration
-
         rule.setContentWithTheme {
             val coroutineScope = rememberCoroutineScope()
 
@@ -4568,18 +4554,15 @@ class OneHandedGestureTest {
                 )
             }
         }
-
         rule.waitForIdle()
 
         // Verify the gesture indicator registered itself
         val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
-
         assertNotNull(registeredIndicator)
 
-        // Fast-forward so that onGestureAvailable -> showIndicator
+        // Fast-forward so onGestureAvailable triggers showIndicator and verify state
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
-
         rule.runOnIdle {
             if (expectShown) {
                 assertEquals(gestureConfig.gestureId, sdkGestureInputManager.lastNotifiedGestureId)
@@ -4612,7 +4595,6 @@ class OneHandedGestureTest {
         val indicatorState = OneHandedGestureClickIndicatorState()
         var localGestureManager: OneHandedGestureManager? = null
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -4632,14 +4614,15 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify click indicator registered as non-overlay custom AVD (null duration)
         assertEquals(false, sdkGestureInputManager.lastHintIsOverlay)
         val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
         assertNotNull(registeredIndicator)
         assertNull(registeredIndicator.duration)
 
+        // Launch showIndicator and verify AVD start frame before active flips true
         scope.launch { indicatorState.showIndicator() }
         rule.waitForIdle()
-
         // Start of AVD (before active flips true): left half is solidly tinted, right half is
         // background.
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
@@ -4648,7 +4631,8 @@ class OneHandedGestureTest {
         assertThat(startPixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
         assertEquals(null, sdkGestureInputManager.lastNotifiedGestureId)
 
-        // Trigger active = true and await platform AnimatedVectorDrawable onAnimationEnd.
+        // Trigger active = true, await platform AnimatedVectorDrawable onAnimationEnd,
+        // and verify end frame.
         rule.mainClock.advanceTimeBy(50L)
         rule.mainClock.advanceTimeByFrame()
         rule.waitForIdle()
@@ -4660,7 +4644,7 @@ class OneHandedGestureTest {
         assertThat(endPixels.leftHalfFraction(tintColor)).isLessThan(0.15f)
         assertThat(endPixels.rightHalfFraction(tintColor)).isGreaterThan(0.75f)
 
-        // Complete post-animation delay and exit animation.
+        // Complete post-animation delay and exit animation, and verify notification.
         rule.mainClock.advanceTimeBy(POST_INDICATOR_ANIMATION_DELAY_MILLIS + 2000L)
         rule.waitForIdle()
         assertEquals(gestureConfig.gestureId, sdkGestureInputManager.lastNotifiedGestureId)
@@ -4795,7 +4779,6 @@ class OneHandedGestureTest {
         val indicatorState = OneHandedGestureClickIndicatorState()
         var localGestureManager: OneHandedGestureManager? = null
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -4815,14 +4798,15 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify indicator registered with custom AVD (null duration)
         val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
         assertNotNull(registeredIndicator)
         assertNull(registeredIndicator.duration)
 
+        // Show indicator and verify custom AVD start frame renders on the left half
         scope.launch { indicatorState.showIndicator() }
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
-
         val pixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
         assertThat(pixels.leftHalfFraction(tintColor)).isGreaterThan(0.75f)
         assertThat(pixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
@@ -4846,7 +4830,6 @@ class OneHandedGestureTest {
             )
         val indicatorState = OneHandedGestureClickIndicatorState()
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -4903,7 +4886,6 @@ class OneHandedGestureTest {
         val indicatorState = OneHandedGestureClickIndicatorState()
         var localGestureManager: OneHandedGestureManager? = null
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -4923,15 +4905,16 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify invalid hint registers built-in primary animation duration
         assertEquals(
             PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds,
             localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
         )
 
+        // Show indicator and verify built-in stroke animation renders instead of AVD
         scope.launch { indicatorState.showIndicator() }
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
-
         val image = rule.onNodeWithTag(TEST_TAG).captureToImage()
         image.assertContainsColor(tintColor)
         // Built-in stroke icon leaves most of the left half untinted, unlike the solid test AVD.
@@ -4954,7 +4937,6 @@ class OneHandedGestureTest {
         val indicatorState = OneHandedGestureClickIndicatorState()
         var localGestureManager: OneHandedGestureManager? = null
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -4974,15 +4956,16 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify fallback registers built-in dismiss duration for bound wrist-turn gesture
         assertEquals(
             DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds,
             localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
         )
 
+        // Show indicator and verify built-in animation renders with tint color
         scope.launch { indicatorState.showIndicator() }
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(tintColor)
     }
 
@@ -5010,7 +4993,6 @@ class OneHandedGestureTest {
         val indicatorState = OneHandedGestureClickIndicatorState()
         var localGestureManager: OneHandedGestureManager? = null
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -5030,6 +5012,7 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify unknown bound gesture registers built-in duration for the action
         val expectedDuration =
             if (gestureAction.action == OneHandedGestureAction.Dismiss) {
                 DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds
@@ -5041,10 +5024,10 @@ class OneHandedGestureTest {
             localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
         )
 
+        // Show indicator and verify built-in animation renders with tint color
         scope.launch { indicatorState.showIndicator() }
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(tintColor)
     }
 
@@ -5059,7 +5042,6 @@ class OneHandedGestureTest {
         var showIndicator by mutableStateOf(true)
         var showSecondIndicator by mutableStateOf(true)
         var localGestureManager: OneHandedGestureManager? = null
-
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
                 localGestureManager = LocalOneHandedGestureManager.current
@@ -5083,12 +5065,14 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify initial registration uses built-in primary animation duration
         assertEquals(
             PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds,
             localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
         )
 
-        // Disposing one of two indicators sharing the config keeps the registration active.
+        // Disposing one of two indicators sharing the config keeps the registration
+        // active.
         showSecondIndicator = false
         rule.waitForIdle()
         assertEquals(
@@ -5128,7 +5112,6 @@ class OneHandedGestureTest {
             )
         val indicatorState = OneHandedGestureClickIndicatorState()
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -5161,15 +5144,14 @@ class OneHandedGestureTest {
         assertThat(firstEndPixels.leftHalfFraction(tintColor)).isLessThan(0.15f)
         assertThat(firstEndPixels.rightHalfFraction(tintColor)).isGreaterThan(0.75f)
 
-        // Cancel and immediately trigger showIndicator() again. Verify the AVD was reset back to
-        // frame 0 (bar on the left half) rather than remaining on the end frame.
+        // Cancel and immediately trigger showIndicator() again. Verify the AVD was reset
+        // back to frame 0 (bar on the left half) rather than remaining on the end frame.
         firstJob.cancel()
         rule.mainClock.advanceTimeByFrame()
         rule.waitForIdle()
         scope.launch { indicatorState.showIndicator() }
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
-
         val secondStartPixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
         assertThat(secondStartPixels.leftHalfFraction(tintColor)).isGreaterThan(0.75f)
         assertThat(secondStartPixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
@@ -5204,7 +5186,6 @@ class OneHandedGestureTest {
         var packageContextCreations = 0
         var nightMode by mutableStateOf(false)
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -5254,6 +5235,8 @@ class OneHandedGestureTest {
             }
         }
         rule.waitForIdle()
+
+        // Verify package context is created once on initial composition
         assertEquals(1, packageContextCreations)
 
         // Updating LocalConfiguration recreates wearResourcesContext and reloads the AVD.
@@ -5262,6 +5245,7 @@ class OneHandedGestureTest {
         rule.waitForIdle()
         assertEquals(2, packageContextCreations)
 
+        // Show indicator and verify reloaded AVD start frame renders on the left half
         scope.launch { indicatorState.showIndicator() }
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
@@ -5290,7 +5274,6 @@ class OneHandedGestureTest {
         var localGestureManager: OneHandedGestureManager? = null
         var completed = false
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -5310,6 +5293,7 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify indicator registered with expected duration for the edge-case AVD
         val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
         assertNotNull(registeredIndicator)
         if (edgeCase == EdgeCasePlaybackHintAvd.IntPvhMissingPropertyName) {
@@ -5322,12 +5306,12 @@ class OneHandedGestureTest {
             assertNull(registeredIndicator.duration)
         }
 
+        // Show indicator and verify start frame renders without crashing
         scope.launch {
             indicatorState.showIndicator()
             completed = true
         }
         rule.waitForIdle()
-
         // Verify start frame and playback do not crash, and that infinite/repeating AVDs complete
         // cleanly via MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS timeout.
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
@@ -5335,6 +5319,7 @@ class OneHandedGestureTest {
         rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(tintColor)
 
+        // Advance past MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS and verify completion
         rule.mainClock.advanceTimeBy(
             MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS + POST_INDICATOR_ANIMATION_DELAY_MILLIS + 2000L
         )
@@ -5359,7 +5344,6 @@ class OneHandedGestureTest {
             )
         var localGestureManager: OneHandedGestureManager? = null
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -5372,14 +5356,15 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Verify floating indicator registered as overlay custom AVD (null duration)
         assertEquals(true, sdkGestureInputManager.lastHintIsOverlay)
         val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
         assertNotNull(registeredIndicator)
         assertNull(registeredIndicator.duration)
 
+        // Activate indicator and verify AVD start frame (bar on left side of indicator)
         scope.activate()
         rule.waitForIdle()
-
         // Start of AVD (before active flips true): solid bar is on the left side of the indicator.
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
         val startImage = rule.onNodeWithTag(TEST_TAG).captureToImage()
@@ -5387,7 +5372,8 @@ class OneHandedGestureTest {
         startImage.assertContainsColor(tintColor)
         val startMeanX = startImage.toPixelMap().meanXOfColor(tintColor)
 
-        // Start playback and wait for platform AnimatedVectorDrawable onAnimationEnd.
+        // Start playback, wait for platform AnimatedVectorDrawable onAnimationEnd, and
+        // verify bar moved right.
         rule.mainClock.advanceTimeBy(50L)
         rule.mainClock.advanceTimeByFrame()
         rule.waitForIdle()
@@ -5396,7 +5382,6 @@ class OneHandedGestureTest {
         val endImage = rule.onNodeWithTag(TEST_TAG).captureToImage()
         endImage.assertContainsColor(tintColor)
         val endMeanX = endImage.toPixelMap().meanXOfColor(tintColor)
-
         assertThat(endMeanX).isGreaterThan(startMeanX)
     }
 
@@ -5461,7 +5446,6 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         val testBackgroundColor = Color.White
         lateinit var scope: CoroutineScope
-
         rule.mainClock.autoAdvance = false
         setContentWithTheme {
             scope = rememberCoroutineScope()
@@ -5472,14 +5456,11 @@ class OneHandedGestureTest {
 
         scope.activate()
         rule.waitForIdle()
-
         // Advance alpha animation of gesture indicator. After this, gesture should be fully visible
         rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
 
         val image = onNodeWithTag(TEST_TAG).captureToImage()
-
         expectedContainerColor?.let { image.assertContainsColor(it) }
-
         image.assertContainsColor(expectedContentColor)
     }
 
@@ -5699,7 +5680,6 @@ class OneHandedGestureTest {
     ) {
         var gestureAvailable = false
         val sdkGestureInputManager = SdkGestureInputManagerMock()
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -5729,11 +5709,13 @@ class OneHandedGestureTest {
         }
         rule.waitForIdle()
 
+        // Advance before delay elapses (when > 0) and verify gesture is not yet available
         if (expectedDelayMillis > 0) {
             rule.mainClock.advanceTimeBy(expectedDelayMillis - 100)
             rule.runOnIdle { assertEquals(false, gestureAvailable) }
         }
 
+        // Advance past expected delay and verify gesture becomes available
         rule.mainClock.advanceTimeBy(200)
         rule.runOnIdle { assertEquals(true, gestureAvailable) }
     }

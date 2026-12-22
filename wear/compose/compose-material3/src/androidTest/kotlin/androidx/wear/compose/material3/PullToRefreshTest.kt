@@ -65,7 +65,6 @@ import org.junit.runner.RunWith
 @MediumTest
 @RunWith(AndroidJUnit4::class)
 class PullToRefreshTest {
-
     @get:Rule val rule = createComposeRule()
 
     // ========================================================================
@@ -75,6 +74,7 @@ class PullToRefreshTest {
     @Test
     fun box_startRefreshing_updatesFraction() {
         val state = PullToRefreshState()
+
         rule.setContentWithTheme {
             PullToRefreshBox(isRefreshing = true, state = state, onRefresh = {}) {}
         }
@@ -85,6 +85,7 @@ class PullToRefreshTest {
     @Test
     fun box_startNotRefreshing_updatesFraction() {
         val state = PullToRefreshState()
+
         rule.setContentWithTheme {
             PullToRefreshBox(isRefreshing = false, state = state, onRefresh = {}) {}
         }
@@ -95,6 +96,7 @@ class PullToRefreshTest {
     @Test
     fun box_notVisible_notVisibleToSemantics() {
         val state = PullToRefreshState()
+
         rule.setContentWithTheme {
             PullToRefreshBox(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -114,6 +116,7 @@ class PullToRefreshTest {
     @Test
     fun box_visible_visibleToSemantics() {
         val state = PullToRefreshState()
+
         rule.setContentWithTheme {
             PullToRefreshBox(isRefreshing = true, state = state, onRefresh = {}) {}
         }
@@ -134,6 +137,7 @@ class PullToRefreshTest {
         }
 
         rule.onNodeWithTag(LAZY_TAG).performTouchInput { swipeDownToThreshold() }
+
         rule.runOnIdle { assertThat(state.distanceFraction).isEqualTo(1f) }
     }
 
@@ -141,7 +145,6 @@ class PullToRefreshTest {
     fun box_startIdle_pull_triggersRefresh() {
         val state = PullToRefreshState()
         val isRefreshing = mutableStateOf(false)
-
         rule.setContentWithTheme {
             PullToRefreshBox(
                 isRefreshing = isRefreshing.value,
@@ -151,7 +154,6 @@ class PullToRefreshTest {
                 TestLazyList(Modifier.testTag(LAZY_TAG))
             }
         }
-
         rule.runOnIdle { assertThat(state.distanceFraction).isEqualTo(0f) }
 
         rule.onNodeWithTag(LAZY_TAG).performTouchInput { swipeDownToThreshold() }
@@ -163,13 +165,11 @@ class PullToRefreshTest {
     fun box_startIdle_pullBelowThreshold_doesNotTriggerRefresh() {
         val state = PullToRefreshState()
         var refreshCount = 0
-
         rule.setContentWithTheme {
             PullToRefreshBox(isRefreshing = false, state = state, onRefresh = { refreshCount++ }) {
                 TestLazyList(Modifier.testTag(LAZY_TAG))
             }
         }
-
         rule.runOnIdle { assertThat(state.distanceFraction).isEqualTo(0f) }
 
         rule.onNodeWithTag(LAZY_TAG).performTouchInput {
@@ -189,7 +189,6 @@ class PullToRefreshTest {
     fun box_disabled_ignoresGesture() {
         val state = PullToRefreshState()
         var refreshCount = 0
-
         rule.setContentWithTheme {
             PullToRefreshBox(
                 isRefreshing = false,
@@ -212,6 +211,7 @@ class PullToRefreshTest {
     @Test
     fun box_customIndicator_isDisplayed() {
         val state = PullToRefreshState()
+
         rule.setContentWithTheme {
             PullToRefreshBox(
                 isRefreshing = true,
@@ -234,7 +234,6 @@ class PullToRefreshTest {
         val state = PullToRefreshState()
         val isRefreshing = mutableStateOf(false)
         var remainingVelocity = Float.NaN
-
         rule.setContentWithTheme {
             PullToRefreshBox(
                 isRefreshing = isRefreshing.value,
@@ -281,13 +280,11 @@ class PullToRefreshTest {
     fun box_refreshingToNotRefreshing_resetsDistanceFraction() {
         val state = PullToRefreshState()
         val isRefreshing = mutableStateOf(true)
-
         rule.setContentWithTheme {
             PullToRefreshBox(isRefreshing = isRefreshing.value, state = state, onRefresh = {}) {
                 TestLazyList(Modifier.testTag(LAZY_TAG))
             }
         }
-
         rule.waitForIdle()
         assertThat(state.distanceFraction).isEqualTo(1f)
 
@@ -315,6 +312,7 @@ class PullToRefreshTest {
     @Test
     fun state_animateToHidden_setsDistanceFractionTo0() {
         val state = PullToRefreshState()
+
         rule.setContent {
             LaunchedEffect(Unit) {
                 state.snapTo(1f)
@@ -329,6 +327,7 @@ class PullToRefreshTest {
     @Test
     fun state_snapTo_setsDistanceFraction() {
         val state = PullToRefreshState()
+
         rule.setContent { LaunchedEffect(Unit) { state.snapTo(0.75f) } }
         rule.waitForIdle()
 
@@ -341,7 +340,6 @@ class PullToRefreshTest {
         var touchSlop = 0f
         var positionalThreshold = 0f
         val state = PullToRefreshState()
-
         rule.setContentWithTheme {
             touchSlop = LocalViewConfiguration.current.touchSlop
             positionalThreshold =
@@ -361,21 +359,20 @@ class PullToRefreshTest {
             }
         }
 
-        // Below threshold (accounting for DragMultiplier of 0.5f -> drag 2 * threshold)
+        // Swipe below threshold (accounting for DragMultiplier of 0.5f -> drag
+        // 2 * threshold) and verify refresh does not trigger
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             swipeDownFromContent(2 * positionalThreshold + touchSlop - 1f)
         }
-
         rule.runOnIdle {
             assertThat(refreshCount).isEqualTo(0)
             assertThat(state.distanceFraction).isEqualTo(0f)
         }
 
-        // Past threshold
+        // Swipe past threshold and verify refresh triggers
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             swipeDownFromContent(2 * positionalThreshold + touchSlop + 5f)
         }
-
         rule.runOnIdle {
             assertThat(refreshCount).isEqualTo(1)
             assertThat(state.distanceFraction).isEqualTo(0f)
@@ -388,7 +385,6 @@ class PullToRefreshTest {
         var touchSlop = 0f
         var positionalThreshold = 0f
         val state = PullToRefreshState()
-
         rule.setContentWithTheme {
             touchSlop = LocalViewConfiguration.current.touchSlop
             positionalThreshold =
@@ -422,7 +418,6 @@ class PullToRefreshTest {
         var touchSlop = 0f
         var positionalThreshold = 0f
         val state = PullToRefreshState()
-
         rule.setContentWithTheme {
             touchSlop = LocalViewConfiguration.current.touchSlop
             positionalThreshold =
@@ -437,22 +432,23 @@ class PullToRefreshTest {
             }
         }
 
+        // Drag to threshold and verify distance fraction reaches 1 without refreshing
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             down(Offset(centerX, top))
             moveTo(Offset(centerX, top + positionalThreshold * 2 + touchSlop))
         }
         rule.waitForIdle()
-
         assertThat(state.distanceFraction).isWithin(0.01f).of(1f)
         assertThat(refreshCount).isEqualTo(0)
 
+        // Drag past threshold and verify distance fraction scales beyond 1
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             moveTo(Offset(centerX, top + 3 * positionalThreshold + touchSlop))
         }
         rule.waitForIdle()
-
         assertThat(state.distanceFraction).isWithin(0.1f).of(1.5f)
 
+        // Release drag and verify refresh triggers and distance fraction resets
         rule.onNodeWithTag(TEST_TAG).performTouchInput { up() }
         rule.runOnIdle {
             assertThat(refreshCount).isEqualTo(1)
@@ -465,7 +461,6 @@ class PullToRefreshTest {
         var touchSlop = 0f
         var positionalThreshold = 0f
         val state = PullToRefreshState()
-
         rule.setContentWithTheme {
             touchSlop = LocalViewConfiguration.current.touchSlop
             positionalThreshold =
@@ -480,14 +475,15 @@ class PullToRefreshTest {
             }
         }
 
+        // Drag far past threshold and verify distance fraction is capped at 2
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             down(Offset(centerX, top))
             moveTo(Offset(centerX, top + 10 * positionalThreshold + touchSlop))
         }
         rule.waitForIdle()
-
         assertThat(state.distanceFraction).isEqualTo(2f)
 
+        // Release drag and verify distance fraction resets to 0
         rule.onNodeWithTag(TEST_TAG).performTouchInput { up() }
         rule.runOnIdle { assertThat(state.distanceFraction).isEqualTo(0f) }
     }
@@ -505,6 +501,7 @@ class PullToRefreshTest {
                 isRefreshing = true,
             )
         }
+
         rule.onNodeWithTag(INDICATOR_TAG).assertIsDisplayed()
     }
 
@@ -517,6 +514,7 @@ class PullToRefreshTest {
                 isRefreshing = false,
             )
         }
+
         rule.onNodeWithTag(INDICATOR_TAG).assertIsDisplayed()
     }
 
@@ -534,17 +532,17 @@ class PullToRefreshTest {
             )
         }
 
+        // Snap state to full distance and verify indicator top position
         runBlocking { state.snapTo(1f) }
         rule.waitForIdle()
-
         rule
             .onNodeWithTag(INDICATOR_TAG)
             .onChild()
             .assertTopPositionInRootIsEqualTo(verticalOffsetDp - containerSize)
 
+        // Snap state to half distance and verify indicator top position updates
         runBlocking { state.snapTo(0.5f) }
         rule.waitForIdle()
-
         rule
             .onNodeWithTag(INDICATOR_TAG)
             .onChild()
@@ -555,7 +553,6 @@ class PullToRefreshTest {
     @Test
     fun indicator_doesNotCapturePointerEvents() {
         var downEvent: PointerInputChange? = null
-
         rule.setContentWithTheme {
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
@@ -569,10 +566,10 @@ class PullToRefreshTest {
                 isRefreshing = true,
             )
         }
-
         rule.waitForIdle()
 
         rule.onNodeWithTag(INDICATOR_TAG).performClick()
+
         rule.runOnIdle {
             // The indicator should not have blocked its sibling (placed first, so below) from
             // seeing touch events.

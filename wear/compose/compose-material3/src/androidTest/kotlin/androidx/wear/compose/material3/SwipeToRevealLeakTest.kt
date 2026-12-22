@@ -57,7 +57,6 @@ class SwipeToRevealLeakTest {
         composeTestRule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput {
             swipeLeftToRevealing(density)
         }
-
         // swipe the second S2R to Revealing state
         composeTestRule.onNodeWithTag(SWIPE_TO_REVEAL_SECOND_TAG).performTouchInput {
             swipeLeftToRevealing(density)
