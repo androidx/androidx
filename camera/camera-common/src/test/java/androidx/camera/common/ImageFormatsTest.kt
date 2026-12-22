@@ -53,6 +53,8 @@ internal class ImageFormatsTest {
             .isEqualTo(12)
         assertThat(ImageFormats.bitsPerPixel(android.graphics.ImageFormat.RAW10)).isEqualTo(10)
         assertThat(ImageFormats.bitsPerPixel(IMAGE_FORMAT_RAW14)).isEqualTo(14)
+        assertThat(ImageFormats.bitsPerPixel(IMAGE_FORMAT_RAW_DEPTH)).isEqualTo(16)
+        assertThat(ImageFormats.bitsPerPixel(IMAGE_FORMAT_RAW_DEPTH10)).isEqualTo(10)
         assertThat(ImageFormats.bitsPerPixel(IMAGE_FORMAT_Y16)).isEqualTo(16)
         assertThat(ImageFormats.bitsPerPixel(android.graphics.ImageFormat.YCBCR_P010)).isEqualTo(24)
         assertThat(ImageFormats.bitsPerPixel(IMAGE_FORMAT_YCBCR_P210)).isEqualTo(32)
@@ -114,6 +116,15 @@ internal class ImageFormatsTest {
         // Formula: (100 * 14 * 100) / 8 = 17500
         assertThat(ImageFormats.bytesPerImage(IMAGE_FORMAT_RAW14, width, height)).isEqualTo(17500L)
 
+        // RAW_DEPTH has 16 bpp.
+        // Formula: (100 * 16 * 100) / 8 = 20000
+        assertThat(ImageFormats.bytesPerImage(IMAGE_FORMAT_RAW_DEPTH, width, height))
+            .isEqualTo(20000L)
+
+        // RAW_DEPTH10 has 10 bpp.
+        // Formula: (100 * 10 * 100) / 8 = 12500
+        assertThat(ImageFormats.bytesPerImage(IMAGE_FORMAT_RAW_DEPTH10, width, height))
+            .isEqualTo(12500L)
         // YCBCR_P010 has 24 bpp.
         // Formula: (100 * 24 * 100) / 8 = 30000
         assertThat(

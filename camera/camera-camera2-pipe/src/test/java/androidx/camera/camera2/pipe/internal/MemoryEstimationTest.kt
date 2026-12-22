@@ -687,6 +687,44 @@ class MemoryEstimationTest {
         customSimulator.close()
     }
 
+    @Test
+    fun rawDepth10StreamTracksMemoryUsage() = testScope.runTest {
+        val rawDepth10StreamConfig =
+            CameraStream.Config.create(
+                Size(640, 480),
+                StreamFormat.RAW_DEPTH10,
+                imageSourceConfig = ImageSourceConfig(capacity = 5),
+            )
+        val expectedBytes = StreamFormat.bytesPerImage(StreamFormat.RAW_DEPTH10, 640, 480)
+        assertThat(expectedBytes).isEqualTo(384_000L)
+
+        val customGraphConfig =
+            CameraGraph.Config(camera = metadata.camera, streams = listOf(rawDepth10StreamConfig))
+        val customEstimator = MemoryEstimator.create(expectedBytes * 10)
+        val customSimulator = createSimulator(customEstimator)
+        val customGraph = customSimulator.createFrameGraph(FrameGraph.Config(customGraphConfig))
+        customGraph.start()
+        customGraph.initializeSurfaces()
+        customGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val streamId = customGraph.streams[rawDepth10StreamConfig]!!.id
+        val frameBuffer = customGraph.captureWith(setOf(streamId), capacity = 5)
+        try {
+            val frame = customGraph.simulateNextFrame()
+            frame.simulateImage(streamId)
+            advanceUntilIdle()
+
+            assertThat(customEstimator.memoryUsage.value).isEqualTo(expectedBytes)
+            assertThat(customEstimator.evictableMemory.value).isEqualTo(expectedBytes)
+        } finally {
+            frameBuffer.close()
+            customGraph.close()
+            customSimulator.checkImagesClosed()
+            customSimulator.close()
+        }
+    }
+
     private fun createSimulator(memoryEstimator: MemoryEstimator): CameraPipeSimulator {
         return CameraPipeSimulator.create(
             testScope = testScope,
