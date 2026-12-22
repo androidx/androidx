@@ -21,6 +21,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCaptureSession.CaptureCallback
 import android.hardware.camera2.CameraCharacteristics
@@ -184,7 +185,7 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
     private lateinit var backCameraId: String
     private lateinit var frontCameraId: String
 
-    private var activityStopped = false
+    @Volatile private var activityStopped = true
     private var currentCameraId = "0"
     private var cameraSensorRotationDegrees = 0
 
@@ -203,6 +204,9 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
     // Fields that will be accessed under synchronization protection
     // ===============================================================
     private val lock = Any()
+    @GuardedBy("lock")
+    private var previewReleasableDeferred: CompletableDeferred<Unit> =
+        CompletableDeferred<Unit>().apply { complete(Unit) }
     @GuardedBy("lock")
     private var captureSessionClosedDeferred: CompletableDeferred<Unit> =
         CompletableDeferred<Unit>().apply { complete(Unit) }
@@ -229,7 +233,7 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
     private lateinit var videoStabilizationToggleView: Switch
     private lateinit var videoStabilizationModeView: TextView
 
-    private var previewSurface: Surface? = null
+    @Volatile private var previewSurface: Surface? = null
 
     private val surfaceTextureListener =
         object : TextureView.SurfaceTextureListener {
@@ -239,8 +243,11 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
                 with: Int,
                 height: Int,
             ) {
-                previewSurface = Surface(surfaceTexture)
-                setupAndStartPreview()
+                val surface = Surface(surfaceTexture)
+                synchronized(lock) { previewSurface = surface }
+                if (!activityStopped) {
+                    setupAndStartPreview()
+                }
             }
 
             override fun onSurfaceTextureSizeChanged(
@@ -250,7 +257,30 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
             ) {}
 
             override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
-                // Will release the surface texture after the camera is closed
+                val (previewDeferred, surfaceToRelease) =
+                    synchronized(lock) {
+                        val surface = previewSurface
+                        previewSurface = null
+                        previewReleasableDeferred to surface
+                    }
+                if (previewDeferred.isCompleted) {
+                    surfaceToRelease?.release()
+                    Log.d(TAG, "Surface texture released immediately. $surfaceToRelease")
+                    return true
+                }
+                // Defer release only while createExtensionSession() is in flight (b/330461257),
+                // releasing once configuration completes or the session/camera closes to avoid
+                // deadlocking ImageWriter (b/585468379).
+                previewDeferred
+                    .asListenableFuture()
+                    .addListener(
+                        {
+                            surfaceToRelease?.release()
+                            surfaceTexture.release()
+                            Log.d(TAG, "Surface texture released. $surfaceToRelease")
+                        },
+                        mainExecutor,
+                    )
                 return false
             }
 
@@ -729,7 +759,9 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
         coroutineScope.launch(Dispatchers.Main) {
             when (state) {
                 STATE_CAMERA_OPENED -> {
-                    if (activityStopped || currentCameraId != cameraId) {
+                    if (
+                        activityStopped || !textureView.isAvailable || currentCameraId != cameraId
+                    ) {
                         closeCamera()
                     } else {
                         updatePreviewSize()
@@ -737,13 +769,14 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
                     }
                 }
                 STATE_CAMERA_CLOSED -> {
-                    if (!activityStopped) {
+                    if (!activityStopped && textureView.isAvailable) {
                         openCamera(cameraManager, currentCameraId)
                     }
                 }
                 STATE_CAPTURE_SESSION_CONFIGURED -> {
                     if (
                         activityStopped ||
+                            !textureView.isAvailable ||
                             (extensionModeEnabled && currentExtensionMode != extensionMode) ||
                             (!extensionModeEnabled && extensionMode != EXTENSION_MODE_NONE)
                     ) {
@@ -757,7 +790,9 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
                     }
                 }
                 STATE_CAPTURE_SESSION_CLOSED -> {
-                    if (activityStopped || currentCameraId != cameraId) {
+                    if (
+                        activityStopped || !textureView.isAvailable || currentCameraId != cameraId
+                    ) {
                         closeCamera()
                     } else {
                         updatePreviewSize()
@@ -793,23 +828,27 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
         closeCaptureSession()
     }
 
-    override fun onStart() {
-        super.onStart()
-        Log.d(TAG, "onStart()")
+    // Open and close the preview pipeline in onResume()/onPause() rather than onStart()/onStop().
+    // By the time onStop() runs, ViewRootImpl has destroyed the window EGLSurface so TextureView
+    // stops consuming frames; API 31+ CameraExtensionSessionImpl's synchronous ImageWriter can then
+    // block its callback thread indefinitely during close() (b/585468379).
+    override fun onResume() {
+        super.onResume()
+        Log.d(TAG, "onResume()")
         activityStopped = false
         if (textureView.isAvailable) {
             setupAndStartPreview()
         }
     }
 
-    override fun onStop() {
-        Log.d(TAG, "onStop()++")
-        super.onStop()
+    override fun onPause() {
+        Log.d(TAG, "onPause()++")
+        super.onPause()
         activityStopped = true
         // Closes the capture session to shut down the whole pipeline.
         closeCaptureSession()
         lastSurfaceTextureTimestampNanos = 0L
-        Log.d(TAG, "onStop()--")
+        Log.d(TAG, "onPause()--")
     }
 
     override fun onDestroy() {
@@ -820,10 +859,7 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
             .asListenableFuture()
             .addListener(
                 {
-                    previewSurface?.release()
-                    textureView.surfaceTexture?.release()
                     normalModeCaptureThread.quitSafely()
-                    Log.d(TAG, "Surface texture released. $previewSurface")
                     imageSaveTerminationFuture.addListener(
                         {
                             stillImageReader?.close()
@@ -1083,6 +1119,7 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
                         Log.d(TAG, "Camera ${device.id} - onClosed")
                         cameraDevice = null
                         setCurrentState(STATE_CAMERA_CLOSED)
+                        completeSessionDeferreds()
                         if (!cameraClosedIdlingResource.isIdleNow) {
                             cameraClosedIdlingResource.decrement()
                         }
@@ -1113,38 +1150,67 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
 
     private fun closeCamera() =
         coroutineScope.async(cameraTaskDispatcher) {
-            val cameraId = cameraDevice?.id
-            Log.d(TAG, "closeCamera()++: $cameraId")
+            val device = cameraDevice ?: return@async
+            Log.d(TAG, "closeCamera()++: ${device.id}")
             setCurrentState(STATE_CAMERA_CLOSING)
-            cameraDevice?.close()
-            Log.d(TAG, "closeCamera()--: $cameraId")
+            device.close()
+            Log.d(TAG, "closeCamera()--: ${device.id}")
         }
 
     /** Opens and returns the extensions session (as the result of the suspend coroutine) */
     private fun openCaptureSession(extensionMode: Int, extensionModeEnabled: Boolean) =
         coroutineScope.async(cameraTaskDispatcher) {
             Log.d(TAG, "openCaptureSession")
-            // Resets the metering rectangles
-            meteringRectangles = EMPTY_RECTANGLES
-            setCurrentState(STATE_CAPTURE_SESSION_OPENING)
-
-            if (stillImageReader != null) {
-                val imageReaderToClose = stillImageReader!!
-                imageSaveTerminationFuture.addListener({ imageReaderToClose.close() }, mainExecutor)
+            val state = getCurrentState()
+            if (state != STATE_CAMERA_OPENED && state != STATE_CAPTURE_SESSION_CLOSED) {
+                return@async
             }
+            val device = cameraDevice ?: return@async
+            val surface =
+                synchronized(lock) {
+                    val currentSurface = previewSurface
+                    if (activityStopped || currentSurface == null) {
+                        null
+                    } else {
+                        previewReleasableDeferred = CompletableDeferred()
+                        captureSessionClosedDeferred = CompletableDeferred()
+                        currentSurface
+                    }
+                }
+            if (surface == null) {
+                setCurrentState(STATE_CAMERA_CLOSING)
+                closeCamera()
+                return@async
+            }
+            try {
+                // Resets the metering rectangles
+                meteringRectangles = EMPTY_RECTANGLES
+                setCurrentState(STATE_CAPTURE_SESSION_OPENING)
 
-            stillImageReader = setupImageReader(cameraDevice!!.id, extensionMode)
+                if (stillImageReader != null) {
+                    val imageReaderToClose = stillImageReader!!
+                    imageSaveTerminationFuture.addListener(
+                        { imageReaderToClose.close() },
+                        mainExecutor,
+                    )
+                }
 
-            val outputConfigs = arrayListOf<OutputConfiguration>()
-            outputConfigs.add(OutputConfiguration(stillImageReader!!.surface))
-            outputConfigs.add(OutputConfiguration(previewSurface!!))
+                stillImageReader = setupImageReader(device.id, extensionMode)
 
-            synchronized(lock) { captureSessionClosedDeferred = CompletableDeferred() }
+                val outputConfigs = arrayListOf<OutputConfiguration>()
+                outputConfigs.add(OutputConfiguration(stillImageReader!!.surface))
+                outputConfigs.add(OutputConfiguration(surface))
 
-            if (extensionModeEnabled) {
-                createCameraExtensionSession(outputConfigs, extensionMode)
-            } else {
-                createCameraCaptureSession(outputConfigs)
+                if (extensionModeEnabled) {
+                    createCameraExtensionSession(outputConfigs, extensionMode)
+                } else {
+                    createCameraCaptureSession(outputConfigs)
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Failed to create capture session", e)
+                setCurrentState(STATE_CAMERA_CLOSING)
+                closeCamera()
             }
         }
 
@@ -1224,7 +1290,7 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
         checkRunOnCameraThread()
         setCurrentState(STATE_CAPTURE_SESSION_CLOSED)
         cameraCaptureSession = null
-        synchronized(lock) { captureSessionClosedDeferred.complete(Unit) }
+        completeSessionDeferreds()
         determineNextStepOnUiThread(STATE_CAPTURE_SESSION_CLOSED, cameraId, mode)
     }
 
@@ -1232,6 +1298,10 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
         checkRunOnCameraThread()
         setCurrentState(STATE_CAPTURE_SESSION_CONFIGURED)
         cameraCaptureSession = session
+        // Session creation (including ImageWriter initialization) has completed, so allow
+        // onSurfaceTextureDestroyed() to release immediately even if cameraTaskDispatcher later
+        // blocks on CameraDevice's lock while ImageWriter waits on the BufferQueue (b/585468379).
+        synchronized(lock) { previewReleasableDeferred.complete(Unit) }
         determineNextStepOnUiThread(STATE_CAPTURE_SESSION_CONFIGURED, cameraId, mode)
     }
 
@@ -1240,6 +1310,13 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
         // CLoses the camera to restart the whole pipe line
         setCurrentState(STATE_CAMERA_CLOSING)
         closeCamera()
+    }
+
+    private fun completeSessionDeferreds() {
+        synchronized(lock) {
+            previewReleasableDeferred.complete(Unit)
+            captureSessionClosedDeferred.complete(Unit)
+        }
     }
 
     private fun startAfTrigger(meteringRectangles: Array<MeteringRectangle?>) {
@@ -1307,22 +1384,31 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
 
     private fun setRepeatingRequest(captureRequest: CaptureRequest? = null) {
         coroutineScope.launch(cameraTaskDispatcher) {
-            if (!isCaptureSessionReady()) {
+            if (activityStopped || !isCaptureSessionReady()) {
                 return@launch
             }
-            val request = captureRequest ?: getCaptureRequestBuilder()?.build() ?: return@launch
-            if (cameraCaptureSession is CameraCaptureSession) {
-                (cameraCaptureSession as CameraCaptureSession).setRepeatingRequest(
-                    request,
-                    comboCaptureCallbackNormalMode,
-                    normalModeCaptureHandler,
-                )
-            } else if (cameraCaptureSession is CameraExtensionSession) {
-                (cameraCaptureSession as CameraExtensionSession).setRepeatingRequest(
-                    request,
-                    cameraTaskDispatcher.asExecutor(),
-                    comboCaptureCallbackExtensionMode,
-                )
+            try {
+                val request = captureRequest ?: getCaptureRequestBuilder()?.build() ?: return@launch
+                if (cameraCaptureSession is CameraCaptureSession) {
+                    (cameraCaptureSession as CameraCaptureSession).setRepeatingRequest(
+                        request,
+                        comboCaptureCallbackNormalMode,
+                        normalModeCaptureHandler,
+                    )
+                } else if (cameraCaptureSession is CameraExtensionSession) {
+                    (cameraCaptureSession as CameraExtensionSession).setRepeatingRequest(
+                        request,
+                        cameraTaskDispatcher.asExecutor(),
+                        comboCaptureCallbackExtensionMode,
+                    )
+                }
+            } catch (e: CameraAccessException) {
+                Log.w(TAG, "Failed to set repeating request", e)
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Failed to set repeating request", e)
+            } catch (e: IllegalArgumentException) {
+                if (!activityStopped && previewSurface != null) throw e
+                Log.w(TAG, "Failed to set repeating request after surface release", e)
             }
         }
     }
@@ -1695,9 +1781,9 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
     }
 
     private fun switchActivity(className: String) {
-        // Set the activityStopped as true early because the onStop event might come late after the
-        // target activity is launched. The camera might be re-opened in this activity to cause the
-        // ERROR_CAMERA_IN_USE problem when the target activity tries to open the camera.
+        // Set the activityStopped as true early because the onPause event might come late after
+        // the target activity is launched. The camera might be re-opened in this activity to cause
+        // the ERROR_CAMERA_IN_USE problem when the target activity tries to open the camera.
         activityStopped = true
         val intent = Intent()
         intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK
