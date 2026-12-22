@@ -1193,7 +1193,6 @@ public class WebViewFeature {
      * {@link WebChromeClientCompat#onRequestScreenOrientationLock(WebView, int)} and
      * {@link WebChromeClientCompat#onRequestScreenOrientationUnlock(WebView)}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final String SCREEN_ORIENTATION_LOCK = "SCREEN_ORIENTATION_LOCK";
 
     /**
