@@ -82,7 +82,6 @@ class TimeTextTest {
     @Test
     fun updates_clock_when_source_changes() {
         val timeState = mutableStateOf("Unchanged")
-
         rule.setContentWithTheme {
             TimeText(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -96,7 +95,9 @@ class TimeTextTest {
                 curvedText(time)
             }
         }
+
         timeState.value = "Changed"
+
         rule.onNodeWithContentDescription("Changed").assertIsDisplayed()
     }
 
@@ -169,7 +170,6 @@ class TimeTextTest {
 
         rule.setContentWithTheme {
             val style = TimeTextDefaults.timeTextStyle(color = separatorColor)
-
             TimeText(modifier = Modifier.testTag(TEST_TAG)) { timeTextSeparator(style) }
         }
 
@@ -208,9 +208,10 @@ class TimeTextTest {
         val format = "HH:mm:ss"
         val currentCalendar = Calendar.getInstance().apply { timeInMillis = currentTimeInMillis }
         val convertedTime = DateFormat.format(format, currentCalendar).toString()
-
         var actualTime: String? = null
+
         rule.setContentWithTheme { actualTime = currentTime({ currentTimeInMillis }, format).value }
+
         Assert.assertEquals(convertedTime, actualTime)
     }
 
@@ -219,12 +220,13 @@ class TimeTextTest {
         val currentTimeInMillis = 1631544258000L // 2021-09-13 14:44:18
         val expectedTime = "2:44"
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
-
         var actualTime: String? = null
+
         rule.setContentWithTheme {
             actualTime =
                 currentTime({ currentTimeInMillis }, TimeTextDefaults.TimeFormat12Hours).value
         }
+
         Assert.assertEquals(expectedTime, actualTime)
     }
 
@@ -234,7 +236,6 @@ class TimeTextTest {
         val currentTimeInMillis = 1631544258000L // 2021-09-13 14:44:18
         val expectedTime = "14 h 44"
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
-
         var actualTime: String? = null
 
         rule.setContentWithTheme {
@@ -247,6 +248,7 @@ class TimeTextTest {
                 actualTime = currentTime({ currentTimeInMillis }, format).value
             }
         }
+
         Assert.assertEquals(expectedTime, actualTime)
     }
 
@@ -258,16 +260,19 @@ class TimeTextTest {
         val currentCalendar = Calendar.getInstance().apply { timeInMillis = currentTimeInMillis }
         val expectedTime24 = DateFormat.format(format24, currentCalendar).toString()
         val expectedTime12 = DateFormat.format(format12, currentCalendar).toString()
-
         val formatState = mutableStateOf(format24)
         var actualTime: String? = null
         rule.setContentWithTheme {
             actualTime = currentTime({ currentTimeInMillis }, formatState.value).value
         }
+
+        // Verify initial 24-hour formatted time and switch to 12-hour format
         rule.runOnIdle {
             Assert.assertEquals(expectedTime24, actualTime)
             formatState.value = format12
         }
+
+        // Verify updated 12-hour formatted time
         rule.runOnIdle { Assert.assertEquals(expectedTime12, actualTime) }
     }
 
