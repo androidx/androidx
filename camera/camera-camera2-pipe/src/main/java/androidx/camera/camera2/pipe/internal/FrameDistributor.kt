@@ -343,10 +343,7 @@ internal class FrameDistributor(
         }
 
         // Metadata will not arrive for this frame:
-        frameInfoDistributor.onOutputResult(
-            frameNumber.value,
-            OutputResult.failure(OutputStatus.ERROR_OUTPUT_FAILED),
-        )
+        frameInfoDistributor.onOutputFailure(frameNumber)
 
         // There are two scenarios:
         // 1. Images were captured: In this case, camera2 will send individual failures for each
