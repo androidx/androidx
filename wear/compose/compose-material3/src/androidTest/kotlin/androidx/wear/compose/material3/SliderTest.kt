@@ -77,7 +77,6 @@ class SliderTest {
     @Test
     fun coerces_value_top_limit() {
         val state = mutableStateOf(4f)
-
         rule.setContentWithTheme {
             DefaultSlider(
                 value = state.value,
@@ -87,14 +86,15 @@ class SliderTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         rule.runOnIdle { state.value = 20f }
+
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(10f, 0f..10f, 4))
     }
 
     @Test
     fun coerces_value_lower_limit() {
         val state = mutableStateOf(4f)
-
         rule.setContentWithTheme {
             DefaultSlider(
                 value = state.value,
@@ -104,7 +104,9 @@ class SliderTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         rule.runOnIdle { state.value = -20f }
+
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..10f, 4))
     }
 
@@ -119,7 +121,6 @@ class SliderTest {
     fun coerces_value_exactly() {
         val state = mutableStateOf(0f)
         val range = 0f..1f
-
         rule.setContentWithTheme {
             DefaultSlider(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -139,7 +140,6 @@ class SliderTest {
     fun coerces_value_to_previous() {
         val state = mutableStateOf(0f)
         val range = 0f..1f
-
         rule.setContentWithTheme {
             DefaultSlider(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -159,7 +159,6 @@ class SliderTest {
     fun coerces_value_to_next() {
         val state = mutableStateOf(0f)
         val range = 0f..1f
-
         rule.setContentWithTheme {
             DefaultSlider(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -189,6 +188,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(1f) }
     }
 
@@ -206,6 +206,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(width - 15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(3f) }
     }
 
@@ -224,6 +225,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(2f) }
     }
 
@@ -242,6 +244,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(width - 15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(2f) }
     }
 
@@ -259,6 +262,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(1f) }
     }
 
@@ -385,6 +389,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(width - 15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(4f) }
     }
 
@@ -434,8 +439,8 @@ class SliderTest {
                 },
             )
         }
-        val unclippedBoundsInRoot = rule.onRoot().getUnclippedBoundsInRoot()
 
+        val unclippedBoundsInRoot = rule.onRoot().getUnclippedBoundsInRoot()
         rule.waitForIdle()
         rule
             .onNodeWithTag(iconTag, true)
@@ -532,7 +537,6 @@ class SliderTest {
     @Test
     fun coerces_value_top_limit_in_integer_slider() {
         val state = mutableStateOf(4)
-
         rule.setContentWithTheme {
             DefaultSlider(
                 value = state.value,
@@ -541,14 +545,15 @@ class SliderTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         rule.runOnIdle { state.value = 20 }
+
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(10f, 0f..10f, 9))
     }
 
     @Test
     fun coerces_value_lower_limit_in_integer_slider() {
         val state = mutableStateOf(4)
-
         rule.setContentWithTheme {
             DefaultSlider(
                 value = state.value,
@@ -557,14 +562,15 @@ class SliderTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+
         rule.runOnIdle { state.value = -20 }
+
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..10f, 9))
     }
 
     @Test
     fun coerces_value_exactly_in_integer_slider() {
         val state = mutableStateOf(0)
-
         rule.setContentWithTheme {
             DefaultSlider(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -582,7 +588,6 @@ class SliderTest {
     @Test
     fun coerces_value_to_previous_in_integer_slider() {
         val state = mutableStateOf(0)
-
         rule.setContentWithTheme {
             DefaultSlider(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -600,7 +605,6 @@ class SliderTest {
     @Test
     fun coerces_value_to_next_in_integer_slider() {
         val state = mutableStateOf(0)
-
         rule.setContentWithTheme {
             DefaultSlider(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -628,6 +632,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isEqualTo(1) }
     }
 
@@ -644,6 +649,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(width - 15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isEqualTo(3) }
     }
 
@@ -661,6 +667,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isEqualTo(2) }
     }
 
@@ -677,6 +684,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isEqualTo(1) }
     }
 
@@ -693,6 +701,7 @@ class SliderTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { click(Offset(width - 15f, height / 2f)) }
+
         rule.runOnIdle { Truth.assertThat(state.value).isEqualTo(4) }
     }
 
@@ -741,7 +750,6 @@ class SliderTest {
         // Animate between interior steps so decrease/increase button enabled states (and their
         // buttonIconColor animations) do not change alongside the progress bar animation.
         val state = mutableFloatStateOf(1f)
-
         rule.withCompositionTrace { recorder ->
             rule.setContentWithTheme {
                 DefaultSlider(
@@ -753,6 +761,7 @@ class SliderTest {
             }
             recorder.reset()
 
+            // Update target value and verify initial recomposition starts animation
             rule.mainClock.autoAdvance = false
             rule.runOnIdle { state.floatValue = 3f }
             // Flush the single recomposition for the new target value and start the animation.
@@ -760,9 +769,9 @@ class SliderTest {
             Truth.assertThat(recorder.eventsInMaterial3File("Slider.kt")).isNotEmpty()
             recorder.reset()
 
-            // Step across the full MotionTokens.DurationShort3 (150ms) animation.
+            // Step across the full MotionTokens.DurationShort3 (150ms) animation and
+            // verify no further recompositions occur
             rule.advanceFramesAndWaitForIdle(frameCount = 15)
-
             Truth.assertThat(recorder.eventsInMaterial3File("Slider.kt")).isEmpty()
         }
     }
@@ -771,7 +780,6 @@ class SliderTest {
     @Test
     fun value_animation_updates_progress_bar_pixels() {
         val state = mutableFloatStateOf(0f)
-
         // Apply systemBarsPadding() so edge-to-edge system bar scrims on API 35+ phone emulators
         // cannot overlap the slider at y = 0.
         rule.setContentWithTheme(modifier = Modifier.systemBarsPadding()) {
@@ -795,6 +803,7 @@ class SliderTest {
         }
         rule.mainClock.autoAdvance = false
 
+        // Verify initial unselected progress bar and separator colors
         rule.onNodeWithTag(TEST_TAG).captureToImage().apply {
             assertContainsColor(Color.Red)
             assertDoesNotContainColor(Color.Green)
@@ -802,18 +811,17 @@ class SliderTest {
             assertDoesNotContainColor(Color.Yellow)
         }
 
+        // Update value, advance partway, and verify intermediate progress colors
         rule.runOnIdle { state.floatValue = 4f }
         // Advance partway through the 150ms animation (EasingStandardDecelerate).
         rule.advanceFramesAndWaitForIdle(frameCount = 4)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().apply {
             assertContainsColor(Color.Green)
             assertContainsColor(Color.Red)
         }
 
-        // Complete the animation.
+        // Complete the animation and verify final selected bar and separator colors
         rule.advanceFramesAndWaitForIdle(frameCount = 15)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().apply {
             assertContainsColor(Color.Green)
             assertDoesNotContainColor(Color.Red)
