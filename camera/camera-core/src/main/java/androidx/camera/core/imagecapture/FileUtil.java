@@ -20,11 +20,13 @@ import static androidx.camera.core.ImageCapture.ERROR_FILE_IO;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.SuppressLint;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
+import android.text.TextUtils;
 
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
@@ -53,6 +55,8 @@ public final class FileUtil {
     private static final int COPY_BUFFER_SIZE = 1024;
     private static final int PENDING = 1;
     private static final int NOT_PENDING = 0;
+    private static final int MAX_MEDIA_STORE_INSERT_ATTEMPTS = 3;
+    private static final long MEDIA_STORE_INSERT_RETRY_DELAY_MS = 2L;
 
     private FileUtil() {}
 
@@ -183,12 +187,14 @@ public final class FileUtil {
         Uri uri = null;
         try {
             Logger.d(TAG, "copyFileToMediaStore: inserting values to MediaStore");
-            uri = contentResolver.insert(options.getSaveCollection(), values);
-            Logger.d(TAG, "copyFileToMediaStore: insert success");
+            uri =
+                    insertIntoMediaStore(
+                            contentResolver, requireNonNull(options.getSaveCollection()), values);
             if (uri == null) {
                 throw new ImageCaptureException(
                         ERROR_FILE_IO, "Failed to insert a MediaStore URI.", null);
             }
+            Logger.d(TAG, "copyFileToMediaStore: insert success");
             copyTempFileToUri(file, uri, contentResolver);
             updateUriPendingStatus(uri, contentResolver, NOT_PENDING);
         } catch (IOException | RuntimeException e) {
@@ -205,6 +211,37 @@ public final class FileUtil {
                     ? "Failed to write to MediaStore URI: " + uri
                     : "Failed to insert a MediaStore URI.";
             throw new ImageCaptureException(ERROR_FILE_IO, message, e);
+        }
+        return uri;
+    }
+
+    @SuppressLint("BanThreadSleep")
+    private static @Nullable Uri insertIntoMediaStore(
+            @NonNull ContentResolver contentResolver,
+            @NonNull Uri saveCollection,
+            @NonNull ContentValues values) {
+        // On API <= 28 when _data is omitted or empty, MediaProvider synthesizes _data from
+        // System.currentTimeMillis(). Overlapping in-process (ioExecutor) or cross-process inserts
+        // within the same millisecond hit UNIQUE(files._data) and insert() returns null without
+        // inserting a row, so retrying after a brief delay lands on a fresh millisecond without
+        // duplicating rows.
+        @SuppressWarnings("deprecation")
+        boolean mayCollideOnLegacyMediaStore =
+                Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
+                        && MediaStore.AUTHORITY.equals(saveCollection.getAuthority())
+                        && TextUtils.isEmpty(values.getAsString(MediaStore.MediaColumns.DATA));
+        int maxAttempts = mayCollideOnLegacyMediaStore ? MAX_MEDIA_STORE_INSERT_ATTEMPTS : 1;
+        Uri uri = null;
+        for (int attempt = 0; uri == null && attempt < maxAttempts; attempt++) {
+            if (attempt > 0) {
+                try {
+                    Thread.sleep(MEDIA_STORE_INSERT_RETRY_DELAY_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            uri = contentResolver.insert(saveCollection, new ContentValues(values));
         }
         return uri;
     }
