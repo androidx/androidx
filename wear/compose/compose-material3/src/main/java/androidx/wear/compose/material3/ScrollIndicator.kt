@@ -76,6 +76,7 @@ import androidx.wear.compose.foundation.lazy.inverseLerp
 import androidx.wear.compose.material3.ScrollIndicatorDefaults.maxSizeFraction
 import androidx.wear.compose.material3.ScrollIndicatorDefaults.minSizeFraction
 import androidx.wear.compose.material3.ScrollIndicatorDefaults.overscrollShrinkSizeFraction
+import androidx.wear.compose.material3.internal.scaffold.OffsetOverscrollEffect
 import androidx.wear.compose.material3.tokens.ColorSchemeKeyTokens
 import androidx.wear.compose.materialcore.isLargeScreen
 import androidx.wear.compose.materialcore.toRadians

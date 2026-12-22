@@ -49,12 +49,12 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.material3.IndicatorImpl
 import androidx.wear.compose.material3.IndicatorState
 import androidx.wear.compose.material3.LocalScaffoldState
-import androidx.wear.compose.material3.OffsetOverscrollEffect
 import androidx.wear.compose.material3.ScaffoldState
 import androidx.wear.compose.material3.ScalingLazyColumnStateAdapter
 import androidx.wear.compose.material3.ScrollIndicatorColors
 import androidx.wear.compose.material3.ScrollIndicatorDefaults
 import androidx.wear.compose.material3.TransformingLazyColumnStateAdapter
+import androidx.wear.compose.material3.internal.scaffold.OffsetOverscrollEffect
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
