@@ -31,6 +31,7 @@ import androidx.xr.scenecore.runtime.RotateEventListener
 import androidx.xr.scenecore.runtime.Space
 import java.util.concurrent.Executor
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -56,6 +57,10 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
     RotatableComponent {
     @Volatile private var entity: Entity? = null
 
+    /** Incremented on every attach and detach to drop queued events from prior attachments. */
+    private val attachmentGeneration = AtomicLong(0)
+    private var activeInputEventListener: InputEventListener? = null
+
     private val rotateEventListeners =
         AtomicReference<Map<RotateEventListener, Executor>>(emptyMap())
 
@@ -73,9 +78,10 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
     private var attachActivityRotation: Quaternion? = null
 
     /**
-     * Gesture state. Only accessed on [runtimeExecutor], which dispatches [inputEventListener] and
+     * Gesture state. Only accessed on [runtimeExecutor], which dispatches [handleInputEvent] and
      * [reset].
      */
+    private var gestureGeneration = 0L
     private var isRotating = false
     private var gestureStartPose = Pose.Identity
     private var gestureStartRecommendedRotation = Quaternion.Identity
@@ -94,12 +100,28 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
         rotateEventListeners.updateAndGet { it - rotateEventListener }
     }
 
-    private fun dispatchRotateEvent(@RotateEvent.RotateState rotateState: Int) {
+    private fun dispatchRotateEvent(
+        generation: Long,
+        @RotateEvent.RotateState rotateState: Int,
+        newPose: Pose,
+    ) {
         val listeners = rotateEventListeners.get()
         if (listeners.isEmpty()) return
-        val event = RotateEvent(rotateState)
+        val event = RotateEvent(rotateState, newPose)
         for ((listener, executor) in listeners) {
-            executor.execute { listener.onRotateEvent(event) }
+            executor.execute {
+                if (attachmentGeneration.get() == generation) {
+                    listener.onRotateEvent(event)
+                }
+            }
+        }
+    }
+
+    private fun resetGestureStateIfNewAttachment(generation: Long) {
+        if (gestureGeneration != generation) {
+            gestureGeneration = generation
+            isRotating = false
+            ignoreRotationUntilIdle = false
         }
     }
 
@@ -107,8 +129,10 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
      * Applies the runtime's recommended rotation while the entity's geometry affordance reports a
      * rotation gesture.
      */
-    private val inputEventListener = InputEventListener { _ ->
-        val geometry = entity ?: return@InputEventListener
+    private fun handleInputEvent(generation: Long) {
+        if (attachmentGeneration.get() != generation) return
+        val geometry = entity ?: return
+        resetGestureStateIfNewAttachment(generation)
         val currentState = geometry.geometryAffordanceState
         val recommendedRotation = geometry.recommendedGeometryRotation
 
@@ -125,15 +149,19 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
                 } else {
                     RotateEvent.ROTATE_STATE_ONGOING
                 }
-            applyRecommendedRotation(geometry, recommendedRotation)
-            dispatchRotateEvent(rotateState)
+            val newPose = applyRecommendedRotation(geometry, recommendedRotation)
+            dispatchRotateEvent(generation, rotateState, newPose)
         } else if (isRotating) {
             // Gesture ended: the entity keeps the orientation it had when released. The
             // rendering runtime is configured to keep its orientation on release as well, and
             // it re-synchronizes its baseline with the entity's actual world rotation while no
             // gesture is in progress, so nothing else needs to be applied here.
             isRotating = false
-            dispatchRotateEvent(RotateEvent.ROTATE_STATE_END)
+            dispatchRotateEvent(
+                generation,
+                RotateEvent.ROTATE_STATE_END,
+                geometry.getPose(Space.PARENT),
+            )
         }
     }
 
@@ -155,7 +183,7 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
         )
     }
 
-    private fun applyRecommendedRotation(geometry: Entity, recommendedRotation: Quaternion) {
+    private fun applyRecommendedRotation(geometry: Entity, recommendedRotation: Quaternion): Pose {
         // Both the recommended rotation and the one captured at gesture start are expressed in
         // the runtime's world space, so their quotient is the rotation accumulated since the
         // gesture started. Taking it on the right of the start rotation expresses that delta in
@@ -164,29 +192,39 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
         // space, without needing to know how the parent space is oriented in the world.
         val localRotationDelta = gestureStartRecommendedRotation.inverse * recommendedRotation
         val newRotation = gestureStartPose.rotation * localRotationDelta
-        setRotationAroundPivot(geometry, gestureStartPose, scaledPivotOffset(geometry), newRotation)
+        return setRotationAroundPivot(
+            geometry,
+            gestureStartPose,
+            scaledPivotOffset(geometry),
+            newRotation,
+        )
     }
 
     /**
      * Sets the entity's rotation to [newRotation] while keeping the pivot (the point at
-     * [pivotOffset] from the origin of [fromPose]) stationary in the parent space.
+     * [pivotOffset] from the origin of [fromPose]) stationary in the parent space, and returns the
+     * applied parent-space [Pose].
      */
     private fun setRotationAroundPivot(
         geometry: Entity,
         fromPose: Pose,
         pivotOffset: Vector3,
         newRotation: Quaternion,
-    ) {
+    ): Pose {
         val pivotInParent = fromPose.translation + fromPose.rotation * pivotOffset
         val newTranslation = pivotInParent - newRotation * pivotOffset
-        geometry.setPose(Pose(newTranslation, newRotation), Space.PARENT)
+        val newPose = Pose(newTranslation, newRotation)
+        geometry.setPose(newPose, Space.PARENT)
+        return newPose
     }
 
     override fun reset() {
         val geometry = entity ?: return
+        val generation = attachmentGeneration.get()
         // Serialize with the gesture handling, which runs on the same executor.
         runtimeExecutor.execute {
-            if (entity !== geometry) return@execute
+            if (attachmentGeneration.get() != generation || entity !== geometry) return@execute
+            resetGestureStateIfNewAttachment(generation)
             // The rendering runtime keeps its pre-reset rotation baseline until it is idle again,
             // so a gesture in progress must not rotate the entity until then.
             if (geometry.geometryAffordanceState.isInteracting) {
@@ -209,14 +247,15 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
                         attachRotation
                     }
                 }
-            setRotationAroundPivot(
-                geometry,
-                geometry.getPose(Space.PARENT),
-                scaledPivotOffset(geometry),
-                targetRotation,
-            )
+            val resetPose =
+                setRotationAroundPivot(
+                    geometry,
+                    geometry.getPose(Space.PARENT),
+                    scaledPivotOffset(geometry),
+                    targetRotation,
+                )
             if (wasRotating) {
-                dispatchRotateEvent(RotateEvent.ROTATE_STATE_END)
+                dispatchRotateEvent(generation, RotateEvent.ROTATE_STATE_END, resetPose)
             }
         }
     }
@@ -236,6 +275,7 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
         if (entity.getComponentsOfType(RotatableComponent::class.java).isNotEmpty()) {
             return false
         }
+        val generation = attachmentGeneration.incrementAndGet()
         this.entity = entity
         pivotOffsetLocal = entity.geometryBoundingBoxCenter
         attachParent = entity.parent
@@ -245,23 +285,28 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
         // hit-testable. glTF models are instanced without a collider by default.
         enableGeometryCollider(entity)
         entity.setGeometryReformAffordanceEnabled(enabled = true, ReformAffordanceFlag.ROTATABLE)
-        entity.addInputEventListener(runtimeExecutor, inputEventListener)
+        val listener = InputEventListener { handleInputEvent(generation) }
+        activeInputEventListener = listener
+        entity.addInputEventListener(runtimeExecutor, listener)
         return true
     }
 
     override fun onDetach(entity: Entity) {
+        attachmentGeneration.incrementAndGet()
         attachParent = null
         this.entity = null
+        val listener = activeInputEventListener
+        activeInputEventListener = null
         if (entity.isRotatableGeometry) {
             entity.setGeometryReformAffordanceEnabled(
                 enabled = false,
                 ReformAffordanceFlag.ROTATABLE,
             )
-            entity.removeInputEventListener(inputEventListener)
+            if (listener != null) {
+                entity.removeInputEventListener(listener)
+            }
             disableGeometryColliderIfUnused(entity, excludingComponent = this)
         }
-        // Clear the gesture state on the executor, after any input events already queued for it.
-        runtimeExecutor.execute { isRotating = false }
     }
 
     // The two supported geometry entity types expose the same affordance surface but do not share

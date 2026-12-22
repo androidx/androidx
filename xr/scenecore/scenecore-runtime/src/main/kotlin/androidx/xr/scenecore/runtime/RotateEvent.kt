@@ -18,23 +18,32 @@ package androidx.xr.scenecore.runtime
 
 import androidx.annotation.IntDef
 import androidx.annotation.RestrictTo
+import androidx.xr.runtime.math.Pose
 
 /**
  * RotateEvent for XR Runtime Platform.
  *
  * @param rotateState the current state of the rotation gesture
+ * @param newPose the entity's new [Pose] relative to its parent in meters, including any
+ *   pivot-compensated translation around the geometry's bounding-box center
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class RotateEvent(@RotateState public val rotateState: Int) {
+public class RotateEvent(@RotateState public val rotateState: Int, public val newPose: Pose) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is RotateEvent) return false
-        return rotateState == other.rotateState
+        if (rotateState != other.rotateState) return false
+        if (newPose != other.newPose) return false
+        return true
     }
 
-    override fun hashCode(): Int = rotateState.hashCode()
+    override fun hashCode(): Int {
+        var result = rotateState.hashCode()
+        result = 31 * result + newPose.hashCode()
+        return result
+    }
 
-    override fun toString(): String = "RotateEvent(rotateState=$rotateState)"
+    override fun toString(): String = "RotateEvent(rotateState=$rotateState, newPose=$newPose)"
 
     /** States of the rotation gesture. */
     @RestrictTo(RestrictTo.Scope.LIBRARY)

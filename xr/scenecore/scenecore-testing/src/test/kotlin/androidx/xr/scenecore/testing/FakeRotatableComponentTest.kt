@@ -18,6 +18,7 @@
 
 package androidx.xr.scenecore.testing
 
+import androidx.xr.runtime.math.Pose
 import androidx.xr.scenecore.runtime.RotateEvent
 import androidx.xr.scenecore.runtime.RotateEventListener
 import com.google.common.truth.Truth.assertThat
@@ -60,7 +61,7 @@ class FakeRotatableComponentTest {
         val directExecutor = Executor { it.run() }
 
         underTest.addRotateEventListener(directExecutor, listener)
-        val event = RotateEvent(RotateEvent.ROTATE_STATE_ONGOING)
+        val event = RotateEvent(RotateEvent.ROTATE_STATE_ONGOING, Pose.Identity)
         underTest.onRotateEvent(event)
         assertThat(receivedEvents).containsExactly(event)
 
