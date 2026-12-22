@@ -741,14 +741,7 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             float max = maxFontSize;
             float current = (min + max) / 2f;
             while (max - min >= stepSize) {
-                mPaint.setTextSize(current);
-                context.replacePaint(mPaint);
-                textLayout(context, maxWidth, maxHeight, bounds, true, true);
-                boolean hasHyphenation =
-                        mComputedTextLayout != null && mComputedTextLayout.isHyphenatedText();
-                boolean invalid = mHyphenationFrequency == 0 && hasHyphenation;
-                float h = bounds[3] - bounds[1];
-                if (invalid || h >= maxHeight) {
+                if (autosizeOverflows(context, current, maxWidth, maxHeight, bounds)) {
                     max = current;
                 } else {
                     min = current;
@@ -757,14 +750,7 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             }
             current = (float) (floor((min - minFontSize) / stepSize) * stepSize + minFontSize);
             if ((current + stepSize) < maxFontSize) {
-                mPaint.setTextSize(current + stepSize);
-                context.replacePaint(mPaint);
-                textLayout(context, maxWidth, maxHeight, bounds, true, true);
-                boolean hasHyphenation =
-                        mComputedTextLayout != null && mComputedTextLayout.isHyphenatedText();
-                boolean invalid = mHyphenationFrequency == 0 && hasHyphenation;
-                float h = bounds[3] - bounds[1];
-                if (!invalid && h < maxHeight) {
+                if (!autosizeOverflows(context, current + stepSize, maxWidth, maxHeight, bounds)) {
                     current += stepSize;
                 }
             }
@@ -785,6 +771,30 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         mTextY = -bounds[1];
         mTextW = w;
         mTextH = h;
+    }
+
+    /**
+     * Probes whether {@code fontSize} overflows {@code maxHeight}, {@link #mMaxLines}, or induces
+     * unwanted hyphenation during autosize binary search.
+     */
+    private boolean autosizeOverflows(
+            @NonNull PaintContext context,
+            float fontSize,
+            float maxWidth,
+            float maxHeight,
+            float @NonNull [] bounds) {
+        mPaint.setTextSize(fontSize);
+        context.replacePaint(mPaint);
+        textLayout(context, maxWidth, maxHeight, bounds, true, true);
+        if (mComputedTextLayout != null) {
+            if (mHyphenationFrequency == 0 && mComputedTextLayout.isHyphenatedText()) {
+                return true;
+            }
+            if (mMaxLines > 0 && mComputedTextLayout.getVisibleLineCount() > mMaxLines) {
+                return true;
+            }
+        }
+        return (bounds[3] - bounds[1]) >= maxHeight;
     }
 
     private void textLayout(
@@ -851,8 +861,12 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             if (inAutosize) {
                 flags |= PaintContext.TEXT_MEASURE_AUTOSIZE;
             }
+            // During autosize probing, allow one extra unellipsized line so we can detect when
+            // text exceeds mMaxLines instead of silently capping and ellipsizing it.
+            boolean probeMaxLines = inAutosize && mMaxLines > 0 && mMaxLines < Integer.MAX_VALUE;
+            int maxLines = probeMaxLines ? mMaxLines + 1 : mMaxLines;
+            int overflow = probeMaxLines ? OVERFLOW_CLIP : mOverflow;
             boolean done = false;
-            int maxLines = mMaxLines;
             while (!done) {
                 // Pass mTextAlignValue (masked with 0xFFFF) to exclude upper-bit flags packed into
                 // mTextAlign.
@@ -862,7 +876,7 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
                                 0,
                                 mCachedString.length(),
                                 mTextAlignValue,
-                                mOverflow,
+                                overflow,
                                 maxLines,
                                 maxWidth,
                                 maxHeight,
@@ -967,7 +981,7 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         float maxW = horizontal ? Float.MAX_VALUE : crossAvailable;
         float maxH = horizontal ? crossAvailable : Float.MAX_VALUE;
         if (autosizeVertical) {
-            textLayout(context, maxW, maxH, bounds, true, true);
+            textLayout(context, maxW, maxH, bounds, true, false);
         } else {
             textLayout(context, maxW, maxH, bounds);
         }

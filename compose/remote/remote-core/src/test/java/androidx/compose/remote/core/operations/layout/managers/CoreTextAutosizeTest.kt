@@ -22,7 +22,12 @@ import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
 import androidx.compose.remote.core.operations.layout.measure.Size
+import androidx.compose.remote.core.operations.paint.PaintBundle
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -566,5 +571,205 @@ class CoreTextAutosizeTest {
                 any(),
                 any(),
             )
+    }
+
+    private data class FinalLayoutResult(
+        var maxLines: Int = -1,
+        var overflow: Int = -1,
+        var fontSize: Float = -1f,
+        var neededLines: Int = -1,
+    )
+
+    private fun measureAutosizeWithMaxLines(
+        text: String,
+        minFontSize: Float,
+        maxFontSize: Float,
+        maxLines: Int,
+        maxWidth: Float,
+        maxHeight: Float,
+    ): FinalLayoutResult {
+        val textId = 55
+        var currentFontSize = TextStyle.DEFAULT_FONT_SIZE
+        val result = FinalLayoutResult()
+        val mockRemoteContext: RemoteContext = mock { on { getText(textId) } doReturn text }
+        val mockPaintContext: PaintContext = mock {
+            on { density } doReturn 1.0f
+            on { context } doReturn mockRemoteContext
+        }
+        whenever(mockRemoteContext.paintContext).thenReturn(mockPaintContext)
+        whenever(mockPaintContext.replacePaint(any())).thenAnswer { inv ->
+            val s = inv.getArgument<PaintBundle>(0).toString()
+            val idx = s.lastIndexOf("TextSize(")
+            if (idx >= 0) {
+                s.substring(idx + 9, s.indexOf(')', idx + 9)).toFloatOrNull()?.let {
+                    currentFontSize = it
+                }
+            }
+            Unit
+        }
+        whenever(
+                mockPaintContext.layoutComplexText(
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                )
+            )
+            .thenAnswer { inv ->
+                val overflow = inv.getArgument<Int>(4)
+                val requestedMaxLines = inv.getArgument<Int>(5)
+                val maxW = inv.getArgument<Float>(6)
+                val maxH = inv.getArgument<Float>(7)
+                val flags = inv.getArgument<Int>(16)
+                val fs = currentFontSize
+                val charsPerLine = max(1, floor(maxW / max(1f, fs * 0.55f)).toInt())
+                val neededLines = max(1, ceil(text.length.toDouble() / charsPerLine).toInt())
+                val lines = min(max(1, requestedMaxLines), neededLines)
+                val width = min(maxW, if (lines == 1) text.length * fs * 0.55f else maxW)
+                val height = lines * fs * 1.25f
+                val visibleLines =
+                    if (
+                        height > maxH &&
+                            overflow == CoreText.OVERFLOW_ELLIPSIS &&
+                            lines >= requestedMaxLines
+                    ) {
+                        max(0, floor(maxH / (fs * 1.25f)).toInt())
+                    } else {
+                        lines
+                    }
+                if ((flags and PaintContext.TEXT_MEASURE_AUTOSIZE) == 0) {
+                    result.maxLines = requestedMaxLines
+                    result.overflow = overflow
+                    result.fontSize = fs
+                    result.neededLines = neededLines
+                }
+                object : RcPlatformServices.ComputedTextLayout {
+                    override fun getWidth(): Float = width
+
+                    override fun getHeight(): Float = height
+
+                    override fun getVisibleLineCount(): Int = visibleLines
+
+                    override fun isHyphenatedText(): Boolean = false
+                }
+            }
+
+        val coreText =
+            CoreText(
+                null,
+                106,
+                -1,
+                0f,
+                0f,
+                0f,
+                0f,
+                textId,
+                0xFF000000.toInt(),
+                -1,
+                minFontSize,
+                minFontSize,
+                maxFontSize,
+                0,
+                TextStyle.DEFAULT_FONT_WEIGHT,
+                -1,
+                CoreText.TEXT_ALIGN_CENTER,
+                CoreText.OVERFLOW_ELLIPSIS,
+                maxLines,
+                0f,
+                0f,
+                1f,
+                0,
+                0,
+                0,
+                false,
+                false,
+                null,
+                null,
+                true,
+                0,
+                -1,
+            )
+        coreText.updateVariables(mockRemoteContext)
+        coreText.computeWrapSize(
+            mockPaintContext,
+            0f,
+            maxWidth,
+            0f,
+            maxHeight,
+            true,
+            true,
+            MeasurePass(),
+            Size(0f, 0f),
+        )
+        return result
+    }
+
+    @Test
+    fun testAutosizeRespectsMaxLinesWithUnboundedOrTallHeight_b564054337() {
+        val details =
+            "When is your flight to Haleiwa? To be best able to help you, I need to know the date of your flight."
+        val res =
+            measureAutosizeWithMaxLines(
+                text = details,
+                minFontSize = 28f,
+                maxFontSize = 112f,
+                maxLines = 7,
+                maxWidth = 543f,
+                maxHeight = 1100f,
+            )
+
+        assertThat(res.maxLines).isEqualTo(7)
+        assertThat(res.overflow).isEqualTo(CoreText.OVERFLOW_ELLIPSIS)
+        assertThat(res.neededLines).isAtMost(7)
+        assertThat(res.fontSize).isAtLeast(28f)
+        assertThat(res.fontSize).isLessThan(112f)
+    }
+
+    @Test
+    fun testAutosizeSingleLineShrinksToFitWithinOneLine() {
+        val res =
+            measureAutosizeWithMaxLines(
+                text = "Clarification needed right now",
+                minFontSize = 8f,
+                maxFontSize = 80f,
+                maxLines = 1,
+                maxWidth = 300f,
+                maxHeight = 500f,
+            )
+
+        assertThat(res.maxLines).isEqualTo(1)
+        assertThat(res.neededLines).isEqualTo(1)
+        assertThat(res.fontSize).isAtLeast(8f)
+        assertThat(res.fontSize).isLessThan(80f)
+    }
+
+    @Test
+    fun testAutosizeClampsToMinFontSizeAndPreservesEllipsisWhenMinStillExceedsMaxLines() {
+        val res =
+            measureAutosizeWithMaxLines(
+                text = "A".repeat(200),
+                minFontSize = 12f,
+                maxFontSize = 60f,
+                maxLines = 2,
+                maxWidth = 100f,
+                maxHeight = 500f,
+            )
+
+        assertThat(res.fontSize).isWithin(0.01f).of(12f)
+        assertThat(res.maxLines).isEqualTo(2)
+        assertThat(res.overflow).isEqualTo(CoreText.OVERFLOW_ELLIPSIS)
     }
 }
