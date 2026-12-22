@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,13 +43,16 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -56,6 +60,7 @@ import androidx.xr.glimmer.Text
 import androidx.xr.glimmer.oneMoveSwipeAlongXAxis
 import androidx.xr.glimmer.testutils.captureToImage
 import androidx.xr.glimmer.testutils.createGlimmerRule
+import androidx.xr.glimmer.testutils.setContentWithDensity
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.math.sqrt
@@ -820,6 +825,102 @@ class VerticalStackMaskingTest {
             assertWithMessage("Pixels below the widest bottom point should have Item 1 color")
                 .that(pixels[offsetXPx, topOffsetPx + decorationHeightPx - 5].toOpaque())
                 .isEqualTo(Color.Blue)
+        }
+    }
+
+    @Test
+    fun itemDecoration_layoutDirectionChanges_updatesMaskBottomY() {
+        var layoutDirection by mutableStateOf(LayoutDirection.Ltr)
+        val directionDependentShape = GenericShape { size, direction ->
+            if (direction == LayoutDirection.Ltr) {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width, 20f)
+                lineTo(180f, 20f)
+                lineTo(180f, size.height)
+                lineTo(120f, size.height)
+                lineTo(120f, 20f)
+                lineTo(0f, 20f)
+            } else {
+                moveTo(120f, 0f)
+                lineTo(180f, 0f)
+                lineTo(180f, 130f)
+                lineTo(size.width, 130f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                lineTo(0f, 130f)
+                lineTo(120f, 130f)
+            }
+            close()
+        }
+        rule.setContentWithDensity(Density(1f)) {
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                Box(Modifier.size(width = 300.dp, height = 200.dp).background(Color.Red)) {
+                    VerticalStack(modifier = Modifier.fillMaxSize().testTag("stack")) {
+                        item {
+                            Box(Modifier.fillMaxSize().focusable()) {
+                                Box(
+                                    Modifier.fillMaxWidth()
+                                        .height(150.dp)
+                                        .clip(directionDependentShape)
+                                        .itemDecoration(directionDependentShape)
+                                        .background(Color.Green)
+                                )
+                            }
+                        }
+                        item { Box(Modifier.fillMaxSize().focusable().background(Color.Blue)) }
+                    }
+                }
+            }
+        }
+
+        rule.onNodeWithTag("stack").captureToImage().run {
+            assertThat(toPixelMap()[30, 75].toOpaque()).isEqualTo(Color.Blue)
+        }
+
+        rule.runOnIdle { layoutDirection = LayoutDirection.Rtl }
+
+        rule.onNodeWithTag("stack").captureToImage().run {
+            assertThat(toPixelMap()[30, 75].toOpaque()).isEqualTo(Color.Red)
+        }
+    }
+
+    @Test
+    fun roundedShape_rtl_asymmetricTopStart_clipsAtTopRightRadius() {
+        val shape =
+            RoundedCornerShape(
+                topStart = 80.dp,
+                topEnd = 0.dp,
+                bottomEnd = 0.dp,
+                bottomStart = 0.dp,
+            )
+        rule.setContentWithDensity(Density(1f)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(Modifier.size(200.dp).background(Color.Red)) {
+                    VerticalStack(modifier = Modifier.fillMaxSize().testTag("stack")) {
+                        item {
+                            Box(Modifier.fillMaxSize().focusable()) {
+                                Box(
+                                    Modifier.padding(top = 40.dp)
+                                        .fillMaxWidth()
+                                        .height(100.dp)
+                                        .clip(shape)
+                                        .itemDecoration(shape)
+                                        .background(Color.Green)
+                                )
+                            }
+                        }
+                        item { Box(Modifier.fillMaxSize().focusable().background(Color.Blue)) }
+                    }
+                }
+            }
+        }
+
+        rule.onNodeWithTag("stack").captureToImage().run {
+            val pixels = toPixelMap()
+            assertThat(pixels[10, 50].toOpaque()).isEqualTo(Color.Green)
+            assertThat(pixels[190, 50].toOpaque()).isEqualTo(Color.Red)
+            assertThat(pixels[100, 170].toOpaque()).isEqualTo(Color.Blue)
         }
     }
 

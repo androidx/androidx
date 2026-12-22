@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
@@ -56,7 +58,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.size
@@ -68,6 +72,7 @@ import androidx.xr.glimmer.oneMoveSwipeAlongXAxis
 import androidx.xr.glimmer.sendGlimmerIndirectPointerInput
 import androidx.xr.glimmer.testutils.captureToImage
 import androidx.xr.glimmer.testutils.createGlimmerRule
+import androidx.xr.glimmer.testutils.setContentWithDensity
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
@@ -1162,6 +1167,29 @@ class VerticalStackTest {
 
         rule.onNodeWithText("New 0").assertIsDisplayed()
         rule.runOnIdle { assertThat(recompositionCount).isEqualTo(1) }
+    }
+
+    @Test
+    fun positioning_rtl_multipleDirectChildrenAlignToRightEdge() {
+        rule.setContentWithDensity(Density(1f)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                VerticalStack(modifier = Modifier.size(100.dp).testTag("stack")) {
+                    item {
+                        Box(Modifier.size(width = 100.dp, height = 40.dp).testTag("wide"))
+                        Box(Modifier.size(width = 30.dp, height = 20.dp).testTag("narrow"))
+                    }
+                }
+            }
+        }
+
+        val stackBounds = rule.onNodeWithTag("stack").getBoundsInRoot()
+        val wideBounds = rule.onNodeWithTag("wide").getBoundsInRoot()
+        val narrowBounds = rule.onNodeWithTag("narrow").getBoundsInRoot()
+
+        assertThat(wideBounds.left).isEqualTo(stackBounds.left)
+        assertThat(wideBounds.right).isEqualTo(stackBounds.right)
+        assertThat(narrowBounds.right).isEqualTo(stackBounds.right)
+        assertThat(narrowBounds.left).isEqualTo(stackBounds.right - 30.dp)
     }
 
     @Composable
