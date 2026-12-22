@@ -122,9 +122,12 @@ internal class TransformingLazyColumnSnapFlingBehavior(
             return Float.NaN
         }
 
-        val animationState = AnimationState(initialValue = 0f, initialVelocity = initialVelocity)
+        // Treat sub-1 px/s velocities (e.g., VelocityTracker noise on a zero-velocity release) as
+        // rest, matching the fling threshold in ScalingLazyColumnSnapFlingBehavior.
+        val startVelocity = if (abs(initialVelocity) <= 1f) 0f else initialVelocity
+        val animationState = AnimationState(initialValue = 0f, initialVelocity = startVelocity)
         val snapTarget =
-            findSnapFlingTarget(animationState, initialVelocity) ?: return animationState.velocity
+            findSnapFlingTarget(animationState, startVelocity) ?: return animationState.velocity
 
         val layoutDistance = snapTarget.layoutDistance
         val velocity = animationState.velocity
