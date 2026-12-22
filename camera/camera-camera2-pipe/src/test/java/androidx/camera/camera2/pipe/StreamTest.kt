@@ -141,25 +141,18 @@ internal class StreamTest {
         assertThat(OutputStream.OutputType.SURFACE.isLazilyConfigurable()).isFalse()
         assertThat(OutputStream.OutputType.SURFACE_DEFERRED_FOR_QUERY_ONLY.isLazilyConfigurable())
             .isFalse()
-    }
-
-    @Test
-    @Config(maxSdk = 34)
-    fun outputType_mediaOutputsBeforeApi35_isNotLazilyConfigurable() {
         assertThat(OutputStream.OutputType.MEDIA_CODEC.isLazilyConfigurable()).isFalse()
         assertThat(OutputStream.OutputType.MEDIA_RECORDER.isLazilyConfigurable()).isFalse()
     }
 
     @Test
-    @Config(minSdk = 35)
-    fun outputType_mediaOutputsApi35AndAbove_isLazilyConfigurable() {
-        assertThat(OutputStream.OutputType.MEDIA_CODEC.isLazilyConfigurable()).isTrue()
-        assertThat(OutputStream.OutputType.MEDIA_RECORDER.isLazilyConfigurable()).isTrue()
-    }
-
-    @Test
-    @Config(maxSdk = 34)
-    fun outputConfig_mediaOutputsBeforeApi35_createsSimpleOutputConfig() {
+    fun outputConfig_mediaOutputs_createsSimpleOutputConfigWithOutputType() {
+        val surfaceConfig =
+            OutputStream.Config.create(
+                size = Size(640, 480),
+                format = StreamFormat.PRIVATE,
+                outputType = OutputStream.OutputType.SURFACE,
+            )
         val mediaCodecConfig =
             OutputStream.Config.create(
                 size = Size(640, 480),
@@ -173,34 +166,16 @@ internal class StreamTest {
                 outputType = OutputStream.OutputType.MEDIA_RECORDER,
             )
 
+        assertThat(surfaceConfig).isInstanceOf(OutputStream.Config.SimpleOutputConfig::class.java)
+        assertThat((surfaceConfig as OutputStream.Config.SimpleOutputConfig).outputType)
+            .isEqualTo(OutputStream.OutputType.SURFACE)
         assertThat(mediaCodecConfig)
             .isInstanceOf(OutputStream.Config.SimpleOutputConfig::class.java)
-        assertThat(mediaRecorderConfig)
-            .isInstanceOf(OutputStream.Config.SimpleOutputConfig::class.java)
-    }
-
-    @Test
-    @Config(minSdk = 35)
-    fun outputConfig_mediaOutputsApi35AndAbove_createsLazyOutputConfig() {
-        val mediaCodecConfig =
-            OutputStream.Config.create(
-                size = Size(640, 480),
-                format = StreamFormat.PRIVATE,
-                outputType = OutputStream.OutputType.MEDIA_CODEC,
-            )
-        val mediaRecorderConfig =
-            OutputStream.Config.create(
-                size = Size(640, 480),
-                format = StreamFormat.PRIVATE,
-                outputType = OutputStream.OutputType.MEDIA_RECORDER,
-            )
-
-        assertThat(mediaCodecConfig).isInstanceOf(OutputStream.Config.LazyOutputConfig::class.java)
-        assertThat((mediaCodecConfig as OutputStream.Config.LazyOutputConfig).outputType)
+        assertThat((mediaCodecConfig as OutputStream.Config.SimpleOutputConfig).outputType)
             .isEqualTo(OutputStream.OutputType.MEDIA_CODEC)
         assertThat(mediaRecorderConfig)
-            .isInstanceOf(OutputStream.Config.LazyOutputConfig::class.java)
-        assertThat((mediaRecorderConfig as OutputStream.Config.LazyOutputConfig).outputType)
+            .isInstanceOf(OutputStream.Config.SimpleOutputConfig::class.java)
+        assertThat((mediaRecorderConfig as OutputStream.Config.SimpleOutputConfig).outputType)
             .isEqualTo(OutputStream.OutputType.MEDIA_RECORDER)
     }
 
