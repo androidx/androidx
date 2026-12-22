@@ -1793,44 +1793,6 @@ public object SliderDefaults {
      * @param interactionSource the [MutableInteractionSource] representing the stream of
      *   [Interaction]s for this thumb. You can create and pass in your own `remember`ed instance to
      *   observe
-     * @param sliderState [SliderState] which is used to obtain the current active track.
-     * @param modifier the [Modifier] to be applied to the thumb.
-     * @param colors [SliderColors] that will be used to resolve the colors used for this thumb in
-     *   different states. See [SliderDefaults.colors].
-     * @param enabled controls the enabled state of this slider. When `false`, this component will
-     *   not respond to user input, and it will appear visually disabled and disabled to
-     *   accessibility services.
-     * @param thumbSize the size of the thumb.
-     */
-    @Deprecated(
-        "Maintained for binary compatibility. Use the overload that takes isVertical instead.",
-        level = DeprecationLevel.HIDDEN,
-    )
-    @ExperimentalMaterial3ExpressiveApi
-    @Composable
-    public fun Thumb(
-        interactionSource: MutableInteractionSource,
-        sliderState: SliderState,
-        modifier: Modifier = Modifier,
-        colors: SliderColors = colors(),
-        enabled: Boolean = true,
-        thumbSize: DpSize = ThumbSize,
-    ): Unit =
-        Thumb(
-            interactionSource = interactionSource,
-            isVertical = sliderState.orientation == Vertical,
-            modifier = modifier,
-            colors = colors,
-            enabled = enabled,
-            thumbSize = thumbSize,
-        )
-
-    /**
-     * The Default thumb for [Slider], [VerticalSlider] and [RangeSlider]
-     *
-     * @param interactionSource the [MutableInteractionSource] representing the stream of
-     *   [Interaction]s for this thumb. You can create and pass in your own `remember`ed instance to
-     *   observe
      * @param isVertical whether the slider that this thumb is being used in is a [VerticalSlider].
      * @param modifier the [Modifier] to be applied to the thumb.
      * @param colors [SliderColors] that will be used to resolve the colors used for this thumb in

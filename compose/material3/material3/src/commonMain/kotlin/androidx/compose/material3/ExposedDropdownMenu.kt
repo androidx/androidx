@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material3.ExposedDropdownMenu as ExposedDropdownMenuExtension
 import androidx.compose.material3.internal.BackHandler
 import androidx.compose.material3.internal.Icons
 import androidx.compose.material3.internal.MenuPosition
@@ -285,40 +284,6 @@ public sealed class ExposedDropdownMenuBoxScope {
     internal abstract val anchorType: ExposedDropdownMenuAnchorType
 
     internal abstract val alwaysFocusable: Boolean
-
-    @ExperimentalMaterial3Api
-    @Deprecated(
-        message = "Use the version of ExposedDropdownMenu defined as an extension method",
-        level = DeprecationLevel.HIDDEN,
-    )
-    @Composable
-    public fun ExposedDropdownMenu(
-        expanded: Boolean,
-        onDismissRequest: () -> Unit,
-        modifier: Modifier = Modifier,
-        scrollState: ScrollState = rememberScrollState(),
-        matchAnchorWidth: Boolean = true,
-        shape: Shape = MenuDefaults.shape,
-        containerColor: Color = MenuDefaults.containerColor,
-        tonalElevation: Dp = MenuDefaults.TonalElevation,
-        shadowElevation: Dp = MenuDefaults.ShadowElevation,
-        border: BorderStroke? = null,
-        content: @Composable ColumnScope.() -> Unit,
-    ) {
-        ExposedDropdownMenuExtension(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            modifier = modifier,
-            scrollState = scrollState,
-            matchAnchorWidth = matchAnchorWidth,
-            shape = shape,
-            containerColor = containerColor,
-            tonalElevation = tonalElevation,
-            shadowElevation = shadowElevation,
-            border = border,
-            content = content,
-        )
-    }
 }
 
 /**
