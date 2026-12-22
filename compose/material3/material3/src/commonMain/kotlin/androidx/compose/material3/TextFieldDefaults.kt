@@ -835,40 +835,6 @@ public object TextFieldDefaults {
         }
 
     @Deprecated(
-        message = "Renamed to TextFieldDefaults.Container",
-        replaceWith =
-            ReplaceWith(
-                "Container(\n" +
-                    "    enabled = enabled,\n" +
-                    "    isError = isError,\n" +
-                    "    interactionSource = interactionSource,\n" +
-                    "    colors = colors,\n" +
-                    "    shape = shape,\n" +
-                    ")"
-            ),
-        level = DeprecationLevel.WARNING,
-    )
-    @ExperimentalMaterial3Api
-    @Composable
-    public fun ContainerBox(
-        enabled: Boolean,
-        isError: Boolean,
-        interactionSource: InteractionSource,
-        colors: TextFieldColors,
-        shape: Shape = TextFieldDefaults.shape,
-    ): Unit =
-        Container(
-            enabled = enabled,
-            isError = isError,
-            interactionSource = interactionSource,
-            modifier = Modifier,
-            colors = colors,
-            shape = shape,
-            focusedIndicatorLineThickness = FocusedIndicatorThickness,
-            unfocusedIndicatorLineThickness = UnfocusedIndicatorThickness,
-        )
-
-    @Deprecated(
         message = "Renamed to `OutlinedTextFieldDefaults.shape`",
         replaceWith =
             ReplaceWith(
@@ -1709,44 +1675,6 @@ public object OutlinedTextFieldDefaults {
         } else {
             this
         }
-
-    @Deprecated(
-        message = "Renamed to OutlinedTextFieldDefaults.Container",
-        replaceWith =
-            ReplaceWith(
-                "Container(\n" +
-                    "    enabled = enabled,\n" +
-                    "    isError = isError,\n" +
-                    "    interactionSource = interactionSource,\n" +
-                    "    colors = colors,\n" +
-                    "    shape = shape,\n" +
-                    "    focusedBorderThickness = focusedBorderThickness,\n" +
-                    "    unfocusedBorderThickness = unfocusedBorderThickness,\n" +
-                    ")"
-            ),
-        level = DeprecationLevel.WARNING,
-    )
-    @ExperimentalMaterial3Api
-    @Composable
-    public fun ContainerBox(
-        enabled: Boolean,
-        isError: Boolean,
-        interactionSource: InteractionSource,
-        colors: TextFieldColors = colors(),
-        shape: Shape = OutlinedTextFieldDefaults.shape,
-        focusedBorderThickness: Dp = FocusedBorderThickness,
-        unfocusedBorderThickness: Dp = UnfocusedBorderThickness,
-    ): Unit =
-        Container(
-            enabled = enabled,
-            isError = isError,
-            interactionSource = interactionSource,
-            modifier = Modifier,
-            colors = colors,
-            shape = shape,
-            focusedBorderThickness = focusedBorderThickness,
-            unfocusedBorderThickness = unfocusedBorderThickness,
-        )
 }
 
 /**
