@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -38,6 +40,8 @@ import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -145,6 +149,31 @@ class LinearProgressIndicatorTest {
     fun determinate_trackColor() {
         setContentInContainer { LinearProgressIndicator(progress = { 0f }, trackColor = Color.Red) }
             .assertCenterColor(Color.Red)
+    }
+
+    @Test
+    fun determinate_rtl_fillsFromRightEdge() {
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(Modifier.wrapContentSize(unbounded = true)) {
+                    Box(Modifier.testTag(ContainerTag)) {
+                        LinearProgressIndicator(
+                            progress = { 0.25f },
+                            color = Color.Red,
+                            trackColor = Color.Blue,
+                        )
+                    }
+                }
+            }
+        }
+
+        val pixels = rule.onNodeWithTag(ContainerTag).captureToImage().toPixelMap()
+        val centerY = pixels.height / 2
+        assertThat(pixels.width).isEqualTo(360)
+        assertThat(pixels[40, centerY]).isEqualTo(Color.Blue)
+        assertThat(pixels[96, centerY]).isEqualTo(Color.Blue)
+        assertThat(pixels[264, centerY]).isEqualTo(Color.Black)
+        assertThat(pixels[320, centerY]).isEqualTo(Color.Red)
     }
 
     @Test
@@ -345,6 +374,65 @@ class LinearProgressIndicatorTest {
             .assertHeightIsEqualTo(ExpectedDefaultWavyHeight)
         assertThat(indicator.captureToImage().toIntArray())
             .isNotEqualTo(rule.onNodeWithTag(ControlContainerTag).captureToImage().toIntArray())
+    }
+
+    @Test
+    fun wavyDeterminate_rtl_fillsFromRightEdge() {
+        rule.mainClock.autoAdvance = false
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(Modifier.wrapContentSize(unbounded = true)) {
+                    Box(Modifier.testTag(ContainerTag)) {
+                        LinearWavyProgressIndicator(
+                            progress = { 0.25f },
+                            color = Color.Red,
+                            trackColor = Color.Blue,
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.mainClock.advanceTimeByFrame()
+        val pixels = rule.onNodeWithTag(ContainerTag).captureToImage().toPixelMap()
+        val centerY = pixels.height / 2
+        assertThat(pixels.width).isEqualTo(360)
+        assertThat(pixels[40, centerY]).isEqualTo(Color.Blue)
+        assertThat(pixels[96, centerY]).isEqualTo(Color.Blue)
+        assertThat(pixels[264, centerY]).isEqualTo(Color.Black)
+        assertThat((0 until pixels.height).any { y -> pixels[320, y] == Color.Red }).isTrue()
+        assertThat((0 until pixels.height).none { y -> pixels[320, y] == Color.Blue }).isTrue()
+    }
+
+    @Test
+    fun wavyDeterminate_layoutDirectionSwitch_updatesDrawingDirection() {
+        rule.mainClock.autoAdvance = false
+        var layoutDirection by mutableStateOf(LayoutDirection.Ltr)
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                Box(Modifier.wrapContentSize(unbounded = true)) {
+                    Box(Modifier.testTag(ContainerTag)) {
+                        // 0.1f keeps amplitude 0 so waveOffset does not trigger redraws.
+                        LinearWavyProgressIndicator(
+                            progress = { 0.1f },
+                            color = Color.Red,
+                            trackColor = Color.Blue,
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.mainClock.advanceTimeByFrame()
+        val ltrPixels = rule.onNodeWithTag(ContainerTag).captureToImage().toPixelMap()
+        assertThat(ltrPixels[20, ltrPixels.height / 2]).isEqualTo(Color.Red)
+        assertThat(ltrPixels[ltrPixels.width - 20, ltrPixels.height / 2]).isEqualTo(Color.Blue)
+
+        rule.runOnIdle { layoutDirection = LayoutDirection.Rtl }
+        rule.mainClock.advanceTimeByFrame()
+        val rtlPixels = rule.onNodeWithTag(ContainerTag).captureToImage().toPixelMap()
+        assertThat(rtlPixels[20, rtlPixels.height / 2]).isEqualTo(Color.Blue)
+        assertThat(rtlPixels[rtlPixels.width - 20, rtlPixels.height / 2]).isEqualTo(Color.Red)
     }
 
     @Test
