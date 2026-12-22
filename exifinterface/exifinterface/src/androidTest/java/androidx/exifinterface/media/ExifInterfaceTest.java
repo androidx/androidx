@@ -1775,6 +1775,191 @@ public class ExifInterfaceTest {
 
     @Test
     @SmallTest
+    public void testSetGpsInfo_nullIsNoOp() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        Location full = createPopulatedLocation();
+        exif.setGpsInfo(full);
+
+        exif.setGpsInfo(null);
+
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_PROCESSING_METHOD)).isEqualTo("gps");
+        assertThat(exif.getLatLong())
+                .usingTolerance(DELTA)
+                .containsExactly(37.422, -122.084)
+                .inOrder();
+        assertThat(exif.getAltitude(Double.NaN)).isWithin(RATIONAL_DELTA).of(42.5);
+        assertThat(exif.getAttributeDouble(ExifInterface.TAG_GPS_SPEED, -1.0))
+                .isWithin(RATIONAL_DELTA)
+                .of(36.0);
+        assertThat(exif.getGpsDateTime()).isEqualTo(1689328448000L);
+    }
+
+    @Test
+    @SmallTest
+    public void testSetGpsInfo_invalidLatLongLeavesExistingAttributesIntact() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        exif.setGpsInfo(createPopulatedLocation());
+
+        Location badLat = new Location("other");
+        badLat.setLatitude(91.0);
+        badLat.setLongitude(0.0);
+        assertThrows(IllegalArgumentException.class, () -> exif.setGpsInfo(badLat));
+
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_PROCESSING_METHOD)).isEqualTo("gps");
+        assertThat(exif.getLatLong())
+                .usingTolerance(DELTA)
+                .containsExactly(37.422, -122.084)
+                .inOrder();
+        assertThat(exif.getAltitude(Double.NaN)).isWithin(RATIONAL_DELTA).of(42.5);
+    }
+
+    @Test
+    @SmallTest
+    public void testSetGpsInfo_omitsAndClearsUnsetFields() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        exif.setGpsInfo(createPopulatedLocation());
+
+        Location minimal = new Location("fused");
+        minimal.setLatitude(51.5074);
+        minimal.setLongitude(-0.1278);
+        exif.setGpsInfo(minimal);
+
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_PROCESSING_METHOD)).isEqualTo("fused");
+        assertThat(exif.getLatLong())
+                .usingTolerance(DELTA)
+                .containsExactly(51.5074, -0.1278)
+                .inOrder();
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_ALTITUDE)).isNull();
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_ALTITUDE_REF)).isNull();
+        assertThat(exif.getAltitude(Double.NaN)).isNaN();
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_SPEED)).isNull();
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_SPEED_REF)).isNull();
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_DATESTAMP)).isNull();
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_TIMESTAMP)).isNull();
+        assertThat(exif.getGpsDateTime()).isNull();
+    }
+
+    @Test
+    @SmallTest
+    public void testSetGpsInfo_clearsNegativeTimestamp() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        exif.setGpsInfo(createPopulatedLocation());
+
+        Location negativeTime = new Location("gps");
+        negativeTime.setLatitude(1.0);
+        negativeTime.setLongitude(2.0);
+        negativeTime.setTime(-1000L);
+        exif.setGpsInfo(negativeTime);
+
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_DATESTAMP)).isNull();
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_TIMESTAMP)).isNull();
+        assertThat(exif.getGpsDateTime()).isNull();
+    }
+
+    @Test
+    @SmallTest
+    public void testSetGpsInfo_preservesExplicitZeros() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        Location explicitZeros = new Location("gps");
+        explicitZeros.setLatitude(0.0);
+        explicitZeros.setLongitude(0.0);
+        explicitZeros.setAltitude(0.0);
+        explicitZeros.setSpeed(0.0f);
+        explicitZeros.setTime(1689328448000L);
+
+        exif.setGpsInfo(explicitZeros);
+
+        assertThat(exif.getAltitude(Double.NaN)).isEqualTo(0.0);
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_SPEED_REF))
+                .isEqualTo(ExifInterface.GPS_SPEED_KILOMETERS_PER_HOUR);
+        assertThat(exif.getAttributeDouble(ExifInterface.TAG_GPS_SPEED, -1.0)).isEqualTo(0.0);
+        assertThat(exif.getGpsDateTime()).isEqualTo(1689328448000L);
+    }
+
+    @Test
+    @SmallTest
+    public void testSetGpsInfo_highSpeedUsesDoublePrecision() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        Location loc = new Location("gps");
+        // In float, 10_000_000f * 3600L / 1000 loses precision (35_999_996 vs. 36_000_000).
+        loc.setSpeed(10_000_000f);
+
+        exif.setGpsInfo(loc);
+
+        assertThat(exif.getAttributeDouble(ExifInterface.TAG_GPS_SPEED, -1.0))
+                .isEqualTo(36_000_000.0);
+    }
+
+    @Test
+    @SmallTest
+    public void testSetGpsInfo_maxFloatSpeedDoesNotOverflowToInfinity() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        Location loc = new Location("gps");
+        loc.setSpeed(Float.MAX_VALUE);
+
+        exif.setGpsInfo(loc);
+
+        assertThat(exif.getAttribute(ExifInterface.TAG_GPS_SPEED)).isNotNull();
+    }
+
+    @Test
+    @SmallTest
+    @SdkSuppress(minSdkVersion = 34)
+    public void testSetGpsInfo_prefersMslAltitudeOverEllipsoidAltitude() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        Location both = new Location("gps");
+        both.setLatitude(37.422);
+        both.setLongitude(-122.084);
+        both.setAltitude(100.0);
+        both.setMslAltitudeMeters(72.5);
+
+        exif.setGpsInfo(both);
+
+        assertThat(exif.getAltitude(Double.NaN)).isWithin(RATIONAL_DELTA).of(72.5);
+    }
+
+    @Test
+    @SmallTest
+    @SdkSuppress(minSdkVersion = 34)
+    public void testSetGpsInfo_usesMslAltitudeWhenEllipsoidAltitudeUnset() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        Location mslOnly = new Location("gps");
+        mslOnly.setLatitude(37.422);
+        mslOnly.setLongitude(-122.084);
+        mslOnly.setMslAltitudeMeters(-12.5);
+
+        exif.setGpsInfo(mslOnly);
+
+        assertThat(exif.getAltitude(Double.NaN)).isWithin(RATIONAL_DELTA).of(-12.5);
+    }
+
+    @Test
+    @SmallTest
+    @SdkSuppress(minSdkVersion = 34)
+    public void testSetGpsInfo_fallsBackToEllipsoidAltitudeWhenMslUnset() throws IOException {
+        ExifInterface exif = createTestExifInterface();
+        Location ellipsoidOnly = new Location("gps");
+        ellipsoidOnly.setLatitude(37.422);
+        ellipsoidOnly.setLongitude(-122.084);
+        ellipsoidOnly.setAltitude(100.0);
+
+        exif.setGpsInfo(ellipsoidOnly);
+
+        assertThat(exif.getAltitude(Double.NaN)).isWithin(RATIONAL_DELTA).of(100.0);
+    }
+
+    private static Location createPopulatedLocation() {
+        Location location = new Location("gps");
+        location.setLatitude(37.422);
+        location.setLongitude(-122.084);
+        location.setAltitude(42.5);
+        location.setSpeed(10.0f);
+        location.setTime(1689328448000L);
+        return location;
+    }
+
+    @Test
+    @SmallTest
     public void testSetLatLong_withValidValues() throws IOException {
         testSetLatLong(0d, 0d);
         testSetLatLong(45d, -45d);
