@@ -17,9 +17,12 @@
 package androidx.camera.core.impl.utils;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.location.Location;
 import android.os.SystemClock;
+
+import androidx.exifinterface.media.ExifInterface;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -244,6 +247,40 @@ public class ExifTest {
         }
 
         assertThat(mExif.getLastModifiedTimestamp()).isEqualTo(Exif.INVALID_TIMESTAMP);
+    }
+
+    @Test
+    public void rotateCounterClockwiseInvertsClockwiseForAllOrientations() {
+        int[] orientations = {
+            ExifInterface.ORIENTATION_NORMAL,
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
+            ExifInterface.ORIENTATION_ROTATE_180,
+            ExifInterface.ORIENTATION_FLIP_VERTICAL,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_TRANSVERSE,
+            ExifInterface.ORIENTATION_ROTATE_270,
+        };
+        for (int orientation : orientations) {
+            mExif.setOrientation(orientation);
+            mExif.rotate(90);
+            mExif.rotate(-90);
+            assertWithMessage("orientation=" + orientation)
+                    .that(mExif.getOrientation())
+                    .isEqualTo(orientation);
+        }
+
+        mExif.setOrientation(ExifInterface.ORIENTATION_ROTATE_270);
+        mExif.rotate(-90);
+        assertThat(mExif.getOrientation()).isEqualTo(ExifInterface.ORIENTATION_ROTATE_180);
+
+        mExif.setOrientation(ExifInterface.ORIENTATION_UNDEFINED);
+        mExif.rotate(-180);
+        assertThat(mExif.getOrientation()).isEqualTo(ExifInterface.ORIENTATION_ROTATE_180);
+
+        mExif.setOrientation(ExifInterface.ORIENTATION_UNDEFINED);
+        mExif.rotate(-270);
+        assertThat(mExif.getOrientation()).isEqualTo(ExifInterface.ORIENTATION_ROTATE_90);
     }
 
     @Test
