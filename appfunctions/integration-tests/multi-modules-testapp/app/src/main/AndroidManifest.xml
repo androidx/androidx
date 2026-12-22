@@ -105,5 +105,14 @@
                 <action android:name="androidx.appfunctions.integration.testapp.ACTION_SET_STATE" />
             </intent-filter>
         </receiver>
+        <!-- Agents can only use the AppFunctions of apps that have a launcher icon. -->
+        <activity
+            android:name="android.app.Activity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
