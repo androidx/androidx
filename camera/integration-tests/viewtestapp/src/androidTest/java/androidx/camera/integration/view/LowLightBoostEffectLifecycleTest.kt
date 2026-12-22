@@ -26,7 +26,6 @@ import android.view.View
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.CameraSelector
 import androidx.camera.integration.view.LowLightBoostTestUtil.assertLlbStateAfterSwitch
-import androidx.camera.integration.view.LowLightBoostTestUtil.assertNoUnexpectedLlbError
 import androidx.camera.integration.view.LowLightBoostTestUtil.assertPreviewOrientationAndGeometry
 import androidx.camera.integration.view.LowLightBoostTestUtil.assertViewfinderUpdating
 import androidx.camera.integration.view.LowLightBoostTestUtil.clickRadioButton
@@ -489,8 +488,10 @@ class LowLightBoostEffectLifecycleTest {
                 )
                 .isTrue()
 
-            val status = getStatusText(isActivity = true)
-            assertNoUnexpectedLlbError(status, "Activity ($modeLabel) at $expectedRotLabel")
+            assertLlbStateAfterSwitch(
+                isActivity = true,
+                "Activity ($modeLabel) at $expectedRotLabel",
+            )
             assertPreviewOrientationAndGeometry(
                 isActivity = true,
                 expectedRotation = rotation,
@@ -581,8 +582,7 @@ class LowLightBoostEffectLifecycleTest {
                 )
                 .isTrue()
 
-            val status = getStatusText(isActivity = false)
-            assertNoUnexpectedLlbError(status, "Fragment after rotation #$index")
+            assertLlbStateAfterSwitch(isActivity = false, "Fragment after rotation #$index")
             assertPreviewOrientationAndGeometry(
                 isActivity = false,
                 expectedRotation = rotation,
