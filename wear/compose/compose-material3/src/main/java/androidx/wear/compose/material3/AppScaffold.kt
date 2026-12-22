@@ -110,8 +110,9 @@ public fun AppScaffold(
     contentColor: Color = contentColorFor(containerColor),
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val animationCoordinator = remember { AnimationCoordinator() }
     // Run the animator coordinator if needed.
-    AnimationCoordinator.Looper()
+    animationCoordinator.Looper()
 
     val statusBarState =
         rememberStatusBarState(
@@ -146,6 +147,7 @@ public fun AppScaffold(
         LocalScaffoldState provides scaffoldState,
         LocalContentColor provides contentColor,
         LocalStatusBarState provides statusBarState,
+        LocalAnimationCoordinator provides animationCoordinator,
     ) {
         Box(Modifier.fillMaxSize().background(containerColor)) {
             Box(

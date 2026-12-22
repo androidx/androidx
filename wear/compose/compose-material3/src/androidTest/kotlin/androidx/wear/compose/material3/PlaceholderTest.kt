@@ -17,22 +17,33 @@
 package androidx.wear.compose.material3
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.testutils.assertDoesNotContainColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
+import androidx.wear.compose.foundation.LocalReduceMotion
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -41,11 +52,21 @@ import org.junit.Test
 class PlaceholderTest {
     @get:Rule val rule = createComposeRule()
 
+    private val animationCoordinator = AnimationCoordinator()
+
+    private fun setContentWithCoordinator(content: @Composable () -> Unit) {
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalAnimationCoordinator provides animationCoordinator) {
+                content()
+            }
+        }
+    }
+
     @Test
     fun placeholder_initially_shows_when_lambda_true() {
         lateinit var visible: MutableState<Boolean>
         lateinit var placeholderState: PlaceholderState
-        rule.setContentWithTheme {
+        setContentWithCoordinator {
             visible = remember { mutableStateOf(false) }
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
         }
@@ -64,7 +85,7 @@ class PlaceholderTest {
     fun placeholder_initially_shows_placeholder_transitions_correctly() {
         lateinit var visible: MutableState<Boolean>
         lateinit var placeholderState: PlaceholderState
-        rule.setContentWithTheme {
+        setContentWithCoordinator {
             visible = remember { mutableStateOf(true) }
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
             Box(Modifier.placeholderShimmer(placeholderState))
@@ -95,7 +116,7 @@ class PlaceholderTest {
     fun placeholder_resets_content_after_show_content_when_content_ready_false() {
         lateinit var visible: MutableState<Boolean>
         lateinit var placeholderState: PlaceholderState
-        rule.setContentWithTheme {
+        setContentWithCoordinator {
             visible = remember { mutableStateOf(false) }
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
             Button(
@@ -138,7 +159,7 @@ class PlaceholderTest {
         var expectedPlaceholderColor = Color.Transparent
         var expectedBackgroundColor = Color.Transparent
         val placeholderState = PlaceholderState(isVisible = true)
-        rule.setContentWithTheme {
+        setContentWithCoordinator {
             expectedPlaceholderColor = placeholderColor ?: PlaceholderDefaults.color
             expectedBackgroundColor = MaterialTheme.colorScheme.primary
             Button(
@@ -184,7 +205,7 @@ class PlaceholderTest {
         var expectedBackgroundColor = Color.Transparent
         lateinit var visible: MutableState<Boolean>
         lateinit var placeholderState: PlaceholderState
-        rule.setContentWithTheme {
+        setContentWithCoordinator {
             visible = remember { mutableStateOf(true) }
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
             expectedBackgroundColor = MaterialTheme.colorScheme.surfaceContainer
@@ -252,7 +273,7 @@ class PlaceholderTest {
     fun placeholder_lambda_updates_correctly() {
         val placeholderState = StableRef<PlaceholderState?>(null)
         val contents = mutableStateOf<String?>(null)
-        rule.setContentWithTheme {
+        setContentWithCoordinator {
             TestPlaceholderButton(contents = contents.value, placeholderState)
         }
 
@@ -279,11 +300,11 @@ class PlaceholderTest {
     fun placeholder_state_with_no_modifier_does_not_animate() {
         val visible = mutableStateOf(true)
         lateinit var placeholderState: PlaceholderState
-        rule.setContentWithTheme {
+        setContentWithCoordinator {
             // Make sure the AnimationCoordinator is running, to ensure it doesn't interfere.
             DisposableEffect(Unit) {
-                AnimationCoordinator.register()
-                onDispose { AnimationCoordinator.unregister() }
+                animationCoordinator.register()
+                onDispose { animationCoordinator.unregister() }
             }
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
         }
@@ -298,11 +319,591 @@ class PlaceholderTest {
         assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
     }
 
+    @Test
+    fun animationCoordinator_disposedAutoAdvanceFalse_doesNotFreezeNextAppScaffoldReveal() {
+        var activeScaffold by mutableStateOf(1)
+        var secondVisible by mutableStateOf(true)
+        var firstCoordinator: AnimationCoordinator? = null
+        var secondCoordinator: AnimationCoordinator? = null
+        var secondState: PlaceholderState? = null
+        val contentColor = Color.Red
+        val placeholderColor = Color.Blue
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            when (activeScaffold) {
+                1 -> {
+                    AppScaffold {
+                        firstCoordinator = LocalAnimationCoordinator.current
+                        val firstState = rememberPlaceholderState(isVisible = true)
+                        Box(
+                            Modifier.size(48.dp)
+                                .placeholderShimmer(firstState)
+                                .placeholder(firstState, color = placeholderColor)
+                                .background(contentColor)
+                        )
+                    }
+                }
+                2 -> {
+                    AppScaffold {
+                        secondCoordinator = LocalAnimationCoordinator.current
+                        val state = rememberPlaceholderState(isVisible = secondVisible)
+                        secondState = state
+                        Box(
+                            Modifier.testTag(TEST_TAG)
+                                .size(48.dp)
+                                .placeholderShimmer(state)
+                                .placeholder(state, color = placeholderColor)
+                                .background(contentColor)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Let the first AppScaffold's Looper run infinite animation frames so frameMillis becomes a
+        // real virtual timestamp.
+        advanceFramesToStartLooper()
+        rule.runOnUiThread {
+            assertThat(firstCoordinator).isNotNull()
+            assertThat(firstCoordinator!!.frameMillis.longValue).isNotEqualTo(Long.MAX_VALUE)
+        }
+
+        // Dispose the first AppScaffold completely (mirroring end-of-test composition disposal).
+        rule.runOnUiThread { activeScaffold = 0 }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(firstCoordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+        }
+
+        // Re-enable autoAdvance (mirroring a subsequent test in the same JVM where
+        // InfiniteAnimationPolicy cancels withInfiniteAnimationFrameMillis) and compose a fresh
+        // AppScaffold.
+        rule.mainClock.autoAdvance = true
+        rule.runOnUiThread { activeScaffold = 2 }
+
+        rule.runOnIdle {
+            assertThat(secondCoordinator).isNotNull()
+            assertThat(secondCoordinator).isNotSameInstanceAs(firstCoordinator)
+            assertThat(secondCoordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+            assertThat(secondState!!.placeholderStage).isEqualTo(PlaceholderStage.ShowPlaceholder)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(placeholderColor)
+            assertDoesNotContainColor(contentColor)
+        }
+
+        // Reveal content: wipe-off must not freeze at 0% against a stale timestamp.
+        rule.runOnIdle { secondVisible = false }
+
+        rule.runOnIdle {
+            assertThat(secondState!!.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(contentColor)
+            assertDoesNotContainColor(placeholderColor)
+        }
+    }
+
+    @Test
+    fun animationCoordinator_looperCancelledByAutoAdvance_resetsFrameMillisAndAllowsReveal() {
+        var visible by mutableStateOf(true)
+        var coordinator: AnimationCoordinator? = null
+        var placeholderState: PlaceholderState? = null
+        val contentColor = Color.Red
+        val placeholderColor = Color.Blue
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                coordinator = LocalAnimationCoordinator.current
+                val state = rememberPlaceholderState(isVisible = visible)
+                placeholderState = state
+                Box(
+                    Modifier.testTag(TEST_TAG)
+                        .size(48.dp)
+                        .placeholderShimmer(state)
+                        .placeholder(state, color = placeholderColor)
+                        .background(contentColor)
+                )
+            }
+        }
+
+        advanceFramesToStartLooper()
+        rule.runOnUiThread {
+            assertThat(coordinator).isNotNull()
+            assertThat(coordinator!!.frameMillis.longValue).isNotEqualTo(Long.MAX_VALUE)
+        }
+
+        // Re-enabling autoAdvance while AppScaffold stays composed triggers InfiniteAnimationPolicy
+        // cancellation in Looper(), whose finally block must reset frameMillis.
+        rule.mainClock.autoAdvance = true
+
+        rule.runOnIdle {
+            assertThat(coordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+            visible = false
+        }
+
+        rule.runOnIdle {
+            assertThat(placeholderState!!.placeholderStage)
+                .isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(contentColor)
+            assertDoesNotContainColor(placeholderColor)
+        }
+    }
+
+    @Test
+    fun animationCoordinator_twoAppScaffolds_areIsolated() {
+        var firstCoordinator: AnimationCoordinator? = null
+        var secondCoordinator: AnimationCoordinator? = null
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            Box {
+                AppScaffold {
+                    firstCoordinator = LocalAnimationCoordinator.current
+                    val state = rememberPlaceholderState(isVisible = true)
+                    Box(Modifier.size(24.dp).placeholderShimmer(state))
+                }
+                AppScaffold { secondCoordinator = LocalAnimationCoordinator.current }
+            }
+        }
+
+        advanceFramesToStartLooper()
+
+        rule.runOnUiThread {
+            assertThat(firstCoordinator).isNotNull()
+            assertThat(secondCoordinator).isNotNull()
+            assertThat(firstCoordinator).isNotSameInstanceAs(secondCoordinator)
+            assertThat(firstCoordinator!!.frameMillis.longValue).isNotEqualTo(Long.MAX_VALUE)
+            assertThat(secondCoordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun placeholderState_createdOutsideAppScaffold_usesAppScaffoldCoordinator() {
+        val hoistedState = PlaceholderState(isVisible = true)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                Box(Modifier.size(48.dp).placeholderShimmer(hoistedState).placeholder(hoistedState))
+            }
+        }
+
+        advanceFramesToStartLooper()
+
+        rule.runOnUiThread {
+            assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.ShowPlaceholder)
+            hoistedState.isVisible = false
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.runOnUiThread {
+            assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
+        }
+
+        rule.mainClock.advanceTimeBy(PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS + 100L)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+    }
+
+    @Test
+    fun placeholderState_detachedMidAnimation_doesNotResurrectOnReattach() {
+        val hoistedState = PlaceholderState(isVisible = true)
+        val coordinator = AnimationCoordinator()
+        var attached by mutableStateOf(true)
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalAnimationCoordinator provides coordinator) {
+                if (attached) {
+                    Box(
+                        Modifier.size(48.dp)
+                            .placeholderShimmer(hoistedState)
+                            .placeholder(hoistedState)
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            coordinator.frameMillis.longValue = 1000L
+            hoistedState.isVisible = false
+            coordinator.frameMillis.longValue = 1001L
+        }
+
+        rule.runOnIdle {
+            assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
+            attached = false
+        }
+
+        // Verify the transition does not resume when frameMillis returns to the old window before
+        // re-attaching.
+        rule.runOnIdle {
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+            assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
+
+            coordinator.frameMillis.longValue = 1050L
+            attached = true
+        }
+
+        rule.runOnIdle {
+            assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+    }
+
+    @Test
+    fun placeholderState_coordinatorChangesToNull_clearsCoordinatorReference() {
+        val hoistedState = PlaceholderState(isVisible = true)
+        val coordinator = AnimationCoordinator()
+        var activeCoordinator by mutableStateOf<AnimationCoordinator?>(coordinator)
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalAnimationCoordinator provides activeCoordinator) {
+                Box(Modifier.size(48.dp).placeholderShimmer(hoistedState).placeholder(hoistedState))
+            }
+        }
+
+        rule.runOnIdle { coordinator.frameMillis.longValue = 1000L }
+
+        rule.runOnIdle {
+            assertThat(hoistedState.frameTimeMillis).isEqualTo(1000L)
+            activeCoordinator = null
+        }
+
+        rule.runOnIdle {
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+            // Even if the old coordinator ticks again for another consumer, hoistedState must not
+            // observe it.
+            coordinator.frameMillis.longValue = 2000L
+        }
+
+        rule.runOnIdle {
+            assertThat(hoistedState.frameTimeMillis).isEqualTo(Long.MAX_VALUE)
+            hoistedState.isVisible = false
+        }
+
+        rule.runOnIdle {
+            assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+    }
+
+    @Test
+    fun placeholderShimmer_updatePlaceholderState_sameCoordinator_preservesFrameMillis() {
+        verifyUpdatePlaceholderStateSameCoordinatorPreservesFrameMillis { placeholderShimmer(it) }
+    }
+
+    @Test
+    fun placeholder_updatePlaceholderState_sameCoordinator_preservesFrameMillis() {
+        verifyUpdatePlaceholderStateSameCoordinatorPreservesFrameMillis { placeholder(it) }
+    }
+
+    private fun verifyUpdatePlaceholderStateSameCoordinatorPreservesFrameMillis(
+        placeholderModifier: @Composable Modifier.(PlaceholderState) -> Modifier
+    ) {
+        val firstState = PlaceholderState(isVisible = true)
+        val secondState = PlaceholderState(isVisible = true)
+        var activeState by mutableStateOf(firstState)
+        var attached by mutableStateOf(true)
+
+        setContentWithCoordinator {
+            if (attached) {
+                Box(Modifier.size(48.dp).placeholderModifier(activeState))
+            }
+        }
+
+        rule.runOnIdle { animationCoordinator.frameMillis.longValue = 1000L }
+
+        rule.runOnIdle { activeState = secondState }
+
+        rule.runOnIdle {
+            assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(1000L)
+            assertThat(firstState.frameTimeMillis).isEqualTo(Long.MAX_VALUE)
+            assertThat(secondState.frameTimeMillis).isEqualTo(1000L)
+
+            secondState.isVisible = false
+            animationCoordinator.frameMillis.longValue = 1001L
+        }
+
+        rule.runOnIdle {
+            assertThat(secondState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
+            attached = false
+        }
+
+        rule.runOnIdle {
+            assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+            assertThat(secondState.frameTimeMillis).isEqualTo(Long.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun placeholderShimmer_updateColorAndShape_sameStateAndCoordinator_preservesActiveAnimation() {
+        val placeholderState = PlaceholderState(isVisible = true)
+        var shimmerColor by mutableStateOf(Color.Blue)
+        var shimmerShape by mutableStateOf<Shape>(RectangleShape)
+
+        setContentWithCoordinator {
+            Box(
+                Modifier.size(48.dp)
+                    .placeholderShimmer(
+                        placeholderState = placeholderState,
+                        shape = shimmerShape,
+                        color = shimmerColor,
+                    )
+            )
+        }
+
+        rule.runOnIdle {
+            animationCoordinator.frameMillis.longValue = 1000L
+            placeholderState.isVisible = false
+            animationCoordinator.frameMillis.longValue = 1050L
+        }
+
+        rule.runOnIdle {
+            assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
+            shimmerColor = Color.Red
+            shimmerShape = CircleShape
+        }
+
+        rule.runOnIdle {
+            assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(1050L)
+            assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
+
+            animationCoordinator.frameMillis.longValue =
+                1000L + PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS
+        }
+
+        rule.runOnIdle {
+            assertThat(placeholderState.placeholderStage)
+                .isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+    }
+
+    @Test
+    fun placeholder_updateColorAndShape_redrawsAndPreservesActiveAnimation() {
+        val placeholderState = PlaceholderState(isVisible = true)
+        val backgroundColor = Color.Green
+        var placeholderColor by mutableStateOf(Color.Blue)
+        var placeholderShape by mutableStateOf<Shape>(RectangleShape)
+
+        setContentWithCoordinator {
+            Box(
+                Modifier.testTag(TEST_TAG)
+                    .size(48.dp)
+                    .background(backgroundColor)
+                    .placeholder(
+                        placeholderState = placeholderState,
+                        shape = placeholderShape,
+                        color = placeholderColor,
+                    )
+            )
+        }
+
+        rule.runOnIdle { animationCoordinator.frameMillis.longValue = 1000L }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(Color.Blue)
+            assertDoesNotContainColor(backgroundColor)
+        }
+
+        rule.runOnIdle {
+            placeholderColor = Color.Red
+            placeholderShape = CircleShape
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(Color.Red)
+            assertContainsColor(backgroundColor)
+            assertDoesNotContainColor(Color.Blue)
+        }
+
+        rule.runOnIdle {
+            placeholderState.isVisible = false
+            animationCoordinator.frameMillis.longValue = 1050L
+        }
+        rule.runOnIdle {
+            assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
+            placeholderColor = Color.Yellow
+            placeholderShape = RectangleShape
+        }
+        rule.runOnIdle {
+            assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(1050L)
+            assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
+            animationCoordinator.frameMillis.longValue =
+                1000L + PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS
+        }
+        rule.runOnIdle {
+            assertThat(placeholderState.placeholderStage)
+                .isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+    }
+
+    @Test
+    fun placeholder_toggleReduceMotion_skipsRegistrationAndDrawsStaticPlaceholder() {
+        var reduceMotion by mutableStateOf(true)
+        var visible by mutableStateOf(true)
+        var coordinator: AnimationCoordinator? = null
+        lateinit var placeholderState: PlaceholderState
+        val contentColor = Color.Green
+        val placeholderColor = Color.Blue
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                coordinator = LocalAnimationCoordinator.current
+                CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                    placeholderState = rememberPlaceholderState(isVisible = visible)
+                    // Place background before placeholder (without placeholderShimmer) so we test
+                    // PlaceholderModifierNode registration in isolation and verify static drawing
+                    // when graphicsLayer is omitted under Reduce Motion.
+                    Box(
+                        Modifier.testTag(TEST_TAG)
+                            .size(48.dp)
+                            .background(contentColor)
+                            .placeholder(
+                                placeholderState = placeholderState,
+                                shape = RectangleShape,
+                                color = placeholderColor,
+                            )
+                    )
+                }
+            }
+        }
+
+        advanceFramesToStartLooper()
+        rule.runOnUiThread {
+            assertThat(coordinator).isNotNull()
+            assertThat(coordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(placeholderColor)
+            assertDoesNotContainColor(contentColor)
+        }
+
+        rule.runOnUiThread { visible = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(placeholderState.placeholderStage)
+                .isEqualTo(PlaceholderStage.HidePlaceholder)
+            assertThat(coordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(contentColor)
+            assertDoesNotContainColor(placeholderColor)
+        }
+
+        rule.runOnUiThread {
+            visible = true
+            reduceMotion = false
+        }
+        advanceFramesToStartLooper()
+        rule.runOnUiThread {
+            assertThat(coordinator!!.frameMillis.longValue).isNotEqualTo(Long.MAX_VALUE)
+            reduceMotion = true
+        }
+
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(coordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun rememberPlaceholderState_coordinatorChanges_preservesStateInstance() {
+        val firstCoordinator = AnimationCoordinator()
+        val secondCoordinator = AnimationCoordinator()
+        var activeCoordinator by mutableStateOf(firstCoordinator)
+        val recordedStates = mutableListOf<PlaceholderState>()
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalAnimationCoordinator provides activeCoordinator) {
+                val state = rememberPlaceholderState(isVisible = true)
+                SideEffect { recordedStates.add(state) }
+                Box(Modifier.size(48.dp).placeholderShimmer(state).placeholder(state))
+            }
+        }
+
+        var initialCount = 0
+        rule.runOnIdle {
+            firstCoordinator.frameMillis.longValue = 1000L
+            initialCount = recordedStates.size
+            assertThat(initialCount).isAtLeast(1)
+            assertThat(recordedStates.last().frameTimeMillis).isEqualTo(1000L)
+
+            activeCoordinator = secondCoordinator
+        }
+
+        rule.runOnIdle {
+            assertThat(recordedStates.size).isGreaterThan(initialCount)
+            val expectedState = recordedStates.first()
+            recordedStates.forEach { assertThat(it).isSameInstanceAs(expectedState) }
+            assertThat(firstCoordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+
+            // Confirm firstCoordinator is no longer observed even if it ticks again.
+            firstCoordinator.frameMillis.longValue = 1200L
+        }
+
+        rule.runOnIdle {
+            assertThat(recordedStates.last().frameTimeMillis).isEqualTo(Long.MAX_VALUE)
+
+            secondCoordinator.frameMillis.longValue = 1500L
+        }
+
+        rule.runOnIdle { assertThat(recordedStates.last().frameTimeMillis).isEqualTo(1500L) }
+    }
+
+    @Test
+    fun placeholder_withoutAppScaffold_transitionsWithoutFreezing() {
+        var visible by mutableStateOf(true)
+        lateinit var placeholderState: PlaceholderState
+        val contentColor = Color.Red
+        val placeholderColor = Color.Blue
+
+        rule.setContentWithTheme {
+            placeholderState = rememberPlaceholderState(isVisible = visible)
+            Box(
+                Modifier.testTag(TEST_TAG)
+                    .size(48.dp)
+                    .placeholderShimmer(placeholderState)
+                    .placeholder(placeholderState, color = placeholderColor)
+                    .background(contentColor)
+            )
+        }
+
+        rule.runOnIdle {
+            assertThat(placeholderState.placeholderStage)
+                .isEqualTo(PlaceholderStage.ShowPlaceholder)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(placeholderColor)
+            assertDoesNotContainColor(contentColor)
+        }
+
+        rule.runOnIdle { visible = false }
+
+        rule.runOnIdle {
+            assertThat(placeholderState.placeholderStage)
+                .isEqualTo(PlaceholderStage.HidePlaceholder)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().run {
+            assertContainsColor(contentColor)
+            assertDoesNotContainColor(placeholderColor)
+        }
+    }
+
+    private fun advanceFramesToStartLooper() {
+        // Frame 1 attaches modifiers and sets running = true; frame 2 recomposes Looper() and
+        // suspends on withInfiniteAnimationFrameMillis; frame 3 delivers the first frame time.
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+    }
+
     private fun PlaceholderState.advanceFrameMillisAndCheckState(
         timeToAdd: Long,
         expectedStage: PlaceholderStage,
     ) {
-        updateFrameMillis(AnimationCoordinator.frameMillis.longValue + timeToAdd)
+        updateFrameMillis(animationCoordinator.frameMillis.longValue + timeToAdd)
         assertThat(placeholderStage).isEqualTo(expectedStage)
     }
 
@@ -310,7 +911,7 @@ class PlaceholderTest {
         expectedStage: PlaceholderStage
     ) {
         updateFrameMillis(
-            AnimationCoordinator.frameMillis.longValue + PLACEHOLDER_SHIMMER_DURATION_MS
+            animationCoordinator.frameMillis.longValue + PLACEHOLDER_SHIMMER_DURATION_MS
         )
         assertThat(placeholderStage).isEqualTo(expectedStage)
     }
@@ -328,7 +929,7 @@ class PlaceholderTest {
         expectedPlaceholderStage: PlaceholderStage = PlaceholderStage.ShowPlaceholder
     ) {
         val animationLoopStart =
-            (AnimationCoordinator.frameMillis.longValue.div(
+            (animationCoordinator.frameMillis.longValue.div(
                 PLACEHOLDER_SHIMMER_GAP_BETWEEN_ANIMATION_LOOPS_MS
             ) + 1) * PLACEHOLDER_SHIMMER_GAP_BETWEEN_ANIMATION_LOOPS_MS
         updateFrameMillis(animationLoopStart)
@@ -338,7 +939,7 @@ class PlaceholderTest {
     private fun PlaceholderState.updateFrameMillis(time: Long) {
         // We manually update the frame clock for testing, since withInfiniteAnimationFrameMillis
         // doesn't work in tests.
-        AnimationCoordinator.frameMillis.longValue = time
+        animationCoordinator.frameMillis.longValue = time
         rule.waitForIdle()
     }
 

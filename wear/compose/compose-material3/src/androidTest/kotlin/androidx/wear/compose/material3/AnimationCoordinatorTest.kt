@@ -17,11 +17,13 @@
 package androidx.wear.compose.material3
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import org.junit.After
-import org.junit.Before
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 
@@ -33,22 +35,7 @@ class AnimationCoordinatorTest {
     // both regression tests would pass even without the fix.
     @get:Rule val rule = createComposeRule()
 
-    private var activeRegistrations = 0
-
-    @Before
-    fun setUp() {
-        rule.runOnUiThread { AnimationCoordinator.frameMillis.longValue = Long.MAX_VALUE }
-    }
-
-    @After
-    fun tearDown() {
-        rule.runOnUiThread {
-            while (activeRegistrations > 0) {
-                unregisterCoordinator()
-            }
-            AnimationCoordinator.frameMillis.longValue = Long.MAX_VALUE
-        }
-    }
+    private val coordinator = AnimationCoordinator()
 
     @Test
     fun looper_runningPulsesFalseTrueFalseBeforeRecomposition_doesNotWedge() {
@@ -58,9 +45,9 @@ class AnimationCoordinatorTest {
         var isRegistered = false
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            AnimationCoordinator.Looper()
+            coordinator.Looper()
             DisposableEffect(Unit) {
-                registerCoordinator()
+                coordinator.register()
                 isRegistered = true
                 onDispose {}
             }
@@ -69,7 +56,7 @@ class AnimationCoordinatorTest {
         // Unregister before Looper() recomposes so running returns to false.
         rule.runOnUiThread {
             assertThat(isRegistered).isTrue()
-            unregisterCoordinator()
+            coordinator.unregister()
         }
 
         // Advance several frames: Looper() must remain idle with frameMillis == Long.MAX_VALUE
@@ -78,7 +65,7 @@ class AnimationCoordinatorTest {
             rule.mainClock.advanceTimeByFrame()
             rule.runOnUiThread {
                 assertWithMessage("frame $it")
-                    .that(AnimationCoordinator.frameMillis.longValue)
+                    .that(coordinator.frameMillis.longValue)
                     .isEqualTo(Long.MAX_VALUE)
             }
         }
@@ -91,11 +78,11 @@ class AnimationCoordinatorTest {
         // and then registers again before Looper() recomposes (setting running = true again).
         var isUnregistered = false
         rule.mainClock.autoAdvance = false
-        rule.runOnUiThread { registerCoordinator() }
+        rule.runOnUiThread { coordinator.register() }
         rule.setContent {
-            AnimationCoordinator.Looper()
+            coordinator.Looper()
             DisposableEffect(Unit) {
-                unregisterCoordinator()
+                coordinator.unregister()
                 isUnregistered = true
                 onDispose {}
             }
@@ -104,20 +91,20 @@ class AnimationCoordinatorTest {
         // Register again before Looper() recomposes so running returns to true.
         rule.runOnUiThread {
             assertThat(isUnregistered).isTrue()
-            registerCoordinator()
+            coordinator.register()
         }
 
         // Advance several frames: Looper() must keep ticking rather than stalling permanently.
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         var firstTick = 0L
         rule.runOnUiThread {
-            firstTick = AnimationCoordinator.frameMillis.longValue
+            firstTick = coordinator.frameMillis.longValue
             assertThat(firstTick).isNotEqualTo(Long.MAX_VALUE)
         }
 
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
-            val secondTick = AnimationCoordinator.frameMillis.longValue
+            val secondTick = coordinator.frameMillis.longValue
             assertThat(secondTick).isGreaterThan(firstTick)
             assertThat(secondTick).isLessThan(Long.MAX_VALUE)
         }
@@ -126,45 +113,83 @@ class AnimationCoordinatorTest {
     @Test
     fun looper_registerAndUnregister_ticksAndResetsFrameMillis() {
         rule.mainClock.autoAdvance = false
-        rule.setContent { AnimationCoordinator.Looper() }
+        rule.setContent { coordinator.Looper() }
 
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         rule.runOnUiThread {
-            assertThat(AnimationCoordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
         }
 
-        rule.runOnUiThread { registerCoordinator() }
+        rule.runOnUiThread { coordinator.register() }
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         var firstTick = 0L
         rule.runOnUiThread {
-            firstTick = AnimationCoordinator.frameMillis.longValue
+            firstTick = coordinator.frameMillis.longValue
             assertThat(firstTick).isNotEqualTo(Long.MAX_VALUE)
         }
 
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
-            val secondTick = AnimationCoordinator.frameMillis.longValue
+            val secondTick = coordinator.frameMillis.longValue
             assertThat(secondTick).isGreaterThan(firstTick)
             assertThat(secondTick).isLessThan(Long.MAX_VALUE)
         }
 
-        rule.runOnUiThread { unregisterCoordinator() }
+        rule.runOnUiThread { coordinator.unregister() }
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         rule.runOnUiThread {
-            assertThat(AnimationCoordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
         }
     }
 
-    private fun registerCoordinator() {
-        AnimationCoordinator.register()
-        activeRegistrations++
+    @Test
+    fun looper_leavesCompositionWhileRunning_resetsFrameMillis() {
+        var showLooper by mutableStateOf(true)
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { coordinator.register() }
+        rule.setContent {
+            if (showLooper) {
+                coordinator.Looper()
+            }
+        }
+
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        rule.runOnUiThread {
+            assertThat(coordinator.frameMillis.longValue).isNotEqualTo(Long.MAX_VALUE)
+            showLooper = false
+        }
+
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+        }
     }
 
-    private fun unregisterCoordinator() {
-        check(activeRegistrations > 0) {
-            "unregisterCoordinator() called with no active registration"
+    @Test
+    fun animationCoordinator_unregisterLastUser_resetsFrameMillisToMaxValue() {
+        rule.runOnUiThread {
+            coordinator.register()
+            coordinator.register()
+            coordinator.frameMillis.longValue = 1234L
+
+            coordinator.unregister()
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(1234L)
+
+            coordinator.unregister()
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
+
+            // Extra unregister calls must fail fast without corrupting subsequent registrations.
+            assertThrows(IllegalStateException::class.java) { coordinator.unregister() }
+
+            coordinator.register()
+            coordinator.register()
+            coordinator.frameMillis.longValue = 5678L
+
+            coordinator.unregister()
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(5678L)
+
+            coordinator.unregister()
+            assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
         }
-        AnimationCoordinator.unregister()
-        activeRegistrations--
     }
 }
