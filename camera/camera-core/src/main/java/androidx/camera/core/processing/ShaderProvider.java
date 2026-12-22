@@ -32,7 +32,9 @@ public interface ShaderProvider {
      * Creates the fragment shader code with the given variable names.
      *
      * <p>The provider must use the variable names to construct the shader code, or it will fail
-     * to create the OpenGL program when the provider is used. For example:
+     * to create the OpenGL program when the provider is used. Fragment shaders must not depend on
+     * {@code gl_FragCoord} or viewport dimensions, as snapshots may be rendered in horizontal
+     * bands. For example:
      * <pre>{@code
      *         #extension GL_OES_EGL_image_external : require
      *         precision mediump float;

@@ -63,6 +63,8 @@ import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -233,6 +235,105 @@ class DefaultSurfaceProcessorTest {
         } finally {
             jpegImageReader.clearOnImageAvailableListener()
             jpegImageReader.close()
+            surfaceRequest.deferrableSurface.close()
+        }
+    }
+
+    @Test
+    fun snapshotMultipleQueued_recyclesSafelyAcrossReuseAndQualityChanges(): Unit = runBlocking {
+        // Arrange: exercise every early-recycle and reuse path in takeSnapshotAndDrawJpeg():
+        // 1) quality change ending after compress() -> post-compress recycle path
+        // 2) same-quality pair -> cached-JPEG else-if recycle path
+        // 3) mixed same-quality, quality-change, and rotation-change burst in one frame
+        createSurfaceProcessor()
+        val surfaceRequest = createInputSurfaceRequest()
+        surfaceProcessor.onInputSurface(surfaceRequest)
+        val jpegImageReader =
+            ImageReaderProxys.createIsolatedReader(WIDTH, HEIGHT, ImageFormat.JPEG, 7)
+        val receivedJpegs = Channel<ByteArray>(Channel.UNLIMITED)
+        val inputImage = createBitmap(WIDTH, HEIGHT)
+        try {
+            // Keep the ImageReader listener lightweight (copy bytes only, decode on test thread)
+            // so rapid GL-thread writes are drained without blocking on JPEG decode.
+            jpegImageReader.setOnImageAvailableListener(
+                { reader ->
+                    while (true) {
+                        val image = reader.acquireNextImage() ?: break
+                        image.use {
+                            val byteBuffer = requireNotNull(it.image).planes[0].buffer
+                            val bytes = ByteArray(byteBuffer.remaining())
+                            byteBuffer.get(bytes)
+                            receivedJpegs.trySend(bytes)
+                        }
+                    }
+                },
+                mainThreadExecutor(),
+            )
+            val surfaceOutput =
+                createSurfaceOutput(
+                    surface = requireNotNull(jpegImageReader.surface),
+                    target = CameraEffect.IMAGE_CAPTURE,
+                    format = ImageFormat.JPEG,
+                )
+            surfaceProcessor.onOutputSurface(surfaceOutput)
+            val inputSurface = surfaceRequest.deferrableSurface.surface.await()
+
+            fun postInputFrame() {
+                val canvas = inputSurface.lockHardwareCanvas()
+                try {
+                    canvas.drawBitmap(inputImage, 0f, 0f, null)
+                } finally {
+                    inputSurface.unlockCanvasAndPost(canvas)
+                }
+            }
+
+            fun decodeSize(bytes: ByteArray): Size {
+                val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                return try {
+                    Size(bitmap.width, bitmap.height)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+
+            // ImageReader and its Surface are both app-controlled, so BufferQueue may overwrite
+            // an unacquired JPEG with a newer one. Only the last JPEG of each burst is guaranteed
+            // to arrive; alternating final orientations skips earlier frames while awaiting all
+            // futures ensures every snapshot succeeds without use-after-recycle errors.
+            suspend fun awaitJpegOfSize(expected: Size) {
+                while (decodeSize(receivedJpegs.receive()) != expected) {
+                    // Skip earlier JPEGs from the same or preceding batch.
+                }
+            }
+
+            suspend fun snapshotBatch(specs: List<Pair<Int, Int>>, lastSize: Size) {
+                val futures = specs.map { (q, r) -> surfaceProcessor.snapshot(q, r) }
+                surfaceProcessor.idle()
+                postInputFrame()
+                withTimeout(FRAME_TIMEOUT_MS) {
+                    futures.forEach { it.await() }
+                    awaitJpegOfSize(lastSize)
+                }
+            }
+
+            // Batch 1: quality change ending on compress() (hits post-compress early recycle).
+            snapshotBatch(listOf(95 to 0, 80 to 0), Size(WIDTH, HEIGHT))
+
+            // Batch 2: same-quality pair at 90 degrees (hits else-if cached-JPEG early recycle).
+            snapshotBatch(listOf(95 to 90, 95 to 90), Size(HEIGHT, WIDTH))
+
+            // Batch 3: all transitions combined in one frame (same->same, quality change, rotation
+            // change, and ending on same-quality pair at 0 degrees).
+            snapshotBatch(
+                listOf(95 to 0, 95 to 0, 80 to 0, 95 to 90, 95 to 0, 95 to 0),
+                Size(WIDTH, HEIGHT),
+            )
+        } finally {
+            inputImage.recycle()
+            withContext(NonCancellable + Dispatchers.Main) {
+                jpegImageReader.clearOnImageAvailableListener()
+                jpegImageReader.close()
+            }
             surfaceRequest.deferrableSurface.close()
         }
     }

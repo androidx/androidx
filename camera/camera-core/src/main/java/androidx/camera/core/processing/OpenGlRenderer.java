@@ -28,6 +28,7 @@ import static androidx.camera.core.processing.util.GLUtils.checkGlErrorOrThrow;
 import static androidx.camera.core.processing.util.GLUtils.checkGlThreadOrThrow;
 import static androidx.camera.core.processing.util.GLUtils.checkInitializedOrThrow;
 import static androidx.camera.core.processing.util.GLUtils.chooseSurfaceAttrib;
+import static androidx.camera.core.processing.util.GLUtils.create4x4IdentityMatrix;
 import static androidx.camera.core.processing.util.GLUtils.createPBufferSurface;
 import static androidx.camera.core.processing.util.GLUtils.createPrograms;
 import static androidx.camera.core.processing.util.GLUtils.createTexture;
@@ -50,6 +51,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLExt;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
+import android.opengl.Matrix;
 import android.util.Log;
 import android.util.Size;
 import android.view.Surface;
@@ -94,6 +96,12 @@ import javax.microedition.khronos.egl.EGL10;
 public class OpenGlRenderer {
 
     private static final String TAG = "OpenGlRenderer";
+
+    // Target byte budget (~2 MiB) for the intermediate FBO and glReadPixels strip buffer during
+    // snapshot(). Banding avoids holding a full-resolution direct ByteBuffer alongside the FBO
+    // texture during readback and alongside the destination Bitmap during copy (e.g. ~85-98 MiB
+    // peak at 12.8 MP vs. ~52 MiB with banding).
+    private static final int TARGET_SNAPSHOT_BAND_BYTES = 2 * 1024 * 1024;
 
     protected final AtomicBoolean mInitialized = new AtomicBoolean(false);
     protected final Map<Surface, OutputSurface> mOutputSurfaceMap = new HashMap<>();
@@ -453,94 +461,149 @@ public class OpenGlRenderer {
      */
     public @NonNull Bitmap snapshot(@NonNull Size size, float @NonNull [] textureTransform,
             @NonNull ColorSpace colorSpace) {
-        // Allocate buffer.
-        ByteBuffer byteBuffer = ByteBuffer.allocateDirect(
-                size.getWidth() * size.getHeight() * PIXEL_STRIDE);
-        // Take a snapshot.
-        snapshot(byteBuffer, size, textureTransform);
-        // Create a Bitmap and copy the bytes over.
-        Bitmap bitmap = ImageUtil.createArgb8888BitmapWithColorSpace(
-                size.getWidth(), size.getHeight(), colorSpace);
-        byteBuffer.rewind();
-        copyByteBufferToBitmap(bitmap, byteBuffer, size.getWidth() * PIXEL_STRIDE);
-        return bitmap;
+        checkInitializedOrThrow(mInitialized, true);
+        checkGlThreadOrThrow(mGlThread);
+        int width = size.getWidth();
+        int height = size.getHeight();
+        checkArgument(width > 0 && height > 0, "Snapshot size must be positive.");
+        long rowBytesLong = (long) width * PIXEL_STRIDE;
+        checkArgument(rowBytesLong <= Integer.MAX_VALUE, "Snapshot row size overflow.");
+        int maxBandHeight = (int) Math.max(1L,
+                Math.min(height, TARGET_SNAPSHOT_BAND_BYTES / rowBytesLong));
+        return snapshot(size, textureTransform, colorSpace, maxBandHeight);
     }
 
     /**
-     * Takes a snapshot of the current external texture and stores it in the given byte buffer.
-     *
-     * <p> The image is stored as RGBA with pixel stride of 4 bytes and row stride of width * 4
-     * bytes.
-     *
-     * @param byteBuffer       the byte buffer to store the snapshot.
-     * @param size             the size of the output image.
-     * @param textureTransform the transformation matrix.
-     *                         See: {@link SurfaceOutput#updateTransformMatrix(float[], float[])}
+     * Takes a snapshot of the current external texture in horizontal bands of at most
+     * {@code maxBandHeight} rows to bound intermediate FBO and readback buffer memory.
      */
-    private void snapshot(@NonNull ByteBuffer byteBuffer, @NonNull Size size,
-            float @NonNull [] textureTransform) {
-        checkArgument(byteBuffer.capacity() == size.getWidth() * size.getHeight() * 4,
-                "ByteBuffer capacity is not equal to width * height * 4.");
-        checkArgument(byteBuffer.isDirect(), "ByteBuffer is not direct.");
+    @VisibleForTesting
+    @NonNull Bitmap snapshot(@NonNull Size size, float @NonNull [] textureTransform,
+            @NonNull ColorSpace colorSpace, int maxBandHeight) {
+        checkInitializedOrThrow(mInitialized, true);
+        checkGlThreadOrThrow(mGlThread);
+        int width = size.getWidth();
+        int height = size.getHeight();
+        checkArgument(width > 0 && height > 0, "Snapshot size must be positive.");
+        checkArgument(maxBandHeight > 0, "maxBandHeight must be positive.");
+        checkArgument(textureTransform.length >= 16,
+                "textureTransform must have at least 16 elements.");
 
-        // Create and initialize intermediate texture.
-        int texture = generateTexture();
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
-        checkGlErrorOrThrow("glActiveTexture");
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
-        checkGlErrorOrThrow("glBindTexture");
-        // Configure the texture.
-        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB, size.getWidth(),
-                size.getHeight(), 0, GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, null);
-        checkGlErrorOrThrow("glTexImage2D");
-        GLES20.glTexParameteri(
-                GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
-        GLES20.glTexParameteri(
-                GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
-
-        // Create FBO.
-        int fbo = generateFbo();
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo);
-        checkGlErrorOrThrow("glBindFramebuffer");
-
-        // Attach the intermediate texture to the FBO
-        GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
-                GLES20.GL_TEXTURE_2D, texture, 0);
-        checkGlErrorOrThrow("glFramebufferTexture2D");
-
-        // Bind external texture (camera output).
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        checkGlErrorOrThrow("glActiveTexture");
-        GLES20.glBindTexture(GL_TEXTURE_EXTERNAL_OES, mExternalTextureId);
-        checkGlErrorOrThrow("glBindTexture");
-
-        // Set scissor and viewport.
-        mCurrentSurface = null;
-        GLES20.glViewport(0, 0, size.getWidth(), size.getHeight());
-        GLES20.glScissor(0, 0, size.getWidth(), size.getHeight());
-
+        int bandHeight = Math.min(height, maxBandHeight);
+        long rowBytesLong = (long) width * PIXEL_STRIDE;
+        long stripBytesLong = rowBytesLong * bandHeight;
+        checkArgument(stripBytesLong <= Integer.MAX_VALUE, "Snapshot strip buffer size overflow.");
+        int rowBytes = (int) rowBytesLong;
         Program2D program = Preconditions.checkNotNull(mCurrentProgram);
-        if (program instanceof SamplerShaderProgram) {
-            // Upload transform matrix.
-            ((SamplerShaderProgram) program).updateTextureMatrix(textureTransform);
+
+        Bitmap bitmap = ImageUtil.createArgb8888BitmapWithColorSpace(width, height, colorSpace);
+        int texture = -1;
+        int fbo = -1;
+        try {
+            ByteBuffer stripBuffer = ByteBuffer.allocateDirect((int) stripBytesLong);
+
+            // Create and initialize intermediate band texture.
+            texture = generateTexture();
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+            checkGlErrorOrThrow("glActiveTexture");
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
+            checkGlErrorOrThrow("glBindTexture");
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB, width, bandHeight, 0,
+                    GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, null);
+            checkGlErrorOrThrow("glTexImage2D");
+            GLES20.glTexParameteri(
+                    GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(
+                    GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+
+            // Create and bind band FBO.
+            fbo = generateFbo();
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo);
+            checkGlErrorOrThrow("glBindFramebuffer");
+            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
+                    GLES20.GL_TEXTURE_2D, texture, 0);
+            checkGlErrorOrThrow("glFramebufferTexture2D");
+
+            // Bind external texture (camera output).
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            checkGlErrorOrThrow("glActiveTexture");
+            GLES20.glBindTexture(GL_TEXTURE_EXTERNAL_OES, mExternalTextureId);
+            checkGlErrorOrThrow("glBindTexture");
+
+            mCurrentSurface = null;
+            GLES20.glViewport(0, 0, width, bandHeight);
+            GLES20.glScissor(0, 0, width, bandHeight);
+
+            SamplerShaderProgram samplerProgram =
+                    program instanceof SamplerShaderProgram ? (SamplerShaderProgram) program : null;
+            float[] bandSliceMatrix = null;
+            float[] bandTexTransform = null;
+            if (samplerProgram != null) {
+                if (bandHeight < height) {
+                    bandSliceMatrix = create4x4IdentityMatrix();
+                    bandSliceMatrix[5] = (float) bandHeight / height;
+                    bandTexTransform = new float[16];
+                } else {
+                    samplerProgram.updateTextureMatrix(textureTransform);
+                }
+            }
+
+            for (int y = 0; y < height; y += bandHeight) {
+                int rows = Math.min(bandHeight, height - y);
+                if (bandSliceMatrix != null) {
+                    // Slice band rows [y, y + bandHeight) in normalized full-frame texture
+                    // coordinates before applying textureTransform so vertices remain in [-1, 1]
+                    // and the viewport stays at full bandHeight (avoiding off-screen vertex
+                    // clipping and 1-row viewport driver bugs on remainder bands).
+                    bandSliceMatrix[13] = (float) y / height;
+                    Matrix.multiplyMM(
+                            bandTexTransform, 0, textureTransform, 0, bandSliceMatrix, 0);
+                    samplerProgram.updateTextureMatrix(bandTexTransform);
+                }
+
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, /*firstVertex=*/0, /*vertexCount=*/4);
+                checkGlErrorOrThrow("glDrawArrays");
+
+                // Work around a PowerVR DDK 1.15 glReadPixels detwiddling bug where reading a
+                // single row (height == 1) from a multi-row FBO texture corrupts pixels across
+                // the row. Reading 2 rows when bandHeight >= 2 avoids the buggy 1-row path while
+                // copyByteBufferToBitmap still copies only the requested `rows`.
+                int readRows = Math.min(bandHeight, Math.max(rows, 2));
+                stripBuffer.rewind();
+                GLES20.glReadPixels(0, 0, width, readRows, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE,
+                        stripBuffer);
+                checkGlErrorOrThrow("glReadPixels");
+
+                copyByteBufferToBitmap(bitmap, stripBuffer, rowBytes, y, rows);
+            }
+            return bitmap;
+        } catch (RuntimeException | Error e) {
+            bitmap.recycle();
+            throw e;
+        } finally {
+            if (fbo != -1) {
+                try {
+                    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+                    deleteFbo(fbo);
+                } catch (RuntimeException e) {
+                    Logger.w(TAG, "Failed to delete snapshot FBO", e);
+                }
+            }
+            if (texture != -1) {
+                try {
+                    deleteTexture(texture);
+                } catch (RuntimeException e) {
+                    Logger.w(TAG, "Failed to delete snapshot texture", e);
+                }
+            }
+            if (texture != -1 || fbo != -1) {
+                try {
+                    activateExternalTexture(mExternalTextureId);
+                } catch (RuntimeException e) {
+                    Logger.w(TAG, "Failed to reactivate external texture after snapshot", e);
+                }
+            }
         }
-
-        // Draw the external texture to the intermediate texture.
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, /*firstVertex=*/0, /*vertexCount=*/4);
-        checkGlErrorOrThrow("glDrawArrays");
-
-        // Read the pixels from the framebuffer
-        GLES20.glReadPixels(0, 0, size.getWidth(), size.getHeight(), GLES20.GL_RGBA,
-                GLES20.GL_UNSIGNED_BYTE,
-                byteBuffer);
-        checkGlErrorOrThrow("glReadPixels");
-
-        // Clean up
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
-        deleteTexture(texture);
-        deleteFbo(fbo);
-        // Set the external texture to be active.
-        activateExternalTexture(mExternalTextureId);
     }
 
     // Returns a pair of GL extension (first) and EGL extension (second) strings.

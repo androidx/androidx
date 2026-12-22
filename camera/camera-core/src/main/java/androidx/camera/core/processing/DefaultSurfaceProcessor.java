@@ -349,7 +349,16 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
                     outputStream.reset();
                     jpegQuality = pendingSnapshot.getJpegQuality();
                     bitmap.compress(Bitmap.CompressFormat.JPEG, jpegQuality, outputStream);
+                    if (!iterator.hasNext()) {
+                        // Recycle immediately when no remaining snapshot can reuse this bitmap,
+                        // freeing it before copying the JPEG byte array and writing to the surface.
+                        bitmap.recycle();
+                        bitmap = null;
+                    }
                     jpegBytes = outputStream.toByteArray();
+                } else if (!iterator.hasNext() && bitmap != null) {
+                    bitmap.recycle();
+                    bitmap = null;
                 }
                 writeJpegBytesToSurface(jpegOutput.getFirst(), requireNonNull(jpegBytes));
                 pendingSnapshot.getCompleter().set(null);

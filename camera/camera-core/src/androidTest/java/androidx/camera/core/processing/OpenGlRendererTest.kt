@@ -16,14 +16,18 @@
 
 package androidx.camera.core.processing
 
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.SurfaceTexture
 import android.hardware.DataSpace
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.params.DynamicRangeProfiles
 import android.hardware.camera2.params.OutputConfiguration
+import android.media.ImageReader
 import android.opengl.EGL14
+import android.opengl.GLES20
 import android.opengl.Matrix
 import android.os.Build
 import android.os.Handler
@@ -33,6 +37,7 @@ import android.util.Size
 import android.view.Surface
 import androidx.camera.core.CameraSelector.LENS_FACING_BACK
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageProcessingUtil
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.processing.HdrYuvInputTestUtil.Y_LIMITED_BLACK
 import androidx.camera.core.processing.HdrYuvInputTestUtil.Y_LIMITED_WHITE
@@ -53,8 +58,10 @@ import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import java.nio.ByteBuffer
 import java.util.Locale
 import kotlin.coroutines.ContinuationInterceptor
+import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.android.asCoroutineDispatcher
@@ -259,6 +266,14 @@ class OpenGlRendererTest {
         createOpenGlRendererAndInit()
         assertThrows(IllegalStateException::class.java) {
             glRenderer.render(123L, IDENTITY_MATRIX, createAutoReleaseSurface())
+        }
+    }
+
+    @Test
+    fun snapshotOnNonGlThread_throwException(): Unit = runBlocking {
+        createOpenGlRendererAndInit()
+        assertThrows(IllegalStateException::class.java) {
+            glRenderer.snapshot(Size(16, 16), IDENTITY_MATRIX)
         }
     }
 
@@ -604,6 +619,565 @@ class OpenGlRendererTest {
                 bitmap.recycle()
             }
         }
+
+    @Test
+    fun snapshotBanded_matchesSingleDrawAcrossBoundaryHeightsAndTransforms(): Unit =
+        runBlocking(glDispatcher) {
+            createOpenGlRendererAndInit()
+            val inputSurfaceTexture = latchGradientFrame(width = 64, height = 64)
+            try {
+                val rotatedAndFlipped =
+                    createGlIdentityMatrix().also {
+                        Matrix.translateM(it, 0, 0.5f, 0.5f, 0f)
+                        Matrix.rotateM(it, 0, 90f, 0f, 0f, 1f)
+                        Matrix.scaleM(it, 0, 1f, -1f, 1f)
+                        Matrix.translateM(it, 0, -0.5f, -0.5f, 0f)
+                    }
+                val cropped =
+                    createGlIdentityMatrix().also {
+                        Matrix.translateM(it, 0, 0.15f, 0.2f, 0f)
+                        Matrix.scaleM(it, 0, 0.7f, 0.6f, 1f)
+                    }
+
+                val bandHeight = 16
+                val testCases =
+                    listOf(
+                        Triple(Size(33, 1), IDENTITY_MATRIX, bandHeight),
+                        Triple(Size(33, bandHeight - 1), IDENTITY_MATRIX, bandHeight),
+                        Triple(Size(33, bandHeight), IDENTITY_MATRIX, bandHeight),
+                        Triple(Size(33, bandHeight + 1), IDENTITY_MATRIX, bandHeight),
+                        Triple(Size(33, bandHeight * 3), IDENTITY_MATRIX, bandHeight),
+                        Triple(Size(33, 7), IDENTITY_MATRIX, /* maxBandHeight= */ 1),
+                        // Power-of-2 width with 1-row remainder exercises PowerVR DDK 1.15
+                        // glReadPixels detwiddling (height == 1 on multi-row FBO).
+                        Triple(Size(64, bandHeight + 1), IDENTITY_MATRIX, bandHeight),
+                        Triple(Size(65, 53), rotatedAndFlipped, bandHeight),
+                        Triple(Size(65, 53), cropped, bandHeight),
+                    )
+
+                for ((size, transform, maxBandHeight) in testCases) {
+                    val reference =
+                        glRenderer.snapshot(
+                            size,
+                            transform,
+                            androidx.camera.core.ColorSpace.UNSPECIFIED,
+                            /* maxBandHeight= */ size.height,
+                        )
+                    try {
+                        val banded =
+                            glRenderer.snapshot(
+                                size,
+                                transform,
+                                androidx.camera.core.ColorSpace.UNSPECIFIED,
+                                maxBandHeight,
+                            )
+                        try {
+                            assertBitmapsMatchPerRow(reference, banded, maxChannelDiff = 1)
+                        } finally {
+                            banded.recycle()
+                        }
+                    } finally {
+                        reference.recycle()
+                    }
+                }
+
+                // Exercise high-height 1-row remainder (33 bands: 32 * 128 + 1) when supported by
+                // GPU limits (~1 MiB per bitmap, safe on low-RAM devices).
+                val maxTex =
+                    IntArray(1).also { GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
+                val maxVp =
+                    IntArray(2).also { GLES20.glGetIntegerv(GLES20.GL_MAX_VIEWPORT_DIMS, it, 0) }
+                if (maxTex >= 4097 && maxVp[1] >= 4097) {
+                    val tallSize = Size(64, 4097)
+                    val tallRef =
+                        glRenderer.snapshot(
+                            tallSize,
+                            IDENTITY_MATRIX,
+                            androidx.camera.core.ColorSpace.UNSPECIFIED,
+                            /* maxBandHeight= */ tallSize.height,
+                        )
+                    try {
+                        val tallBanded =
+                            glRenderer.snapshot(
+                                tallSize,
+                                IDENTITY_MATRIX,
+                                androidx.camera.core.ColorSpace.UNSPECIFIED,
+                                /* maxBandHeight= */ 128,
+                            )
+                        try {
+                            assertBitmapsMatchPerRow(tallRef, tallBanded, maxChannelDiff = 1)
+                        } finally {
+                            tallBanded.recycle()
+                        }
+                    } finally {
+                        tallRef.recycle()
+                    }
+                }
+
+                // Verify renderer GL state and external texture binding are preserved by comparing
+                // a rendered frame before and after a multi-band snapshot.
+                val outputSize = Size(64, 48)
+                val imageReader =
+                    ImageReader.newInstance(
+                        outputSize.width,
+                        outputSize.height,
+                        PixelFormat.RGBA_8888,
+                        /* maxImages= */ 2,
+                    )
+                val beforeBitmap =
+                    Bitmap.createBitmap(
+                        outputSize.width,
+                        outputSize.height,
+                        Bitmap.Config.ARGB_8888,
+                    )
+                val afterBitmap =
+                    Bitmap.createBitmap(
+                        outputSize.width,
+                        outputSize.height,
+                        Bitmap.Config.ARGB_8888,
+                    )
+                var postBandedSnapshot: Bitmap? = null
+                try {
+                    glRenderer.registerOutputSurface(imageReader.surface)
+                    renderAndCopyToBitmap(imageReader, beforeBitmap, timestampNs = 1_000_000L)
+                    postBandedSnapshot =
+                        glRenderer.snapshot(
+                            Size(65, 53),
+                            rotatedAndFlipped,
+                            androidx.camera.core.ColorSpace.UNSPECIFIED,
+                            /* maxBandHeight= */ bandHeight,
+                        )
+                    renderAndCopyToBitmap(imageReader, afterBitmap, timestampNs = 2_000_000L)
+                    assertBitmapsMatchPerRow(beforeBitmap, afterBitmap, maxChannelDiff = 1)
+                } finally {
+                    postBandedSnapshot?.recycle()
+                    glRenderer.unregisterOutputSurface(imageReader.surface)
+                    imageReader.close()
+                    beforeBitmap.recycle()
+                    afterBitmap.recycle()
+                }
+            } finally {
+                inputSurfaceTexture.release()
+            }
+
+            // Exercise production 3-arg snapshot() TARGET_SNAPSHOT_BAND_BYTES path with a 1-row
+            // remainder (1024x513 -> 2 bands: 512 + 1) using a height-matched high-frequency
+            // vertical pattern (8 RGB/row slope across the 511|512 seam so a 1-row shift yields
+            // diff=8 while FP16 mediump varying rounding stays <= 2).
+            val prodBandedSize = Size(1024, 513)
+            val seamSurfaceTexture =
+                latchSeamPatternFrame(width = 64, height = prodBandedSize.height)
+            try {
+                val prodReference =
+                    glRenderer.snapshot(
+                        prodBandedSize,
+                        IDENTITY_MATRIX,
+                        androidx.camera.core.ColorSpace.UNSPECIFIED,
+                        /* maxBandHeight= */ prodBandedSize.height,
+                    )
+                try {
+                    val prodBanded =
+                        glRenderer.snapshot(
+                            prodBandedSize,
+                            IDENTITY_MATRIX,
+                            androidx.camera.core.ColorSpace.UNSPECIFIED,
+                        )
+                    try {
+                        assertBitmapsMatchPerRow(prodReference, prodBanded, maxChannelDiff = 3)
+                    } finally {
+                        prodBanded.recycle()
+                    }
+                } finally {
+                    prodReference.recycle()
+                }
+            } finally {
+                seamSurfaceTexture.release()
+            }
+        }
+
+    @Test
+    fun snapshotTallerThanMaxTextureSize_succeedsBecauseProductionPathIsBanded(): Unit =
+        runBlocking(glDispatcher) {
+            createOpenGlRendererAndInit()
+            val maxTex =
+                IntArray(1).also { GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
+            val maxVp =
+                IntArray(2).also { GLES20.glGetIntegerv(GLES20.GL_MAX_VIEWPORT_DIMS, it, 0) }
+            // Keep maxTex + 1 within 32769 and viewport height >= maxTex so Bitmap creation stays
+            // ~2.1-2.2 MiB across Mali/Adreno/PowerVR/Xclipse fleets.
+            assumeTrue(
+                "GL_MAX_TEXTURE_SIZE ($maxTex) outside test range.",
+                maxTex in 2048..32768 && maxVp[1] >= maxTex,
+            )
+            val inputSurfaceTexture = latchGradientFrame(width = 64, height = 64)
+            try {
+                // Choose minimum width so 2 MiB / (width * 4) < maxTex: an unbanded FBO of height
+                // maxTex + 1 fails glTexImage2D with GL_INVALID_VALUE, whereas the banded 3-arg
+                // snapshot() succeeds in 2 bands.
+                val width = (2 * 1024 * 1024) / (4 * maxTex) + 1
+                val size = Size(width, maxTex + 1)
+                val bitmap = glRenderer.snapshot(size, IDENTITY_MATRIX)
+                try {
+                    assertThat(bitmap.width).isEqualTo(size.width)
+                    assertThat(bitmap.height).isEqualTo(size.height)
+                    val firstGreen = Color.green(bitmap.getPixel(0, 0))
+                    val lastGreen = Color.green(bitmap.getPixel(0, size.height - 1))
+                    assertThat(abs(firstGreen - lastGreen)).isGreaterThan(200)
+                } finally {
+                    bitmap.recycle()
+                }
+            } finally {
+                inputSurfaceTexture.release()
+            }
+        }
+
+    @Test
+    fun snapshotValidationAndFailure_throwsAndPreservesRendererState(): Unit =
+        runBlocking(glDispatcher) {
+            createOpenGlRenderer()
+            // State/thread preconditions must fire before argument validation.
+            assertThrows(IllegalStateException::class.java) {
+                glRenderer.snapshot(Size(0, 0), IDENTITY_MATRIX)
+            }
+
+            glRenderer.init(DynamicRange.SDR)
+            assertThrows(IllegalArgumentException::class.java) {
+                glRenderer.snapshot(Size(0, 16), IDENTITY_MATRIX)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                glRenderer.snapshot(Size(16, 0), IDENTITY_MATRIX)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                glRenderer.snapshot(
+                    Size(16, 16),
+                    IDENTITY_MATRIX,
+                    androidx.camera.core.ColorSpace.UNSPECIFIED,
+                    /* maxBandHeight= */ 0,
+                )
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                glRenderer.snapshot(Size(Int.MAX_VALUE, 1), IDENTITY_MATRIX)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                glRenderer.snapshot(
+                    Size(64, 50),
+                    FloatArray(4),
+                    androidx.camera.core.ColorSpace.UNSPECIFIED,
+                    /* maxBandHeight= */ 16,
+                )
+            }
+
+            val inputSurfaceTexture = latchGradientFrame(width = 64, height = 64)
+            val outputSize = Size(64, 48)
+            val imageReader =
+                ImageReader.newInstance(
+                    outputSize.width,
+                    outputSize.height,
+                    PixelFormat.RGBA_8888,
+                    /* maxImages= */ 2,
+                )
+            val beforeBitmap =
+                Bitmap.createBitmap(outputSize.width, outputSize.height, Bitmap.Config.ARGB_8888)
+            val afterBitmap =
+                Bitmap.createBitmap(outputSize.width, outputSize.height, Bitmap.Config.ARGB_8888)
+            try {
+                glRenderer.registerOutputSurface(imageReader.surface)
+                renderAndCopyToBitmap(imageReader, beforeBitmap, timestampNs = 1_000_000L)
+
+                // Exceeding GL_MAX_TEXTURE_SIZE fails during glTexImage2D after texture creation;
+                // cleanup must restore external texture binding so subsequent render() succeeds.
+                val maxTex =
+                    IntArray(1).also { GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
+                assertThrows(IllegalStateException::class.java) {
+                    glRenderer.snapshot(
+                        Size(maxTex + 1, 16),
+                        IDENTITY_MATRIX,
+                        androidx.camera.core.ColorSpace.UNSPECIFIED,
+                        /* maxBandHeight= */ 16,
+                    )
+                }
+
+                val glState = IntArray(1)
+                GLES20.glGetIntegerv(GLES20.GL_ACTIVE_TEXTURE, glState, 0)
+                assertThat(glState[0]).isEqualTo(GLES20.GL_TEXTURE0)
+                GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, glState, 0)
+                assertThat(glState[0]).isEqualTo(0)
+                assertThat(GLES20.glGetError()).isEqualTo(GLES20.GL_NO_ERROR)
+
+                renderAndCopyToBitmap(imageReader, afterBitmap, timestampNs = 2_000_000L)
+                assertBitmapsMatchPerRow(beforeBitmap, afterBitmap, maxChannelDiff = 1)
+            } finally {
+                glRenderer.unregisterOutputSurface(imageReader.surface)
+                imageReader.close()
+                beforeBitmap.recycle()
+                afterBitmap.recycle()
+                inputSurfaceTexture.release()
+            }
+        }
+
+    @Test
+    fun snapshotBandedWithCustomShader_matchesSingleDraw(): Unit =
+        runBlocking(glDispatcher) {
+            createOpenGlRendererAndInit(
+                shaderProviderOverrides = mapOf(InputFormat.DEFAULT to createCustomShaderProvider())
+            )
+            val inputSurfaceTexture = latchGradientFrame(width = 64, height = 64)
+            try {
+                val size = Size(65, 53)
+                val reference =
+                    glRenderer.snapshot(
+                        size,
+                        IDENTITY_MATRIX,
+                        androidx.camera.core.ColorSpace.UNSPECIFIED,
+                        /* maxBandHeight= */ size.height,
+                    )
+                try {
+                    val banded =
+                        glRenderer.snapshot(
+                            size,
+                            IDENTITY_MATRIX,
+                            androidx.camera.core.ColorSpace.UNSPECIFIED,
+                            /* maxBandHeight= */ 16,
+                        )
+                    try {
+                        assertBitmapsMatchPerRow(reference, banded, maxChannelDiff = 1)
+                    } finally {
+                        banded.recycle()
+                    }
+                } finally {
+                    reference.recycle()
+                }
+            } finally {
+                inputSurfaceTexture.release()
+            }
+        }
+
+    @SdkSuppress(minSdkVersion = 33) // 10-bit HDR (ES 3.0) is supported from API 33.
+    @Test
+    fun snapshotBandedWithHlg10Bit_matchesSingleDrawAndBlankShader(): Unit =
+        runBlocking(glDispatcher) {
+            assumeTrue("HDR YUV sampling is not supported.", isHdrYuvSamplingSupported())
+            createOpenGlRendererAndInit(DynamicRange.HLG_10_BIT)
+
+            // InputFormat.UNKNOWN uses BlankShaderProgram under 10-bit HDR.
+            val blankSize = Size(64, 50)
+            val blank =
+                glRenderer.snapshot(
+                    blankSize,
+                    IDENTITY_MATRIX,
+                    androidx.camera.core.ColorSpace.UNSPECIFIED,
+                    /* maxBandHeight= */ 16,
+                )
+            try {
+                assertThat(blank.getPixel(0, 0)).isEqualTo(Color.BLACK)
+                assertThat(blank.getPixel(blankSize.width - 1, blankSize.height - 1))
+                    .isEqualTo(Color.BLACK)
+            } finally {
+                blank.recycle()
+            }
+
+            // InputFormat.DEFAULT uses HDR_VERTEX_SHADER (#version 300 es).
+            glRenderer.setInputFormat(InputFormat.DEFAULT)
+            val inputSurfaceTexture = latchGradientFrame(width = 64, height = 64)
+            try {
+                val size = Size(65, 53)
+                val reference =
+                    glRenderer.snapshot(
+                        size,
+                        IDENTITY_MATRIX,
+                        androidx.camera.core.ColorSpace.UNSPECIFIED,
+                        /* maxBandHeight= */ size.height,
+                    )
+                try {
+                    val banded =
+                        glRenderer.snapshot(
+                            size,
+                            IDENTITY_MATRIX,
+                            androidx.camera.core.ColorSpace.UNSPECIFIED,
+                            /* maxBandHeight= */ 16,
+                        )
+                    try {
+                        assertBitmapsMatchPerRow(reference, banded, maxChannelDiff = 1)
+                    } finally {
+                        banded.recycle()
+                    }
+                } finally {
+                    reference.recycle()
+                }
+            } finally {
+                inputSurfaceTexture.release()
+            }
+        }
+
+    private suspend fun latchSeamPatternFrame(width: Int, height: Int): SurfaceTexture =
+        latchPatternFrame(width, height) { y ->
+            // Triangle wave with 8 RGB levels per row so a 1-row seam shift produces diff = 8.
+            val phase = (y + 16) % 64
+            if (phase < 32) phase * 8 else (63 - phase) * 8
+        }
+
+    private suspend fun latchGradientFrame(width: Int, height: Int): SurfaceTexture =
+        latchPatternFrame(width, height) { y -> (y * 255) / (height - 1).coerceAtLeast(1) }
+
+    private suspend fun latchPatternFrame(
+        width: Int,
+        height: Int,
+        greenAtY: (Int) -> Int,
+    ): SurfaceTexture {
+        val surfaceTexture =
+            SurfaceTexture(glRenderer.textureName).apply { setDefaultBufferSize(width, height) }
+        val inputSurface = Surface(surfaceTexture)
+        val inputBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        for (y in 0 until height) {
+            val g = greenAtY(y)
+            for (x in 0 until width) {
+                val r = (x * 255) / (width - 1).coerceAtLeast(1)
+                val b = abs(r - g)
+                inputBitmap.setPixel(x, y, Color.rgb(r, g, b))
+            }
+        }
+        val frameAvailable = CompletableDeferred<Unit>()
+        surfaceTexture.setOnFrameAvailableListener({ frameAvailable.complete(Unit) }, glHandler)
+        try {
+            val canvas = inputSurface.lockCanvas(null)
+            try {
+                canvas.drawBitmap(inputBitmap, 0f, 0f, null)
+            } finally {
+                inputSurface.unlockCanvasAndPost(canvas)
+            }
+            assertThat(withTimeoutOrNull(5_000L) { frameAvailable.await() }).isNotNull()
+            surfaceTexture.updateTexImage()
+        } catch (t: Throwable) {
+            surfaceTexture.release()
+            throw t
+        } finally {
+            surfaceTexture.setOnFrameAvailableListener(null, null)
+            inputSurface.release()
+            inputBitmap.recycle()
+        }
+        return surfaceTexture
+    }
+
+    private suspend fun renderAndCopyToBitmap(
+        imageReader: ImageReader,
+        dstBitmap: Bitmap,
+        timestampNs: Long,
+    ) {
+        val frameReady = CompletableDeferred<Unit>()
+        imageReader.setOnImageAvailableListener({ frameReady.complete(Unit) }, glHandler)
+        try {
+            glRenderer.render(timestampNs, IDENTITY_MATRIX, imageReader.surface)
+            assertThat(withTimeoutOrNull(5_000L) { frameReady.await() }).isNotNull()
+            val image = checkNotNull(imageReader.acquireLatestImage())
+            try {
+                val plane = image.planes[0]
+                ImageProcessingUtil.copyByteBufferToBitmap(
+                    dstBitmap,
+                    plane.buffer,
+                    plane.rowStride,
+                    /* dstRowOffset= */ 0,
+                    dstBitmap.height,
+                )
+            } finally {
+                image.close()
+            }
+        } finally {
+            imageReader.setOnImageAvailableListener(null, null)
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun snapshotBandedWithDisplayP3_preservesColorSpaceAndRawPixels(): Unit =
+        runBlocking(glDispatcher) {
+            createOpenGlRendererAndInit()
+            val inputSurfaceTexture = latchGradientFrame(width = 64, height = 64)
+            try {
+                val size = Size(64, 50)
+                val reference =
+                    glRenderer.snapshot(
+                        size,
+                        IDENTITY_MATRIX,
+                        androidx.camera.core.ColorSpace.DISPLAY_P3,
+                        /* maxBandHeight= */ size.height,
+                    )
+                try {
+                    val banded =
+                        glRenderer.snapshot(
+                            size,
+                            IDENTITY_MATRIX,
+                            androidx.camera.core.ColorSpace.DISPLAY_P3,
+                            /* maxBandHeight= */ 16,
+                        )
+                    try {
+                        assertThat(banded.colorSpace)
+                            .isEqualTo(
+                                android.graphics.ColorSpace.get(
+                                    android.graphics.ColorSpace.Named.DISPLAY_P3
+                                )
+                            )
+                        assertRawBitmapBytesMatch(reference, banded, maxChannelDiff = 1)
+                    } finally {
+                        banded.recycle()
+                    }
+                } finally {
+                    reference.recycle()
+                }
+            } finally {
+                inputSurfaceTexture.release()
+            }
+        }
+
+    private fun assertRawBitmapBytesMatch(
+        expected: Bitmap,
+        actual: Bitmap,
+        maxChannelDiff: Int,
+    ) {
+        assertThat(actual.width).isEqualTo(expected.width)
+        assertThat(actual.height).isEqualTo(expected.height)
+        val expectedBytes =
+            ByteBuffer.allocate(expected.byteCount).also { expected.copyPixelsToBuffer(it) }.array()
+        val actualBytes =
+            ByteBuffer.allocate(actual.byteCount).also { actual.copyPixelsToBuffer(it) }.array()
+        assertThat(actualBytes.size).isEqualTo(expectedBytes.size)
+        for (i in expectedBytes.indices) {
+            val e = expectedBytes[i].toInt() and 0xFF
+            val a = actualBytes[i].toInt() and 0xFF
+            if (abs(e - a) > maxChannelDiff) {
+                fail("raw byte mismatch at index $i: expected=$e, actual=$a")
+            }
+        }
+    }
+
+    private fun assertBitmapsMatchPerRow(
+        expected: Bitmap,
+        actual: Bitmap,
+        maxChannelDiff: Int,
+    ) {
+        assertThat(actual.width).isEqualTo(expected.width)
+        assertThat(actual.height).isEqualTo(expected.height)
+        val expectedRow = IntArray(expected.width)
+        val actualRow = IntArray(actual.width)
+        for (y in 0 until expected.height) {
+            expected.getPixels(expectedRow, 0, expected.width, 0, y, expected.width, 1)
+            actual.getPixels(actualRow, 0, actual.width, 0, y, actual.width, 1)
+            for (x in 0 until expected.width) {
+                val e = expectedRow[x]
+                val a = actualRow[x]
+                if (
+                    abs(Color.red(e) - Color.red(a)) > maxChannelDiff ||
+                        abs(Color.green(e) - Color.green(a)) > maxChannelDiff ||
+                        abs(Color.blue(e) - Color.blue(a)) > maxChannelDiff ||
+                        abs(Color.alpha(e) - Color.alpha(a)) > maxChannelDiff
+                ) {
+                    fail(
+                        "pixel ($x, $y) mismatch: expected=${Integer.toHexString(e)}, " +
+                            "actual=${Integer.toHexString(a)}"
+                    )
+                }
+            }
+        }
+    }
 
     @Test
     fun registerOutputSurfaceWithDisplayP3_configuresP3PassthroughEglColorSpace(): Unit =
