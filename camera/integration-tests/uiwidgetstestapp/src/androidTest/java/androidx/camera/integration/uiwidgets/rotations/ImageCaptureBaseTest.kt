@@ -64,7 +64,13 @@ import org.junit.Rule
  */
 abstract class ImageCaptureBaseTest<A : CameraActivity> {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val postTestCameraAvailability =
+        CameraUtil.PostTestCameraAvailability(
+            listOf(CameraSelector.LENS_FACING_BACK, CameraSelector.LENS_FACING_FRONT)
+        )
+
+    @get:Rule(order = 1)
     val requireForegroundRule = RequireForegroundRule {
         // TODO(b/147448711, b/539514196) Cuttlefish and API 24 emulators have issues handling
         //  rotation.
@@ -84,14 +90,15 @@ abstract class ImageCaptureBaseTest<A : CameraActivity> {
         CoreAppTestUtil.assumeCompatibleDevice()
     }
 
-    @get:Rule
+    @get:Rule(order = 2)
     val useCameraRule =
         CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
             testCameraRule,
             CameraUtil.PreTestCameraIdList(Camera2Config.defaultConfig()),
+            /* postTestCameraAvailability= */ null,
         )
 
-    @get:Rule
+    @get:Rule(order = 3)
     val cameraActivityRules: GrantPermissionRule =
         GrantPermissionRule.grant(*CameraActivity.PERMISSIONS)
 
