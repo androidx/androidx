@@ -80,6 +80,7 @@ import androidx.annotation.RestrictTo
             android.graphics.ImageFormat.HEIC,
             android.graphics.ImageFormat.YCBCR_P010,
             android.graphics.ImageFormat.JPEG_R,
+            IMAGE_FORMAT_RAW14,
             IMAGE_FORMAT_RAW_DEPTH,
             IMAGE_FORMAT_RAW_DEPTH10,
             IMAGE_FORMAT_Y16,
@@ -127,6 +128,7 @@ public annotation class ImageFormat
 // Defined in frameworks/base/graphics/java/android/graphics/ImageFormat.java
 // Link:
 // https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/graphics/java/android/graphics/ImageFormat.java
+internal const val IMAGE_FORMAT_RAW14: Int = 0x2c
 internal const val IMAGE_FORMAT_RAW_DEPTH: Int = 0x1002
 internal const val IMAGE_FORMAT_RAW_DEPTH10: Int = 0x1003
 internal const val IMAGE_FORMAT_Y16: Int = 0x20363159

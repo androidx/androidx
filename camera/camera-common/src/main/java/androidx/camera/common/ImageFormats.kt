@@ -61,6 +61,7 @@ public object ImageFormats {
      * Raw formats include:
      * - [android.graphics.ImageFormat.RAW10]
      * - [android.graphics.ImageFormat.RAW12]
+     * - RAW14 (compat value `0x2c`)
      * - [android.graphics.ImageFormat.RAW_PRIVATE]
      * - [android.graphics.ImageFormat.RAW_SENSOR]
      * - RAW_DEPTH (compat value `0x1002`)
@@ -74,6 +75,7 @@ public object ImageFormats {
         return when (format) {
             android.graphics.ImageFormat.RAW10,
             android.graphics.ImageFormat.RAW12,
+            IMAGE_FORMAT_RAW14,
             android.graphics.ImageFormat.RAW_PRIVATE,
             android.graphics.ImageFormat.RAW_SENSOR,
             IMAGE_FORMAT_RAW_DEPTH,
@@ -178,6 +180,7 @@ public object ImageFormats {
             android.graphics.ImageFormat.NV21 -> return 12
             android.graphics.ImageFormat.RAW10 -> return 10
             android.graphics.ImageFormat.RAW12 -> return 12
+            IMAGE_FORMAT_RAW14 -> return 14
             IMAGE_FORMAT_RAW_DEPTH -> return 16
             android.graphics.ImageFormat.RAW_SENSOR -> return 16
             android.graphics.ImageFormat.RGB_565 -> return 16
@@ -234,6 +237,7 @@ public object ImageFormats {
             android.graphics.ImageFormat.NV21 -> "NV21"
             android.graphics.ImageFormat.RAW10 -> "RAW10"
             android.graphics.ImageFormat.RAW12 -> "RAW12"
+            IMAGE_FORMAT_RAW14 -> "RAW14"
             IMAGE_FORMAT_RAW_DEPTH -> "RAW_DEPTH"
             IMAGE_FORMAT_RAW_DEPTH10 -> "RAW_DEPTH10"
             android.graphics.ImageFormat.RAW_PRIVATE -> "RAW_PRIVATE"
