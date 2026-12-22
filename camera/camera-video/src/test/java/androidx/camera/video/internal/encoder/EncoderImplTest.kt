@@ -31,6 +31,7 @@ import androidx.camera.core.impl.Timebase
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.video.internal.BufferProvider
 import androidx.camera.video.internal.compat.quirk.AudioEncoderPrimingDelayQuirk
+import androidx.camera.video.internal.utils.CodecUtil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.google.common.util.concurrent.ListenableFuture
@@ -110,13 +111,16 @@ class EncoderImplTest {
                 )
                 .build()
         )
-        // The fake codec copies each input buffer to an output buffer.
+        // The fake codec copies each input buffer to an output buffer. CodecUtil creates the codec
+        // by name, so it's keyed by the codec name.
         ShadowMediaCodec.addEncoder(
-            MIMETYPE_AUDIO_AAC,
+            codecName,
             ShadowMediaCodec.CodecConfig(BUFFER_SIZE, BUFFER_SIZE) { input, output ->
                 output.put(input)
             },
         )
+        // CodecUtil caches the codec list, so drop it after changing ShadowMediaCodecList.
+        CodecUtil.reset()
         return EncoderImpl(
                 CameraXExecutors.directExecutor(),
                 AudioEncoderConfig.builder()
@@ -136,8 +140,8 @@ class EncoderImplTest {
     private fun recreateEncoder(codecName: String) {
         encoder.release()
         idle()
-        // Robolectric's MediaCodec#getCodecInfo() for a codec created by type returns the first
-        // codec in ShadowMediaCodecList, so reset the list to make codecName the only codec.
+        // Robolectric's MediaCodec#getCodecInfo() returns the first codec in ShadowMediaCodecList,
+        // so reset the list to make codecName the only codec.
         ShadowMediaCodec.clearCodecs()
         ShadowMediaCodecList.reset()
         encoder = createEncoder(codecName)
@@ -153,6 +157,7 @@ class EncoderImplTest {
         }
         ShadowMediaCodec.clearCodecs()
         ShadowMediaCodecList.reset()
+        CodecUtil.reset()
     }
 
     @Test
@@ -1643,6 +1648,8 @@ class EncoderImplTest {
                 )
                 .build()
         )
+        // CodecUtil caches the codec list, so drop it after changing ShadowMediaCodecList.
+        CodecUtil.reset()
         return EncoderImpl(
             CameraXExecutors.directExecutor(),
             VideoEncoderConfig.builder()
