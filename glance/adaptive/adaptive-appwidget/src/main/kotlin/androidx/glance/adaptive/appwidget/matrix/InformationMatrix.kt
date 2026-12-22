@@ -33,6 +33,7 @@ import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.ActionComponent
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.BulbComponent
+import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.ContainedRing
 import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.HeroComponent
@@ -723,10 +724,36 @@ private fun TrailingComponent.shownOn(locked: Boolean): TrailingComponent =
 /** This component as the surface shows it: on the lock screen, sensitive text is replaced. */
 private fun HeroComponent.shownOn(locked: Boolean): HeroComponent =
     when (this) {
-        is Graph -> this
+        is Graph -> redactedIf(locked)
         is IconGrid -> redactedIf(locked)
         is ItemList -> redactedIf(locked)
     }
+
+/** This label with its sensitive replacement and no icon, which could reveal the hidden text. */
+private fun ChartLabel.redacted(): ChartLabel {
+    val replacement = sensitiveReplacement ?: return this
+    return ChartLabel(replacement)
+}
+
+/** This graph, with sensitive start and end captions replaced when [locked]. */
+private fun Graph.redactedIf(locked: Boolean): Graph {
+    if (!locked) return this
+    val shownStart = startLabel?.redacted()
+    val shownEnd = endLabel?.redacted()
+    return if (shownStart === startLabel && shownEnd === endLabel) {
+        this
+    } else {
+        Graph(
+            values = values,
+            labels = labels,
+            goal = goal,
+            emphasized = emphasized,
+            dotted = dotted,
+            startLabel = shownStart,
+            endLabel = shownEnd,
+        )
+    }
+}
 
 /** This text, or its sensitive replacement (without strikethrough) when [locked]. */
 private fun TemplateText.redactedIf(locked: Boolean): TemplateText {

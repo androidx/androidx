@@ -113,6 +113,37 @@ class ComponentsTest {
     }
 
     @Test
+    fun chartLabel_supportsOptionalSensitiveReplacementAndValueEquality() {
+        val plain = ChartLabel("7 Day Avg")
+        assertThat(plain.sensitiveReplacement).isNull()
+        assertThat(plain.toString())
+            .isEqualTo("ChartLabel(text=7 Day Avg, icon=null, sensitiveReplacement=null)")
+
+        val sensitive = ChartLabel("13,843", icon = 99, sensitiveReplacement = "--")
+        assertThat(sensitive.sensitiveReplacement).isEqualTo("--")
+        assertThat(sensitive)
+            .isEqualTo(ChartLabel("13,843", icon = 99, sensitiveReplacement = "--"))
+        assertThat(sensitive.hashCode())
+            .isEqualTo(ChartLabel("13,843", icon = 99, sensitiveReplacement = "--").hashCode())
+        assertThat(sensitive).isNotEqualTo(ChartLabel("13,843", icon = 99))
+        assertThat(sensitive)
+            .isNotEqualTo(ChartLabel("13,843", icon = 99, sensitiveReplacement = "***"))
+        assertThat(sensitive.toString())
+            .isEqualTo("ChartLabel(text=13,843, icon=99, sensitiveReplacement=--)")
+
+        val empty =
+            assertThrows(IllegalArgumentException::class.java) {
+                ChartLabel("13,843", sensitiveReplacement = "")
+            }
+        assertThat(empty).hasMessageThat().isEqualTo("Sensitive replacement must not be blank.")
+        val blank =
+            assertThrows(IllegalArgumentException::class.java) {
+                ChartLabel("13,843", sensitiveReplacement = " ")
+            }
+        assertThat(blank).hasMessageThat().isEqualTo("Sensitive replacement must not be blank.")
+    }
+
+    @Test
     fun graph_needsOneLabelPerValueOrNone() {
         val error =
             assertThrows(IllegalArgumentException::class.java) {

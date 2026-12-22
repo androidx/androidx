@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.appwidget.matrix
 
 import android.app.Activity
+import androidx.collection.floatListOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
@@ -27,7 +28,9 @@ import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.Badge
+import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.ContainedRing
+import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.IconButton
 import androidx.glance.adaptive.core.slots.IconGrid
@@ -226,6 +229,90 @@ class InformationMatrixTest {
         assertThat((locked.primary as TemplateText).value).isEqualTo("-- / 8")
         assertThat((locked.secondary as TemplateText).value).isEqualTo("Water")
         assertThat((locked.actions.single() as TemplateText).value).isEqualTo("Keep going")
+    }
+
+    @Test
+    fun card_sensitiveGraphLabelIsKeptOffTheLockScreen() {
+        val graph =
+            Graph(
+                values = floatListOf(1f, 2f),
+                startLabel = ChartLabel("13,843", icon = GLYPH, sensitiveReplacement = "--"),
+            )
+
+        assertThat(resolveHero(graph, AppWidgetSurface.MOBILE_HOME_SCREEN)).isSameInstanceAs(graph)
+    }
+
+    @Test
+    fun card_lockScreenReplacesOnlyTheSensitiveGraphLabel() {
+        val unredactedEnd = ChartLabel("7 Day Avg", icon = 2)
+        val graph =
+            Graph(
+                values = floatListOf(0.4f, 1.0f),
+                labels = listOf("M", "T"),
+                goal = 1.0f,
+                emphasized = booleanArrayOf(true, false),
+                dotted = true,
+                startLabel = ChartLabel("13,843", icon = GLYPH, sensitiveReplacement = "--"),
+                endLabel = unredactedEnd,
+            )
+
+        val locked = resolveHero(graph, AppWidgetSurface.MOBILE_LOCK_SCREEN)
+
+        assertThat(locked.startLabel).isEqualTo(ChartLabel("--"))
+        assertThat(locked.endLabel).isSameInstanceAs(unredactedEnd)
+        assertThat(locked.values).isEqualTo(graph.values)
+        assertThat(locked.labels).isEqualTo(graph.labels)
+        assertThat(locked.goal).isEqualTo(graph.goal)
+        assertThat(locked.emphasized).isEqualTo(graph.emphasized)
+        assertThat(locked.dotted).isTrue()
+    }
+
+    @Test
+    fun card_lockScreenReplacesBothSensitiveGraphLabels() {
+        val graph =
+            Graph(
+                values = floatListOf(1f, 2f),
+                startLabel = ChartLabel("Avg 12k", sensitiveReplacement = "Avg"),
+                endLabel = ChartLabel("+10%", icon = GLYPH, sensitiveReplacement = "--"),
+            )
+
+        val locked = resolveHero(graph, AppWidgetSurface.MOBILE_LOCK_SCREEN)
+
+        assertThat(locked.startLabel).isEqualTo(ChartLabel("Avg"))
+        assertThat(locked.endLabel).isEqualTo(ChartLabel("--"))
+    }
+
+    @Test
+    fun card_lockScreenReplacesASensitiveEndLabelWithoutAStartLabel() {
+        val graph =
+            Graph(
+                values = floatListOf(1f, 2f),
+                endLabel = ChartLabel("13,843", icon = GLYPH, sensitiveReplacement = "--"),
+            )
+
+        val locked = resolveHero(graph, AppWidgetSurface.MOBILE_LOCK_SCREEN)
+
+        assertThat(locked.startLabel).isNull()
+        assertThat(locked.endLabel).isEqualTo(ChartLabel("--"))
+    }
+
+    @Test
+    fun card_lockScreenKeepsAGraphWithoutSensitiveLabels() {
+        val graph =
+            Graph(
+                values = floatListOf(1f, 2f),
+                startLabel = ChartLabel("7 Day Avg"),
+                endLabel = ChartLabel("13,843", icon = GLYPH),
+            )
+
+        assertThat(resolveHero(graph, AppWidgetSurface.MOBILE_LOCK_SCREEN)).isSameInstanceAs(graph)
+    }
+
+    @Test
+    fun card_lockScreenKeepsAGraphWithoutLabels() {
+        val graph = Graph(values = floatListOf(1f, 2f))
+
+        assertThat(resolveHero(graph, AppWidgetSurface.MOBILE_LOCK_SCREEN)).isSameInstanceAs(graph)
     }
 
     @Test
@@ -1024,6 +1111,14 @@ class InformationMatrixTest {
         assertThat(ActionRailDefaults.maxFittingActions(100f, HeightTier.H3)).isEqualTo(2)
         assertThat(ActionRailDefaults.maxFittingActions(20f, HeightTier.H3)).isEqualTo(1)
     }
+
+    /** The graph that a card with [graph] in its hero slot shows on [surface]. */
+    private fun resolveHero(graph: Graph, surface: AppWidgetSurface): Graph =
+        resolve(
+                MatrixCardContent(primary = TemplateText("Steps"), hero = graph),
+                at(348, 264, surface),
+            )
+            .hero as Graph
 
     private fun at(
         widthDp: Int,
