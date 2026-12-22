@@ -320,7 +320,6 @@ public fun TimeInput(
     TimeInputImpl(modifier, colors, state)
 }
 
-// TODO(b/507469007): Remove deprecated TimeInput overload taking TimePickerColors
 @Deprecated(message = "Maintained for binary compatibility", level = DeprecationLevel.HIDDEN)
 @Composable
 public fun TimeInput(
@@ -390,8 +389,6 @@ public fun TimeInput(
     TimeInputImpl(modifier, colors, state, shapes, toggle)
 }
 
-// TODO(b/507469007): Remove deprecated TimeInput overload taking TimePickerColors and
-// TimePickerShapes
 @Deprecated(message = "Maintained for binary compatibility", level = DeprecationLevel.HIDDEN)
 @Composable
 public fun TimeInput(
@@ -1578,8 +1575,6 @@ public val TimePickerState.isInputValid: Boolean
  * @param is24Hour The format for this time picker. `false` for 12 hour format with an AM/PM toggle
  *   or `true` for 24 hour format without toggle. Defaults to follow system setting.
  */
-// TODO(b/507469007): Remove deprecated TimePickerState factory function without initialSelection
-// parameter
 @Deprecated(message = "Maintained for binary compatibility", level = DeprecationLevel.HIDDEN)
 public fun TimePickerState(
     initialHour: Int,
