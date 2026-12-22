@@ -16,7 +16,9 @@
 
 package androidx.exifinterface.media;
 
+import static androidx.exifinterface.media.ExifInterfaceTestUtil.IFD_FORMAT_STRING;
 import static androidx.exifinterface.media.ExifInterfaceTestUtil.countOccurrences;
+import static androidx.exifinterface.media.ExifInterfaceTestUtil.createJpegWithSingleExifTag;
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
 
 import static com.google.common.base.Preconditions.checkState;
@@ -1688,6 +1690,52 @@ public class ExifInterfaceTest {
             ExifInterface exifInterface = new ExifInterface(new ByteArrayInputStream(bytes));
             assertThat(exifInterface.getAttribute(ExifInterface.TAG_ARTIST)).isNull();
         }
+    }
+
+    @Test
+    @SmallTest
+    public void testLensSerialNumber_readWriteAndClear() throws IOException {
+        File imageFile =
+                copyFromResourceToFile(
+                        R.raw.jpeg_with_exif_byte_order_ii, "lens_serial_number.jpg");
+        ExifInterface exif = new ExifInterface(imageFile);
+
+        String serial = "SN-12345678";
+        exif.setAttribute(ExifInterface.TAG_LENS_SERIAL_NUMBER, serial);
+        assertThat(exif.getAttribute(ExifInterface.TAG_LENS_SERIAL_NUMBER)).isEqualTo(serial);
+        exif.saveAttributes();
+
+        exif = new ExifInterface(imageFile);
+        assertThat(exif.getAttribute(ExifInterface.TAG_LENS_SERIAL_NUMBER)).isEqualTo(serial);
+        long[] range = exif.getAttributeRange(ExifInterface.TAG_LENS_SERIAL_NUMBER);
+        assertThat(range).isNotNull();
+        assertThat(range[0]).isGreaterThan(0L);
+        assertThat(range[1]).isEqualTo(serial.length() + 1L);
+        byte[] fileBytes = Files.toByteArray(imageFile);
+        int start = (int) range[0];
+        assertThat(Arrays.copyOfRange(fileBytes, start, start + (int) range[1]))
+                .isEqualTo((serial + "\0").getBytes(Charsets.US_ASCII));
+
+        exif.setAttribute(ExifInterface.TAG_LENS_SERIAL_NUMBER, null);
+        exif.saveAttributes();
+
+        exif = new ExifInterface(imageFile);
+        assertThat(exif.getAttribute(ExifInterface.TAG_LENS_SERIAL_NUMBER)).isNull();
+        assertThat(exif.getAttributeRange(ExifInterface.TAG_LENS_SERIAL_NUMBER)).isNull();
+    }
+
+    @Test
+    @SmallTest
+    public void testLensSerialNumber_readFromHandBuiltExifIfd() throws IOException {
+        ExifInterface exif =
+                new ExifInterface(
+                        createJpegWithSingleExifTag(
+                                ByteOrder.LITTLE_ENDIAN,
+                                /* tagNumber= */ 0xA435,
+                                IFD_FORMAT_STRING,
+                                new byte[] {'0', '0', '7', 0}));
+
+        assertThat(exif.getAttribute(ExifInterface.TAG_LENS_SERIAL_NUMBER)).isEqualTo("007");
     }
 
     @Test
