@@ -17,6 +17,7 @@
 package androidx.wear.compose.material3
 
 import android.os.Build
+import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.BackEventCompat
@@ -31,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.toPixelMap
@@ -54,6 +56,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.wear.compose.foundation.LocalReduceMotion
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert
@@ -728,6 +731,556 @@ class DialogTest {
     }
 
     @Test
+    fun dialog_dynamicLocalScaffoldStateSwap_resetsOldAndScalesNewAppScaffold() {
+        val appStateA = createAppScaffoldState()
+        val appStateB = createAppScaffoldState()
+        var activeScaffoldState: ScaffoldState? by mutableStateOf(appStateA)
+        var visible by mutableStateOf(true)
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalScaffoldState provides activeScaffoldState) {
+                Dialog(visible = visible, onDismissRequest = { visible = false }) {
+                    Text("SwappedDialog")
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(1f, appStateB.parentScale.floatValue, 0.01f)
+            // Swapping LocalScaffoldState while the dialog is visible must reset appStateA to 1f
+            // and immediately apply the current scale to appStateB.
+            activeScaffoldState = appStateB
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(0.85f, appStateB.parentScale.floatValue, 0.01f)
+            // Swapping to null must reset appStateB to 1f, and swapping back must reapply 0.85f.
+            activeScaffoldState = null
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateB.parentScale.floatValue, 0.01f)
+            activeScaffoldState = appStateB
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateB.parentScale.floatValue, 0.01f)
+            // Set appStateA to a distinct sentinel so any stray write during dismiss or re-open
+            // is caught.
+            appStateA.updateParentScale(UNCHANGED_SCALE_SENTINEL)
+            visible = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateA.parentScale.floatValue, 0f)
+            Assert.assertEquals(1f, appStateB.parentScale.floatValue, 0.01f)
+            // Re-opening the dialog must scale appStateB (proving LaunchedEffect tracks the
+            // updated ScaffoldState) and leave appStateA untouched.
+            visible = true
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateA.parentScale.floatValue, 0f)
+            Assert.assertEquals(0.85f, appStateB.parentScale.floatValue, 0.01f)
+        }
+    }
+
+    @Test
+    fun dialog_localScaffoldStateSwapMidDismissBeforeDisplay_doesNotClobberNewScaffold() {
+        val appStateA = createAppScaffoldState()
+        val appStateB = createAppScaffoldState()
+        appStateB.updateParentScale(UNCHANGED_SCALE_SENTINEL)
+        var activeScaffoldState by mutableStateOf(appStateA)
+        var visible by mutableStateOf(true)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalScaffoldState provides activeScaffoldState) {
+                Dialog(visible = visible, onDismissRequest = { visible = false }) {
+                    Text("MidDismissSwapDialog")
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(50)
+
+        rule.runOnIdle {
+            Assert.assertTrue(appStateA.parentScale.floatValue > 0.85f)
+            Assert.assertTrue(appStateA.parentScale.floatValue < 1f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            // Flip visible -> false before Display settles while swapping LocalScaffoldState;
+            // appStateA must reset to 1f and in-flight dismiss animation must not clobber
+            // appStateB.
+            visible = false
+            activeScaffoldState = appStateB
+        }
+
+        repeat(10) {
+            rule.mainClock.advanceTimeBy(50)
+            rule.runOnIdle {
+                Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+                Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            }
+        }
+        rule.mainClock.autoAdvance = true
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+        }
+    }
+
+    @Test
+    fun dialog_localScaffoldStateSwapMidDismissAfterDisplay_doesNotClobberNewScaffold() {
+        val appStateA = createAppScaffoldState()
+        val appStateB = createAppScaffoldState()
+        appStateB.updateParentScale(UNCHANGED_SCALE_SENTINEL)
+        var activeScaffoldState by mutableStateOf(appStateA)
+        var visible by mutableStateOf(true)
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalScaffoldState provides activeScaffoldState) {
+                Dialog(
+                    visible = visible,
+                    modifier = Modifier.testTag(TEST_TAG),
+                    onDismissRequest = { visible = false },
+                ) {
+                    Text("MidDismissAfterDisplaySwapDialog")
+                }
+            }
+        }
+
+        // Let the dialog settle at DialogVisibility.Display before starting dismissal.
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+        }
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { visible = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(50)
+
+        // Confirm the dialog is mid-dismiss with shouldShow still true
+        // (transitionState.currentState == DialogVisibility.Display).
+        rule.onNodeWithTag(TEST_TAG).assertExists()
+        rule.runOnIdle {
+            Assert.assertTrue(appStateA.parentScale.floatValue > 0.85f)
+            Assert.assertTrue(appStateA.parentScale.floatValue < 1f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            // Swapping LocalScaffoldState mid-dismiss must reset appStateA to 1f without scaling
+            // or animating appStateB.
+            activeScaffoldState = appStateB
+        }
+
+        repeat(10) {
+            rule.mainClock.advanceTimeBy(50)
+            rule.runOnIdle {
+                Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+                Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            }
+        }
+        rule.mainClock.autoAdvance = true
+
+        rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+        }
+    }
+
+    @Test
+    fun dialog_reopenedMidDismissWhileDisplayed_animatesParentScaleSmoothly() {
+        val appState = createAppScaffoldState()
+        var visible by mutableStateOf(true)
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalScaffoldState provides appState) {
+                Dialog(
+                    visible = visible,
+                    modifier = Modifier.testTag(TEST_TAG),
+                    onDismissRequest = { visible = false },
+                ) {
+                    Text("ReopenedMidDismissDialog")
+                }
+            }
+        }
+
+        // Let the dialog settle at DialogVisibility.Display before starting dismissal.
+        rule.runOnIdle { Assert.assertEquals(0.85f, appState.parentScale.floatValue, 0.01f) }
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { visible = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(50)
+
+        // Confirm the dialog is mid-dismiss while still in Display, then flip visible back to true.
+        var scaleBeforeReopen = 0f
+        rule.onNodeWithTag(TEST_TAG).assertExists()
+        rule.runOnIdle {
+            scaleBeforeReopen = appState.parentScale.floatValue
+            Assert.assertTrue(scaleBeforeReopen > 0.88f)
+            Assert.assertTrue(scaleBeforeReopen < 1f)
+            visible = true
+        }
+
+        // Re-opening while still in Display must animate smoothly from scaleBeforeReopen rather
+        // than snapping to 0.85f on the initial resting 0f gestureProgress emission.
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle {
+            Assert.assertTrue(
+                "Expected smooth animation rather than 1-frame snap to 0.85f, got " +
+                    "${appState.parentScale.floatValue} (before reopen: $scaleBeforeReopen)",
+                appState.parentScale.floatValue > 0.86f,
+            )
+        }
+
+        rule.mainClock.autoAdvance = true
+        rule.runOnIdle { Assert.assertEquals(0.85f, appState.parentScale.floatValue, 0.01f) }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Test
+    fun predictiveBack_programmaticDismissMidGesture_restoresParentScaleToOne() {
+        lateinit var scaffoldState: AppScaffoldState
+        var visible by mutableStateOf(true)
+
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current as AppScaffoldState
+                Dialog(
+                    visible = visible,
+                    modifier = Modifier.testTag(TEST_TAG),
+                    onDismissRequest = { visible = false },
+                ) {}
+            }
+        }
+
+        rule.runOnIdle { Assert.assertEquals(0.85f, scaffoldState.parentScale.floatValue, 0.01f) }
+
+        val dispatcher = rule.dialogOnBackPressedDispatcher(TEST_TAG)
+        rule.runOnIdle {
+            dispatcher.dispatchOnBackStarted(
+                BackEventCompat(0.1f, 0.1f, 0.0f, BackEventCompat.EDGE_LEFT)
+            )
+            dispatcher.dispatchOnBackProgressed(
+                BackEventCompat(0.1f, 0.1f, 0.5f, BackEventCompat.EDGE_LEFT)
+            )
+        }
+
+        rule.runOnIdle { Assert.assertEquals(0.925f, scaffoldState.parentScale.floatValue, 0.01f) }
+
+        // Dismiss programmatically while a predictive back gesture is in progress, then deliver
+        // subsequent gesture progress and cancellation while the dialog is still in Display.
+        // Those gesture updates must not cancel animateTo(1f) or leave parentScale stuck at 0.85f.
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { visible = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(TEST_TAG).assertExists()
+
+        rule.runOnIdle {
+            dispatcher.dispatchOnBackProgressed(
+                BackEventCompat(0.1f, 0.1f, 0.2f, BackEventCompat.EDGE_LEFT)
+            )
+            dispatcher.dispatchOnBackCancelled()
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
+        rule.runOnIdle { Assert.assertEquals(1f, scaffoldState.parentScale.floatValue, 0.01f) }
+    }
+
+    @Test
+    fun swipeToDismissDialog_programmaticDismissMidSwipe_restoresParentScaleToOne() {
+        lateinit var scaffoldState: AppScaffoldState
+        var visible by mutableStateOf(true)
+
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current as AppScaffoldState
+                SwipeToDismissDialog(
+                    visible = visible,
+                    modifier = Modifier.testTag(TEST_TAG),
+                    onDismissRequest = { visible = false },
+                ) {}
+            }
+        }
+
+        rule.runOnIdle { Assert.assertEquals(0.85f, scaffoldState.parentScale.floatValue, 0.01f) }
+
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            down(Offset(width * 0.1f, height / 2f))
+            moveBy(Offset(width * 0.4f, 0f))
+        }
+
+        rule.runOnIdle {
+            Assert.assertTrue(scaffoldState.parentScale.floatValue > 0.85f)
+            Assert.assertTrue(scaffoldState.parentScale.floatValue < 1f)
+        }
+
+        // Start programmatic dismissal and cancel the active swipe while the dialog is still in
+        // Display so SwipeToDismissBox springs its offset back toward 0f; those offset emissions
+        // must not cancel animateTo(1f) or leave parentScale stuck at 0.85f.
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { visible = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(TEST_TAG).assertExists()
+
+        rule.onNodeWithTag(TEST_TAG).performTouchInput { cancel() }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
+        rule.runOnIdle { Assert.assertEquals(1f, scaffoldState.parentScale.floatValue, 0.01f) }
+    }
+
+    @Test
+    fun dialog_reduceMotionEnabledWhileOpen_resetsParentScaleAndDoesNotClobberSwappedScaffold() {
+        val appStateA = createAppScaffoldState()
+        val appStateB = createAppScaffoldState()
+        appStateB.updateParentScale(UNCHANGED_SCALE_SENTINEL)
+        var activeScaffoldState by mutableStateOf(appStateA)
+        var reduceMotion by mutableStateOf(false)
+        var visible by mutableStateOf(true)
+        var composeDialog by mutableStateOf(true)
+
+        rule.setContentWithTheme {
+            if (composeDialog) {
+                CompositionLocalProvider(
+                    LocalScaffoldState provides activeScaffoldState,
+                    LocalReduceMotion provides reduceMotion,
+                ) {
+                    Dialog(visible = visible, onDismissRequest = { visible = false }) {
+                        Text("ReduceMotionToggleDialog")
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            // Turning on reduce motion while open must immediately restore appStateA to 1f.
+            reduceMotion = true
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            // Turning reduce motion back off while visible = true must re-scale appStateA to 0.85f.
+            reduceMotion = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            reduceMotion = true
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            // Swapping to an independently scaled appStateB, dismissing, and turning reduce motion
+            // back off must not overwrite appStateB's parentScale with a stale animatable value.
+            activeScaffoldState = appStateB
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            visible = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            reduceMotion = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            composeDialog = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+        }
+    }
+
+    @Test
+    fun dialog_hidden_doesNotResetActiveParentScaleOnSwapOrDispose() {
+        val appStateA = createAppScaffoldState()
+        val appStateB = createAppScaffoldState()
+        appStateB.updateParentScale(UNCHANGED_SCALE_SENTINEL)
+        var hiddenDialogState by mutableStateOf(appStateA)
+        var composeHiddenDialog by mutableStateOf(false)
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalScaffoldState provides appStateA) {
+                Dialog(visible = true, onDismissRequest = {}) { Text("ActiveDialog") }
+            }
+            if (composeHiddenDialog) {
+                CompositionLocalProvider(LocalScaffoldState provides hiddenDialogState) {
+                    Dialog(visible = false, onDismissRequest = {}) { Text("HiddenDialog") }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            // Mounting, swapping LocalScaffoldState on, and disposing a hidden Dialog must not
+            // reset appStateA's active parentScale or alter appStateB.
+            composeHiddenDialog = true
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            hiddenDialogState = appStateB
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            hiddenDialogState = appStateA
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            composeHiddenDialog = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+        }
+    }
+
+    @Test
+    fun dialog_dismissed_doesNotResetActiveSiblingParentScaleOnSwapOrDispose() {
+        val appStateA = createAppScaffoldState()
+        val appStateB = createAppScaffoldState()
+        appStateB.updateParentScale(UNCHANGED_SCALE_SENTINEL)
+        var firstDialogVisible by mutableStateOf(true)
+        var composeFirstDialog by mutableStateOf(true)
+        var firstDialogState by mutableStateOf(appStateA)
+        var siblingDialogVisible by mutableStateOf(false)
+
+        rule.setContentWithTheme {
+            if (composeFirstDialog) {
+                CompositionLocalProvider(LocalScaffoldState provides firstDialogState) {
+                    Dialog(
+                        visible = firstDialogVisible,
+                        onDismissRequest = { firstDialogVisible = false },
+                    ) {
+                        Text("FirstDialog")
+                    }
+                }
+            }
+            CompositionLocalProvider(LocalScaffoldState provides appStateA) {
+                Dialog(visible = siblingDialogVisible, onDismissRequest = {}) {
+                    Text("SiblingDialog")
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            // Dismiss the first dialog and let it settle so it releases parentScale tracking.
+            firstDialogVisible = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(1f, appStateA.parentScale.floatValue, 0.01f)
+            // Open a sibling dialog that scales the same AppScaffoldState.
+            siblingDialogVisible = true
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            // Swapping or disposing the already-dismissed dialog must not reset appStateA or
+            // modify appStateB.
+            firstDialogState = appStateB
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            firstDialogState = appStateA
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            composeFirstDialog = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+        }
+    }
+
+    @Test
+    fun dialog_reduceMotion_doesNotResetActiveParentScaleOnSwapOrDispose() {
+        val appStateA = createAppScaffoldState()
+        val appStateB = createAppScaffoldState()
+        appStateB.updateParentScale(UNCHANGED_SCALE_SENTINEL)
+        var reduceMotionDialogState by mutableStateOf(appStateA)
+        var composeReduceMotionDialog by mutableStateOf(false)
+
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalScaffoldState provides appStateA) {
+                Dialog(visible = true, onDismissRequest = {}) { Text("ActiveDialog") }
+            }
+            if (composeReduceMotionDialog) {
+                CompositionLocalProvider(
+                    LocalScaffoldState provides reduceMotionDialogState,
+                    LocalReduceMotion provides true,
+                ) {
+                    Dialog(visible = true, onDismissRequest = {}) { Text("ReduceMotionDialog") }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            // Mounting, swapping LocalScaffoldState on, and disposing a reduce-motion Dialog must
+            // leave appStateA's active parentScale and appStateB untouched.
+            composeReduceMotionDialog = true
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            reduceMotionDialogState = appStateB
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            reduceMotionDialogState = appStateA
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+            composeReduceMotionDialog = false
+        }
+
+        rule.runOnIdle {
+            Assert.assertEquals(0.85f, appStateA.parentScale.floatValue, 0.01f)
+            Assert.assertEquals(UNCHANGED_SCALE_SENTINEL, appStateB.parentScale.floatValue, 0f)
+        }
+    }
+
+    @Test
     fun compositingStrategy_atRest_usesAuto() {
         Assert.assertEquals(
             CompositingStrategy.Auto,
@@ -832,6 +1385,12 @@ class DialogTest {
 }
 
 private const val SHOW_BUTTON_TAG = "show-button"
+private const val UNCHANGED_SCALE_SENTINEL = 0.75f
+
+private fun createAppScaffoldState(): AppScaffoldState {
+    val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+    return AppScaffoldState(appWindowView = mutableStateOf(View(targetContext)))
+}
 
 @Suppress("UNCHECKED_CAST")
 private val LocalStatusBarEnabledForTest: ProvidableCompositionLocal<Boolean>
