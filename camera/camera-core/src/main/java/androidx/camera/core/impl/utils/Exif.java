@@ -356,12 +356,7 @@ public final class Exif {
         String datetime = convertToExifDateTime(now);
 
         mExifInterface.setAttribute(ExifInterface.TAG_DATETIME, datetime);
-
-        try {
-            String subsec = Long.toString(now - convertFromExifDateTime(datetime).getTime());
-            mExifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME, subsec);
-        } catch (ParseException e) {
-        }
+        mExifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME, formatSubSeconds(now));
     }
 
     /**
@@ -373,21 +368,8 @@ public final class Exif {
         if (timestamp == INVALID_TIMESTAMP) {
             return INVALID_TIMESTAMP;
         }
-
-        String subSecs = mExifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME);
-        if (subSecs != null) {
-            try {
-                long sub = Long.parseLong(subSecs);
-                while (sub > 1000) {
-                    sub /= 10;
-                }
-                timestamp += sub;
-            } catch (NumberFormatException e) {
-                // Ignored
-            }
-        }
-
-        return timestamp;
+        return timestamp
+                + parseSubSeconds(mExifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME));
     }
 
     /**
@@ -400,21 +382,45 @@ public final class Exif {
         if (timestamp == INVALID_TIMESTAMP) {
             return INVALID_TIMESTAMP;
         }
+        return timestamp
+                + parseSubSeconds(
+                        mExifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL));
+    }
 
-        String subSecs = mExifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL);
-        if (subSecs != null) {
-            try {
-                long sub = Long.parseLong(subSecs);
-                while (sub > 1000) {
-                    sub /= 10;
-                }
-                timestamp += sub;
-            } catch (NumberFormatException e) {
-                // Ignored
+    @VisibleForTesting
+    static @NonNull String formatSubSeconds(long timestamp) {
+        long millis = ((timestamp % 1000) + 1000) % 1000;
+        return String.format(Locale.US, "%03d", millis);
+    }
+
+    /**
+     * Parses whitespace-trimmed EXIF fractional-second ASCII digits into milliseconds (e.g.
+     * "5" -> 500, "05" -> 50, "123456" -> 123). Returns 0 if null, empty, or containing non-digit
+     * characters.
+     */
+    private static long parseSubSeconds(@Nullable String subSecs) {
+        if (subSecs == null) {
+            return 0;
+        }
+        String trimmed = subSecs.trim();
+        int len = trimmed.length();
+        if (len == 0) {
+            return 0;
+        }
+        long value = 0;
+        for (int i = 0; i < len; i++) {
+            char c = trimmed.charAt(i);
+            if (c < '0' || c > '9') {
+                return 0;
+            }
+            if (i < 3) {
+                value = value * 10 + (c - '0');
             }
         }
-
-        return timestamp;
+        for (int i = len; i < 3; i++) {
+            value *= 10;
+        }
+        return value;
     }
 
     /** @return The location this picture was taken, or null if no location is available. */
@@ -653,12 +659,9 @@ public final class Exif {
         mExifInterface.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, datetime);
         mExifInterface.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, datetime);
 
-        try {
-            String subsec = Long.toString(now - convertFromExifDateTime(datetime).getTime());
-            mExifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, subsec);
-            mExifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME_DIGITIZED, subsec);
-        } catch (ParseException e) {
-        }
+        String subsec = formatSubSeconds(now);
+        mExifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, subsec);
+        mExifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME_DIGITIZED, subsec);
 
         mRemoveTimestamp = false;
     }
