@@ -49,7 +49,6 @@ class ArcProgressIndicatorTest {
     fun indeterminate_arc_contains_default_indicator_color() {
         rule.mainClock.autoAdvance = false
         var expectedColor = Color.Unspecified
-
         setContentWithTheme {
             ArcProgressIndicator(modifier = Modifier.size(COMPONENT_SIZE).testTag(TEST_TAG))
             expectedColor = MaterialTheme.colorScheme.primary
@@ -65,7 +64,6 @@ class ArcProgressIndicatorTest {
     fun indeterminate_arc_contains_custom_indicator_color() {
         rule.mainClock.autoAdvance = false
         val customColor = Color.Yellow
-
         setContentWithTheme {
             ArcProgressIndicator(
                 modifier = Modifier.size(COMPONENT_SIZE).testTag(TEST_TAG),
@@ -83,7 +81,6 @@ class ArcProgressIndicatorTest {
     fun indeterminate_arc_contains_default_track_color() {
         rule.mainClock.autoAdvance = false
         var expectedColor = Color.Unspecified
-
         setContentWithTheme {
             ArcProgressIndicator(modifier = Modifier.size(COMPONENT_SIZE).testTag(TEST_TAG))
             expectedColor = MaterialTheme.colorScheme.surfaceContainer
@@ -99,7 +96,6 @@ class ArcProgressIndicatorTest {
     fun indeterminate_arc_contains_custom_track_color() {
         rule.mainClock.autoAdvance = false
         val customColor = Color.Yellow
-
         setContentWithTheme {
             ArcProgressIndicator(
                 modifier = Modifier.size(COMPONENT_SIZE).testTag(TEST_TAG),

@@ -52,7 +52,6 @@ class LinearProgressIndicatorTest {
     @Test
     fun allows_semantics_to_be_added_correctly() {
         val progress = mutableStateOf(0f)
-
         rule.setContentWithTheme {
             LinearProgressIndicator(
                 modifier =
@@ -62,7 +61,6 @@ class LinearProgressIndicatorTest {
                 progress = { progress.value },
             )
         }
-
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..1f))
 
         rule.runOnIdle { progress.value = 0.5f }
@@ -91,7 +89,6 @@ class LinearProgressIndicatorTest {
         }
 
         rule.waitForIdle()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Yellow)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Red)
     }
@@ -110,10 +107,10 @@ class LinearProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Yellow)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Red)
-
         // The empty progress bar should contain a small dot of progress color
         rule
             .onNodeWithTag(TEST_TAG)
@@ -137,10 +134,8 @@ class LinearProgressIndicatorTest {
         }
 
         rule.waitForIdle()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Yellow)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Red)
-
         // Contains around half progress color
         rule
             .onNodeWithTag(TEST_TAG)
@@ -167,7 +162,6 @@ class LinearProgressIndicatorTest {
         }
 
         rule.waitForIdle()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Yellow)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Red)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Blue)
@@ -177,7 +171,6 @@ class LinearProgressIndicatorTest {
     @Test
     fun progress_animation_does_not_recompose_linear_progress_indicator() {
         val progress = mutableFloatStateOf(0.2f)
-
         rule.withCompositionTrace { recorder ->
             rule.setContentWithTheme {
                 LinearProgressIndicator(progress = { progress.floatValue })
