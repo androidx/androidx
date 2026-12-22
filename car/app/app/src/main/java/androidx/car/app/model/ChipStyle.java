@@ -38,6 +38,11 @@ import java.util.Objects;
  * individually to a single {@link Chip}. A common usage pattern is to set a default style on
  * the Section, then override the style of the individual "selected" Chips. Remember that
  * these colors will fall back to host defaults if they are unset or they fail contrast checks.
+ *
+ * <p>On hosts that support OEM theming (such as Android Automotive OS), applying custom brand
+ * colors and styling requires opting in by overriding
+ * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+ * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}.
  */
 @CarProtocol
 @RequiresCarApi(9)

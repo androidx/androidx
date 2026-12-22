@@ -168,6 +168,11 @@ public final class MetadataExtras {
      * <p>The host uses its default colors if the contrast requirements are not met. It is
      * recommended to set both this key and {@link #KEY_MEDIA_ACCENT_COLOR_DARK}.
      *
+     * <p>On hosts that support OEM theming (such as Android Automotive OS) starting in Car API 9,
+     * applying this custom accent color requires opting in by overriding
+     * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+     * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}.
+     *
      * <p>TYPE: long - an ARGB color, for example {@code 0xFFFFFFFFL}. The color is always drawn
      * fully opaque.
      *
@@ -184,6 +189,11 @@ public final class MetadataExtras {
      *
      * <p>The host uses its default colors if the contrast requirements are not met. It is
      * recommended to set both this key and {@link #KEY_MEDIA_ACCENT_COLOR}.
+     *
+     * <p>On hosts that support OEM theming (such as Android Automotive OS) starting in Car API 9,
+     * applying this custom accent color requires opting in by overriding
+     * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+     * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}.
      *
      * <p>TYPE: long - an ARGB color, for example {@code 0xFF000000L}. The color is always drawn
      * fully opaque.

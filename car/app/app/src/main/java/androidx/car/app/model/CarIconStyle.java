@@ -46,6 +46,11 @@ import java.util.Objects;
  * <p>If no {@link CarIconStyle} is set (for example, via the deprecated {@code IconCompat}-only
  * {@link CarIcon.Builder} constructor), the host falls back to legacy component-dependent tinting
  * behavior rather than {@link #ORIGINAL}.
+ *
+ * <p>On hosts that support OEM theming (such as Android Automotive OS) starting in Car API 9,
+ * applying custom or brand tint colors requires opting in by overriding
+ * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+ * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}.
  */
 @CarProtocol
 @KeepFields

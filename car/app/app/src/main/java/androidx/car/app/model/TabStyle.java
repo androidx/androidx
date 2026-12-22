@@ -36,6 +36,11 @@ import java.util.Objects;
  *
  * <p>Custom styles will fall back to host defaults if they are unset,
  * or if they fail host-enforced contrast requirements.
+ *
+ * <p>On hosts that support OEM theming (such as Android Automotive OS), applying custom brand
+ * colors and styling requires opting in by overriding
+ * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+ * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}.
  */
 @RequiresCarApi(9)
 @CarProtocol
