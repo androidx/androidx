@@ -131,13 +131,14 @@ private class PagerAutoFocusNode(private var state: GlimmerPagerState) :
     private fun requestPageFocus() {
         val layoutInfo = state.layoutInfo
         val pageSize = layoutInfo.pageSize
-        val currentPageScrollOffset = state.currentPageOffsetFraction * pageSize
+        val currentPageScrollOffset =
+            state.currentPageOffsetFraction * (pageSize + layoutInfo.pageSpacing)
 
         val pageLeftX =
             if ((requireLayoutDirection() == LayoutDirection.Rtl) xor layoutInfo.reverseLayout) {
-                currentPageScrollOffset
+                layoutInfo.afterContentPadding + currentPageScrollOffset
             } else {
-                -currentPageScrollOffset
+                layoutInfo.beforeContentPadding - currentPageScrollOffset
             }
         val pageRightX = pageLeftX + pageSize
 
