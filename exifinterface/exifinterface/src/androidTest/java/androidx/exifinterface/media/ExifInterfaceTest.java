@@ -3629,12 +3629,7 @@ public class ExifInterfaceTest {
     }
 
     private ExifInterface createTestExifInterface() throws IOException {
-        File originalFile = tempFolder.newFile();
-        File jpgFile = new File(originalFile.getAbsolutePath() + ".jpg");
-        if (!originalFile.renameTo(jpgFile)) {
-            throw new IOException("Rename from " + originalFile + " to " + jpgFile + " failed.");
-        }
-        return new ExifInterface(jpgFile.getAbsolutePath());
+        return ExifInterfaceTestUtil.createTestExifInterface(tempFolder);
     }
 
     private short readShort(InputStream is) throws IOException {

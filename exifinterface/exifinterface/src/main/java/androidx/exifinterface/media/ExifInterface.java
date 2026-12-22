@@ -4166,6 +4166,9 @@ public class ExifInterface {
     // Pattern to check gps timestamp
     private static final Pattern GPS_TIMESTAMP_PATTERN =
             Pattern.compile("^(\\d{2}):(\\d{2}):(\\d{2})$");
+    // Pattern to check Exif 2.31 UTC offset format (e.g. +09:00, -05:30)
+    private static final Pattern OFFSET_TIME_PATTERN =
+            Pattern.compile("^([+-])([0-9]{2}):([0-9]{2})$");
     // Pattern to check date time primary format (e.g. 2020:01:01 00:00:00)
     private static final Pattern DATETIME_PRIMARY_FORMAT_PATTERN =
             Pattern.compile("^(\\d{4}):(\\d{2}):(\\d{2})\\s(\\d{2}):(\\d{2}):(\\d{2})$");
@@ -5599,13 +5602,14 @@ public class ExifInterface {
             }
             long msecs = dateTime.getTime();
             if (offsetString != null) {
-                String sign = offsetString.substring(0, 1);
-                int hour = Integer.parseInt(offsetString.substring(1, 3));
-                int min = Integer.parseInt(offsetString.substring(4, 6));
-                if (("+".equals(sign) || "-".equals(sign))
-                        && ":".equals(offsetString.substring(3, 4))
-                        && hour <= 14 /* max UTC hour value */) {
-                    msecs += (hour * 60 + min) * 60 * 1000 * ("-".equals(sign) ? 1 : -1);
+                Matcher matcher = OFFSET_TIME_PATTERN.matcher(offsetString);
+                if (matcher.matches()) {
+                    int hour = Integer.parseInt(matcher.group(2));
+                    int min = Integer.parseInt(matcher.group(3));
+                    if (hour <= 14 /* max UTC hour value */ && min <= 59) {
+                        int sign = "-".equals(matcher.group(1)) ? 1 : -1;
+                        msecs += (hour * 60L + min) * 60_000L * sign;
+                    }
                 }
             }
 
