@@ -107,6 +107,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
         rule.onNodeWithTag(ConfirmButtonTestTag).assertExists()
     }
@@ -132,13 +133,17 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
             )
         }
         rule.onNodeWithTag(TEST_TAG).assertExists()
-        rule.onNodeWithTag(ConfirmButtonTestTag).assertExists().performClick()
+        rule.onNodeWithTag(ConfirmButtonTestTag).assertExists()
+
+        rule.onNodeWithTag(ConfirmButtonTestTag).performClick()
+
         rule.runOnIdle { Assert.assertTrue(clicked) }
     }
 
     @Test
     fun alert_dialog_gesture_edge_button_custom_text_exists_once_only() {
         val buttonText = "Share once"
+
         rule.setContentWithTheme {
             AlertDialogHelper(
                 contentContainer = contentContainer,
@@ -157,6 +162,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+
         rule.onNodeWithText(buttonText).assertExists().assertHasClickAction()
     }
 
@@ -178,8 +184,9 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+        rule.onNodeWithTag(ConfirmButtonTestTag).assertIsEnabled()
 
-        rule.onNodeWithTag(ConfirmButtonTestTag).assertIsEnabled().performClick()
+        rule.onNodeWithTag(ConfirmButtonTestTag).performClick()
 
         rule.runOnIdle { Assert.assertTrue(clicked) }
     }
@@ -203,8 +210,9 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 dismissButton = { AlertDialogDefaults.DismissButton(onClick = {}) },
             )
         }
+        rule.onNodeWithTag(ConfirmButtonTestTag).assertIsEnabled()
 
-        rule.onNodeWithTag(ConfirmButtonTestTag).assertIsEnabled().performClick()
+        rule.onNodeWithTag(ConfirmButtonTestTag).performClick()
 
         rule.runOnIdle { Assert.assertTrue(clicked) }
     }
@@ -220,6 +228,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 title = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -246,6 +255,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
         rule.onNodeWithTag(ConfirmButtonTestTag).assertExists()
         rule.onNodeWithTag(DismissButtonTestTag).assertExists()
@@ -266,6 +276,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
         rule.onNodeWithTag(ConfirmButtonTestTag).assertExists()
     }
@@ -279,6 +290,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 title = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -303,6 +315,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
         rule.onNodeWithTag(ConfirmButtonTestTag).assertExists()
         rule.onNodeWithTag(DismissButtonTestTag).assertExists()
@@ -318,6 +331,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -332,6 +346,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 dismissButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -344,6 +359,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -357,6 +373,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 dismissButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -370,6 +387,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -384,6 +402,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 dismissButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -398,6 +417,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 tlcContent = { item { Text("Text", modifier = Modifier.testTag(TEST_TAG)) } },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -413,6 +433,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 tlcContent = { item { Text("Text", modifier = Modifier.testTag(TEST_TAG)) } },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -426,6 +447,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 dismissButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -439,6 +461,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 dismissButton = { Button(onClick = {}, modifier = Modifier.testTag(TEST_TAG)) {} },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -451,12 +474,14 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = { Button(onClick = {}, modifier = Modifier.testTag(TEST_TAG)) {} },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
     @Test
     fun alert_dialog_dismiss_button_content_description() {
         val description = "Test Description"
+
         rule.setContentWithTheme {
             AlertDialogHelper(
                 contentContainer = contentContainer,
@@ -481,6 +506,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
     @Test
     fun alert_dialog_confirm_button_content_description() {
         val description = "Test Description"
+
         rule.setContentWithTheme {
             AlertDialogHelper(
                 contentContainer = contentContainer,
@@ -524,13 +550,15 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 visible = true,
             )
         }
-
         rule
             .onNodeWithContentDescription(description)
             .assertExists()
             .assert(!hasTestTag(TEST_TAG))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assertHasClickAction()
+
+        rule
+            .onNodeWithContentDescription(description)
             .performSemanticsAction(SemanticsActions.OnClick)
 
         rule.runOnIdle { Assert.assertTrue(clicked) }
@@ -630,6 +658,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         }
 
         rule.swipeToDismiss()
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -653,6 +682,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         }
 
         rule.swipeToDismiss()
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -673,7 +703,9 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
             )
         }
         rule.waitForIdle()
+
         show.value = false
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(0, dismissCounter)
     }
@@ -690,6 +722,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 visible = false,
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
     }
 
@@ -699,7 +732,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         var expectedTextStyle: TextStyle = TextStyle.Default
         var expectedTextAlign: TextAlign? = null
         var expectedTextMaxLines = 0
-
         var actualContentColor: Color = Color.Unspecified
         var actualTextStyle: TextStyle = TextStyle.Default
         var actualTextAlign: TextAlign? = TextAlign.Unspecified
@@ -735,7 +767,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         var expectedContentColor: Color = Color.Unspecified
         var expectedTextStyle: TextStyle = TextStyle.Default
         var expectedTextAlign: TextAlign? = null
-
         var actualContentColor: Color = Color.Unspecified
         var actualTextStyle: TextStyle = TextStyle.Default
         var actualTextAlign: TextAlign? = TextAlign.Unspecified
@@ -777,6 +808,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedContentColor)
     }
 
@@ -795,6 +827,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedContentColor)
     }
 
@@ -812,6 +845,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedBackgroundColor)
     }
 
@@ -848,6 +882,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
@@ -883,6 +918,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 dismissButton = { AlertDialogDefaults.DismissButton(onClick = {}) },
             )
         }
+
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
@@ -910,6 +946,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedEdgeButtonColor)
     }
 
@@ -942,6 +979,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 )
             }
         }
+
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
@@ -953,6 +991,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
     fun confirmDismissButtons_withFixedContent_spacing() {
         var expectedBottomPadding = 0.dp
         var screenWidth = 0.dp
+
         rule.setContentWithThemeForSizeAssertions(useUnmergedTree = true) {
             ScreenConfiguration(AlertScreenSize) {
                 screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -978,7 +1017,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         val confirmButtonTop =
             rule.onNodeWithTag(ConfirmButtonTestTag).getUnclippedBoundsInRoot().top
         val titleBottom = rule.onNodeWithTag(TitleTestTag).getUnclippedBoundsInRoot().bottom
-
         confirmButtonBottom.assertIsEqualTo(screenWidth - expectedBottomPadding)
         confirmButtonTop.assertIsEqualTo(titleBottom + ConfirmDismissButtonsTopSpacing)
     }
@@ -1010,6 +1048,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                         PaddingDefaults.verticalContentPadding()
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeUp() }
 
         val confirmButtonTop =
@@ -1017,7 +1056,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         val confirmButtonBottom =
             rule.onNodeWithTag(ConfirmButtonTestTag).getUnclippedBoundsInRoot().bottom
         val titleBottom = rule.onNodeWithTag(TitleTestTag).getUnclippedBoundsInRoot().bottom
-
         confirmButtonBottom.assertIsEqualTo(screenWidth - expectedBottomPadding)
         confirmButtonTop.assertIsEqualTo(titleBottom + ConfirmDismissButtonsTopSpacing)
     }
@@ -1049,7 +1087,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         val titleBottom = rule.onNodeWithTag(TitleTestTag).getUnclippedBoundsInRoot().bottom
         val confirmButtonTop =
             rule.onNodeWithTag(ConfirmButtonTestTag).getUnclippedBoundsInRoot().top
-
         titleTop.assertIsEqualTo(iconBottom + AlertIconBottomSpacing)
         confirmButtonTop.assertIsEqualTo(titleBottom + ConfirmDismissButtonsTopSpacing)
     }
@@ -1078,7 +1115,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         }
 
         rule.waitForIdle()
-
         val iconBottom = rule.onNodeWithTag(IconTestTag).getUnclippedBoundsInRoot().bottom
         val titleTop = rule.onNodeWithTag(TitleTestTag).getUnclippedBoundsInRoot().top
         val titleBottom = rule.onNodeWithTag(TitleTestTag).getUnclippedBoundsInRoot().bottom
@@ -1086,7 +1122,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         val textBottom = rule.onNodeWithTag(TextTestTag).getUnclippedBoundsInRoot().bottom
         val confirmButtonTop =
             rule.onNodeWithTag(ConfirmButtonTestTag).getUnclippedBoundsInRoot().top
-
         titleTop.assertIsEqualTo(iconBottom + AlertIconBottomSpacing)
         textTop.assertIsEqualTo(titleBottom + AlertTextMessageTopSpacing)
         confirmButtonTop.assertIsEqualTo(textBottom + ConfirmDismissButtonsTopSpacing)
@@ -1131,7 +1166,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         val contentBottom = rule.onNodeWithTag(ContentTestTag).getUnclippedBoundsInRoot().bottom
         val confirmButtonTop =
             rule.onNodeWithTag(ConfirmButtonTestTag).getUnclippedBoundsInRoot().top
-
         titleTop.assertIsEqualTo(iconBottom + AlertIconBottomSpacing)
         textTop.assertIsEqualTo(titleBottom + AlertTextMessageTopSpacing)
         contentTop.assertIsEqualTo(textBottom + AlertContentTopSpacing)
@@ -1173,7 +1207,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         val contentBottom = rule.onNodeWithTag(ContentTestTag).getUnclippedBoundsInRoot().bottom
         val confirmButtonTop =
             rule.onNodeWithTag(ConfirmButtonTestTag).getUnclippedBoundsInRoot().top
-
         titleTop.assertIsEqualTo(iconBottom + AlertIconBottomSpacing)
         contentTop.assertIsEqualTo(titleBottom + AlertContentTopSpacing)
         confirmButtonTop.assertIsEqualTo(contentBottom + ConfirmDismissButtonsTopSpacing)
@@ -1183,6 +1216,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
     fun noBottomButton_withFixedContent_spacing() {
         var expectedBottomPadding = 0.dp
         var screenWidth = 0.dp
+
         rule.setContentWithThemeForSizeAssertions(useUnmergedTree = true) {
             ScreenConfiguration(AlertScreenSize) {
                 screenWidth = LocalConfiguration.current.screenWidthDp.dp
@@ -1228,6 +1262,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                     screenWidthFraction(AlertDialogDefaults.noEdgeButtonBottomPaddingFraction)
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             swipeUp()
             swipeUp()
@@ -1469,9 +1504,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         val longText = "Line 1\nLine 2\nLine 3\nLine 4"
         val confirm = "Confirm"
         val dismiss = "Dismiss"
-
         var messageText by mutableStateOf(shortText)
-
         rule.setContentWithTheme {
             ScreenConfiguration(190) {
                 AlertDialogHelper(
@@ -1501,14 +1534,14 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
             }
         }
 
-        // 1. Initial short text (isScrollable == false)
+        // Initial short text (isScrollable == false)
         rule.onAllNodes(hasScrollAction()).assertCountEquals(0)
         rule.onAllNodesWithText(title).assertCountEquals(1)
         rule.onAllNodesWithText(shortText).assertCountEquals(1)
         rule.onAllNodesWithTag(ConfirmButtonTestTag).assertCountEquals(1)
         rule.onAllNodesWithTag(DismissButtonTestTag).assertCountEquals(1)
 
-        // 2. Transition to overflowing text (isScrollable == true)
+        // Transition to overflowing text (isScrollable == true)
         messageText = longText
         rule.waitForIdle()
         rule.onAllNodes(hasScrollAction()).assertCountEquals(1)
@@ -1517,7 +1550,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         rule.onAllNodesWithTag(ConfirmButtonTestTag).assertCountEquals(1)
         rule.onAllNodesWithTag(DismissButtonTestTag).assertCountEquals(1)
 
-        // 3. Transition back to short text (isScrollable == false)
+        // Transition back to short text (isScrollable == false)
         messageText = shortText
         rule.waitForIdle()
         rule.onAllNodes(hasScrollAction()).assertCountEquals(0)
@@ -1532,7 +1565,6 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         var titleCompositions = 0
         var textCompositions = 0
         var messageText by mutableStateOf("Short text")
-
         rule.setContentWithTheme {
             ScreenConfiguration(190) {
                 AlertDialogHelper(
@@ -1574,6 +1606,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
             }
         }
 
+        // Verify initial short text composes slots once without scrolling
         rule.waitForIdle()
         Assert.assertEquals(1, titleCompositions)
         Assert.assertEquals(1, textCompositions)
@@ -1583,6 +1616,8 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         rule.onAllNodesWithTag(ConfirmButtonTestTag).assertCountEquals(1)
         rule.onAllNodesWithTag(DismissButtonTestTag).assertCountEquals(1)
 
+        // Expand message text to overflow and verify scrolling activates with unique
+        // semantics
         messageText = "Line 1\nLine 2\nLine 3\nLine 4"
         rule.waitForIdle()
         rule.onAllNodes(hasScrollAction()).assertCountEquals(1)

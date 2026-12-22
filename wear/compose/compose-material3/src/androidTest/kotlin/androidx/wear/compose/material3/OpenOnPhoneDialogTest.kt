@@ -54,12 +54,14 @@ class OpenOnPhoneDialogTest {
                 curvedText = { openOnPhoneDialogCurvedText(text = CurvedText, style = style) },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
     @Test
     fun openOnPhone_keepsScreenOn_whenVisible() {
         var dialogView: View? = null
+
         rule.setContentWithTheme {
             OpenOnPhoneDialog(
                 visible = true,
@@ -70,6 +72,7 @@ class OpenOnPhoneDialogTest {
                 },
             )
         }
+
         rule.runOnIdle {
             Assert.assertTrue(dialogView?.keepScreenOn == true)
         }
@@ -93,9 +96,11 @@ class OpenOnPhoneDialogTest {
             )
         }
         rule.mainClock.advanceTimeBy(OpenOnPhoneDialogDefaults.DurationMillis / 2)
+
         rule.swipeToDismiss()
         // Advancing time so that the dialog is dismissed
         rule.mainClock.advanceTimeBy(300)
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -111,6 +116,7 @@ class OpenOnPhoneDialogTest {
                 curvedText = { openOnPhoneDialogCurvedText(text = CurvedText, style = style) },
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
     }
 
@@ -128,6 +134,7 @@ class OpenOnPhoneDialogTest {
                 Box(modifier = Modifier.fillMaxSize().background(Color.Red))
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Red)
     }
 
@@ -150,9 +157,10 @@ class OpenOnPhoneDialogTest {
         // First we have to wait until animation completes and goes into idle state.
         // onDismissRequest will be called once it's finished - so dismissCounter will be 1.
         Assert.assertEquals(1, dismissCounter)
-        visible.value = false
-        rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
 
+        visible.value = false
+
+        rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         // However, onDismissRequest should not be called when show.value becomes false and dialog
         // is hidden. That's why it should remain as 1.
         Assert.assertEquals(1, dismissCounter)
@@ -163,6 +171,7 @@ class OpenOnPhoneDialogTest {
     fun openOnPhone_calls_onDismissRequest_on_timeout() {
         val visible = mutableStateOf(true)
         var dismissCounter = 0
+
         rule.setContentWithTheme {
             val style = OpenOnPhoneDialogDefaults.curvedTextStyle
             OpenOnPhoneDialog(
@@ -176,6 +185,7 @@ class OpenOnPhoneDialogTest {
                 curvedText = { openOnPhoneDialogCurvedText(text = CurvedText, style = style) },
             )
         }
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(1, dismissCounter)
     }
@@ -192,8 +202,10 @@ class OpenOnPhoneDialogTest {
                 curvedText = { openOnPhoneDialogCurvedText(text = CurvedText, style = style) },
             ) {}
         }
+
         // Timeout longer than default confirmation duration
         rule.mainClock.advanceTimeBy(OpenOnPhoneDialogDefaults.DurationMillis + 1000)
+
         assert(dismissed)
     }
 
@@ -218,6 +230,7 @@ class OpenOnPhoneDialogTest {
             expectedProgressIndicatorColor = MaterialTheme.colorScheme.primary
             expectedProgressTrackColor = MaterialTheme.colorScheme.onPrimary
         }
+
         // Advance time by half of the default confirmation duration, so that the track and
         // indicator are shown
         rule.mainClock.advanceTimeBy(OpenOnPhoneDialogDefaults.DurationMillis / 2)
@@ -261,6 +274,7 @@ class OpenOnPhoneDialogTest {
                 curvedText = { openOnPhoneDialogCurvedText(text = CurvedText, style = style) },
             )
         }
+
         // Advance time by half of the default confirmation duration, so that the track and
         // indicator are shown
         rule.mainClock.advanceTimeBy(OpenOnPhoneDialogDefaults.DurationMillis / 2)
