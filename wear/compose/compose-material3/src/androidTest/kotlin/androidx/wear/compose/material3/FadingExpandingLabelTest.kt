@@ -47,19 +47,16 @@ class FadingExpandingLabelTest {
         var updatedHeight = 0f
         var finalHeight = 0f
         val text = mutableStateOf("test")
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme(modifier = Modifier.size(SCREEN_SIZE_SMALL.dp)) {
             FadingExpandingLabel(text = text.value, modifier = Modifier.testTag(TEST_TAG))
         }
-
         rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().let {
             initialHeight = it.height.value
         }
 
-        // Update text to long value that will take several lines
+        // Update text to multi-line value, advance a few frames, and verify height grows
         text.value = "Really long text that will take several lines."
-
         // Advance animation a couple frames
         repeat(5) { rule.mainClock.advanceTimeByFrame() }
         rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().let {
@@ -68,7 +65,7 @@ class FadingExpandingLabelTest {
         // Verify that text height has increased in animation
         assertThat(updatedHeight).isGreaterThan(initialHeight)
 
-        // Finish animation
+        // Finish animation and verify final height exceeds mid-animation height
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().let {
@@ -83,21 +80,20 @@ class FadingExpandingLabelTest {
         var initialHeight = 0f
         var finalHeight = 0f
         val text = mutableStateOf("test")
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme(modifier = Modifier.size(SCREEN_SIZE_SMALL.dp)) {
             FadingExpandingLabel(text = text.value, modifier = Modifier.testTag(TEST_TAG))
         }
-
         rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().let {
             initialHeight = it.height.value
         }
+
         // Manually advance time to run any animations
         rule.mainClock.advanceTimeBy(50)
+
         rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().let {
             finalHeight = it.height.value
         }
-
         // Verify that the text height hasn't changed
         assertThat(finalHeight).isEqualTo(initialHeight)
     }

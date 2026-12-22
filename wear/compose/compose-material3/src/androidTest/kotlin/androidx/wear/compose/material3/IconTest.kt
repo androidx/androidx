@@ -60,10 +60,10 @@ class IconTest {
         val width = 24.dp
         val height = 24.dp
         val vector = Icons.Filled.Menu
-        rule
-            .setContentWithThemeForSizeAssertions { Icon(vector, null) }
-            .assertWidthIsEqualTo(width)
-            .assertHeightIsEqualTo(height)
+
+        val node = rule.setContentWithThemeForSizeAssertions { Icon(vector, null) }
+
+        node.assertWidthIsEqualTo(width).assertHeightIsEqualTo(height)
     }
 
     @Test
@@ -78,27 +78,27 @@ class IconTest {
                     viewportHeight = height.value,
                 )
                 .build()
-        rule
-            .setContentWithThemeForSizeAssertions { Icon(vector, null) }
-            .assertWidthIsEqualTo(width)
-            .assertHeightIsEqualTo(height)
+
+        val node = rule.setContentWithThemeForSizeAssertions { Icon(vector, null) }
+
+        node.assertWidthIsEqualTo(width).assertHeightIsEqualTo(height)
     }
 
     @Test
     fun image_noIntrinsicSize_dimensions() {
         val width = 24.dp
         val height = 24.dp
-        rule
-            .setContentWithThemeForSizeAssertions {
-                val image =
-                    with(LocalDensity.current) {
-                        ImageBitmap(width.roundToPx(), height.roundToPx())
-                    }
 
-                Icon(image, null)
-            }
-            .assertWidthIsEqualTo(width)
-            .assertHeightIsEqualTo(height)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            val image =
+                with(LocalDensity.current) {
+                    ImageBitmap(width.roundToPx(), height.roundToPx())
+                }
+
+            Icon(image, null)
+        }
+
+        node.assertWidthIsEqualTo(width).assertHeightIsEqualTo(height)
     }
 
     @Test
@@ -106,17 +106,16 @@ class IconTest {
         val width = 35.dp
         val height = 83.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                val image =
-                    with(LocalDensity.current) {
-                        ImageBitmap(width.roundToPx(), height.roundToPx())
-                    }
+        val node = rule.setContentWithThemeForSizeAssertions {
+            val image =
+                with(LocalDensity.current) {
+                    ImageBitmap(width.roundToPx(), height.roundToPx())
+                }
 
-                Icon(image, null)
-            }
-            .assertWidthIsEqualTo(width)
-            .assertHeightIsEqualTo(height)
+            Icon(image, null)
+        }
+
+        node.assertWidthIsEqualTo(width).assertHeightIsEqualTo(height)
     }
 
     @Test
@@ -125,10 +124,9 @@ class IconTest {
         val height = 24.dp
         val painter = ColorPainter(Color.Red)
 
-        rule
-            .setContentWithThemeForSizeAssertions { Icon(painter, null) }
-            .assertWidthIsEqualTo(width)
-            .assertHeightIsEqualTo(height)
+        val node = rule.setContentWithThemeForSizeAssertions { Icon(painter, null) }
+
+        node.assertWidthIsEqualTo(width).assertHeightIsEqualTo(height)
     }
 
     @Test
@@ -136,18 +134,17 @@ class IconTest {
         val width = 35.dp
         val height = 83.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                val image =
-                    with(LocalDensity.current) {
-                        ImageBitmap(width.roundToPx(), height.roundToPx())
-                    }
+        val node = rule.setContentWithThemeForSizeAssertions {
+            val image =
+                with(LocalDensity.current) {
+                    ImageBitmap(width.roundToPx(), height.roundToPx())
+                }
 
-                val bitmapPainter = BitmapPainter(image)
-                Icon(bitmapPainter, null)
-            }
-            .assertWidthIsEqualTo(width)
-            .assertHeightIsEqualTo(height)
+            val bitmapPainter = BitmapPainter(image)
+            Icon(bitmapPainter, null)
+        }
+
+        node.assertWidthIsEqualTo(width).assertHeightIsEqualTo(height)
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)

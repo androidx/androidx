@@ -61,7 +61,6 @@ class DrawCurvedToEdgeTest {
     fun update_maxSweepAngle_matchesFreshComposition() {
         var maxSweepAngle by mutableFloatStateOf(40f)
         var remountKey by mutableIntStateOf(0)
-
         setCaptureBox {
             key(remountKey) {
                 Text(
@@ -74,13 +73,16 @@ class DrawCurvedToEdgeTest {
             }
         }
 
+        // Capture initial pixels at 40-degree sweep and verify non-background content
         val initial = capturePixels()
         assertHasNonBackgroundPixels(initial)
 
+        // Update maxSweepAngle to 120 degrees and verify rendered pixels change
         rule.runOnIdle { maxSweepAngle = 120f }
         val mutated = capturePixels()
         assertPixelsNotEqual(initial, mutated)
 
+        // Remount for fresh composition and verify pixels match live update
         rule.runOnIdle { remountKey++ }
         val fresh = capturePixels()
         assertPixelsEqual(fresh, mutated)
@@ -90,7 +92,6 @@ class DrawCurvedToEdgeTest {
     fun update_angularDirection_matchesFreshComposition() {
         var angularDirection by mutableStateOf(AngularDirection.Clockwise)
         var remountKey by mutableIntStateOf(0)
-
         setCaptureBox {
             key(remountKey) {
                 Text(
@@ -105,13 +106,16 @@ class DrawCurvedToEdgeTest {
             }
         }
 
+        // Capture initial clockwise pixels and verify non-background content
         val initial = capturePixels()
         assertHasNonBackgroundPixels(initial)
 
+        // Switch to CounterClockwise and verify rendered pixels change
         rule.runOnIdle { angularDirection = AngularDirection.CounterClockwise }
         val mutated = capturePixels()
         assertPixelsNotEqual(initial, mutated)
 
+        // Remount for fresh composition and verify pixels match live update
         rule.runOnIdle { remountKey++ }
         val fresh = capturePixels()
         assertPixelsEqual(fresh, mutated)
@@ -121,7 +125,6 @@ class DrawCurvedToEdgeTest {
     fun update_anchor_clockwise_matchesFreshComposition() {
         var anchor by mutableFloatStateOf(270f)
         var remountKey by mutableIntStateOf(0)
-
         setCaptureBox {
             key(remountKey) {
                 Text(
@@ -132,13 +135,16 @@ class DrawCurvedToEdgeTest {
             }
         }
 
+        // Capture initial pixels at 270-degree anchor and verify non-background content
         val initial = capturePixels()
         assertHasNonBackgroundPixels(initial)
 
+        // Update anchor to 180 degrees and verify rendered pixels change
         rule.runOnIdle { anchor = 180f }
         val mutated = capturePixels()
         assertPixelsNotEqual(initial, mutated)
 
+        // Remount for fresh composition and verify pixels match live update
         rule.runOnIdle { remountKey++ }
         val fresh = capturePixels()
         assertPixelsEqual(fresh, mutated)
@@ -148,7 +154,6 @@ class DrawCurvedToEdgeTest {
     fun update_anchor_counterClockwise_matchesFreshComposition() {
         var anchor by mutableFloatStateOf(90f)
         var remountKey by mutableIntStateOf(0)
-
         setCaptureBox {
             key(remountKey) {
                 Text(
@@ -163,14 +168,16 @@ class DrawCurvedToEdgeTest {
             }
         }
 
+        // Capture initial pixels at 90-degree CCW anchor and verify non-background content
         val initial = capturePixels()
         assertHasNonBackgroundPixels(initial)
 
-        // Exercise 0-degree CounterClockwise anchor update specifically
+        // Exercise 0-degree CounterClockwise anchor update and verify pixels change
         rule.runOnIdle { anchor = 0f }
         val mutated = capturePixels()
         assertPixelsNotEqual(initial, mutated)
 
+        // Remount for fresh composition and verify pixels match live update
         rule.runOnIdle { remountKey++ }
         val fresh = capturePixels()
         assertPixelsEqual(fresh, mutated)
@@ -180,7 +187,6 @@ class DrawCurvedToEdgeTest {
     fun update_anchorType_matchesFreshComposition() {
         var anchorType by mutableStateOf(AnchorType.Start)
         var remountKey by mutableIntStateOf(0)
-
         setCaptureBox {
             key(remountKey) {
                 // Span > 35 degrees within the 70-degree default sweep
@@ -193,21 +199,26 @@ class DrawCurvedToEdgeTest {
             }
         }
 
+        // Capture initial AnchorType.Start pixels and verify non-background content
         val startPixels = capturePixels()
         assertHasNonBackgroundPixels(startPixels)
 
+        // Update to AnchorType.Center and verify rendered pixels change
         rule.runOnIdle { anchorType = AnchorType.Center }
         val mutatedCenter = capturePixels()
         assertPixelsNotEqual(startPixels, mutatedCenter)
 
+        // Remount for fresh Center composition and verify pixels match live update
         rule.runOnIdle { remountKey++ }
         val freshCenter = capturePixels()
         assertPixelsEqual(freshCenter, mutatedCenter)
 
+        // Update to AnchorType.End and verify rendered pixels change
         rule.runOnIdle { anchorType = AnchorType.End }
         val mutatedEnd = capturePixels()
         assertPixelsNotEqual(freshCenter, mutatedEnd)
 
+        // Remount for fresh End composition and verify pixels match live update
         rule.runOnIdle { remountKey++ }
         val freshEnd = capturePixels()
         assertPixelsEqual(freshEnd, mutatedEnd)
@@ -217,7 +228,6 @@ class DrawCurvedToEdgeTest {
     fun edgePlacement_cancelsParentAlignment() {
         var alignBottom by mutableStateOf(true)
         var remountKey by mutableIntStateOf(0)
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_LARGE) {
                 Box(
@@ -232,10 +242,11 @@ class DrawCurvedToEdgeTest {
             }
         }
 
+        // Capture initial BottomCenter-aligned pixels and verify non-background content
         val bottomAlignedPixels = capturePixels()
         assertHasNonBackgroundPixels(bottomAlignedPixels)
 
-        // Verify live parent re-alignment without remounting the node
+        // Verify live parent re-alignment to TopStart without remounting matches initial
         rule.runOnIdle { alignBottom = false }
         val liveTopStartPixels = capturePixels()
         assertPixelsEqual(liveTopStartPixels, bottomAlignedPixels)
@@ -250,7 +261,6 @@ class DrawCurvedToEdgeTest {
     fun edgePlacement_paddedParentCancelsAlignmentAndPreservesInset() {
         var isPadded by mutableStateOf(false)
         var alignBottom by mutableStateOf(true)
-
         rule.setContentWithTheme {
             ScreenConfiguration(SCREEN_SIZE_LARGE) {
                 Box(
@@ -266,14 +276,17 @@ class DrawCurvedToEdgeTest {
             }
         }
 
+        // Capture initial unpadded pixels and verify non-background content
         val unpaddedPixels = capturePixels()
         assertHasNonBackgroundPixels(unpaddedPixels)
 
+        // Enable parent padding and verify pixels shift while staying rendered
         rule.runOnIdle { isPadded = true }
         val paddedBottomAlignedPixels = capturePixels()
         assertHasNonBackgroundPixels(paddedBottomAlignedPixels)
         assertPixelsNotEqual(unpaddedPixels, paddedBottomAlignedPixels)
 
+        // Change parent alignment to TopStart while padded and verify pixels stay equal
         rule.runOnIdle { alignBottom = false }
         val paddedTopStartPixels = capturePixels()
         assertPixelsEqual(paddedTopStartPixels, paddedBottomAlignedPixels)

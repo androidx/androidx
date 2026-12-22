@@ -69,6 +69,7 @@ class TextTest {
     fun testDefaultIncludeFontPadding() {
         var localTextStyle: TextStyle? = null
         var displayMediumTextStyle: TextStyle? = null
+
         rule.setContent {
             MaterialTheme {
                 localTextStyle = LocalTextStyle.current
@@ -78,7 +79,6 @@ class TextTest {
 
         assertThat(localTextStyle?.platformStyle?.paragraphStyle?.includeFontPadding)
             .isEqualTo(false)
-
         assertThat(displayMediumTextStyle?.platformStyle?.paragraphStyle?.includeFontPadding)
             .isEqualTo(false)
     }
@@ -265,6 +265,7 @@ class TextTest {
                 "than 2 lines so that we can make sure that our max lines override is " +
                 "working otherwise it would not be a good test."
         var result: TextLayoutResult? = null
+
         rule.setContent {
             CompositionLocalProvider(
                 LocalTextConfiguration provides
@@ -292,6 +293,7 @@ class TextTest {
                 "than 2 lines so that we can make sure that our max lines override is " +
                 "working otherwise it would not be a good test."
         var result: TextLayoutResult? = null
+
         rule.setContent {
             Text(
                 text = text,
@@ -310,6 +312,7 @@ class TextTest {
                 "than 2 lines so that we can make sure that our max lines override is " +
                 "working otherwise it would not be a good test."
         var result: TextLayoutResult? = null
+
         rule.setContent {
             Text(
                 text = text,
@@ -329,6 +332,7 @@ class TextTest {
                 "than 2 lines so that we can make sure that our max lines override is " +
                 "working otherwise it would not be a good test."
         var result: TextLayoutResult? = null
+
         rule.setContent {
             CompositionLocalProvider(
                 LocalTextConfiguration provides
