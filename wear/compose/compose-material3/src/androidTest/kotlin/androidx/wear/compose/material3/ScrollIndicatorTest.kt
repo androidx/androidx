@@ -148,7 +148,6 @@ class ScrollIndicatorTest {
     fun scalingLazyColumnStateAdapter_mediumContent_withContentPadding() {
         val itemsCount = 6
         val contentPadding = itemSizeDp + itemSpacingDp
-
         // We can get an approximate indicator size by dividing viewPort size by the length of all
         // items - including visible (top) content padding.
         val expectedIndicatorSize =
@@ -189,7 +188,6 @@ class ScrollIndicatorTest {
     @Test
     fun scalingLazyColumnStateAdapter_shortContent_scrolled() {
         val itemsCount = 4
-
         // By default in this test we use SLC with AutoCentering at 0th item. Last item will also be
         // centered. Knowing that, the size of the screen and size of the item, we can say that the
         // top and bottom paddings should be equal to itemSizeDp + itemSpacingDp.
@@ -219,7 +217,6 @@ class ScrollIndicatorTest {
     fun scalingLazyColumnStateAdapter_overscroll() {
         val itemsCount = 6
         val contentPadding = itemSizeDp + itemSpacingDp
-
         lateinit var state: ScalingLazyListState
         lateinit var indicatorState: IndicatorState
         rule.setContent {
@@ -250,6 +247,7 @@ class ScrollIndicatorTest {
             moveTo(Offset(center.x, center.y + 2000))
             // We don't lift the finger as otherwise overscroll will be reset
         }
+
         rule.runOnIdle {
             Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(0f)
             // Size fraction should be fully shrinked - equal to minimum possible size fraction
@@ -320,7 +318,6 @@ class ScrollIndicatorTest {
     fun lazyColumnStateAdapter_overscroll() {
         val itemsCount = 6
         val contentPadding = itemSizeDp + itemSpacingDp
-
         lateinit var state: LazyListState
         lateinit var indicatorState: IndicatorState
         rule.setContent {
@@ -351,6 +348,7 @@ class ScrollIndicatorTest {
             moveTo(Offset(center.x, center.y + 2000))
             // We don't lift the finger as otherwise overscroll will be reset
         }
+
         rule.runOnIdle {
             Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(0f)
             // Size fraction should be fully shrinked - equal to minimum possible size fraction
@@ -416,13 +414,14 @@ class ScrollIndicatorTest {
             }
         }
 
+        // Verify indicator starts in the bottom half before scrolling
         val (initialTopGreen, initialBottomGreen) = countGreenPixelsByHalf(indicatorTag)
         Truth.assertThat(initialTopGreen).isEqualTo(0)
         Truth.assertThat(initialBottomGreen).isGreaterThan(10)
 
+        // Scroll to the end and verify indicator moves to the top half
         rule.runOnIdle { runBlocking { state.scrollBy(10_000f) } }
         rule.waitForIdle()
-
         val (scrolledTopGreen, scrolledBottomGreen) = countGreenPixelsByHalf(indicatorTag)
         Truth.assertThat(scrolledBottomGreen).isEqualTo(0)
         Truth.assertThat(scrolledTopGreen).isGreaterThan(10)
@@ -456,6 +455,7 @@ class ScrollIndicatorTest {
             }
         }
 
+        // Verify initial position and size, then scroll down 5 items
         rule.runOnIdle {
             Truth.assertThat(indicatorState.positionFraction).isEqualTo(0f)
             Truth.assertThat(indicatorState.sizeFraction)
@@ -463,12 +463,16 @@ class ScrollIndicatorTest {
                 .of(ScrollIndicatorDefaults.minSizeFraction)
             runBlocking { state.scrollBy((itemSizePx.toFloat() + itemSpacingPx.toFloat()) * 5f) }
         }
+
+        // Verify mid-list position fraction, then scroll to the end
         rule.runOnIdle {
             // 15 uniform items with 3 visible in viewportSizeDp -> scrolling 5 items places the
             // indicator at 5 / (15 - 3).
             Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(5f / 12f)
             runBlocking { state.scrollBy(10_000f) }
         }
+
+        // Verify indicator reaches the end position fraction
         rule.runOnIdle {
             Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(1f)
         }
@@ -478,7 +482,6 @@ class ScrollIndicatorTest {
     fun transformingLazyColumnStateAdapter_mediumContent_withContentPadding() {
         val itemsCount = 6
         val contentPadding = itemSizeDp + itemSpacingDp
-
         // As TLC is centered at the centre of 0th item, we expect the list to have the top at
         // position 0f, and the bottom at position 2f. To calculate the indicator size we need to
         // divide their difference by the size of the list.
@@ -502,7 +505,6 @@ class ScrollIndicatorTest {
     fun transformingLazyColumnStateAdapter_overscroll() {
         val itemsCount = 6
         val contentPadding = itemSizeDp + itemSpacingDp
-
         lateinit var state: TransformingLazyColumnState
         lateinit var indicatorState: IndicatorState
         rule.setContent {
@@ -533,6 +535,7 @@ class ScrollIndicatorTest {
             moveTo(Offset(center.x, center.y + 2000))
             // We don't lift the finger as otherwise overscroll will be reset
         }
+
         rule.runOnIdle {
             Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(0f)
             // Size fraction should be fully shrinked - equal to minimum possible size fraction
@@ -568,14 +571,16 @@ class ScrollIndicatorTest {
             }
         }
 
+        // Scroll to the end and measure initial green thumb pixels
         rule.runOnIdle { runBlocking { state.scrollBy(5000f) } }
         val greenThumbPixelsBeforeColorChange =
             countDominantColorPixels(TEST_TAG, targetColor = Color.Green)
         Truth.assertThat(greenThumbPixelsBeforeColorChange).isGreaterThan(20)
+
+        // Change indicator color to red and verify thumb size is preserved
         rule.runOnIdle {
             colorsState = ScrollIndicatorColors(indicatorColor = Color.Red, trackColor = Color.Blue)
         }
-
         val redThumbPixelsAfterColorChange =
             countDominantColorPixels(TEST_TAG, targetColor = Color.Red)
         Truth.assertThat(redThumbPixelsAfterColorChange.toFloat())
@@ -718,25 +723,26 @@ class ScrollIndicatorTest {
                 }
             }
         }
+
+        // Measure and verify initial green thumb pixels
         val initialThumbPixels = countDominantColorPixels(indicatorTag, targetColor = Color.Green)
         Truth.assertThat(initialThumbPixels).isGreaterThan(20)
 
-        // Activate overscroll and provide the factory so overscrollEffect changes from null ->
-        // non-null
+        // Activate overscroll and provide factory (overscrollEffect null -> non-null),
+        // then verify thumb shrinks
         rule.runOnIdle {
             offsetOverscrollEffect.applyToScroll(Offset(0f, 200f), NestedScrollSource.UserInput) {
                 Offset.Zero
             }
             activeOverscrollFactory = overscrollFactory
         }
-
         val overscrolledThumbPixels =
             countDominantColorPixels(indicatorTag, targetColor = Color.Green)
         Truth.assertThat(overscrolledThumbPixels).isLessThan(initialThumbPixels - 10)
 
-        // Toggle LocalReduceMotion to true while overscroll is active; thumb should un-shrink
+        // Toggle LocalReduceMotion to true while overscroll is active and verify thumb
+        // un-shrinks
         rule.runOnIdle { reduceMotionEnabled = true }
-
         val reducedMotionThumbPixels =
             countDominantColorPixels(indicatorTag, targetColor = Color.Green)
         Truth.assertThat(reducedMotionThumbPixels.toFloat())
@@ -809,7 +815,6 @@ class ScrollIndicatorTest {
         lateinit var state: ScrollState
         lateinit var indicatorState: IndicatorState
         var viewPortSize = IntSize.Zero
-
         rule.setContent {
             state = rememberScrollState()
             ScreenScaffold(
@@ -841,6 +846,7 @@ class ScrollIndicatorTest {
             moveTo(Offset(center.x, center.y + 2000))
             // We don't lift the finger as otherwise overscroll will be reset
         }
+
         rule.runOnIdle {
             Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(0f)
             // Size fraction should be fully shrinked - equal to minimum possible size fraction
@@ -852,6 +858,7 @@ class ScrollIndicatorTest {
     @Test
     fun gives_indicator_custom_color() {
         val customIndicatorColor = Color.Red
+
         rule.setContentWithTheme {
             Box {
                 val state = rememberScalingLazyListState()
@@ -880,6 +887,7 @@ class ScrollIndicatorTest {
     @Test
     fun gives_track_custom_color() {
         val customTrackColor = Color.Red
+
         rule.setContentWithTheme {
             Box {
                 val state = rememberScalingLazyListState()
@@ -907,7 +915,6 @@ class ScrollIndicatorTest {
     @Test
     fun scroll_animation_does_not_recompose_scroll_indicator() {
         lateinit var scrollState: ScrollState
-
         rule.withCompositionTrace { recorder ->
             rule.setContentWithTheme {
                 scrollState = rememberScrollState()
@@ -1111,6 +1118,7 @@ class ScrollIndicatorTest {
                 }
             }
         }
+
         rule.runOnIdle {
             Truth.assertThat(indicatorState.positionFraction)
                 .isWithin(0.05f)

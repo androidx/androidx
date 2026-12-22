@@ -61,6 +61,7 @@ class PageIndicatorTest {
                 )
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -74,6 +75,7 @@ class PageIndicatorTest {
                 )
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -95,8 +97,8 @@ class PageIndicatorTest {
                 )
             }
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         // Selected color should occupy 2 dots with space in between, which
         // approximately equals to 11%
         rule
@@ -108,7 +110,6 @@ class PageIndicatorTest {
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertColorInPercentageRange(unselectedColor, 6f..8f)
-
         // Check that background color exists
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(backgroundColor)
     }
@@ -131,8 +132,8 @@ class PageIndicatorTest {
                 )
             }
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         // Selected color should occupy 2 dots with space in between, which
         // approximately equals to 11%
         rule
@@ -145,7 +146,6 @@ class PageIndicatorTest {
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertColorInPercentageRange(unselectedColor, 6f..8f)
-
         // Check that background color exists
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(backgroundColor)
     }
@@ -155,6 +155,7 @@ class PageIndicatorTest {
         val indicatorSize = PageIndicatorItemSize
         val spacing = PageIndicatorSpacing
         val padding = PaddingDefaults.edgePadding
+
         rule.setContent {
             ScreenConfiguration(desiredScreenSizeDp = 150, isRound = true) {
                 HorizontalPageIndicator(
@@ -232,8 +233,8 @@ class PageIndicatorTest {
                 )
             }
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         // Selected color should occupy 1 dot, which approximately equals to 11.5% on Medium Phone
         // emulator (2.625f density), 9.8% on Small Phone emulator (2.0f density) and 10.7% on
         // Pixel 9 Pro XL (3.0f density).
@@ -243,7 +244,6 @@ class PageIndicatorTest {
             .assertColorInPercentageRange(selectedColor, 9f..12f)
         // Unselected dots shouldn't be visible on the screen because we only have one page
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(unselectedColor)
-
         // Check that background color exists
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(backgroundColor)
     }
@@ -287,10 +287,9 @@ class PageIndicatorTest {
             }
         }
         rule.waitForIdle()
-
         val startCount = redrawCount
-        rule.runOnIdle { scope.launch { pagerState.scrollToPage(1) } }
 
+        rule.runOnIdle { scope.launch { pagerState.scrollToPage(1) } }
         rule.waitForIdle()
 
         assertEquals(startCount + 1, redrawCount)
@@ -314,8 +313,8 @@ class PageIndicatorTest {
                 }
             }
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         // A selected dot with specified color should be visible on the screen, which is apprx 4.2%
         rule
             .onNodeWithTag(TEST_TAG)
@@ -326,7 +325,6 @@ class PageIndicatorTest {
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertColorInPercentageRange(unselectedColor, 8f..12f)
-
         // Check that background color exists
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(backgroundColor)
     }
@@ -349,8 +347,8 @@ class PageIndicatorTest {
                 }
             }
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         // A selected dot with specified color should be visible on the screen, which is apprx 3.9%
         rule
             .onNodeWithTag(TEST_TAG)
@@ -361,7 +359,6 @@ class PageIndicatorTest {
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertColorInPercentageRange(unselectedColor, 8f..12f)
-
         // Check that background color exists
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(backgroundColor)
     }
