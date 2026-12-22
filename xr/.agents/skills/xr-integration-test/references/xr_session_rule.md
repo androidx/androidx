@@ -6,23 +6,50 @@ Read this guide before writing or reviewing a test that uses `XrSessionRule`
 
 ## 1. What the Rule Does
 
-*   **Declaration**:
-    `@get:Rule(order = ...) val sessionRule = createXrSessionRule()`
-    (`androidx.xr.testutils`); use `createAndroidXrSessionRule<A>()` or
-    `createAndroidXrSessionRule(ActivityScenarioRule(intent))` for a custom
-    activity or launch intent. (In `xr/compose`, use
-    `@get:Rule val composeTestRule = createXrComposeRule()` and
-    `composeTestRule.sessionRule` instead of a separate `XrSessionRule` field,
-    so only one Activity launches.)
-*   **Per test**: skips non-XR devices (`Assume`), launches the activity (Home
-    Space Mode by default), creates the `Session` on
-    `Dispatchers.Main.immediate` (`Scene.initialize()` already sets
-    `keyEntity = mainPanelEntity`), runs the test body on the **instrumentation
-    thread**, and lets `ActivityScenarioRule` finish the `Activity` after each
-    test (`ON_DESTROY` tears down `Session`, SceneCore entities, Impress assets,
-    passthrough, and environment state). Note: `manage(...)`, `onCleanup(...)`,
-    `CleanupException`, `cleanupTimeout`, and `tearDown()` were removed from
-    `XrSessionRule` / `XrSessionScope` (`aosp/4433874`).
+*   **Declaration**: `@get:Rule val sessionRule = createXrSessionRule(...)`
+    (`androidx.xr.testutils`). For a custom activity or launch intent, use
+    `createAndroidXrSessionRule<A>(...)`,
+    `createAndroidXrSessionRule(A::class.java, ...)`, or
+    `createAndroidXrSessionRule(ActivityScenarioRule(intent), ...)`. Every
+    factory (and the public `XrSessionRule` constructor, where optional rule
+    parameters precede the trailing `activityProvider` lambda without
+    `@JvmOverloads`) accepts optional `fakeHeadTrackingRule`, `permissionRule`,
+    `screenshotRule`, and `timeoutRule` (default
+    `Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS)`, 60 s).
+    `XrTestRuleSet` was folded into `XrSessionRule` and removed in aosp/4510482;
+    do not reference it.
+*   **Accessing wrapped rules**: `XrSessionRule` exposes nullable
+    `fakeHeadTrackingRule`, `permissionRule`, `screenshotRule`, and
+    `timeoutRule` properties. Register only `sessionRule` with `@get:Rule`
+    (annotating a wrapped rule runs it twice), and read wrapped rules through a
+    private `checkNotNull(...)` getter when calling them in tests:
+
+    ```kotlin
+    @get:Rule
+    val sessionRule = createXrSessionRule(screenshotRule = XrScreenshotTestRule(GOLDEN_PATH))
+
+    private val screenshotRule: XrScreenshotTestRule
+        get() = checkNotNull(sessionRule.screenshotRule)
+    ```
+
+    In `xr/compose`, use a single
+    `@get:Rule val composeTestRule = createXrComposeRule(...)` (or
+    `createAndroidXrComposeRule<T>(...)`), backed directly by `XrSessionRule` so
+    only one Activity launches. Read wrapped rules via the non-null extension
+    properties `composeTestRule.sessionRule`, `.fakeHeadTrackingRule`, and
+    `.screenshotRule`.
+*   **Per test**: verifies evaluation runs off the main thread, skips non-XR
+    devices via `Assume.assumeTrue` before running any wrapped rule (even
+    without `screenshotRule`), rejects concurrent or nested evaluation, and runs
+    the bundled `RuleChain` (§2). It launches the activity (Home Space Mode by
+    default), creates the `Session` on `Dispatchers.Main.immediate`
+    (`Scene.initialize()` already sets `keyEntity = mainPanelEntity`), runs the
+    test body on the **instrumentation thread**, and lets `ActivityScenarioRule`
+    finish the `Activity` after each test (`ON_DESTROY` tears down `Session`,
+    SceneCore entities, Impress assets, passthrough, and environment state).
+    Note: `manage(...)`, `onCleanup(...)`, `CleanupException`, `cleanupTimeout`,
+    and `tearDown()` were removed from `XrSessionRule` / `XrSessionScope`
+    (`aosp/4433874`).
 *   **`:xr:testutils` portability boundary**: `:xr:testutils` depends **only**
     on `:xr:runtime:runtime` (`xr/testutils/build.gradle`, `XrSessionRule.kt`).
     Never reference SceneCore, Compose, or ARCore APIs inside `XrSessionRule` or
@@ -63,27 +90,60 @@ access `session.scene` directly.)
     wraps `@Before`, so `session` is initialized and `@Before` runs on the
     instrumentation thread) instead of repeating it at the top of every `@Test`.
 
-## 2. Explicit Rule `order` & Class-Wide `Timeout`
+## 2. Bundled Rule Ordering & Class-Wide `Timeout`
 
-*   **`Rule.DEFAULT_ORDER = -1` trap**: JUnit 4 defaults any `@get:Rule` without
-    `order = ...` to `-1`, which wraps **outside** `order = 0`! Whenever a class
-    declares more than one `@get:Rule` (especially `Timeout`), **every
-    lifecycle-sensitive `@get:Rule` MUST declare an explicit integer `order`**,
-    with `Timeout` assigned the **largest `order`** (innermost).
+Across `xr/scenecore`, `xr/arcore`, and `xr/compose`, `XrSessionRule`
+(aosp/4510482) nests non-null rules in one `RuleChain` behind its XR device
+`Assume` guard, outermost to innermost (setup runs top-down and teardown unwinds
+bottom-up):
 
-| `order` | Rule | Why |
+| Nesting | Rule / Parameter | Why |
 | :--- | :--- | :--- |
-| 0 *(outermost)* | `XrScreenshotTestRule` / `FakeHeadTrackingRule` *(when both are present, `0` and `1` both precede `XrSessionRule`)* | `XrScreenshotTestRule` skips non-XR devices via `Assume` and suppresses SystemUI `TOAST_WINDOW` overlays before any activity launches; `FakeHeadTrackingRule` resets fake head pose around everything else |
-| 1 | `GrantPermissionRule` (runtime permissions only) | Grants permissions before the activity launches |
-| 2 | `XrSessionRule` (or `createXrComposeRule()` in `xr/compose`) | Launches the activity and creates the `Session` |
-| 3 *(dedicated leak tests only)* | `XrResourceLeakRule` (`androidx.xr.testutils`, aosp/4439501) | Asserts attached CPM nodes and buffer pixels settle within budget after test teardown; MUST wrap inside `XrSessionRule` (or use `assertWithinBudget`) because `ActivityScenario.close()` leaves hidden `space-root-task-<id>` Recents entries. Never blanket-add to ordinary functional tests |
-| 4 *(innermost)* | `Timeout` (`org.junit.rules.Timeout`) | Enforces a class-wide timeout around `@Before` / `@Test` / `@After` while letting outer `XrSessionRule` and `FakeHeadTrackingRule` `finally` blocks finish Activity teardown and head-pose reset cleanly on timeout |
+| 1 *(outermost)* | `screenshotRule` (`XrScreenshotTestRule? = null`) | Suppresses SystemUI `TOAST_WINDOW` overlays across the full activity lifecycle |
+| 2 | `fakeHeadTrackingRule` (`FakeHeadTrackingRule? = null`) | Fails fast before launch with `IllegalStateException` if disabled; resets head pose to `Pose.Identity` before launch and after teardown |
+| 3 | `permissionRule` (`GrantPermissionRule? = null`) | Grants runtime permissions before activity launch and `Session` creation |
+| 4 | `activityRule` + XR `Session` lifecycle | Launches the activity and creates `Session`; clears session state and destroys the activity before outer rules restore device state |
+| 5 *(innermost)* | `timeoutRule` (`Timeout? = Timeout.seconds(60)`) | Wraps `@Before`, `@Test`, and `@After` (`DEFAULT_TIMEOUT_SECONDS = 60L`) so outer rules finish teardown cleanly on timeout |
 
-*   **Standardize class-wide timeouts with `Timeout`**
-    (`@get:Rule(order = ...) val timeout: Timeout = Timeout.seconds(30)`)
-    instead of repeating `@Test(timeout = 30_000L)` across `@Test` methods
-    (increase to `60`–`120` s only for multi-step head sweeps or heavy asset
-    suites).
+*   **Configure timeouts via `timeoutRule` (never stack a second `Timeout`)**:
+    rely on the default 60 s `timeoutRule`, or pass
+    `timeoutRule = Timeout.seconds(...)` (for example, `30` to keep a tighter 30
+    s budget, `120` for multi-step head sweeps or heavy asset suites, or `null`
+    to disable) instead of repeating `@Test(timeout = 30_000L)` or declaring a
+    separate `@get:Rule val timeout: Timeout`. Stacking a separate
+    `Timeout.seconds(120)` leaves the bundled 60 s `timeoutRule` active and
+    still cuts the test off at 60 s. Stacking a separate `Timeout.seconds(30)`
+    duplicates `Timeout`, and omitting `order` can wrap it *outside*
+    `sessionRule` (always outside `order = 0`).
+*   **Unbundled inner rules (`RuleChain` + `timeoutRule = null`)**: when a rule
+    must run inside `XrSessionRule`'s activity and `Session` lifecycle and
+    outside the timeout window, pass `timeoutRule = null` on a private
+    `sessionRule` and expose one `@get:Rule val ruleChain: RuleChain`. Use this
+    for dedicated `XrResourceLeakRule` tests (`androidx.xr.testutils`,
+    aosp/4439501; never blanket-add to ordinary functional tests, and keep it
+    inside `XrSessionRule` or use `assertWithinBudget` because
+    `ActivityScenario.close()` leaves hidden `space-root-task-<id>` Recents
+    entries) or custom teardown such as
+    `sessionRule.finishActivitiesOtherThan()` (b/584286729):
+
+    ```kotlin
+    private val sessionRule = createXrSessionRule(timeoutRule = null)
+
+    @get:Rule
+    val ruleChain: RuleChain =
+        RuleChain.outerRule(sessionRule)
+            .around(innerRule)
+            .around(Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS))
+    ```
+
+*   **`Rule.DEFAULT_ORDER = -1` trap (remaining multi-rule classes)**: JUnit 4
+    defaults any `@get:Rule` without `order = ...` to `-1`, which wraps
+    **outside** `order = 0`. On manual `ActivityScenario` tests or
+    pre-aosp/4510482 checkouts where more than one `@get:Rule` remains, prefer a
+    single `RuleChain` or set an explicit integer `order` on **every**
+    `@get:Rule` with `Timeout` assigned the largest `order` (innermost). Legacy
+    multi-rule suites migrate under b/586642859 (SceneCore b/596056073, Compose
+    b/596093714, ARCore b/596094488).
 
 ## 3. Threading (Unified 3-Bucket Model)
 
@@ -179,14 +239,20 @@ colliders, and visuals settle afterward.
 
 ## 6. Review Checklist
 
-1.  `createXrSessionRule()` in new tests; no `requestFullSpace()` /
-    `session.scene` or `ArCoreTestUtils.runWithActivity` in `xr/arcore`; no
-    `manage`, `onCleanup`, `XrSessionScope.scene`, `runTestWithSession`,
-    `entity.dispose()`, or redundant `keyEntity = mainPanelEntity`;
+1.  Single `createXrSessionRule(...)` / `createAndroidXrSessionRule<T>(...)` (or
+    `createXrComposeRule(...)` in `xr/compose`) in new tests; no removed
+    `XrTestRuleSet` (aosp/4510482), `manage`, `onCleanup`,
+    `XrSessionScope.scene`, `runTestWithSession`, `entity.dispose()`, or
+    redundant `keyEntity = mainPanelEntity`; no `requestFullSpace()` /
+    `session.scene` or `ArCoreTestUtils.runWithActivity` in `xr/arcore`;
     `:xr:testutils` deps limited to `:xr:runtime:runtime`.
-2.  Explicit `order` on all `@get:Rule`s when > 1 rule is present (`Timeout`
-    innermost, largest `order`); `requestFullSpace()` hoisted into `@Before`
-    when all tests in a pure-FSM SceneCore suite require it.
+2.  Optional rules and custom timeouts passed into `createXrSessionRule(...)` /
+    `createXrComposeRule(...)` (no separate `@get:Rule` for wrapped rules, no
+    duplicate `Timeout`, and no repeated `@Test(timeout = ...)`); unbundled
+    inner rules wrapped via `RuleChain` with `timeoutRule = null` (or explicit
+    `order` on every `@get:Rule` with `Timeout` innermost when `> 1` rule
+    remains); `requestFullSpace()` hoisted into `@Before` when all tests in a
+    pure-FSM SceneCore suite require it.
 3.  Bucket 1 (`@MainThread` + 6 b/586576069 paths + UI) inside `onMainThread`
     (Major if missing); Bucket 3A blocking helpers &
     `onActivity { runBlocking }` off main thread (Blocker if on main); Bucket 3B

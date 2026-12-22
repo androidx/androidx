@@ -126,8 +126,7 @@ thread (never assert outcomes from `dumpsys spf_cpm` /
 ## 5. Template (`xr/scenecore`)
 
 ```kotlin
-@get:Rule(order = 0) val sessionRule = createXrSessionRule()
-@get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(30)
+@get:Rule val sessionRule = createXrSessionRule()
 
 // In the test body (instrumentation thread), after sessionRule.requestFullSpace().
 // performSpatialInteraction auto-resets via .use; add @After { resetSpatialInteraction() } only for raw performRayAction.

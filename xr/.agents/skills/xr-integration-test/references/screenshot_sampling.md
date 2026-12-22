@@ -112,15 +112,15 @@ intermediate `BitmapUtils` copies/scales (`!== source`; or pass
 
 ### 2.3 Asserting and Recording (`XrSsimMatcher`, `aosp/4436371`)
 
-*   In `xr/compose`, pass `screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)`
-    into `createXrComposeRule(...)` (backed by `XrTestRuleSet`, which nests it
-    outermost) and reference `composeTestRule.screenshotRule` at call sites. In
-    `xr/scenecore` (until migrated to `XrTestRuleSet`), declare
-    `@get:Rule(order = 0) val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)`
-    with explicit outermost `order = 0` before `XrSessionRule` so `Assume` skips
-    non-XR devices and suppresses SystemUI `TOAST_WINDOW` overlays before any
-    activity launches. Both default `defaultMatcher` to **`XrSsimMatcher()`**
-    with `DEFAULT_XR_SSIM_THRESHOLD = 0.95` and
+*   Pass `screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)` into
+    `createXrSessionRule(...)` (in `xr/scenecore`, read via
+    `checkNotNull(sessionRule.screenshotRule)`) or `createXrComposeRule(...)`
+    (in `xr/compose`, read via `composeTestRule.screenshotRule`) instead of
+    declaring a separate `@get:Rule` (aosp/4510482). `XrSessionRule` skips
+    non-XR devices via `Assume` first and nests `screenshotRule` outermost so
+    SystemUI `TOAST_WINDOW` overlays stay suppressed across the full activity
+    lifecycle. `XrScreenshotTestRule` defaults `defaultMatcher` to
+    **`XrSsimMatcher()`** with `DEFAULT_XR_SSIM_THRESHOLD = 0.95` and
     `DEFAULT_XR_MIN_PERCENTILE_SSIM_THRESHOLD = 0.90`.
 *   Import **`androidx.xr.testutils.assertAgainstGolden`** and call the
     2-argument helper
@@ -142,9 +142,11 @@ intermediate `BitmapUtils` copies/scales (`!== source`; or pass
 @XrDeviceTest // Defaults to SPATIAL_API_V2+ (covers GltfModel / IBL rendering).
 class GltfDragonScreenshotTest {
 
-    @get:Rule(order = 0) val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
-    @get:Rule(order = 1) val sessionRule = createXrSessionRule()
-    @get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(30)
+    @get:Rule
+    val sessionRule = createXrSessionRule(screenshotRule = XrScreenshotTestRule(GOLDEN_PATH))
+
+    private val screenshotRule: XrScreenshotTestRule
+        get() = checkNotNull(sessionRule.screenshotRule)
 
     @Before
     fun setUp() {
@@ -240,9 +242,9 @@ private fun <T> pollScreenshot(description: String, select: (Bitmap) -> T, until
     `androidx.xr.testutils.assertAgainstGolden`); color sampling only when a
     golden cannot apply; no `TODO(Future-VisualDiff)`.
 2.  Golden tests live in dedicated `<Feature>ScreenshotTest.kt` files, wire
-    `XrScreenshotTestRule` via `createXrComposeRule(screenshotRule = ...)` in
-    `xr/compose` (or at explicit outermost `order = 0` before `XrSessionRule` in
-    `xr/scenecore`), apply §2.1 setup with density-agnostic assertions (no
+    `XrScreenshotTestRule` via `createXrSessionRule(screenshotRule = ...)` or
+    `createXrComposeRule(screenshotRule = ...)` (no separate `@get:Rule` or
+    duplicate `Timeout`), apply §2.1 setup with density-agnostic assertions (no
     hardcoded DPI conversion math), gate capture via `SnapshotXrScene` /
     `waitForSettledSpatialTask`, and note the companion `support-golden` CL.
 3.  `Bitmap.trimUniformBackground` (or `cropForeground` / `autoCrop = true`
