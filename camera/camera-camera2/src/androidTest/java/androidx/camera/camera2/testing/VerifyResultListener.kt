@@ -98,7 +98,7 @@ class VerifyResultListener(capturesCount: Int) : Request.Listener {
             { _, _ ->
                 false
             },
-        timeout: Long = TimeUnit.SECONDS.toMillis(5),
+        timeout: Long = DEFAULT_TIMEOUT_MS,
     ) {
         withTimeout(timeout) {
             _verifyBlock = verifyBlock
@@ -110,12 +110,18 @@ class VerifyResultListener(capturesCount: Int) : Request.Listener {
     suspend fun verifyAllResults(
         verifyBlock:
             (captureRequests: List<RequestMetadata>, captureResults: List<FrameInfo>) -> Unit,
-        timeout: Long = TimeUnit.SECONDS.toMillis(5),
+        timeout: Long = DEFAULT_TIMEOUT_MS,
     ) {
         withTimeout(timeout) {
             startReceiving = true
             signal.join()
             verifyBlock(captureRequests, captureResults)
         }
+    }
+
+    private companion object {
+        // 10s allows cold-start LEGACY HAL1 devices (e.g., Redmi 6A, b/599551282) to complete
+        // camera open, session configure, and startPreview before delivering the first frame.
+        private val DEFAULT_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(10)
     }
 }
