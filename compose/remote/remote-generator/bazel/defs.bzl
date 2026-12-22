@@ -252,3 +252,113 @@ for Rust, `sources` for Python/Swift/TypeScript).
         ),
     },
 )
+
+def _to_snake_case(name):
+    chars = []
+    for i in range(len(name)):
+        c = name[i]
+        if c.isupper():
+            if i > 0 and chars and chars[-1] != "_":
+                prev = name[i - 1]
+                nxt = name[i + 1] if i + 1 < len(name) else " "
+                if prev.islower() or prev.isdigit() or (prev.isupper() and nxt.islower()):
+                    chars.append("_")
+            chars.append(c.lower())
+        else:
+            chars.append(c)
+    return "".join(chars)
+
+def _remote_compose_extension_codegen_impl(ctx):
+    prefix = ctx.attr.prefix
+    if not prefix:
+        fail("prefix must be non-empty")
+    language = ctx.attr.language
+    snake = _to_snake_case(prefix)
+    parts = snake.split("_")
+    camel = parts[0] + "".join([p.capitalize() for p in parts[1:]])
+    filenames_by_language = {
+        "cpp": ["%sOperations.h" % prefix, "%sOperations.cpp" % prefix],
+        "rust": ["%s_operations.rs" % snake],
+        "python": ["%s_operations.py" % snake],
+        "swift": ["%sOperations.swift" % prefix],
+        "typescript": ["%sOperations.ts" % camel],
+        "kotlin": ["%sOperations.kt" % prefix],
+    }
+    filenames = filenames_by_language[language]
+    resolved = _resolve_out_dir(ctx.attr.out_dir, ctx.label.name)
+    outputs = [
+        ctx.actions.declare_file("%s/%s" % (resolved, f) if resolved else f)
+        for f in filenames
+    ]
+    schema_file = ctx.file.extension_schema
+    args = ctx.actions.args()
+    args.add("--language", language)
+    args.add("--output-dir", outputs[0].dirname)
+    args.add("--extension-schema", schema_file.path)
+    if ctx.attr.package_name:
+        args.add("--package", ctx.attr.package_name)
+    if ctx.attr.core_import:
+        args.add("--core-import", ctx.attr.core_import)
+    ctx.actions.run(
+        executable = ctx.executable.generator,
+        inputs = [schema_file],
+        outputs = outputs,
+        arguments = [args],
+        mnemonic = "RemoteComposeExtensionCodegen",
+        progress_message = (
+            "Generating RemoteCompose %s extension bindings for %%{label}" % language
+        ),
+    )
+    if language == "cpp":
+        groups = {
+            "headers": depset([outputs[0]]),
+            "sources": depset([outputs[1]]),
+        }
+    else:
+        groups = {"sources": depset(outputs)}
+    return [
+        DefaultInfo(files = depset(outputs)),
+        OutputGroupInfo(**groups),
+    ]
+
+remote_compose_extension_codegen = rule(
+    implementation = _remote_compose_extension_codegen_impl,
+    doc = "Invokes RemoteSerializationCodeGenerator to emit OEM extension bindings.",
+    attrs = {
+        "core_import": attr.string(
+            default = "",
+            doc = "Optional core header/crate/module/import override.",
+        ),
+        "extension_schema": attr.label(
+            allow_single_file = [".json"],
+            mandatory = True,
+            doc = "OEM extension schema JSON file.",
+        ),
+        "generator": attr.label(
+            default = Label(":generator"),
+            executable = True,
+            cfg = "exec",
+            doc = "Executable invoking RemoteSerializationCodeGenerator.",
+        ),
+        "language": attr.string(
+            mandatory = True,
+            values = ["cpp", "kotlin", "python", "rust", "swift", "typescript"],
+            doc = "Target language: cpp, rust, python, swift, typescript, or kotlin.",
+        ),
+        "out_dir": attr.string(
+            default = "",
+            doc = (
+                "Package-relative output directory " +
+                "(defaults to target name; '.' for package root)."
+            ),
+        ),
+        "package_name": attr.string(
+            default = "",
+            doc = "Optional package override for generated extension output.",
+        ),
+        "prefix": attr.string(
+            mandatory = True,
+            doc = "PascalCase extension prefix matching the schema's prefix field.",
+        ),
+    },
+)
