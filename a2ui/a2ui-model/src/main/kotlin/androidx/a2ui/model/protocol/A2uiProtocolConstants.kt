@@ -21,6 +21,9 @@ public object A2uiProtocolConstants {
     /** The A2UI protocol version supported by this renderer library. */
     public const val PROTOCOL_VERSION: String = "v0.9"
 
+    /** Indicates that no explicit list-template iteration index is available. */
+    public const val NO_ITERATION_INDEX: Int = -1
+
     /** The default surface ID used for global errors when no specific surface ID is known. */
     internal const val GLOBAL_SURFACE_ID: String = "__global__"
 }

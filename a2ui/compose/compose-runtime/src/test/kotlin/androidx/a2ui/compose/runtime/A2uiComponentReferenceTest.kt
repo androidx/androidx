@@ -16,13 +16,22 @@
 
 package androidx.a2ui.compose.runtime
 
+import androidx.a2ui.model.protocol.A2uiProtocolConstants
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class A2uiComponentReferenceTest {
+
+    @Test
+    fun invalidIterationIndex_throws() {
+        assertFailsWith<IllegalArgumentException> {
+            A2uiComponentReference("id1", "/path/a", iterationIndex = -2)
+        }
+    }
 
     @Test
     fun equalsAndHashCode() {
@@ -43,17 +52,30 @@ class A2uiComponentReferenceTest {
         // Group 5: same path as Group 3, but different ID
         val group5 = A2uiComponentReference("id2", "/path/a")
 
+        // Group 6: same ID and path as Group 3, with iterationIndex = 0
+        val group6a = A2uiComponentReference("id1", "/path/a", iterationIndex = 0)
+        val group6b = A2uiComponentReference("id1", "/path/a", iterationIndex = 0)
+
+        // Group 7: same ID and path as Group 3, with iterationIndex = 1
+        val group7 = A2uiComponentReference("id1", "/path/a", iterationIndex = 1)
+
         // Test equality and hashCode within groups
         assertThat(group1a).isEqualTo(group1b)
         assertThat(group1b).isEqualTo(group1a)
         assertThat(group1a.hashCode()).isEqualTo(group1b.hashCode())
+        assertThat(group1a.iterationIndex).isEqualTo(A2uiProtocolConstants.NO_ITERATION_INDEX)
 
         assertThat(group3a).isEqualTo(group3b)
         assertThat(group3b).isEqualTo(group3a)
         assertThat(group3a.hashCode()).isEqualTo(group3b.hashCode())
 
+        assertThat(group6a).isEqualTo(group6b)
+        assertThat(group6b).isEqualTo(group6a)
+        assertThat(group6a.hashCode()).isEqualTo(group6b.hashCode())
+        assertThat(group6a.iterationIndex).isEqualTo(0)
+
         // Test inequality across different groups
-        val distinctGroups = listOf(group1a, group2, group3a, group4, group5)
+        val distinctGroups = listOf(group1a, group2, group3a, group4, group5, group6a, group7)
 
         for (i in distinctGroups.indices) {
             for (j in i + 1 until distinctGroups.size) {

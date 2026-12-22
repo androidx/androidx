@@ -37,6 +37,13 @@ class A2uiDataPathTest {
     }
 
     @Test
+    fun root_isAbsoluteAndHasNoSegments() {
+        assertThat(A2uiDataPath.ROOT.path).isEqualTo("/")
+        assertThat(A2uiDataPath.ROOT.isAbsolute).isTrue()
+        assertThat(A2uiDataPath.ROOT.segments).isEmpty()
+    }
+
+    @Test
     fun constructor_rootPath_segmentsAreEmpty() {
         val dataPath = A2uiDataPath("/")
         assertThat(dataPath.normalizedPath).isEmpty()

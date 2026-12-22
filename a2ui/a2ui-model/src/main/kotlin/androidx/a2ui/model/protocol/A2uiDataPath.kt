@@ -84,7 +84,10 @@ public class A2uiDataPath(public val path: String) {
         }
     }
 
-    private companion object {
+    public companion object {
+        /** The absolute path to the root of the data model (`"/"`). */
+        @JvmField public val ROOT: A2uiDataPath = A2uiDataPath("/")
+
         private fun normalize(path: String): String {
             if (path.isEmpty() || path == "/") return ""
 

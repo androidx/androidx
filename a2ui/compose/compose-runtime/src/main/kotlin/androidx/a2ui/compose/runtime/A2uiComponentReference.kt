@@ -16,6 +16,8 @@
 
 package androidx.a2ui.compose.runtime
 
+import androidx.a2ui.model.protocol.A2uiProtocolConstants.NO_ITERATION_INDEX
+import androidx.annotation.IntRange
 import androidx.compose.runtime.Immutable
 
 /**
@@ -36,12 +38,23 @@ import androidx.compose.runtime.Immutable
  * @property baseDataPath The data path against which the referenced component resolves its
  *   bindings, relative to the data context of the component that renders it, or absolute when it
  *   starts with `/`. `null` inherits the rendering component's data context.
+ * @property iterationIndex The 0-based index of this item when produced from a list template, or
+ *   [NO_ITERATION_INDEX] to inherit the rendering component's iteration index (or indicate no
+ *   enclosing list template). Must be at least [NO_ITERATION_INDEX].
  */
 @Immutable
 public class A2uiComponentReference(
     public val id: String,
     public val baseDataPath: String? = null,
+    @param:IntRange(from = NO_ITERATION_INDEX.toLong())
+    @get:IntRange(from = NO_ITERATION_INDEX.toLong())
+    public val iterationIndex: Int = NO_ITERATION_INDEX,
 ) {
+    init {
+        require(iterationIndex >= NO_ITERATION_INDEX) {
+            "iterationIndex must be >= $NO_ITERATION_INDEX, but was $iterationIndex"
+        }
+    }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -49,17 +62,20 @@ public class A2uiComponentReference(
 
         if (id != other.id) return false
         if (baseDataPath != other.baseDataPath) return false
+        if (iterationIndex != other.iterationIndex) return false
 
         return true
     }
 
     override fun hashCode(): Int {
         var result = id.hashCode()
-        result = 31 * result + baseDataPath.hashCode()
+        result = 31 * result + (baseDataPath?.hashCode() ?: 0)
+        result = 31 * result + iterationIndex
         return result
     }
 
     override fun toString(): String {
-        return "ComponentReference(id='$id', baseDataPath='$baseDataPath')"
+        return "ComponentReference(id='$id', baseDataPath='$baseDataPath', " +
+            "iterationIndex=$iterationIndex)"
     }
 }
