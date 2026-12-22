@@ -82,10 +82,10 @@ public interface KeyInjectionScope : InjectionScope {
     /**
      * Sends a key down event for the given [key].
      *
-     * Key events are sent to the focused node, so if nothing is focused, an [AssertionError] will
-     * be thrown, unless the given key is a focus navigation key (like [Key.Tab] or the arrow keys)
-     * or a modifier key. If the given key is already down, an [IllegalStateException] will be
-     * thrown.
+     * Key events are sent to the focused node, so if nothing is focused when the batched events are
+     * dispatched, an [AssertionError] will be thrown, unless the given key is a focus navigation
+     * key (like [Key.Tab] or the arrow keys) or a modifier key. If the given key is already down,
+     * an [IllegalStateException] will be thrown immediately.
      *
      * @param key The key to be pressed down.
      */
@@ -123,16 +123,21 @@ internal class KeyInjectionScopeImpl(private val baseScope: MultiModalInjectionS
     override val isScrollLockOn: Boolean
         get() = inputDispatcher.isScrollLockOn
 
-    // TODO(b/233186704) Find out why KeyEvents not registered when injected together in batches.
     override fun keyDown(key: Key) {
-        checkKeyDownReachesFocusedNode(key)
+        if (!isKeyEventBatchingEnabled) {
+            checkKeyDownReachesFocusedNode(key)
+        }
         inputDispatcher.enqueueKeyDown(key)
-        inputDispatcher.flush()
+        if (!isKeyEventBatchingEnabled) {
+            inputDispatcher.flush()
+        }
     }
 
     override fun keyUp(key: Key) {
         inputDispatcher.enqueueKeyUp(key)
-        inputDispatcher.flush()
+        if (!isKeyEventBatchingEnabled) {
+            inputDispatcher.flush()
+        }
     }
 
     override fun isKeyDown(key: Key): Boolean = inputDispatcher.isKeyDown(key)
@@ -143,14 +148,22 @@ internal class KeyInjectionScopeImpl(private val baseScope: MultiModalInjectionS
      */
     private fun checkKeyDownReachesFocusedNode(key: Key) {
         if (key.canBeSentWithoutFocus || baseScope.hasFocusInRoot()) return
-        throw AssertionError(
-            "Cannot send key down event for $key, because nothing is focused in the Compose " +
-                "hierarchy that contains the target node. Key events go to the focused node, not " +
-                "to the node that performKeyInput is called on, so this event would be dropped. " +
-                "Request focus first, for example with requestFocus(), or start the test in " +
-                "keyboard mode with ComposeUiTestConfig(inputMode = InputMode.Keyboard)."
-        )
+        throwKeyDownWithoutFocusError(key)
     }
+}
+
+/**
+ * Throws an [AssertionError] explaining that a key down event for [key] would be silently dropped
+ * because nothing is focused in the Compose hierarchy.
+ */
+internal fun throwKeyDownWithoutFocusError(key: Key): Nothing {
+    throw AssertionError(
+        "Cannot send key down event for $key, because nothing is focused in the Compose " +
+            "hierarchy that contains the target node. Key events go to the focused node, not " +
+            "to the node that performKeyInput is called on, so this event would be dropped. " +
+            "Request focus first, for example with requestFocus(), or start the test in " +
+            "keyboard mode with ComposeUiTestConfig(inputMode = InputMode.Keyboard)."
+    )
 }
 
 /**
@@ -159,7 +172,7 @@ internal class KeyInjectionScopeImpl(private val baseScope: MultiModalInjectionS
  * `FocusInteropUtils.android.kt`). Keys for `FocusDirection.Enter` and `FocusDirection.Exit` are
  * left out on purpose, since they can't move focus into the content.
  */
-private val Key.canBeSentWithoutFocus: Boolean
+internal val Key.canBeSentWithoutFocus: Boolean
     get() =
         when (this) {
             Key.Tab,

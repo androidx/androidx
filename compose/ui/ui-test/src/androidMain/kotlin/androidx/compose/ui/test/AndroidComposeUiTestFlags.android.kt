@@ -72,4 +72,26 @@ public object AndroidComposeUiTestFlags {
     @JvmField
     @field:Suppress("MutableBareField")
     public var isInputModeSetForDeviceTests: Boolean = true
+
+    /**
+     * Enables or disables batching of key events injected via [performKeyInput] and
+     * [performMultiModalInput].
+     *
+     * When set to `true`, key events are batched and dispatched together when the injection block
+     * completes (matching touch and mouse input), and root focus is checked at dispatch time (after
+     * preceding queued events run).
+     *
+     * When set to `false`, restores legacy behavior where root focus is checked at enqueue time
+     * before flushing on [KeyInjectionScope.keyDown], and both [KeyInjectionScope.keyDown] and
+     * [KeyInjectionScope.keyUp] flush the input dispatcher immediately on each call.
+     *
+     * If you find test failures after updating, move UI state assertions and interleaved side
+     * effects outside [performKeyInput] or split them into separate calls, and call `waitForIdle()`
+     * before invoking non-synchronizing APIs. As a temporary workaround, you can set this flag to
+     * `false`.
+     */
+    // TODO: b/600037701
+    @JvmField
+    @field:Suppress("MutableBareField")
+    public var isKeyEventBatchingEnabled: Boolean = true
 }

@@ -529,7 +529,8 @@ public fun SemanticsNodeInteraction.performTrackpadInput(
  * All events that are injected from the [block] are batched together and sent after [block] is
  * complete. This method blocks while the events are injected. If an error occurs during execution
  * of [block] or injection of the events, all (subsequent) events are dropped and the error is
- * thrown here.
+ * thrown here. The input injection state is left undefined after an error, so catching it and
+ * continuing to inject input in subsequent `perform.*Input` calls is not supported.
  *
  * Due to the batching of events, all events in a block are sent together and no recomposition will
  * take place in between events. Additionally all events will be generated before any of the events
@@ -578,7 +579,8 @@ public fun SemanticsNodeInteraction.performKeyInput(
  * All events that are injected from the [block] are batched together and sent after [block] is
  * complete. This method blocks while the events are injected. If an error occurs during execution
  * of [block] or injection of the events, all (subsequent) events are dropped and the error is
- * thrown here.
+ * thrown here. The input injection state is left undefined after an error, so catching it and
+ * continuing to inject input in subsequent `perform.*Input` calls is not supported.
  *
  * Due to the batching of events, all events in a block are sent together and no recomposition will
  * take place in between events. Additionally all events will be generated before any of the events

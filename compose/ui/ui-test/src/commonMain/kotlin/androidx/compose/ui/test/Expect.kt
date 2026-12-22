@@ -47,3 +47,9 @@ internal expect fun TestContext.waitForWindowFocus(roots: List<SemanticsNode>): 
 
 /** Returns whether anything is focused in the root that contains this node. */
 internal expect val SemanticsNode.rootHasFocus: Boolean
+
+/**
+ * Whether key events are batched until the injection block completes (see
+ * `AndroidComposeUiTestFlags.isKeyEventBatchingEnabled`).
+ */
+internal expect val isKeyEventBatchingEnabled: Boolean

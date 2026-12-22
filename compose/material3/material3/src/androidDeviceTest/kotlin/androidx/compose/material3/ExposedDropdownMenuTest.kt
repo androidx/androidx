@@ -284,6 +284,7 @@ class ExposedDropdownMenuTest {
         rule.onNodeWithTag(TFTag).requestFocus()
         rule.onNodeWithTag(TFTag).assertIsFocused()
         rule.onNodeWithTag(TFTag).performKeyInput { pressKey(Key.Tab) }
+        rule.waitForIdle()
 
         // Menu will only close if the focus is on it instead of on the text field.
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())

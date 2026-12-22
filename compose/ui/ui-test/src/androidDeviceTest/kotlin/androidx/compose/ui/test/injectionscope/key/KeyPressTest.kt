@@ -23,6 +23,7 @@ import androidx.compose.ui.test.injectionscope.key.Common.performKeyInput
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.util.TestTextField
 import androidx.compose.ui.test.util.TestTextField.Tag
@@ -80,5 +81,18 @@ class KeyPressTest {
         rule.assertTyped("abc")
         rule.performKeyInput { pressKey(Key.Backspace) }
         rule.assertTyped("ab")
+    }
+
+    @Test
+    fun pressingMultipleKeysInSameBatch_typesAllCharacters() {
+        rule.performKeyInput {
+            pressKey(Key.A)
+            pressKey(Key.B)
+            pressKey(Key.C)
+            pressKey(Key.Backspace)
+            pressKey(Key.DirectionLeft)
+            pressKey(Key.X)
+        }
+        rule.assertTyped("axb")
     }
 }
