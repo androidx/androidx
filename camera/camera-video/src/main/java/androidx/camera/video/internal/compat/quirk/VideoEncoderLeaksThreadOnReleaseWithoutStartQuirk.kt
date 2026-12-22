@@ -31,7 +31,8 @@ import androidx.camera.core.impl.Quirk
  *   configured again after each recording stops. Starting the codec right before releasing it
  *   avoids the leak. The issue exists since Android 10 (API 29) and affects encoders using the
  *   Codec2 framework; encoders using OMX are not affected.
- * - Device(s): All devices on Android 10 (API 29) and above.
+ * - Device(s): All devices on Android 10 (API 29) and above (narrowed per codec via
+ *   [isAffectedCodec] to exclude OMX encoders).
  */
 @SuppressLint("CameraXQuirksClassDetector")
 public object VideoEncoderLeaksThreadOnReleaseWithoutStartQuirk : Quirk {
@@ -41,5 +42,17 @@ public object VideoEncoderLeaksThreadOnReleaseWithoutStartQuirk : Quirk {
         // The issue is in the Codec2 media framework, introduced in Android 10. Add an upper
         // bound once the framework fix ships.
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    }
+
+    /**
+     * Returns whether the codec with the given name is affected by this quirk.
+     *
+     * Encoders backed by the legacy OMX framework (`OMX.*`) are not affected, while Codec2 encoders
+     * are affected. Excluding `OMX.` names rather than matching only `c2.` preserves leak
+     * protection for any non-OMX Codec2 component. Callers that create a codec by name using a
+     * legacy alias should pass [android.media.MediaCodecInfo.getCanonicalName].
+     */
+    public fun isAffectedCodec(codecName: String): Boolean {
+        return !codecName.startsWith("omx.", ignoreCase = true)
     }
 }
