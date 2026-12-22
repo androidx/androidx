@@ -17,6 +17,7 @@
 package androidx.ink.geometry
 
 import androidx.annotation.FloatRange
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Represents a directed line segment between two points. */
@@ -109,27 +110,45 @@ public abstract class Segment internal constructor() {
 
     /**
      * Returns the multiple of the segment's length at which the infinite extrapolation of this
-     * segment is closest to [pointToProject]. This is the inverse of [computeLerpPoint]. If the
-     * [computeLength] of this segment is zero, then the projection is undefined and this will throw
-     * an error. Note that the [computeLength] may be zero even if [start] and [end] are not equal,
-     * if they are sufficiently close that floating-point underflow occurs.
+     * segment is closest to [pointToProject]. This is the inverse of [computeLerpPoint]. If [start]
+     * and [end] are equal, then the projection is undefined and this will throw an
+     * [IllegalArgumentException]. For distinct finite endpoints and a finite [pointToProject], this
+     * always returns a non-NaN value (which may be infinite if the true ratio lies outside [Float]
+     * range).
      */
     public fun project(pointToProject: Vec): Float {
         if (Vec.areEquivalent(start, end)) {
             throw IllegalArgumentException("Projecting onto a segment of zero length is undefined.")
         }
-        // Sometimes start is not exactly equal to the end, but close enough that the
-        // magnitude-squared still is not positive due to floating-point
-        // loss-of-precision.
         val displacementX = end.x - start.x
         val displacementY = end.y - start.y
         val magnitudeSquared = displacementX * displacementX + displacementY * displacementY
-        if (magnitudeSquared <= 0) {
-            throw IllegalArgumentException("Projecting onto a segment of zero length is undefined.")
+        if (isNormalFloat(magnitudeSquared)) {
+            val dot =
+                (pointToProject.x - start.x) * displacementX +
+                    (pointToProject.y - start.y) * displacementY
+            if (isNormalFloat(dot)) {
+                return dot / magnitudeSquared
+            }
         }
-        val scaledDifferenceX = (pointToProject.x - start.x) * displacementX
-        val scaledDifferenceY = (pointToProject.y - start.y) * displacementY
-        return (scaledDifferenceX + scaledDifferenceY) / magnitudeSquared
+        // Recompute in Double when intermediate Float arithmetic is zero, subnormal, or non-finite
+        // so finite inputs with distinct endpoints do not fail, lose precision (or sign on
+        // dot-product underflow to zero), or yield NaN (from inf / inf or inf - inf) or spurious
+        // zero/infinity results. Every pair of distinct finite floats has `dx * dx + dy * dy`
+        // strictly positive and normal in Double (at least 2^-298), and products remain far below
+        // Double.MAX_VALUE.
+        val dx = end.x.toDouble() - start.x.toDouble()
+        val dy = end.y.toDouble() - start.y.toDouble()
+        val px = pointToProject.x.toDouble() - start.x.toDouble()
+        val py = pointToProject.y.toDouble() - start.y.toDouble()
+        val projection = (px * dx + py * dy) / (dx * dx + dy * dy)
+        if (projection > Float.MAX_VALUE) {
+            return Float.POSITIVE_INFINITY
+        }
+        if (projection < -Float.MAX_VALUE) {
+            return Float.NEGATIVE_INFINITY
+        }
+        return projection.toFloat()
     }
 
     /**
@@ -175,5 +194,12 @@ public abstract class Segment internal constructor() {
         /** Returns a string representation for [segment] using its [Segment] properties. */
         internal fun string(segment: Segment): String =
             "Segment(start=${segment.start}, end=${segment.end})"
+
+        // Smallest positive normal IEEE 754 binary32 float (2^-126). Unlike Kotlin's
+        // Float.MIN_VALUE (2^-149), values with smaller magnitude are subnormal or zero.
+        private const val MIN_NORMAL_FLOAT: Float = 1.17549435e-38f
+
+        private fun isNormalFloat(value: Float): Boolean =
+            abs(value) >= MIN_NORMAL_FLOAT && value.isFinite()
     }
 }

@@ -32,6 +32,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.view.Display
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -43,6 +44,8 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.WorkerThread
+import androidx.collection.FloatList
+import androidx.collection.mutableFloatListOf
 import androidx.core.graphics.withMatrix
 import androidx.graphics.CanvasBufferedRenderer
 import androidx.graphics.surface.SurfaceControlCompat
@@ -354,15 +357,17 @@ internal class CanvasInProgressStrokesRenderHelperV33<
     private fun getNewBoundsIfChanged(oldBounds: Bounds?, newWidth: Int, newHeight: Int): Bounds? {
         assertOnUiThread()
         val transformHint = checkNotNull(mainView.rootSurfaceControl).bufferTransformHint
+        val requestedFrameRate = getMaxRequestedFrameRate(mainView.display)
         if (
             oldBounds != null &&
                 oldBounds.mainViewWidth == newWidth &&
                 oldBounds.mainViewHeight == newHeight &&
-                oldBounds.mainViewTransformHint == transformHint
+                oldBounds.mainViewTransformHint == transformHint &&
+                oldBounds.requestedFrameRate == requestedFrameRate
         ) {
             return null
         }
-        return Bounds(newWidth, newHeight, transformHint)
+        return Bounds(newWidth, newHeight, transformHint, requestedFrameRate)
     }
 
     private inner class Viewport(val bounds: Bounds, private val colorSpaceOverride: ColorSpace?) {
@@ -538,12 +543,14 @@ internal class CanvasInProgressStrokesRenderHelperV33<
             // may happen on certain devices).
             setBuffer(sc, hardwareBuffer, initialRenderFence)
             setLayer(sc, nextBufferLayer.getAndIncrement())
-            setFrameRate(
-                sc,
-                720F,
-                SurfaceControlCompat.FRAME_RATE_COMPATIBILITY_DEFAULT,
-                SurfaceControlCompat.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
-            )
+            bounds.requestedFrameRate?.let {
+                setFrameRate(
+                    sc,
+                    it,
+                    SurfaceControlCompat.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                    SurfaceControlCompat.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+                )
+            }
             setPosition(sc, 0F, 0F)
 
             setTransformFromBounds(sc, bounds)
@@ -977,10 +984,10 @@ internal class CanvasInProgressStrokesRenderHelperV33<
     }
 
     /**
-     * The dimensions of the rendering surface, along with a transform that must be used to render
-     * in the display's native coordinates for maximum performance. This serves as a sort of cache
-     * key for most of the state of the render helper, so the state can be preserved when the
-     * [Bounds] continue to be the same, and discarded when the [Bounds] change.
+     * The dimensions of the rendering surface, the requested display frame rate, and a transform
+     * that must be used to render in the display's native coordinates for maximum performance. This
+     * serves as a sort of cache key for most of the state of the render helper, so the state can be
+     * preserved when the [Bounds] continue to be the same, and discarded when the [Bounds] change.
      */
     @VisibleForTesting
     internal class Bounds(
@@ -997,6 +1004,11 @@ internal class CanvasInProgressStrokesRenderHelperV33<
          * performant but still functions.
          */
         val mainViewTransformHint: Int,
+        /**
+         * The highest exact refresh rate exposed by the display for the active physical resolution,
+         * or null if unavailable.
+         */
+        val requestedFrameRate: Float?,
     ) {
         /**
          * The width of the buffer used for rendering. This may be either [mainViewWidth] or
@@ -1175,9 +1187,9 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         }
     }
 
-    private companion object {
+    internal companion object {
 
-        const val BASE_USAGE_FLAGS =
+        private const val BASE_USAGE_FLAGS =
             HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or
                 HardwareBuffer.USAGE_GPU_COLOR_OUTPUT or
                 HardwareBuffer.USAGE_COMPOSER_OVERLAY
@@ -1186,7 +1198,8 @@ internal class CanvasInProgressStrokesRenderHelperV33<
          * The preferred flags to pass to [HardwareBuffer.create] for best performance. If not
          * supported, use [ALTERNATE_USAGE_FLAGS] instead.
          */
-        const val DESIRED_USAGE_FLAGS = HardwareBuffer.USAGE_FRONT_BUFFER or BASE_USAGE_FLAGS
+        private const val DESIRED_USAGE_FLAGS =
+            HardwareBuffer.USAGE_FRONT_BUFFER or BASE_USAGE_FLAGS
 
         /**
          * The flags passed to [HardwareBuffer.create] if [DESIRED_USAGE_FLAGS] are not supported.
@@ -1194,7 +1207,8 @@ internal class CanvasInProgressStrokesRenderHelperV33<
          * This fallback prevents ARM frame buffer compression from causing visual artifacts on
          * certain devices like Samsung Galaxy Tab S6 Lite. See b/365131024 for more information.
          */
-        const val ALTERNATE_USAGE_FLAGS = HardwareBuffer.USAGE_CPU_WRITE_OFTEN or BASE_USAGE_FLAGS
+        private const val ALTERNATE_USAGE_FLAGS =
+            HardwareBuffer.USAGE_CPU_WRITE_OFTEN or BASE_USAGE_FLAGS
 
         /**
          * Evaluates whether [DESIRED_USAGE_FLAGS] are supported by the device hardware once on
@@ -1204,7 +1218,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
          * safely evaluated without synchronization locking if accessed from multiple render
          * threads.
          */
-        val USAGE_FLAGS by
+        private val USAGE_FLAGS by
             lazy(LazyThreadSafetyMode.PUBLICATION) {
                 if (
                     HardwareBuffer.isSupported(
@@ -1225,6 +1239,73 @@ internal class CanvasInProgressStrokesRenderHelperV33<
          * Number of pixels to widen the transformed region by, in order to better guarantee that no
          * pixels are cut off during incremental draws that modify the smallest possible rectangle.
          */
-        @Px const val CLIP_REGION_OUTSET_PX = 3
+        @Px private const val CLIP_REGION_OUTSET_PX = 3
+
+        /**
+         * Returns the highest exact refresh rate exposed by [display] for the active physical
+         * resolution, or `null` if [display] is unavailable or exposes no valid positive rate.
+         *
+         * Requesting a real display-reported rate instead of a hardcoded high constant avoids
+         * vendor `libgui` / compositor upper-bound clamping (e.g., `>= 1000 Hz` on some Samsung
+         * devices) and lets SurfaceFlinger's `RefreshRateSelector` award an exact-divisor match
+         * rather than falling into the low-margin non-exact scoring path.
+         */
+        @VisibleForTesting
+        internal fun getMaxRequestedFrameRate(display: Display?): Float? {
+            val currentMode = display?.mode ?: return null
+            val alternativeRates =
+                mutableFloatListOf().apply {
+                    for (rate in currentMode.alternativeRefreshRates) {
+                        if (rate.isValidRefreshRate()) {
+                            add(rate)
+                        }
+                    }
+                }
+            val sameResolutionRates =
+                mutableFloatListOf().apply {
+                    if (alternativeRates.isEmpty()) {
+                        for (mode in display.supportedModes.orEmpty()) {
+                            if (
+                                mode.physicalWidth == currentMode.physicalWidth &&
+                                    mode.physicalHeight == currentMode.physicalHeight &&
+                                    mode.refreshRate.isValidRefreshRate()
+                            ) {
+                                add(mode.refreshRate)
+                            }
+                        }
+                    }
+                }
+            return selectMaxRefreshRate(
+                currentMode.refreshRate.takeIf { it.isValidRefreshRate() },
+                alternativeRates,
+                sameResolutionRates,
+            )
+        }
+
+        /**
+         * Selects the highest refresh rate across [currentRefreshRate] and
+         * [alternativeRefreshRates] (same resolution and seamless mode group). Falls back to
+         * [sameResolutionRefreshRates] when [alternativeRefreshRates] is empty (for example,
+         * synthetic 60 Hz ARR modes or OEMs that omit alternative refresh rates). All supplied
+         * rates are assumed to be finite and positive.
+         */
+        @VisibleForTesting
+        internal fun selectMaxRefreshRate(
+            currentRefreshRate: Float?,
+            alternativeRefreshRates: FloatList,
+            sameResolutionRefreshRates: FloatList,
+        ): Float? {
+            val candidateRates =
+                if (alternativeRefreshRates.isNotEmpty()) {
+                    alternativeRefreshRates
+                } else {
+                    sameResolutionRefreshRates
+                }
+            var maxRate = currentRefreshRate
+            candidateRates.forEach { rate -> maxRate = maxOf(maxRate ?: rate, rate) }
+            return maxRate
+        }
+
+        private fun Float.isValidRefreshRate(): Boolean = isFinite() && this > 0F
     }
 }

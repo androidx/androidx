@@ -27,7 +27,11 @@ import kotlin.IllegalArgumentException
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
-@OptIn(InkInternalOnlyApi::class, ExperimentalInkBarrelTwistApi::class)
+@OptIn(
+    InkInternalOnlyApi::class,
+    ExperimentalInkBarrelTwistApi::class,
+    ExperimentalInkCustomBrushApi::class,
+)
 class SourceNodeTest {
 
     @Test
@@ -116,6 +120,8 @@ class SourceNodeTest {
             .isEqualTo("Source.ACCELERATION_LATERAL_IN_CENTIMETERS_PER_SECOND_SQUARED")
         assertThat(Source.DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH.toString())
             .isEqualTo("Source.DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH")
+        assertThat(Source.DISTANCE_REMAINING_IN_CENTIMETERS.toString())
+            .isEqualTo("Source.DISTANCE_REMAINING_IN_CENTIMETERS")
     }
 
     @Test
@@ -217,7 +223,12 @@ class SourceNodeTest {
         assertThat(sourceOutOfRangeBehaviorError.message).contains("kClamp")
     }
 
-    @OptIn(ExperimentalInkCustomBrushApi::class)
+    @Test
+    fun sourceNode_distanceRemainingInCentimeters_roundTripsThroughNative() {
+        val node = SourceNode(Source.DISTANCE_REMAINING_IN_CENTIMETERS, 0f, 2f)
+        assertThat(node.source).isEqualTo(Source.DISTANCE_REMAINING_IN_CENTIMETERS)
+    }
+
     @Test
     fun calculateMinimumRequiredVersion_returnsExpectedValue() {
         assertThat(Source.NORMALIZED_PRESSURE.calculateMinimumRequiredVersion())
@@ -229,6 +240,8 @@ class SourceNodeTest {
             )
             .isEqualTo(Version.V2)
         assertThat(Source.BARREL_TWIST_IN_RADIANS.calculateMinimumRequiredVersion())
+            .isEqualTo(Version.DEVELOPMENT)
+        assertThat(Source.DISTANCE_REMAINING_IN_CENTIMETERS.calculateMinimumRequiredVersion())
             .isEqualTo(Version.DEVELOPMENT)
     }
 }

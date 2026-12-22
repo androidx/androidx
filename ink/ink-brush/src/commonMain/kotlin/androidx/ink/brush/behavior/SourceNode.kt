@@ -16,8 +16,10 @@
 
 package androidx.ink.brush.behavior
 
+import androidx.annotation.RestrictTo
 import androidx.collection.MutableIntObjectMap
 import androidx.ink.brush.ExperimentalInkBarrelTwistApi
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.Version
 import androidx.ink.nativeloader.InkInternalOnlyApi
 import kotlin.jvm.JvmField
@@ -397,6 +399,16 @@ public class SourceNode private constructor(nativeAlloc: () -> Long) :
             @JvmField
             public val DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH: Source =
                 Source(38, "DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH")
+            /**
+             * The distance left to be traveled from a given modeled input to the current last
+             * modeled input of the stroke in centimeters. This value changes for each input as the
+             * stroke is drawn.
+             */
+            @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
+            @ExperimentalInkCustomBrushApi
+            @JvmField
+            public val DISTANCE_REMAINING_IN_CENTIMETERS: Source =
+                Source(39, "DISTANCE_REMAINING_IN_CENTIMETERS")
         }
     }
 }

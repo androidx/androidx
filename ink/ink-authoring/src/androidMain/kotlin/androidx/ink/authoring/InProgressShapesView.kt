@@ -115,8 +115,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * would ideally be long enough that quick subsequent shapes - such as for fast handwriting -
      * are processed and later handed off as one group, but short enough that the handoff can take
      * place during short, natural pauses in handwriting.
-     *
-     * If handoff is ever needed as soon as safely possible, call [requestHandoff].
      */
     internal var handoffDebounceTimeMs: Long = 0L
         set(value) {
@@ -943,21 +941,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             if (unpackDeviceId(deviceAndPointerId) == deviceId) return true
         }
         return false
-    }
-
-    /**
-     * Request that handoff debouncing be temporarily ignored to hand off rendering to the client's
-     * dry layer via [InProgressShapesCompletedListener.onShapesCompleted]. This will be done as
-     * soon as safely possible, still at a time when a rendering flicker can be avoided. Afterwards,
-     * handoff debouncing will resume as normal.
-     *
-     * This API is experimental for now, as one approach to address start-of-shape latency for fast
-     * subsequent shapes.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
-    @ExperimentalInkHandoffApi
-    public fun requestHandoff() {
-        initializedState?.inProgressStrokesManager?.requestImmediateHandoff()
     }
 
     /**

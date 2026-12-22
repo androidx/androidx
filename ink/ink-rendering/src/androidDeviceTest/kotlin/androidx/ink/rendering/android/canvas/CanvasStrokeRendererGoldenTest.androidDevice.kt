@@ -60,6 +60,9 @@ class CanvasStrokeRendererGoldenTest : AbstractStrokeRendererTest() {
             TEXTURE_ID_AIRPLANE_EMOJI -> R.drawable.airplane_emoji
             TEXTURE_ID_POOP_EMOJI -> R.drawable.poop_emoji
             TEXTURE_ID_NUMBERS_32X32_60FRAMES -> R.drawable.numbers_32x32_60frames
+            TEXTURE_ID_SOLID_GRAY_41 -> R.drawable.solid_gray_41
+            TEXTURE_ID_SOLID_GREEN -> R.drawable.solid_green
+            TEXTURE_ID_SOLID_RED_HALF_ALPHA -> R.drawable.solid_red_half_alpha
             else -> null
         }?.let { BitmapFactory.decodeResource(context.resources, it) }
     }
@@ -119,6 +122,8 @@ class CanvasStrokeRendererGoldenTest : AbstractStrokeRendererTest() {
     override fun assertLazyAssertsPass() {
         // Lazy image diffing is supported only in the upstream version.
     }
+
+    override fun cleanUp() {}
 
     private companion object {
         const val DEFAULT_BACKGROUND_COLOR = 0x0 // Transparent

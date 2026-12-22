@@ -236,9 +236,7 @@ open class InProgressStrokesViewTestBase {
         for (attempt in 0 until SCREENSHOT_RETRY_COUNT) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             if (bitmap != null) {
-                val failure = compareAgainstGolden(bitmap, key) ?: return
-                lastFailure = failure.error
-                if (!failure.retryable) break
+                lastFailure = compareAgainstGolden(bitmap, key) ?: return
             }
             yieldingSleep(500L * (1 shl attempt))
         }
@@ -246,13 +244,11 @@ open class InProgressStrokesViewTestBase {
         errorCollector.addError(checkNotNull(lastFailure))
     }
 
-    private data class ComparisonFailure(val error: AssertionError, val retryable: Boolean)
-
     /**
-     * Returns `null` if [bitmap] matches the golden image for [key], or a [ComparisonFailure] with
-     * whether another retry could succeed.
+     * Returns `null` if [bitmap] matches the golden image for [key], or a non-null [AssertionError]
+     * if they do not match.
      */
-    private fun compareAgainstGolden(bitmap: Bitmap, key: String): ComparisonFailure? {
+    private fun compareAgainstGolden(bitmap: Bitmap, key: String): AssertionError? {
         // The only function available is an assertion, so catch the thrown error and treat it as a
         // single failure in a sequence of retries. Will be rethrown at the end of the test if
         // appropriate (via `errorCollector`).
@@ -260,7 +256,7 @@ open class InProgressStrokesViewTestBase {
             bitmap.assertAgainstGolden(screenshotRule, "${this::class.simpleName}_$key")
             return null
         } catch (e: AssertionError) {
-            return ComparisonFailure(e, retryable = true)
+            return e
         }
     }
 

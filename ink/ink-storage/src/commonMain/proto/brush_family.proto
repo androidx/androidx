@@ -615,14 +615,53 @@ message BrushPaint {
     // String id that will be used by renderers to retrieve the color texture.
     optional string client_texture_id = 1 [(ink.proto.field_min_version) = 2];
 
+
+    // The number of animation frames in this texture. Must be between 1 and
+    // 2^24 (inclusive), though this upper bound is far above what is practical.
+    // If 1 (the default), then animation is effectively disabled. If greater
+    // than 1, then the texture image is treated as a grid of frame images, with
+    // dimensions `animation_rows` * `animation_columns`, indexed in row-major
+    // order. Must be at most the number of frames in the grid, and there may be
+    // unused frame cells in the final row.
     optional int32 animation_frames = 2
         [default = 1, (ink.proto.field_min_version) = 2147483647];
+
+    // The number of rows in the grid of frame images. See `animation_frames`
+    // for more details. Must be between 1 and 2^12 (inclusive).
+    //
+    // When constructing an animation texture image, avoid making it too large
+    // in any one dimension by choosing values for `animation_rows` and
+    // `animation_columns` that are close to each other, but just large enough
+    // such that `animation_frames <= animation_rows * animation_columns`.
     optional int32 animation_rows = 3
         [default = 1, (ink.proto.field_min_version) = 2147483647];
+
+    // The number of columns in the grid of frame images. See `animation_frames`
+    // and `animation_rows` for more details. Must be between 1 and 2^12
+    // (inclusive).
     optional int32 animation_columns = 4
         [default = 1, (ink.proto.field_min_version) = 2147483647];
+
+    // The duration in milliseconds of one complete animation loop for this
+    // texture (either passing through each frame once if
+    // `animation_repeat_mode` is `ANIMATION_REPEAT_RESTART`, or passing back
+    // and forth through each frame if `animation_repeat_mode` is
+    // `ANIMATION_REPEAT_REVERSE`), or zero to disable automatic looping
+    // animations (in which case the current animation frame will be controlled
+    // solely by any `TARGET_PAINT_ANIMATION_PROGRESS_OFFSET` behavior targets).
+    // Must be between 0 and 2^24 ms (inclusive, about 4.66 hours).
+    //
+    // Note that this duration is ignored if `animation_frames` is 1 (its
+    // default value), because that indicates that animation is disabled.
     optional int32 animation_duration_ms = 5
         [default = 1000, (ink.proto.field_min_version) = 2147483647];
+
+    // Specifies what should happen when the animation reaches the last frame:
+    // either it can immediately restart back at the first frame, or it can
+    // reverse direction.
+    //
+    // Note that this setting is ignored if `animation_frames` is 1 (its default
+    // value), because that indicates that animation is disabled.
     optional TextureLayer.AnimationRepeatMode animation_repeat_mode = 6 [
       default = ANIMATION_REPEAT_RESTART,
       (ink.proto.field_min_version) = 2147483647
@@ -987,6 +1026,12 @@ message BrushBehavior {
 
     // Stylus barrel twist with values reported in the range (-π, π].
     SOURCE_BARREL_TWIST_ABOUT_ZERO_IN_RADIANS = 43
+        [(ink.proto.enum_value_min_version) = 2147483647];
+
+    // The distance left to be traveled from a given modeled input to the
+    // current last modeled input of the stroke in centimeters. This value
+    // changes for each input as the stroke is drawn.
+    SOURCE_DISTANCE_REMAINING_IN_CENTIMETERS = 44
         [(ink.proto.enum_value_min_version) = 2147483647];
   }
 

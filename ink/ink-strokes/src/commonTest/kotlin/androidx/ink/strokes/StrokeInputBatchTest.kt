@@ -259,6 +259,47 @@ class StrokeInputBatchTest {
     }
 
     @Test
+    fun add_withSelf() {
+        assertThat(builder.add(builder)).isSameInstanceAs(builder)
+        assertThat(builder.isEmpty()).isTrue()
+
+        val firstInput =
+            StrokeInput.create(1f, 2f, 5L, InputToolType.STYLUS, 0.5f, 0.5f, 0.5f, 0.5f)
+        val secondInput =
+            StrokeInput.create(3f, 4f, 5L, InputToolType.STYLUS, 0.5f, 0.6f, 0.5f, 0.5f)
+        builder.add(listOf(firstInput, secondInput))
+
+        // Append twice so the native buffer is guaranteed to reallocate.
+        assertThat(builder.add(builder)).isSameInstanceAs(builder)
+        val snapshot = builder.toImmutable()
+        assertThat(builder.add(builder)).isSameInstanceAs(builder)
+
+        val expectedSnapshot = listOf(firstInput, secondInput, firstInput, secondInput)
+        assertThat(snapshot.size).isEqualTo(expectedSnapshot.size)
+        for (i in expectedSnapshot.indices) {
+            assertThat(snapshot[i]).isEqualTo(expectedSnapshot[i])
+        }
+
+        val expected = expectedSnapshot + expectedSnapshot
+        assertThat(builder.size).isEqualTo(expected.size)
+        for (i in expected.indices) {
+            assertThat(builder[i]).isEqualTo(expected[i])
+        }
+    }
+
+    @Test
+    fun add_withSelf_withInvalidTransition_throwsIllegalArgumentException() {
+        val firstInput = createStylusInputWithOptionals(1)
+        val secondInput = createStylusInputWithOptionals(2)
+        builder.add(listOf(firstInput, secondInput))
+
+        assertFailsWith<IllegalArgumentException> { builder.add(builder) }
+        assertThat(builder.size).isEqualTo(2)
+        assertThat(builder[0]).isEqualTo(firstInput)
+        assertThat(builder[1]).isEqualTo(secondInput)
+    }
+
+    @Test
     fun add_withStrokeInputBatch_withDifferentToolType_throwsIllegalArgumentException() {
         val firstInput = StrokeInput.create(1f, 2f, 3L, InputToolType.TOUCH, 0.5f, 0.5f, 0.5f)
         val secondInput = StrokeInput.create(2f, 4f, 6L, InputToolType.TOUCH, 0.5f, 0.5f, 0.5f)

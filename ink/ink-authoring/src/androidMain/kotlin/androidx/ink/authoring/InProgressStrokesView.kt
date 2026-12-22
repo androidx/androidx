@@ -109,8 +109,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * would ideally be long enough that quick subsequent strokes - such as for fast handwriting -
      * are processed and later handed off as one group, but short enough that the handoff can take
      * place during short, natural pauses in handwriting.
-     *
-     * If handoff is ever needed as soon as safely possible, call [requestHandoff].
      */
     internal var handoffDebounceTimeMs: Long by inProgressShapesView::handoffDebounceTimeMs
 
@@ -601,21 +599,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     /** Returns true if there are any in-progress strokes for the specified device ID. */
     public fun hasUnfinishedStrokes(deviceId: Int): Boolean =
         inProgressShapesView.hasUnfinishedShapes(deviceId)
-
-    /**
-     * Request that handoff debouncing be temporarily ignored to hand off rendering to the client's
-     * dry layer via [InProgressStrokesFinishedListener.onStrokesFinished]. This will be done as
-     * soon as safely possible, still at a time when a rendering flicker can be avoided. Afterwards,
-     * handoff debouncing will resume as normal.
-     *
-     * This API is experimental for now, as one approach to address start-of-stroke latency for fast
-     * subsequent strokes.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
-    @ExperimentalInkHandoffApi
-    public fun requestHandoff() {
-        inProgressShapesView.requestHandoff()
-    }
 
     internal fun canSynchronouslyWaitForFlush(): Boolean =
         inProgressShapesView.canSynchronouslyWaitForFlush()

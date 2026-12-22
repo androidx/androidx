@@ -23,6 +23,7 @@ import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushPaint.AnimationRepeatMode
+import androidx.ink.brush.BrushPaint.ColorFunction
 import androidx.ink.brush.BrushPaint.StampingTexture
 import androidx.ink.brush.BrushPaint.TextureLayer
 import androidx.ink.brush.BrushPaint.TilingTexture
@@ -710,6 +711,137 @@ abstract class AbstractStrokeRendererTest {
                 animatorClockStateMillis = 250L,
                 minAndroidSdk = ANDROID_MESH_RENDERER_MIN_SDK,
             ),
+
+            // =========================================================================
+            // 12. COLOR-SPACE BLENDING
+            // Exposes differences between renderers that blend in linear sRGB (Metal,
+            // OpenGL, WebGPU) and renderers that blend in the destination color space
+            // (typically gamma-encoded sRGB on C++ Skia and Android Canvas). Using
+            // 50%-alpha red over opaque green gives a 60/255 gap per active channel:
+            // (128, 127, 0) in sRGB vs. (188, 187, 0) in linear sRGB (the green
+            // channel isolates the blend space independent of source premultiplication,
+            // while the red channel also exposes source premultiplication).
+            // =========================================================================
+            // Layer-to-layer SRC_OVER with solid textures (opaque combined output,
+            // modulated by opaque white brush color to preserve edge anti-aliasing).
+            createTestCase(
+                name = "color_space_two_textures_src_over",
+                brush =
+                    Brush.createWithColorIntArgb(
+                        family =
+                            BrushFamily(
+                                paint =
+                                    BrushPaint(
+                                        listOf(
+                                            TilingTexture(
+                                                clientTextureId = TEXTURE_ID_SOLID_RED_HALF_ALPHA,
+                                                sizeX = 1f,
+                                                sizeY = 1f,
+                                                sizeUnit = TextureLayer.SizeUnit.BRUSH_SIZE,
+                                                blendMode = TextureLayer.BlendMode.SRC_OVER,
+                                            ),
+                                            TilingTexture(
+                                                clientTextureId = TEXTURE_ID_SOLID_GREEN,
+                                                sizeX = 1f,
+                                                sizeY = 1f,
+                                                sizeUnit = TextureLayer.SizeUnit.BRUSH_SIZE,
+                                                blendMode = TextureLayer.BlendMode.MODULATE,
+                                            ),
+                                        )
+                                    )
+                            ),
+                        colorIntArgb = COLOR_WHITE_FOR_TEXTURE,
+                        size = 20f,
+                        epsilon = 0.1f,
+                    ),
+            ),
+            // Texture-to-brush SRC_ATOP (preserves destination alpha for anti-aliasing
+            // while blending 50%-alpha red texture over opaque green brush color).
+            createTestCase(
+                name = "color_space_texture_over_brush_src_atop",
+                brush =
+                    Brush.createWithColorIntArgb(
+                        family =
+                            BrushFamily(
+                                paint =
+                                    BrushPaint(
+                                        listOf(
+                                            TilingTexture(
+                                                clientTextureId = TEXTURE_ID_SOLID_RED_HALF_ALPHA,
+                                                sizeX = 1f,
+                                                sizeY = 1f,
+                                                sizeUnit = TextureLayer.SizeUnit.BRUSH_SIZE,
+                                                blendMode = TextureLayer.BlendMode.SRC_ATOP,
+                                            )
+                                        )
+                                    )
+                            ),
+                        colorIntArgb = COLOR_PURE_GREEN,
+                        size = 20f,
+                        epsilon = 0.1f,
+                    ),
+            ),
+            // Two-coat SRC_OVER render-target compositing with no textures: a narrower
+            // 50%-alpha red coat over an opaque green coat. Uses SelfOverlap.ACCUMULATE
+            // so Skia and Android API 34+ exercise two-coat drawMesh compositing
+            // without mixing in pre-API-34 path-renderer self-overlap differences.
+            createTestCase(
+                name = "color_space_two_coats_src_over",
+                brush =
+                    Brush.createWithColorIntArgb(
+                        family =
+                            BrushFamily(
+                                listOf(
+                                    BrushCoat(),
+                                    BrushCoat(
+                                        tip = BrushTip(scaleX = 0.75f, scaleY = 0.75f),
+                                        paint =
+                                            BrushPaint(
+                                                colorFunctions =
+                                                    listOf(
+                                                        ColorFunction.ReplaceColor.withColorIntArgb(
+                                                            COLOR_PURE_RED_HALF_ALPHA
+                                                        )
+                                                    ),
+                                                selfOverlap = SelfOverlap.ACCUMULATE,
+                                            ),
+                                    ),
+                                )
+                            ),
+                        colorIntArgb = COLOR_PURE_GREEN,
+                        size = 20f,
+                        epsilon = 0.1f,
+                    ),
+                // SelfOverlap.ACCUMULATE requires Android API 34+ (CanvasMeshRenderer /
+                // Canvas.drawMesh).
+                minAndroidSdk = ANDROID_MESH_RENDERER_MIN_SDK,
+            ),
+            // Opaque dark MODULATE near the peak 8/255 sRGB linear-toe discrepancy:
+            // 41 * 84 gives 14 in sRGB vs. 6 in linear sRGB.
+            createTestCase(
+                name = "color_space_modulate_dark",
+                brush =
+                    Brush.createWithColorIntArgb(
+                        family =
+                            BrushFamily(
+                                paint =
+                                    BrushPaint(
+                                        listOf(
+                                            TilingTexture(
+                                                clientTextureId = TEXTURE_ID_SOLID_GRAY_41,
+                                                sizeX = 1f,
+                                                sizeY = 1f,
+                                                sizeUnit = TextureLayer.SizeUnit.BRUSH_SIZE,
+                                                blendMode = TextureLayer.BlendMode.MODULATE,
+                                            )
+                                        )
+                                    )
+                            ),
+                        colorIntArgb = COLOR_DARK_GRAY_84,
+                        size = 20f,
+                        epsilon = 0.1f,
+                    ),
+            ),
         )
     }
 
@@ -1025,6 +1157,9 @@ abstract class AbstractStrokeRendererTest {
     /** Validates any lazy assertions made during [renderAndCompareToGolden]. */
     protected abstract fun assertLazyAssertsPass()
 
+    /** Cleans up any platform-specific test resources after each test method finishes. */
+    protected abstract fun cleanUp()
+
     @Test
     fun dryRendering_matchesExpectedGolden() {
         for (testCase in testCases) {
@@ -1059,7 +1194,11 @@ abstract class AbstractStrokeRendererTest {
 
     @AfterTest
     fun tearDown() {
-        assertLazyAssertsPass()
+        try {
+            assertLazyAssertsPass()
+        } finally {
+            cleanUp()
+        }
     }
 
     protected class RenderParams(val transform: AffineTransform, val width: Int, val height: Int)
@@ -1088,6 +1227,9 @@ abstract class AbstractStrokeRendererTest {
         const val TEXTURE_ID_AIRPLANE_EMOJI = "airplane_emoji"
         const val TEXTURE_ID_POOP_EMOJI = "poop_emoji"
         const val TEXTURE_ID_NUMBERS_32X32_60FRAMES = "numbers_32x32_60frames"
+        const val TEXTURE_ID_SOLID_GRAY_41 = "solid_gray_41"
+        const val TEXTURE_ID_SOLID_GREEN = "solid_green"
+        const val TEXTURE_ID_SOLID_RED_HALF_ALPHA = "solid_red_half_alpha"
 
         private const val ANDROID_MESH_RENDERER_MIN_SDK = 34
         @ColorInt private const val COLOR_BLACK = 0xFF290E1C.toInt()
@@ -1098,5 +1240,8 @@ abstract class AbstractStrokeRendererTest {
         @ColorInt private const val COLOR_COBALT_BLUE_TRANSLUCENT = 0x6601579B
         @ColorInt private const val COLOR_TRANSLUCENT_GREEN = 0x7733FC66
         @ColorInt private const val COLOR_WHITE_FOR_TEXTURE = 0xFFFFFFFF.toInt()
+        @ColorInt private const val COLOR_PURE_GREEN = 0xFF00FF00.toInt()
+        @ColorInt private const val COLOR_PURE_RED_HALF_ALPHA = 0x80FF0000.toInt()
+        @ColorInt private const val COLOR_DARK_GRAY_84 = 0xFF545454.toInt()
     }
 }

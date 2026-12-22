@@ -127,7 +127,7 @@ class LatencyDataPoolTest {
     // The code path for recording `osDetectsEvent` differs depending on SDK level. This test
     // provides coverage for the U+ path.
     @Test
-    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun obtainLatencyDataForSingleEvent_SdkUPlus_setsInitialValues() {
         val pool = LatencyDataPool(2)
 
@@ -285,7 +285,7 @@ class LatencyDataPoolTest {
     // The code path for recording `osDetectsEvent` differs depending on SDK level. This test
     // provides coverage for the U+ path.
     @Test
-    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun obtainLatencyDataForPrimaryAndHistoricalEvents_SdkUPlus_makesDataForEveryEventInBatch() {
         val pool = LatencyDataPool(2)
 
