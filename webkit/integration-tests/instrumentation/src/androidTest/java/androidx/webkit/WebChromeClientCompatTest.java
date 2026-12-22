@@ -220,6 +220,11 @@ public class WebChromeClientCompatTest {
         }
 
         @Override
+        public void onHideCustomView() {
+            // Required alongside onShowCustomView for WebView fullscreen support.
+        }
+
+        @Override
         public void onReceivedThemeColor(WebView view, Color color) {
             if (Looper.myLooper() != Looper.getMainLooper()) {
                 throw new IllegalStateException(
