@@ -38,6 +38,7 @@ class TouchExplorationStateProviderTest {
     fun returns_correct_values() {
         lateinit var accessibilityManager: AccessibilityManager
         lateinit var accessibilityStatus: State<Boolean>
+
         rule.setContent {
             val context = LocalContext.current
             accessibilityManager =
@@ -46,6 +47,7 @@ class TouchExplorationStateProviderTest {
             val touchExplorationStateProvider = DefaultTouchExplorationStateProvider()
             accessibilityStatus = touchExplorationStateProvider.touchExplorationState()
         }
+
         assertEquals(
             accessibilityStatus.value,
             accessibilityManager.isEnabled && accessibilityManager.isTouchExplorationEnabled,

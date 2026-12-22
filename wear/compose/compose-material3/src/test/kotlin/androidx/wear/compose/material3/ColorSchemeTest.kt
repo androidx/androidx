@@ -34,7 +34,6 @@ class ColorSchemeTest {
 
         val complement = TemperatureCache(Hct.fromInt(primary.toArgb())).complement
         val expected = Hct.from(complement.hue, complement.chroma + 10.0, complement.tone)
-
         assertNotEquals(Color(complement.toInt()), colorScheme.complementaryColor)
         assertEquals(Color(expected.toInt()), colorScheme.complementaryColor)
     }

@@ -31,6 +31,7 @@ class ManifestTest {
                 PackageManager.GET_META_DATA,
             )
         val value = appInfo.metaData?.getBoolean("com.google.wear.ENABLE_GLOBAL_STATUS_BAR")
+
         Assert.assertTrue(
             "Manifest metadata 'com.google.wear.ENABLE_GLOBAL_STATUS_BAR' should be true",
             value == true,

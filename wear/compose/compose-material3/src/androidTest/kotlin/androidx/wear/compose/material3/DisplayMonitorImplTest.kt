@@ -85,20 +85,21 @@ class DisplayMonitorImplTest {
         val recorder = DisplayListenerRecorder(initialState = Display.STATE_ON)
         var callbackCount = 0
 
+        // Register display-off handler and verify listener registration
         val unregister = recorder.monitor.registerDisplayOffHandler { callbackCount++ }
         val listener = assertNotNull(recorder.registeredListener)
         assertEquals(Looper.getMainLooper(), recorder.registeredHandler?.looper)
         assertEquals(0, callbackCount)
 
+        // Change default display state and verify callback invocation
         recorder.displayState = targetState.state
         listener.onDisplayChanged(Display.DEFAULT_DISPLAY)
-
         val expectedCallbackCount = if (targetState.expectedIsDisplayOn) 0 else 1
         assertEquals(expectedCallbackCount, callbackCount)
         assertEquals(0, recorder.unregisterCount)
 
+        // Unregister handler and verify listener unregistration
         unregister()
-
         assertEquals(listener, recorder.unregisteredListener)
         assertEquals(1, recorder.unregisterCount)
     }
@@ -108,13 +109,16 @@ class DisplayMonitorImplTest {
         val recorder = DisplayListenerRecorder(initialState = Display.STATE_ON)
         var callbackCount = 0
 
+        // Register display-off handler and verify listener registration
         val unregister = recorder.monitor.registerDisplayOffHandler { callbackCount++ }
         val listener = assertNotNull(recorder.registeredListener)
 
+        // Change non-default display state and verify callback is ignored
         recorder.displayState = Display.STATE_DOZE
         listener.onDisplayChanged(Display.DEFAULT_DISPLAY + 1)
-
         assertEquals(0, callbackCount)
+
+        // Unregister handler and verify listener unregistration
         unregister()
         assertEquals(listener, recorder.unregisteredListener)
         assertEquals(1, recorder.unregisterCount)
@@ -130,10 +134,12 @@ class DisplayMonitorImplTest {
                 override fun getSystemService(name: String): Any? =
                     if (name == Context.DISPLAY_SERVICE) null else super.getSystemService(name)
             }
-
         val monitor = DisplayMonitorImpl(noDisplayManagerContext)
 
+        // Verify display defaults to on when DisplayManager is unavailable
         assertTrue(monitor.isDisplayOn)
+
+        // Register and invoke the no-op display-off handler unregister callback
         val unregister = monitor.registerDisplayOffHandler {}
         unregister()
     }
@@ -145,8 +151,8 @@ class DisplayMonitorImplTest {
             object : ContextWrapper(baseContext) {
                 override fun getApplicationContext(): Context? = null
             }
-
         val monitor = DisplayMonitorImpl(nullAppContext)
+
         val unregister = monitor.registerDisplayOffHandler {}
         unregister()
     }
