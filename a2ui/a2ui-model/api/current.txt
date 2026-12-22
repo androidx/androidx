@@ -84,6 +84,7 @@ package androidx.a2ui.model.catalog {
     enum_constant public static final androidx.a2ui.model.catalog.A2uiFunctionReturnType NUMBER;
     enum_constant public static final androidx.a2ui.model.catalog.A2uiFunctionReturnType OBJECT;
     enum_constant public static final androidx.a2ui.model.catalog.A2uiFunctionReturnType STRING;
+    enum_constant public static final androidx.a2ui.model.catalog.A2uiFunctionReturnType VALIDATION_RESULT;
     enum_constant public static final androidx.a2ui.model.catalog.A2uiFunctionReturnType VOID;
   }
 
@@ -598,6 +599,37 @@ package androidx.a2ui.model.protocol {
   }
 
   public static final class A2uiUserAction.Companion {
+  }
+
+  public final class A2uiValidationResult {
+    ctor public A2uiValidationResult(boolean isValid);
+    ctor public A2uiValidationResult(boolean isValid, optional String? message);
+    ctor public A2uiValidationResult(boolean isValid, optional String? message, optional String? code);
+    ctor public A2uiValidationResult(boolean isValid, optional String? message, optional String? code, optional androidx.a2ui.model.protocol.A2uiValidationResult.Severity? severity);
+    ctor @BytecodeOnly public A2uiValidationResult(boolean, String!, String!, androidx.a2ui.model.protocol.A2uiValidationResult.Severity!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public String? getCode();
+    method @InaccessibleFromKotlin public String? getMessage();
+    method @InaccessibleFromKotlin public androidx.a2ui.model.protocol.A2uiValidationResult.Severity? getSeverity();
+    method @InaccessibleFromKotlin public boolean isValid();
+    property public String? code;
+    property public boolean isValid;
+    property public String? message;
+    property public androidx.a2ui.model.protocol.A2uiValidationResult.Severity? severity;
+  }
+
+  public static final class A2uiValidationResult.Severity {
+    method @InaccessibleFromKotlin public String getValue();
+    property public String value;
+    field public static final androidx.a2ui.model.protocol.A2uiValidationResult.Severity.Companion Companion;
+    field public static final androidx.a2ui.model.protocol.A2uiValidationResult.Severity ERROR;
+    field public static final androidx.a2ui.model.protocol.A2uiValidationResult.Severity INFO;
+    field public static final androidx.a2ui.model.protocol.A2uiValidationResult.Severity WARNING;
+  }
+
+  public static final class A2uiValidationResult.Severity.Companion {
+    property public androidx.a2ui.model.protocol.A2uiValidationResult.Severity ERROR;
+    property public androidx.a2ui.model.protocol.A2uiValidationResult.Severity INFO;
+    property public androidx.a2ui.model.protocol.A2uiValidationResult.Severity WARNING;
   }
 
 }

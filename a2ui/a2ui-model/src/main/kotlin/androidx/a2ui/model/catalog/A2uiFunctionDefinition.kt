@@ -20,14 +20,37 @@ package androidx.a2ui.model.catalog
 
 import androidx.a2ui.model.schema.A2uiSchema
 
-/** The JSON-compatible return types a function can advertise to the AI agent. */
+/**
+ * The JSON-compatible return types a function can advertise to the AI agent.
+ *
+ * @property value Protocol wire string for this return type (for example, `"string"`).
+ */
 public enum class A2uiFunctionReturnType(public val value: String) {
+    /** The function returns a string. */
     STRING("string"),
+
+    /** The function returns a number. */
     NUMBER("number"),
+
+    /** The function returns a boolean. */
     BOOLEAN("boolean"),
+
+    /** The function returns an array. */
     ARRAY("array"),
+
+    /** The function returns an object. */
     OBJECT("object"),
+
+    /**
+     * The function returns the outcome of a validation check, as an
+     * [androidx.a2ui.model.protocol.A2uiValidationResult].
+     */
+    VALIDATION_RESULT("validationResult"),
+
+    /** The function can return a value of any type. */
     ANY("any"),
+
+    /** The function does not return a value. */
     VOID("void"),
 }
 
