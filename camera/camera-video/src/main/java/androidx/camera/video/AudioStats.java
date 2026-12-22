@@ -186,9 +186,9 @@ public abstract class AudioStats {
      * {@link Recording#setPreferredAudioDevice(AudioDeviceInfo)}.
      *
      * @return the routed input device, or {@code null} if audio is disabled, has failed or the
-     * routed device is unknown.
+     * routed device is unknown. Use {@link #getAudioState()} to tell these cases apart.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    @ExperimentalAudioApi
     public abstract @Nullable AudioDeviceInfo getRoutedAudioDevice();
 
     /**

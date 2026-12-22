@@ -35,6 +35,7 @@ package androidx.camera.video {
     method public double getAudioAmplitude();
     method public abstract int getAudioState();
     method public abstract Throwable? getErrorCause();
+    method @SuppressCompatibility @androidx.camera.video.ExperimentalAudioApi public abstract android.media.AudioDeviceInfo? getRoutedAudioDevice();
     method public boolean hasAudio();
     method public boolean hasError();
     field public static final double AUDIO_AMPLITUDE_NONE = 0.0;
@@ -192,6 +193,7 @@ package androidx.camera.video {
     method @RequiresPermission(android.Manifest.permission.RECORD_AUDIO) public androidx.camera.video.PendingRecording withAudioEnabled();
     method @RequiresPermission(android.Manifest.permission.RECORD_AUDIO) public androidx.camera.video.PendingRecording withAudioEnabled(optional boolean initialMuted);
     method @BytecodeOnly @RequiresPermission(android.Manifest.permission.RECORD_AUDIO) public static androidx.camera.video.PendingRecording! withAudioEnabled$default(androidx.camera.video.PendingRecording!, boolean, int, Object!);
+    method @SuppressCompatibility @androidx.camera.video.ExperimentalAudioApi public androidx.camera.video.PendingRecording withPreferredAudioDevice(android.media.AudioDeviceInfo? device);
   }
 
   public class Quality {
@@ -263,6 +265,7 @@ package androidx.camera.video {
     method public void mute(boolean);
     method public void pause();
     method public void resume();
+    method @SuppressCompatibility @androidx.camera.video.ExperimentalAudioApi public void setPreferredAudioDevice(android.media.AudioDeviceInfo?);
     method public void stop();
   }
 
