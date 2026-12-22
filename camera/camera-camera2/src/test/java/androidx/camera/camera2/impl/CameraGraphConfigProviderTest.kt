@@ -18,24 +18,30 @@ package androidx.camera.camera2.impl
 
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.params.DynamicRangeProfiles
 import android.os.Build
 import android.view.Surface
+import androidx.annotation.RequiresApi
 import androidx.camera.camera2.adapter.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.adapter.SurfaceConfigOptions
 import androidx.camera.camera2.adapter.ZslControlNoOpImpl
 import androidx.camera.camera2.compat.workaround.NoOpTemplateParamsOverride
 import androidx.camera.camera2.config.CameraConfig
 import androidx.camera.camera2.pipe.CameraGraph
+import androidx.camera.camera2.pipe.CameraMetadata as PipeCameraMetadata
 import androidx.camera.camera2.pipe.OutputStream
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.testing.FakeCameraInfoAdapterCreator.createCameraQuirks
+import androidx.camera.common.CameraId
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.MirrorMode
 import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.ImageFormatConstants
+import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
 import androidx.camera.core.impl.utils.futures.Futures
@@ -198,6 +204,379 @@ class CameraGraphConfigProviderTest {
         assertThat(output.format).isEqualTo(StreamFormat.JPEG_R)
         assertThat(output.dynamicRangeProfile)
             .isEqualTo(OutputStream.DynamicRangeProfile(DynamicRangeProfiles.HLG10))
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_physicalCameraStreamUseCase_allSupported_setsUseCasesAndDeduplicatesLookup() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val queries = mutableMapOf<CameraId, Int>()
+        val metadata =
+            createLogicalMetadata(
+                physicalUseCases = mapOf("5" to longArrayOf(defaultUseCase, previewUseCase)),
+                onPhysicalQuery = { id -> queries[id] = (queries[id] ?: 0) + 1 },
+            )
+        val provider = createProvider(metadata)
+        val logicalSurface = createSurface(ImageFormat.PRIVATE)
+        val logicalIdSurface = createSurface(ImageFormat.PRIVATE)
+        val physicalSurface1 = createSurface(ImageFormat.PRIVATE)
+        val physicalSurface2 = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(logicalSurface)
+                .addSurface(logicalIdSurface, DynamicRange.SDR, "1", MirrorMode.MIRROR_MODE_OFF)
+                .addSurface(physicalSurface1, DynamicRange.SDR, "5", MirrorMode.MIRROR_MODE_OFF)
+                .addSurface(physicalSurface2, DynamicRange.SDR, "5", MirrorMode.MIRROR_MODE_OFF)
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    listOf(logicalSurface, logicalIdSurface, physicalSurface1, physicalSurface2)
+                        .associateWith { SurfaceConfigOptions(streamUseCase = previewUseCase) },
+            )
+
+        assertThat(bundle.graphConfig.streams.map { it.outputs.single().streamUseCase })
+            .containsExactly(
+                OutputStream.StreamUseCase(previewUseCase),
+                OutputStream.StreamUseCase(previewUseCase),
+                OutputStream.StreamUseCase(previewUseCase),
+                OutputStream.StreamUseCase(previewUseCase),
+            )
+        assertThat(queries).containsExactly(CameraId.fromCamera2Id("5"), 1)
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_physicalCameraStreamUseCase_mixedUnsupported_fallsBackAllToNull() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val provider =
+            createProvider(
+                createLogicalMetadata(
+                    physicalUseCases =
+                        mapOf("4" to null, "5" to longArrayOf(defaultUseCase, previewUseCase))
+                )
+            )
+        val logicalSurface = createSurface(ImageFormat.PRIVATE)
+        val unsupportedPhysicalSurface = createSurface(ImageFormat.PRIVATE)
+        val supportedPhysicalSurface = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(logicalSurface)
+                .addSurface(
+                    unsupportedPhysicalSurface,
+                    DynamicRange.SDR,
+                    "4",
+                    MirrorMode.MIRROR_MODE_OFF,
+                )
+                .addSurface(
+                    supportedPhysicalSurface,
+                    DynamicRange.SDR,
+                    "5",
+                    MirrorMode.MIRROR_MODE_OFF,
+                )
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    listOf(logicalSurface, unsupportedPhysicalSurface, supportedPhysicalSurface)
+                        .associateWith { SurfaceConfigOptions(streamUseCase = previewUseCase) },
+            )
+
+        assertThat(bundle.graphConfig.streams.map { it.outputs.single().streamUseCase })
+            .containsExactly(null, null, null)
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_mixedDefaultAndPreviewStreamUseCase_fallsBackAllToNullWithoutPhysicalQuery() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val queries = mutableListOf<CameraId>()
+        val provider =
+            createProvider(
+                createLogicalMetadata(
+                    physicalUseCases = mapOf("5" to longArrayOf(defaultUseCase, previewUseCase)),
+                    onPhysicalQuery = { queries.add(it) },
+                )
+            )
+        val defaultSurface = createSurface(ImageFormat.PRIVATE)
+        val previewSurface = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(defaultSurface)
+                .addSurface(previewSurface, DynamicRange.SDR, "5", MirrorMode.MIRROR_MODE_OFF)
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    mapOf(
+                        defaultSurface to SurfaceConfigOptions(streamUseCase = defaultUseCase),
+                        previewSurface to SurfaceConfigOptions(streamUseCase = previewUseCase),
+                    ),
+            )
+
+        assertThat(bundle.graphConfig.streams.map { it.outputs.single().streamUseCase })
+            .containsExactly(null, null)
+        assertThat(queries).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_mixedPreviewAndNullStreamUseCase_fallsBackAllToNull() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val provider =
+            createProvider(
+                createLogicalMetadata(
+                    physicalUseCases = mapOf("5" to longArrayOf(defaultUseCase, previewUseCase))
+                )
+            )
+        val previewSurface = createSurface(ImageFormat.PRIVATE)
+        val unsetSurface = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(previewSurface, DynamicRange.SDR, "5", MirrorMode.MIRROR_MODE_OFF)
+                .addSurface(unsetSurface)
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    mapOf(previewSurface to SurfaceConfigOptions(streamUseCase = previewUseCase)),
+            )
+
+        assertThat(bundle.graphConfig.streams.map { it.outputs.single().streamUseCase })
+            .containsExactly(null, null)
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_physicalCameraStreamUseCase_emptySupportedArray_fallsBackToNull() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val provider =
+            createProvider(createLogicalMetadata(physicalUseCases = mapOf("4" to longArrayOf())))
+        val surface = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(surface, DynamicRange.SDR, "4", MirrorMode.MIRROR_MODE_OFF)
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    mapOf(surface to SurfaceConfigOptions(streamUseCase = previewUseCase)),
+            )
+
+        assertThat(bundle.graphConfig.streams.single().outputs.single().streamUseCase).isNull()
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_physicalCameraStreamUseCase_unknownPhysicalId_fallsBackToNull() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val provider =
+            createProvider(
+                createLogicalMetadata(
+                    physicalUseCases = mapOf("5" to longArrayOf(defaultUseCase, previewUseCase))
+                )
+            )
+        val surface = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(surface, DynamicRange.SDR, "9", MirrorMode.MIRROR_MODE_OFF)
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    mapOf(surface to SurfaceConfigOptions(streamUseCase = previewUseCase)),
+            )
+
+        assertThat(bundle.graphConfig.streams.single().outputs.single().streamUseCase).isNull()
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_physicalCameraStreamUseCase_sessionPhysicalCameraId_checksSessionTarget() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val provider = createProvider(createLogicalMetadata(physicalUseCases = mapOf("4" to null)))
+        val surface = createSurface(ImageFormat.PRIVATE)
+        val options =
+            MutableOptionsBundle.create().apply {
+                insertOption(Camera2ImplConfig.SESSION_PHYSICAL_CAMERA_ID_OPTION, "4")
+            }
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(surface)
+                .addImplementationOptions(Camera2ImplConfig(options))
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    mapOf(surface to SurfaceConfigOptions(streamUseCase = previewUseCase)),
+            )
+
+        assertThat(bundle.graphConfig.streams.single().outputs.single().streamUseCase).isNull()
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun create_physicalCameraStreamUseCase_metadataLookupThrows_fallsBackToNull() {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val provider =
+            createProvider(
+                createLogicalMetadata(
+                    physicalUseCases = mapOf("4" to longArrayOf(defaultUseCase, previewUseCase)),
+                    onPhysicalQuery = { throw IllegalStateException("Redacted metadata") },
+                )
+            )
+        val surface = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(surface, DynamicRange.SDR, "4", MirrorMode.MIRROR_MODE_OFF)
+                .build()
+
+        val bundle =
+            provider.create(
+                operatingMode = CameraGraph.OperatingMode.NORMAL,
+                sessionConfig = sessionConfig,
+                setOutputType = true,
+                surfaceConfigOptionsMap =
+                    mapOf(surface to SurfaceConfigOptions(streamUseCase = previewUseCase)),
+            )
+
+        assertThat(bundle.graphConfig.streams.single().outputs.single().streamUseCase).isNull()
+    }
+
+    @RequiresApi(33)
+    private fun createLogicalMetadata(
+        physicalUseCases: Map<String, LongArray?>,
+        onPhysicalQuery: (CameraId) -> Unit = {},
+    ): PipeCameraMetadata {
+        val previewUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
+        val defaultUseCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        val physicalMap =
+            physicalUseCases
+                .map { (id, useCases) ->
+                    val cameraId = CameraId.fromCamera2Id(id)
+                    cameraId to
+                        FakeCameraMetadata.fromTemplate(
+                            template = HighEndDeviceTemplate,
+                            cameraId = cameraId,
+                            characteristicsOverrides =
+                                mapOf(
+                                    CameraCharacteristics.SCALER_AVAILABLE_STREAM_USE_CASES to
+                                        useCases
+                                ),
+                        )
+                }
+                .toMap()
+        val base =
+            FakeCameraMetadata.fromTemplate(
+                template = HighEndDeviceTemplate,
+                cameraId = CameraId.fromCamera2Id("1"),
+                characteristicsOverrides =
+                    mapOf(
+                        CameraCharacteristics.SCALER_AVAILABLE_STREAM_USE_CASES to
+                            longArrayOf(defaultUseCase, previewUseCase)
+                    ),
+                physicalMetadata = physicalMap,
+            )
+        return object : PipeCameraMetadata by base {
+            override fun awaitPhysicalMetadata(cameraId: CameraId): PipeCameraMetadata {
+                onPhysicalQuery(cameraId)
+                return base.awaitPhysicalMetadata(cameraId)
+            }
+        }
+    }
+
+    private fun createProvider(metadata: PipeCameraMetadata): CameraGraphConfigProvider =
+        CameraGraphConfigProvider(
+            callbackMap = CameraCallbackMap(),
+            requestListener = ComboRequestListener(),
+            cameraConfig = CameraConfig(metadata.camera),
+            cameraQuirks = createCameraQuirks(metadata),
+            zslControl = ZslControlNoOpImpl(),
+            templateParamsOverride = NoOpTemplateParamsOverride,
+            cameraMetadata = metadata,
+        )
+
+    @Test
+    fun create_noStreamUseCase_doesNotQueryPhysicalMetadata() {
+        val physicalId = CameraId.fromCamera2Id("4")
+        val baseMetadata =
+            FakeCameraMetadata.fromTemplate(
+                template = HighEndDeviceTemplate,
+                cameraId = CameraId.fromCamera2Id("1"),
+                physicalMetadata =
+                    mapOf(
+                        physicalId to
+                            FakeCameraMetadata.fromTemplate(
+                                template = HighEndDeviceTemplate,
+                                cameraId = physicalId,
+                            )
+                    ),
+            )
+        var physicalMetadataQueries = 0
+        val trackingMetadata =
+            object : PipeCameraMetadata by baseMetadata {
+                override fun awaitPhysicalMetadata(cameraId: CameraId): PipeCameraMetadata {
+                    physicalMetadataQueries++
+                    return baseMetadata.awaitPhysicalMetadata(cameraId)
+                }
+            }
+        val provider =
+            CameraGraphConfigProvider(
+                callbackMap = CameraCallbackMap(),
+                requestListener = ComboRequestListener(),
+                cameraConfig = CameraConfig(trackingMetadata.camera),
+                cameraQuirks = createCameraQuirks(trackingMetadata),
+                zslControl = ZslControlNoOpImpl(),
+                templateParamsOverride = NoOpTemplateParamsOverride,
+                cameraMetadata = trackingMetadata,
+            )
+        val surface = createSurface(ImageFormat.PRIVATE)
+        val sessionConfig =
+            SessionConfig.Builder()
+                .addSurface(surface, DynamicRange.SDR, "4", MirrorMode.MIRROR_MODE_OFF)
+                .build()
+
+        provider.create(
+            operatingMode = CameraGraph.OperatingMode.NORMAL,
+            sessionConfig = sessionConfig,
+            setOutputType = true,
+        )
+
+        assertThat(physicalMetadataQueries).isEqualTo(0)
     }
 
     private fun createSurface(format: Int): DeferrableSurface {

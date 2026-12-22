@@ -126,6 +126,14 @@ public object StreamUseCaseUtil {
                     STREAM_USE_CASE_STREAM_SPEC_OPTION
                 )
             ) {
+                val streamUseCase =
+                    sessionConfig.implementationOptions.retrieveOption(
+                        STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                        SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong(),
+                    )
+                if (streamUseCase == SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()) {
+                    continue
+                }
                 val invalidSurfaceCount =
                     if (allowEmptySurfaceStreamUseCase) {
                         sessionConfig.surfaces.size > 1
@@ -147,6 +155,24 @@ public object StreamUseCaseUtil {
             }
         }
         if (hasStreamUseCase) {
+            val defaultStreamUseCase = SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+            val hasDefaultOrUnsetNonMeteringSurface =
+                sessionConfigs.withIndex().any { (index, sessionConfig) ->
+                    sessionConfig.surfaces.isNotEmpty() &&
+                        useCaseConfigArrayList[index].captureType !=
+                            CaptureType.METERING_REPEATING &&
+                        sessionConfig.implementationOptions.retrieveOption(
+                            STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                            defaultStreamUseCase,
+                        ) == defaultStreamUseCase
+                }
+            if (hasDefaultOrUnsetNonMeteringSurface) {
+                Camera2Logger.debug {
+                    "StreamUseCaseUtil: Session mixes DEFAULT/unset and non-DEFAULT stream use " +
+                        "cases; falling back to DEFAULT for all streams."
+                }
+                return
+            }
             if (
                 allowEmptySurfaceStreamUseCase &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -194,8 +220,9 @@ public object StreamUseCaseUtil {
                     (useCaseConfigArrayList[position].captureType == CaptureType.METERING_REPEATING)
                 ) {
                     // MeteringRepeating is attached after the StreamUseCase population logic and
-                    // therefore won't have the StreamUseCase option. It should always have
-                    // SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW
+                    // therefore won't have the StreamUseCase option. Stamp it as
+                    // SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW whenever at least one non-DEFAULT
+                    // stream use case is present (all-DEFAULT sessions short-circuit above).
                     checkState(
                         sessionConfig.surfaces.isNotEmpty(),
                         "MeteringRepeating should contain a surface",
@@ -622,8 +649,9 @@ public object StreamUseCaseUtil {
     }
 
     /**
-     * Return true if all existing UseCases and new UseCases have Camera2Interop override and these
-     * StreamUseCases are all available to the device.
+     * Return true if all existing and new UseCases have a Camera2Interop override that is either
+     * explicitly [SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT] on every UseCase, or a non-default
+     * value available to the device on every UseCase.
      */
     private fun isValidCamera2InteropOverride(
         attachedSurfaces: List<AttachedSurfaceInfo>,
@@ -632,52 +660,44 @@ public object StreamUseCaseUtil {
     ): Boolean {
         val streamUseCases: MutableSet<Long> = mutableSetOf()
         var hasNonDefaultStreamUseCase = false
-        var hasDefaultOrNullStreamUseCase = false
-        for (attachedSurfaceInfo: AttachedSurfaceInfo in attachedSurfaces) {
-            if (
-                !attachedSurfaceInfo.implementationOptions!!.containsOption(
-                    Camera2ImplConfig.STREAM_USE_CASE_OPTION
-                )
-            ) {
-                hasDefaultOrNullStreamUseCase = true
-                break
+        var hasExplicitDefaultStreamUseCase = false
+        var hasUnsetStreamUseCase = false
+        val defaultStreamUseCase = SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong()
+        fun recordOverride(config: Config) {
+            if (!config.containsOption(Camera2ImplConfig.STREAM_USE_CASE_OPTION)) {
+                hasUnsetStreamUseCase = true
+                if (hasNonDefaultStreamUseCase) {
+                    throwInvalidCamera2InteropOverrideException()
+                }
+                return
             }
             val streamUseCaseOverride: Long =
-                (attachedSurfaceInfo.implementationOptions!!.retrieveOption(
-                    Camera2ImplConfig.STREAM_USE_CASE_OPTION
-                ))!!
-            if ((streamUseCaseOverride == SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong())) {
-                hasDefaultOrNullStreamUseCase = true
-                break
-            }
-            hasNonDefaultStreamUseCase = true
-            break
-        }
-        for (useCaseConfig: UseCaseConfig<*> in newUseCaseConfigs) {
-            if (!useCaseConfig.containsOption(Camera2ImplConfig.STREAM_USE_CASE_OPTION)) {
-                hasDefaultOrNullStreamUseCase = true
+                config.retrieveOption(Camera2ImplConfig.STREAM_USE_CASE_OPTION)!!
+            if (streamUseCaseOverride == defaultStreamUseCase) {
+                hasExplicitDefaultStreamUseCase = true
                 if (hasNonDefaultStreamUseCase) {
                     throwInvalidCamera2InteropOverrideException()
                 }
             } else {
-                val streamUseCaseOverride: Long =
-                    useCaseConfig.retrieveOption(Camera2ImplConfig.STREAM_USE_CASE_OPTION)!!
-                if ((streamUseCaseOverride == SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT.toLong())) {
-                    hasDefaultOrNullStreamUseCase = true
-                    if (hasNonDefaultStreamUseCase) {
-                        throwInvalidCamera2InteropOverrideException()
-                    }
-                } else {
-                    hasNonDefaultStreamUseCase = true
-                    if (hasDefaultOrNullStreamUseCase) {
-                        throwInvalidCamera2InteropOverrideException()
-                    }
-                    streamUseCases.add(streamUseCaseOverride)
+                hasNonDefaultStreamUseCase = true
+                if (hasUnsetStreamUseCase || hasExplicitDefaultStreamUseCase) {
+                    throwInvalidCamera2InteropOverrideException()
                 }
+                streamUseCases.add(streamUseCaseOverride)
             }
         }
-        return !hasDefaultOrNullStreamUseCase &&
-            areStreamUseCasesAvailable(availableStreamUseCases, streamUseCases)
+        for (attachedSurfaceInfo: AttachedSurfaceInfo in attachedSurfaces) {
+            recordOverride(attachedSurfaceInfo.implementationOptions!!)
+        }
+        for (useCaseConfig: UseCaseConfig<*> in newUseCaseConfigs) {
+            recordOverride(useCaseConfig)
+        }
+        return when {
+            hasNonDefaultStreamUseCase ->
+                areStreamUseCasesAvailable(availableStreamUseCases, streamUseCases)
+            hasExplicitDefaultStreamUseCase && !hasUnsetStreamUseCase -> true
+            else -> false
+        }
     }
 
     @androidx.annotation.OptIn(markerClass = [ExperimentalZeroShutterLag::class])

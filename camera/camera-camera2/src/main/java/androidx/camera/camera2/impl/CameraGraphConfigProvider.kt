@@ -53,6 +53,7 @@ import androidx.camera.camera2.pipe.CameraMetadata
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.isHardwareLevelLegacy
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.supportsColorSpaceProfiles
 import androidx.camera.camera2.pipe.CameraStream
+import androidx.camera.camera2.pipe.DoNotDisturbException
 import androidx.camera.camera2.pipe.InputStream
 import androidx.camera.camera2.pipe.OutputStream
 import androidx.camera.camera2.pipe.OutputStream.DynamicRangeProfile
@@ -190,6 +191,16 @@ constructor(
 
             val physicalCameraIdForAllStreams =
                 sessionConfig.toCamera2ImplConfig().getPhysicalCameraId(null)
+            val sessionStreamUseCases =
+                if (enableStreamUseCase) {
+                    resolveSessionStreamUseCases(
+                        sessionConfig.outputConfigs,
+                        physicalCameraIdForAllStreams,
+                        surfaceConfigOptionsMap,
+                    )
+                } else {
+                    emptyMap()
+                }
             var zslStream: CameraStream.Config? = null
             for (outputConfig in sessionConfig.outputConfigs) {
                 val deferrableSurface = outputConfig.surface
@@ -255,12 +266,7 @@ constructor(
                                 // Default output type
                                 OutputType.SURFACE
                             },
-                        streamUseCase =
-                            if (enableStreamUseCase) {
-                                getStreamUseCase(deferrableSurface, surfaceOptions, cameraMetadata)
-                            } else {
-                                null
-                            },
+                        streamUseCase = sessionStreamUseCases[deferrableSurface],
                         streamUseHint =
                             if (!isExtensions) {
                                 getStreamUseHint(surfaceOptions)
@@ -445,28 +451,91 @@ constructor(
         return CameraStream.Config.create(outputStreamConfig)
     }
 
-    private fun getStreamUseCase(
-        deferrableSurface: DeferrableSurface,
-        surfaceOptions: SurfaceConfigOptions?,
+    private fun getStreamCameraMetadata(
         cameraMetadata: CameraMetadata?,
-    ): OutputStream.StreamUseCase? {
-        val expectedStreamUseCase =
-            surfaceOptions?.streamUseCase?.let { OutputStream.StreamUseCase(it) }
-        return if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                expectedStreamUseCase != null &&
-                cameraMetadata
+        physicalCameraId: String?,
+    ): CameraMetadata? {
+        if (cameraMetadata == null || physicalCameraId == null) {
+            return cameraMetadata
+        }
+        val physicalId = CameraId.fromCamera2Id(physicalCameraId)
+        return when {
+            physicalId == cameraMetadata.camera -> cameraMetadata
+            physicalId in cameraMetadata.physicalCameraIds ->
+                try {
+                    cameraMetadata.awaitPhysicalMetadata(physicalId)
+                } catch (e: IllegalStateException) {
+                    Camera2Logger.warn(e) {
+                        "Failed to fetch physical metadata for $physicalId; treating stream use " +
+                            "cases as unsupported."
+                    }
+                    null
+                } catch (e: DoNotDisturbException) {
+                    Camera2Logger.warn(e) {
+                        "Failed to fetch physical metadata for $physicalId; treating stream use " +
+                            "cases as unsupported."
+                    }
+                    null
+                }
+            else -> null
+        }
+    }
+
+    private fun resolveSessionStreamUseCases(
+        outputConfigs: List<SessionConfig.OutputConfig>,
+        physicalCameraIdForAllStreams: String?,
+        surfaceConfigOptionsMap: Map<DeferrableSurface, SurfaceConfigOptions>,
+    ): Map<DeferrableSurface, OutputStream.StreamUseCase> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return emptyMap()
+        }
+        val metadataByPhysicalId = mutableMapOf<String?, CameraMetadata?>()
+        val resolved = mutableMapOf<DeferrableSurface, OutputStream.StreamUseCase>()
+        val defaultUseCase =
+            android.hardware.camera2.CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_DEFAULT
+                .toLong()
+        var hasDefaultOrUnset = false
+        for (outputConfig in outputConfigs) {
+            val surface = outputConfig.surface
+            val expectedValue = surfaceConfigOptionsMap[surface]?.streamUseCase
+            if (expectedValue == null || expectedValue == defaultUseCase) {
+                hasDefaultOrUnset = true
+                if (resolved.isNotEmpty()) {
+                    Camera2Logger.warn {
+                        "Session mixes DEFAULT/unset and non-DEFAULT stream use cases; falling " +
+                            "back session stream use cases to DEFAULT."
+                    }
+                    return emptyMap()
+                }
+                continue
+            }
+            if (hasDefaultOrUnset) {
+                Camera2Logger.warn {
+                    "Session mixes DEFAULT/unset and non-DEFAULT stream use cases; falling back " +
+                        "session stream use cases to DEFAULT."
+                }
+                return emptyMap()
+            }
+            val physicalCameraId = physicalCameraIdForAllStreams ?: outputConfig.physicalCameraId
+            val targetMetadata =
+                metadataByPhysicalId.getOrPut(physicalCameraId) {
+                    getStreamCameraMetadata(cameraMetadata, physicalCameraId)
+                }
+            val expectedStreamUseCase = OutputStream.StreamUseCase(expectedValue)
+            val isSupported =
+                targetMetadata
                     ?.get(CameraCharacteristics.SCALER_AVAILABLE_STREAM_USE_CASES)
                     ?.contains(expectedStreamUseCase.value) == true
-        ) {
-            expectedStreamUseCase
-        } else {
-            Camera2Logger.warn {
-                "Expected stream use case for $deferrableSurface, " +
-                    "$expectedStreamUseCase cannot be set!"
+            if (!isSupported) {
+                Camera2Logger.warn {
+                    "Expected stream use case for $surface, $expectedStreamUseCase cannot be " +
+                        "set; falling back session stream use cases to DEFAULT."
+                }
+                return emptyMap()
             }
-            null
+            resolved[surface] = expectedStreamUseCase
         }
+        return resolved
     }
 
     private fun getStreamUseHint(
