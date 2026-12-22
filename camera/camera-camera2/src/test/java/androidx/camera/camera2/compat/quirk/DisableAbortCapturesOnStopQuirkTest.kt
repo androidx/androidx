@@ -81,7 +81,11 @@ class DisableAbortCapturesOnStopQuirkTest(
                 // Samsung Galaxy A54 5G variants (b/583056763)
                 arrayOf<Any>("Samsung", "SM-A546E", "a54x", true),
                 arrayOf<Any>("Samsung", "SM-A546U1", "a54x", true),
-                arrayOf<Any>("Samsung", "SC-53D", "a54x", true),
+                arrayOf<Any>("Samsung", "SM-S546VL", "a54x", true),
+                arrayOf<Any>("Samsung", "SC-53D", "SC-53D", true),
+                arrayOf<Any>("Samsung", "SCG21", "SCG21", true),
+                arrayOf<Any>("Samsung", "sc-53d", "other_device", true),
+                arrayOf<Any>("Samsung", "other_model", "scg21", true),
                 arrayOf<Any>("Samsung", "sm-a546b", "a54xnsxx", true),
                 // Poco X3 Pro (b/356792947)
                 arrayOf<Any>("POCO", "M2102J20SG", "vayu", true),
@@ -111,6 +115,8 @@ class DisableAbortCapturesOnStopQuirkTest(
                 arrayOf<Any>("Oppo", "SC-53C", "SC-53C", false),
                 arrayOf<Any>("Oppo", "SCG15", "SCG15", false),
                 arrayOf<Any>("Oppo", "CPH2239", "a54x", false),
+                arrayOf<Any>("Oppo", "SC-53D", "SC-53D", false),
+                arrayOf<Any>("Oppo", "SCG21", "SCG21", false),
                 arrayOf<Any>("Google", "Pixel 8", "shiba", false),
             )
     }

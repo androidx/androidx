@@ -28,9 +28,9 @@ import androidx.camera.core.impl.Quirk
  * - Bug Id: 356792947, 431912245, 583056763, 590283340, 585468723, 596208713, 598399693, 599548171
  * - Description: Instructs CameraPipe to not abort captures when stopping.
  * - Device(s): Tecno devices, Samsung Galaxy Note 10+ (d2q), Samsung Galaxy A53 5G (a53x / SM-A536
- *   / SC-53C / SCG15), Samsung Galaxy A54 5G (a54x / SM-A546), Poco X3 Pro (M2102J20SG), Xiaomi 14T
- *   Pro / Redmi K70 Ultra (rothko), Xiaomi 17 Pro Max (popsicle), Realme C53 (RMX3762), Motorola
- *   Moto E13 (moto e13 / sabahl)
+ *   / SC-53C / SCG15), Samsung Galaxy A54 5G (a54x / SM-A546 / SC-53D / SCG21), Poco X3 Pro
+ *   (M2102J20SG), Xiaomi 14T Pro / Redmi K70 Ultra (rothko), Xiaomi 17 Pro Max (popsicle), Realme
+ *   C53 (RMX3762), Motorola Moto E13 (moto e13 / sabahl)
  *
  * TODO(b/270421716): enable CameraXQuirksClassDetector lint check when kotlin is supported.
  */
@@ -65,7 +65,9 @@ public class DisableAbortCapturesOnStopQuirk : Quirk {
             get() =
                 Device.isSamsungDevice() &&
                     ("a54x".equals(Build.DEVICE, ignoreCase = true) ||
-                        Build.MODEL.startsWith("SM-A546", ignoreCase = true))
+                        Build.MODEL.startsWith("SM-A546", ignoreCase = true) ||
+                        isDeviceOrModel("SC-53D") ||
+                        isDeviceOrModel("SCG21"))
 
         private val isPocoX3ProDevice: Boolean
             get() = Device.isPocoDevice() && "M2102J20SG".equals(Build.MODEL, ignoreCase = true)
