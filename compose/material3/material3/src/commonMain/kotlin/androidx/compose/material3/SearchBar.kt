@@ -19,15 +19,13 @@
 package androidx.compose.material3
 
 import androidx.annotation.FloatRange
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -36,14 +34,9 @@ import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.rememberSplineBasedDecay
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideIn
 import androidx.compose.animation.slideOut
-import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,7 +67,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
@@ -82,7 +74,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -91,7 +82,6 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -99,17 +89,13 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material3.SearchBarDefaults.InputField
 import androidx.compose.material3.SearchBarDefaults.InputFieldHeight
-import androidx.compose.material3.SearchBarDefaults.inputFieldColors
 import androidx.compose.material3.SearchBarState.Companion.Saver
-import androidx.compose.material3.internal.BackEventCompat
 import androidx.compose.material3.internal.BackEventProgress
 import androidx.compose.material3.internal.BackHandler
 import androidx.compose.material3.internal.BasicEdgeToEdgeDialog
 import androidx.compose.material3.internal.MutableWindowInsets
 import androidx.compose.material3.internal.PredictiveBack
-import androidx.compose.material3.internal.PredictiveBackHandler
 import androidx.compose.material3.internal.PredictiveBackState
 import androidx.compose.material3.internal.Strings
 import androidx.compose.material3.internal.SwipeEdge
@@ -129,8 +115,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.FrequentlyChangingValue
@@ -206,7 +190,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -224,7 +207,6 @@ import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.fastFirst
-import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMaxOfOrNull
@@ -233,9 +215,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.zIndex
 import kotlin.DeprecationLevel.HIDDEN
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.max
@@ -326,75 +306,6 @@ private fun SearchBarImpl(
             content = inputField,
         )
     }
-}
-
-/**
- * [Material Design search](https://m3.material.io/components/search/overview)
- *
- * A search bar represents a field that allows users to enter a keyword or phrase and get relevant
- * information. It can be used as a way to navigate through an app via search queries.
- *
- * ![Search bar
- * image](https://developer.android.com/images/reference/androidx/compose/material3/search-bar.png)
- *
- * A [TopSearchBar] is a [SearchBar] with additional handling for top app bar behavior, such as
- * window insets and scrolling. Using a [TopSearchBar] as the top bar of a [Scaffold] ensures that
- * the search bar remains at the top of the screen. Like with [SearchBar], [TopSearchBar] should be
- * used in conjunction with an [ExpandedFullScreenSearchBar] or [ExpandedDockedSearchBar] to display
- * search results when expanded.
- *
- * @sample androidx.compose.material3.samples.FullScreenSearchBarScaffoldSample
- * @sample androidx.compose.material3.samples.DockedSearchBarScaffoldSample
- * @param state the state of the search bar. This state should also be passed to the [inputField]
- *   and the expanded search bar.
- * @param inputField the input field of this search bar that allows entering a query, typically a
- *   [SearchBarDefaults.InputField].
- * @param modifier the [Modifier] to be applied to this search bar when collapsed.
- * @param shape the shape of this search bar when collapsed.
- * @param colors [SearchBarColors] that will be used to resolve the colors used for this search bar
- *   in different states. See [SearchBarDefaults.colors].
- * @param tonalElevation when [SearchBarColors.containerColor] is [ColorScheme.surface], a
- *   translucent primary color overlay is applied on top of the container. A higher tonal elevation
- *   value will result in a darker color in light theme and lighter color in dark theme. See also:
- *   [Surface].
- * @param shadowElevation the elevation for the shadow below this search bar.
- * @param windowInsets the window insets that the search bar will respect when collapsed.
- * @param scrollBehavior a [SearchBarScrollBehavior] which works in conjunction with a scrolled
- *   content to change the search bar appearance as the content scrolls. If null, the search bar
- *   will not automatically react to scrolling.
- */
-@Deprecated(message = "Renamed to `SearchTopAppBar`")
-@Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
-@ExperimentalMaterial3Api
-@Composable
-public fun TopSearchBar(
-    state: SearchBarState,
-    inputField: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    shape: Shape = SearchBarDefaults.inputFieldShape,
-    colors: SearchBarColors = SearchBarDefaults.colors(),
-    tonalElevation: Dp = SearchBarDefaults.TonalElevation,
-    shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
-    windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
-    scrollBehavior: SearchBarScrollBehavior? = null,
-) {
-    SearchTopAppBar(
-        state = state,
-        inputField = inputField,
-        modifier = modifier,
-        shape = shape,
-        colors =
-            SearchBarDefaults.searchTopAppBarColors(
-                searchBarColors = colors,
-                scrolledSearchBarContainerColor = Color.Unspecified,
-                appBarContainerColor = Color.Transparent,
-                scrolledAppBarContainerColor = Color.Unspecified,
-            ),
-        tonalElevation = tonalElevation,
-        shadowElevation = shadowElevation,
-        windowInsets = windowInsets,
-        scrollBehavior = scrollBehavior,
-    )
 }
 
 /**
@@ -1084,211 +995,6 @@ private fun ExpandedDockedSearchBarImpl(
             }
         }
     }
-}
-
-/**
- * [Material Design search](https://m3.material.io/components/search/overview)
- *
- * A search bar represents a floating search field that allows users to enter a keyword or phrase
- * and get relevant information. It can be used as a way to navigate through an app via search
- * queries.
- *
- * A search bar expands into a search "view" and can be used to display dynamic suggestions or
- * search results.
- *
- * ![Search bar
- * image](https://developer.android.com/images/reference/androidx/compose/material3/search-bar.png)
- *
- * A [SearchBar] tries to occupy the entirety of its allowed size in the expanded state. For
- * full-screen behavior as specified by Material guidelines, parent layouts of the [SearchBar] must
- * not pass any [Constraints] that limit its size, and the host activity should set
- * `WindowCompat.setDecorFitsSystemWindows(window, false)`.
- *
- * If this expansion behavior is undesirable, for example on large tablet screens, [DockedSearchBar]
- * can be used instead.
- *
- * @param inputField the input field of this search bar that allows entering a query, typically a
- *   [SearchBarDefaults.InputField].
- * @param expanded whether this search bar is expanded and showing search results.
- * @param onExpandedChange the callback to be invoked when this search bar's expanded state is
- *   changed.
- * @param modifier the [Modifier] to be applied to this search bar.
- * @param shape the shape of this search bar when it is not [expanded]. When [expanded], the shape
- *   will always be [SearchBarDefaults.fullScreenShape].
- * @param colors [SearchBarColors] that will be used to resolve the colors used for this search bar
- *   in different states. See [SearchBarDefaults.colors].
- * @param tonalElevation when [SearchBarColors.containerColor] is [ColorScheme.surface], a
- *   translucent primary color overlay is applied on top of the container. A higher tonal elevation
- *   value will result in a darker color in light theme and lighter color in dark theme. See also:
- *   [Surface].
- * @param shadowElevation the elevation for the shadow below this search bar
- * @param windowInsets the window insets that this search bar will respect
- * @param content the content of this search bar to display search results below the [inputField].
- */
-@Deprecated(
-    message =
-        "Use SearchBar with SearchBarState, and ExpandedFullScreenSearchBar or " +
-            "ExpandedDockedSearchBar to display results."
-)
-@ExperimentalMaterial3Api
-@Composable
-public fun SearchBar(
-    inputField: @Composable () -> Unit,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    shape: Shape = SearchBarDefaults.inputFieldShape,
-    colors: SearchBarColors = SearchBarDefaults.colors(),
-    tonalElevation: Dp = SearchBarDefaults.TonalElevation,
-    shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
-    windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val coroutineScope = rememberCoroutineScope()
-    val animationProgress = remember { Animatable(initialValue = if (expanded) 1f else 0f) }
-    val finalBackProgress = remember { mutableFloatStateOf(Float.NaN) }
-    val firstBackEvent = remember { mutableStateOf<BackEventCompat?>(null) }
-    val currentBackEvent = remember { mutableStateOf<BackEventCompat?>(null) }
-
-    LaunchedEffect(expanded) {
-        val animationInProgress = animationProgress.value > 0 && animationProgress.value < 1
-        val animationSpec =
-            if (animationInProgress) AnimationPredictiveBackExitFloatSpec
-            else if (expanded) AnimationEnterFloatSpec else AnimationExitFloatSpec
-        val targetValue = if (expanded) 1f else 0f
-        if (animationProgress.value != targetValue) {
-            animationProgress.animateTo(targetValue, animationSpec)
-        }
-        if (!expanded) {
-            finalBackProgress.floatValue = Float.NaN
-            firstBackEvent.value = null
-            currentBackEvent.value = null
-        }
-    }
-
-    val mutatorMutex = remember { MutatorMutex() }
-    PredictiveBackHandler(enabled = expanded) { progress ->
-        mutatorMutex.mutate {
-            try {
-                finalBackProgress.floatValue = Float.NaN
-                progress.collect { backEvent ->
-                    if (firstBackEvent.value == null) {
-                        firstBackEvent.value = backEvent
-                    }
-                    currentBackEvent.value = backEvent
-                    val interpolatedProgress = PredictiveBack.transform(backEvent.progress)
-                    animationProgress.snapTo(targetValue = 1 - interpolatedProgress)
-                }
-                finalBackProgress.floatValue = animationProgress.value
-                onExpandedChange(false)
-            } catch (e: CancellationException) {
-                coroutineScope.launch {
-                    animationProgress.animateTo(
-                        targetValue = 1f,
-                        animationSpec = AnimationPredictiveBackExitFloatSpec,
-                    )
-                    finalBackProgress.floatValue = Float.NaN
-                    firstBackEvent.value = null
-                    currentBackEvent.value = null
-                }
-            }
-        }
-    }
-
-    SearchBarImpl(
-        animationProgress = animationProgress,
-        finalBackProgress = finalBackProgress,
-        firstBackEvent = firstBackEvent,
-        currentBackEvent = currentBackEvent,
-        modifier = modifier,
-        inputField = inputField,
-        shape = shape,
-        colors = colors,
-        tonalElevation = tonalElevation,
-        shadowElevation = shadowElevation,
-        windowInsets = windowInsets,
-        content = content,
-    )
-}
-
-/**
- * [Material Design search](https://m3.material.io/components/search/overview)
- *
- * A search bar represents a floating search field that allows users to enter a keyword or phrase
- * and get relevant information. It can be used as a way to navigate through an app via search
- * queries.
- *
- * An search bar expands into a search "view" and can be used to display dynamic suggestions or
- * search results.
- *
- * ![Search bar
- * image](https://developer.android.com/images/reference/androidx/compose/material3/docked-search-bar.png)
- *
- * A [DockedSearchBar] displays search results in a bounded table below the input field. It is an
- * alternative to [SearchBar] when expanding to full-screen size is undesirable on large screens
- * such as tablets.
- *
- * @param inputField the input field of this search bar that allows entering a query, typically a
- *   [SearchBarDefaults.InputField].
- * @param expanded whether this search bar is expanded and showing search results.
- * @param onExpandedChange the callback to be invoked when this search bar's expanded state is
- *   changed.
- * @param modifier the [Modifier] to be applied to this search bar.
- * @param shape the shape of this search bar.
- * @param colors [SearchBarColors] that will be used to resolve the colors used for this search bar
- *   in different states. See [SearchBarDefaults.colors].
- * @param tonalElevation when [SearchBarColors.containerColor] is [ColorScheme.surface], a
- *   translucent primary color overlay is applied on top of the container. A higher tonal elevation
- *   value will result in a darker color in light theme and lighter color in dark theme. See also:
- *   [Surface].
- * @param shadowElevation the elevation for the shadow below the search bar.
- * @param content the content of this search bar to display search results below the [inputField].
- */
-@Deprecated(
-    message = "Use SearchBar with SearchBarState, and ExpandedDockedSearchBar to display results."
-)
-@ExperimentalMaterial3Api
-@Composable
-public fun DockedSearchBar(
-    inputField: @Composable () -> Unit,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    shape: Shape = SearchBarDefaults.dockedShape,
-    colors: SearchBarColors = SearchBarDefaults.colors(),
-    tonalElevation: Dp = SearchBarDefaults.TonalElevation,
-    shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Surface(
-        shape = shape,
-        color = colors.containerColor,
-        contentColor = contentColorFor(colors.containerColor),
-        tonalElevation = tonalElevation,
-        shadowElevation = shadowElevation,
-        modifier = modifier.zIndex(1f).width(SearchBarMinWidth),
-    ) {
-        Column {
-            inputField()
-
-            AnimatedVisibility(
-                visible = expanded,
-                enter = DockedEnterTransition,
-                exit = DockedExitTransition,
-            ) {
-                val windowContainerHeight = getWindowContainerHeight()
-                val maxHeight = windowContainerHeight * DockedExpandedTableMaxHeightScreenRatio
-                val minHeight = DockedExpandedTableMinHeight.coerceAtMost(maxHeight)
-
-                Column(Modifier.heightIn(min = minHeight, max = maxHeight)) {
-                    HorizontalDivider(color = colors.dividerColor)
-                    content()
-                }
-            }
-        }
-    }
-
-    BackHandler(enabled = expanded) { onExpandedChange(false) }
 }
 
 /** Possible values of [SearchBarState]. */
@@ -2041,7 +1747,7 @@ private class EnterAlwaysSearchBarScrollBehavior(
         }
 }
 
-/** Defaults used in [SearchBar] and [DockedSearchBar]. */
+/** Defaults used in [SearchBar], [ExpandedFullScreenSearchBar], and [ExpandedDockedSearchBar]. */
 public object SearchBarDefaults {
     /** Default tonal elevation for a search bar. */
     public val TonalElevation: Dp = ElevationTokens.Level0
@@ -2063,7 +1769,10 @@ public object SearchBarDefaults {
     public val inputFieldShape: Shape
         @Composable get() = SearchBarTokens.ContainerShape.value
 
-    /** Default shape for a [SearchBar] in the expanded state. */
+    /**
+     * Default shape for an [ExpandedFullScreenSearchBar] or [ExpandedFullScreenContainedSearchBar]
+     * in the expanded state.
+     */
     public val fullScreenShape: Shape
         @Composable get() = SearchViewTokens.FullScreenContainerShape.value
 
@@ -2079,18 +1788,21 @@ public object SearchBarDefaults {
     public val fullScreenContainedSearchBarColor: Color
         @Composable get() = SearchViewTokens.ContainedBackgroundColor.value
 
-    /** Default shape for a [DockedSearchBar]. */
+    /** Default shape for an [ExpandedDockedSearchBar]. */
     public val dockedShape: Shape
         @Composable get() = SearchViewTokens.DockedContainerShape.value
 
-    /** Default shape for a drop-down containing search results attached to a [DockedSearchBar]. */
+    /**
+     * Default shape for a drop-down containing search results attached to an
+     * [ExpandedDockedSearchBarWithGap].
+     */
     public val dockedDropdownShape: Shape
         get() = RoundedCornerShape(corner = CornerSize(12.dp)) // TODO: replace with token.
 
-    /** Default gap size for a drop-down attached to a [DockedSearchBar]. */
+    /** Default gap size for a drop-down attached to an [ExpandedDockedSearchBarWithGap]. */
     public val dockedDropdownGapSize: Dp = SearchViewTokens.ContainedDockedBarResultsGap
 
-    /** Default scrim color for a drop-down attached to a [DockedSearchBar]. */
+    /** Default scrim color for a drop-down attached to an [ExpandedDockedSearchBarWithGap]. */
     public val dockedDropdownScrimColor: Color
         @Composable
         get() = ScrimTokens.ContainerColor.value.copy(alpha = ScrimTokens.ContainerOpacity)
@@ -2751,319 +2463,6 @@ public object SearchBarDefaults {
         }
     }
 
-    /**
-     * A text field to input a query in a search bar.
-     *
-     * This overload of [InputField] uses [TextFieldState] to keep track of the text content and
-     * position of the cursor or selection, and [expanded] and [onExpandedChange] to keep track of
-     * the state of the search bar. It should be used with the search bar APIs which also accept
-     * [expanded] and [onExpandedChange].
-     *
-     * @param state [TextFieldState] that holds the internal editing state of the input field.
-     * @param onSearch the callback to be invoked when the input service triggers the
-     *   [ImeAction.Search] action. The current query in the [state] comes as a parameter of the
-     *   callback.
-     * @param expanded whether the search bar is expanded and showing search results.
-     * @param onExpandedChange the callback to be invoked when the search bar's expanded state is
-     *   changed.
-     * @param modifier the [Modifier] to be applied to this input field.
-     * @param enabled the enabled state of this input field. When `false`, this component will not
-     *   respond to user input, and it will appear visually disabled and disabled to accessibility
-     *   services.
-     * @param readOnly controls the editable state of the input field. When `true`, the field cannot
-     *   be modified. However, a user can focus it and copy text from it.
-     * @param textStyle the style to be applied to the input text. Defaults to [LocalTextStyle].
-     * @param placeholder the placeholder to be displayed when the input text is empty.
-     * @param leadingIcon the leading icon to be displayed at the start of the input field.
-     * @param trailingIcon the trailing icon to be displayed at the end of the input field.
-     * @param prefix the optional prefix to be displayed before the input text.
-     * @param suffix the optional suffix to be displayed after the input text.
-     * @param inputTransformation optional [InputTransformation] that will be used to transform
-     *   changes to the [TextFieldState] made by the user. The transformation will be applied to
-     *   changes made by hardware and software keyboard events, pasting or dropping text,
-     *   accessibility services, and tests. The transformation will _not_ be applied when changing
-     *   the [state] programmatically, or when the transformation is changed. If the transformation
-     *   is changed on an existing text field, it will be applied to the next user edit. The
-     *   transformation will not immediately affect the current [state].
-     * @param outputTransformation optional [OutputTransformation] that transforms how the contents
-     *   of the text field are presented.
-     * @param scrollState scroll state that manages the horizontal scroll of the input field.
-     * @param shape the shape of the input field.
-     * @param colors [TextFieldColors] that will be used to resolve the colors used for this input
-     *   field in different states. See [SearchBarDefaults.inputFieldColors].
-     * @param interactionSource an optional hoisted [MutableInteractionSource] for observing and
-     *   emitting [Interaction]s for this input field. You can use this to change the search bar's
-     *   appearance or preview the search bar in different states. Note that if `null` is provided,
-     *   interactions will still happen internally.
-     */
-    @Deprecated(message = "Use SearchBarDefaults.InputField with SearchBarState.")
-    @ExperimentalMaterial3Api
-    @Composable
-    public fun InputField(
-        state: TextFieldState,
-        onSearch: (String) -> Unit,
-        expanded: Boolean,
-        onExpandedChange: (Boolean) -> Unit,
-        modifier: Modifier = Modifier,
-        enabled: Boolean = true,
-        readOnly: Boolean = false,
-        textStyle: TextStyle = LocalTextStyle.current,
-        placeholder: @Composable (() -> Unit)? = null,
-        leadingIcon: @Composable (() -> Unit)? = null,
-        trailingIcon: @Composable (() -> Unit)? = null,
-        prefix: @Composable (() -> Unit)? = null,
-        suffix: @Composable (() -> Unit)? = null,
-        inputTransformation: InputTransformation? = null,
-        outputTransformation: OutputTransformation? = null,
-        scrollState: ScrollState = rememberScrollState(),
-        shape: Shape = inputFieldShape,
-        colors: TextFieldColors = inputFieldColors(),
-        interactionSource: MutableInteractionSource? = null,
-    ) {
-        @Suppress("NAME_SHADOWING")
-        val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
-
-        val focused = interactionSource.collectIsFocusedAsState().value
-        val focusRequester = remember { FocusRequester() }
-        val focusManager = LocalFocusManager.current
-
-        val searchSemantics = getString(Strings.SearchBarSearch)
-        val suggestionsAvailableSemantics = getString(Strings.SuggestionsAvailable)
-
-        val textColor =
-            textStyle.color.takeOrElse {
-                colors.textColor(enabled, isError = false, focused = focused)
-            }
-        val mergedTextStyle = textStyle.merge(TextStyle(color = textColor))
-
-        BasicTextField(
-            state = state,
-            modifier =
-                modifier
-                    .sizeIn(
-                        minWidth = SearchBarMinWidth,
-                        maxWidth = SearchBarMaxWidth,
-                        minHeight = InputFieldHeight,
-                    )
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { if (it.isFocused) onExpandedChange(true) }
-                    .semantics {
-                        contentDescription = searchSemantics
-                        if (expanded) {
-                            stateDescription = suggestionsAvailableSemantics
-                        }
-                    },
-            enabled = enabled,
-            readOnly = readOnly,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = mergedTextStyle,
-            cursorBrush = SolidColor(colors.cursorColor(isError = false)),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            onKeyboardAction = { onSearch(state.text.toString()) },
-            interactionSource = interactionSource,
-            inputTransformation = inputTransformation,
-            outputTransformation = outputTransformation,
-            scrollState = scrollState,
-            decorator =
-                TextFieldDefaults.decorator(
-                    state = state,
-                    enabled = enabled,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    outputTransformation = outputTransformation,
-                    interactionSource = interactionSource,
-                    placeholder = placeholder,
-                    leadingIcon =
-                        leadingIcon?.let { leading ->
-                            { Box(Modifier.offset(x = SearchBarIconOffsetX)) { leading() } }
-                        },
-                    trailingIcon =
-                        trailingIcon?.let { trailing ->
-                            { Box(Modifier.offset(x = -SearchBarIconOffsetX)) { trailing() } }
-                        },
-                    prefix = prefix,
-                    suffix = suffix,
-                    colors = colors,
-                    contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(),
-                    container = {
-                        val containerColor =
-                            animateColorAsState(
-                                targetValue =
-                                    colors.containerColor(
-                                        enabled = enabled,
-                                        isError = false,
-                                        focused = focused,
-                                    ),
-                                animationSpec = MotionSchemeKeyTokens.FastEffects.value(),
-                            )
-                        Box(
-                            Modifier.textFieldBackground(containerColor::value, shape)
-                                .then(
-                                    if (
-                                        LocalRippleThemeConfiguration.current.focus
-                                            is RippleThemeConfiguration.Focus.InsetRing
-                                    ) {
-                                        Modifier.indication(
-                                            interactionSource,
-                                            ripple(focusRingShape = shape),
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                        )
-                    },
-                ),
-        )
-
-        val shouldClearFocus = !expanded && focused
-        LaunchedEffect(expanded) {
-            if (shouldClearFocus) {
-                // Not strictly needed according to the motion spec, but since the animation
-                // already has a delay, this works around b/261632544.
-                delay(AnimationDelayMillis.toLong())
-                focusManager.clearFocus()
-            }
-        }
-    }
-
-    /**
-     * A text field to input a query in a search bar.
-     *
-     * This overload of [InputField] takes a [query] and [onQueryChange] callback to keep track of
-     * the text content. Consider using the overload which takes a [TextFieldState] instead.
-     *
-     * @param query the query text to be shown in the input field.
-     * @param onQueryChange the callback to be invoked when the input service updates the query. An
-     *   updated text comes as a parameter of the callback.
-     * @param onSearch the callback to be invoked when the input service triggers the
-     *   [ImeAction.Search] action. The current [query] comes as a parameter of the callback.
-     * @param expanded whether the search bar is expanded and showing search results.
-     * @param onExpandedChange the callback to be invoked when the search bar's expanded state is
-     *   changed.
-     * @param modifier the [Modifier] to be applied to this input field.
-     * @param enabled the enabled state of this input field. When `false`, this component will not
-     *   respond to user input, and it will appear visually disabled and disabled to accessibility
-     *   services.
-     * @param placeholder the placeholder to be displayed when the [query] is empty.
-     * @param leadingIcon the leading icon to be displayed at the start of the input field.
-     * @param trailingIcon the trailing icon to be displayed at the end of the input field.
-     * @param colors [TextFieldColors] that will be used to resolve the colors used for this input
-     *   field in different states. See [SearchBarDefaults.inputFieldColors].
-     * @param interactionSource an optional hoisted [MutableInteractionSource] for observing and
-     *   emitting [Interaction]s for this input field. You can use this to change the search bar's
-     *   appearance or preview the search bar in different states. Note that if `null` is provided,
-     *   interactions will still happen internally.
-     */
-    @Deprecated(
-        message = "Use SearchBarDefaults.InputField with TextFieldState and SearchBarState."
-    )
-    @ExperimentalMaterial3Api
-    @Composable
-    public fun InputField(
-        query: String,
-        onQueryChange: (String) -> Unit,
-        onSearch: (String) -> Unit,
-        expanded: Boolean,
-        onExpandedChange: (Boolean) -> Unit,
-        modifier: Modifier = Modifier,
-        enabled: Boolean = true,
-        placeholder: @Composable (() -> Unit)? = null,
-        leadingIcon: @Composable (() -> Unit)? = null,
-        trailingIcon: @Composable (() -> Unit)? = null,
-        colors: TextFieldColors = inputFieldColors(),
-        interactionSource: MutableInteractionSource? = null,
-    ) {
-        @Suppress("NAME_SHADOWING")
-        val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
-
-        val focused = interactionSource.collectIsFocusedAsState().value
-        val focusRequester = remember { FocusRequester() }
-        val focusManager = LocalFocusManager.current
-
-        val searchSemantics = getString(Strings.SearchBarSearch)
-        val suggestionsAvailableSemantics = getString(Strings.SuggestionsAvailable)
-
-        val textColor =
-            LocalTextStyle.current.color.takeOrElse {
-                colors.textColor(enabled, isError = false, focused = focused)
-            }
-
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier =
-                modifier
-                    .sizeIn(
-                        minWidth = SearchBarMinWidth,
-                        maxWidth = SearchBarMaxWidth,
-                        minHeight = InputFieldHeight,
-                    )
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { if (it.isFocused) onExpandedChange(true) }
-                    .semantics {
-                        contentDescription = searchSemantics
-                        if (expanded) {
-                            stateDescription = suggestionsAvailableSemantics
-                        }
-                    },
-            enabled = enabled,
-            singleLine = true,
-            textStyle = LocalTextStyle.current.merge(TextStyle(color = textColor)),
-            cursorBrush = SolidColor(colors.cursorColor(isError = false)),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
-            interactionSource = interactionSource,
-            decorationBox =
-                @Composable { innerTextField ->
-                    TextFieldDefaults.DecorationBox(
-                        value = query,
-                        innerTextField = innerTextField,
-                        enabled = enabled,
-                        singleLine = true,
-                        visualTransformation = VisualTransformation.None,
-                        interactionSource = interactionSource,
-                        placeholder = placeholder,
-                        leadingIcon =
-                            leadingIcon?.let { leading ->
-                                { Box(Modifier.offset(x = SearchBarIconOffsetX)) { leading() } }
-                            },
-                        trailingIcon =
-                            trailingIcon?.let { trailing ->
-                                { Box(Modifier.offset(x = -SearchBarIconOffsetX)) { trailing() } }
-                            },
-                        shape = inputFieldShape,
-                        colors = colors,
-                        contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(),
-                        container = {
-                            val containerColor =
-                                animateColorAsState(
-                                    targetValue =
-                                        colors.containerColor(
-                                            enabled = enabled,
-                                            isError = false,
-                                            focused = focused,
-                                        ),
-                                    animationSpec = MotionSchemeKeyTokens.FastEffects.value(),
-                                )
-                            Box(
-                                Modifier.textFieldBackground(containerColor::value, inputFieldShape)
-                            )
-                        },
-                    )
-                },
-        )
-
-        val shouldClearFocus = !expanded && focused
-        LaunchedEffect(expanded) {
-            if (shouldClearFocus) {
-                // Not strictly needed according to the motion spec, but since the animation
-                // already has a delay, this works around b/261632544.
-                delay(AnimationDelayMillis.toLong())
-                focusManager.clearFocus()
-            }
-        }
-    }
-
     @Deprecated(message = "Maintained for binary compatibility", level = HIDDEN)
     @Composable
     public fun colors(
@@ -3600,426 +2999,9 @@ private fun getAppBarContainerColor(
     )
 }
 
-@Suppress("DEPRECATION")
-@Deprecated(
-    message = "Use overload which takes inputField as a parameter",
-    replaceWith =
-        ReplaceWith(
-            "SearchBar(\n" +
-                "    inputField = {\n" +
-                "        SearchBarDefaults.InputField(\n" +
-                "            textFieldState = textFieldState,\n" +
-                "            searchBarState = searchBarState,\n" +
-                "            onSearch = onSearch,\n" +
-                "            modifier = modifier,\n" +
-                "            enabled = enabled,\n" +
-                "            readOnly = readOnly,\n" +
-                "            textStyle = textStyle,\n" +
-                "            placeholder = placeholder,\n" +
-                "            leadingIcon = leadingIcon,\n" +
-                "            trailingIcon = trailingIcon,\n" +
-                "            prefix = prefix,\n" +
-                "            suffix = suffix,\n" +
-                "            inputTransformation = inputTransformation,\n" +
-                "            outputTransformation = outputTransformation,\n" +
-                "            scrollState = scrollState,\n" +
-                "            shape = shape,\n" +
-                "            colors = colors,\n" +
-                "            interactionSource = interactionSource,\n" +
-                "            keyboardOptions = keyboardOptions,\n" +
-                "            lineLimits = lineLimits,\n" +
-                "        )\n" +
-                "    },\n" +
-                "    expanded = active,\n" +
-                "    onExpandedChange = onActiveChange,\n" +
-                "    modifier = modifier,\n" +
-                "    shape = shape,\n" +
-                "    colors = colors,\n" +
-                "    tonalElevation = tonalElevation,\n" +
-                "    shadowElevation = shadowElevation,\n" +
-                "    windowInsets = windowInsets,\n" +
-                "    content = content,\n" +
-                ")"
-        ),
-)
-@ExperimentalMaterial3Api
-@Composable
-public fun SearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    active: Boolean,
-    onActiveChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    placeholder: @Composable (() -> Unit)? = null,
-    leadingIcon: @Composable (() -> Unit)? = null,
-    trailingIcon: @Composable (() -> Unit)? = null,
-    shape: Shape = SearchBarDefaults.inputFieldShape,
-    colors: SearchBarColors = SearchBarDefaults.colors(),
-    tonalElevation: Dp = SearchBarDefaults.TonalElevation,
-    shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
-    windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
-    interactionSource: MutableInteractionSource? = null,
-    content: @Composable ColumnScope.() -> Unit,
-): Unit =
-    SearchBar(
-        inputField = {
-            InputField(
-                modifier = Modifier.fillMaxWidth(),
-                query = query,
-                onQueryChange = onQueryChange,
-                onSearch = onSearch,
-                expanded = active,
-                onExpandedChange = onActiveChange,
-                enabled = enabled,
-                placeholder = placeholder,
-                leadingIcon = leadingIcon,
-                trailingIcon = trailingIcon,
-                colors = colors.inputFieldColors,
-                interactionSource = interactionSource,
-            )
-        },
-        expanded = active,
-        onExpandedChange = onActiveChange,
-        modifier = modifier,
-        shape = shape,
-        colors = colors,
-        tonalElevation = tonalElevation,
-        shadowElevation = shadowElevation,
-        windowInsets = windowInsets,
-        content = content,
-    )
-
-@Suppress("DEPRECATION")
-@Deprecated(
-    message = "Use overload which takes inputField as a parameter",
-    replaceWith =
-        ReplaceWith(
-            "DockedSearchBar(\n" +
-                "    inputField = {\n" +
-                "        SearchBarDefaults.InputField(\n" +
-                "            textFieldState = textFieldState,\n" +
-                "            searchBarState = searchBarState,\n" +
-                "            onSearch = onSearch,\n" +
-                "            modifier = modifier,\n" +
-                "            enabled = enabled,\n" +
-                "            readOnly = readOnly,\n" +
-                "            textStyle = textStyle,\n" +
-                "            placeholder = placeholder,\n" +
-                "            leadingIcon = leadingIcon,\n" +
-                "            trailingIcon = trailingIcon,\n" +
-                "            prefix = prefix,\n" +
-                "            suffix = suffix,\n" +
-                "            inputTransformation = inputTransformation,\n" +
-                "            outputTransformation = outputTransformation,\n" +
-                "            keyboardOptions = keyboardOptions,\n" +
-                "            lineLimits = lineLimits,\n" +
-                "            scrollState = scrollState,\n" +
-                "            shape = shape,\n" +
-                "            colors = colors,\n" +
-                "            interactionSource = interactionSource,\n" +
-                "        )\n" +
-                "    },\n" +
-                "    expanded = active,\n" +
-                "    onExpandedChange = onActiveChange,\n" +
-                "    modifier = modifier,\n" +
-                "    shape = shape,\n" +
-                "    colors = colors,\n" +
-                "    tonalElevation = tonalElevation,\n" +
-                "    shadowElevation = shadowElevation,\n" +
-                "    content = content,\n" +
-                ")"
-        ),
-)
-@ExperimentalMaterial3Api
-@Composable
-public fun DockedSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    active: Boolean,
-    onActiveChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    placeholder: @Composable (() -> Unit)? = null,
-    leadingIcon: @Composable (() -> Unit)? = null,
-    trailingIcon: @Composable (() -> Unit)? = null,
-    shape: Shape = SearchBarDefaults.dockedShape,
-    colors: SearchBarColors = SearchBarDefaults.colors(),
-    tonalElevation: Dp = SearchBarDefaults.TonalElevation,
-    shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
-    interactionSource: MutableInteractionSource? = null,
-    content: @Composable ColumnScope.() -> Unit,
-): Unit =
-    DockedSearchBar(
-        inputField = {
-            InputField(
-                modifier = Modifier.fillMaxWidth(),
-                query = query,
-                onQueryChange = onQueryChange,
-                onSearch = onSearch,
-                expanded = active,
-                onExpandedChange = onActiveChange,
-                enabled = enabled,
-                placeholder = placeholder,
-                leadingIcon = leadingIcon,
-                trailingIcon = trailingIcon,
-                colors = colors.inputFieldColors,
-                interactionSource = interactionSource,
-            )
-        },
-        expanded = active,
-        onExpandedChange = onActiveChange,
-        modifier = modifier,
-        shape = shape,
-        colors = colors,
-        tonalElevation = tonalElevation,
-        shadowElevation = shadowElevation,
-        content = content,
-    )
-
 @OptIn(ExperimentalMaterial3Api::class)
 private val SearchBarState.isExpanded
     get() = this.currentValue == SearchBarValue.Expanded
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun SearchBarImpl(
-    animationProgress: Animatable<Float, AnimationVector1D>,
-    finalBackProgress: MutableFloatState,
-    firstBackEvent: MutableState<BackEventCompat?>,
-    currentBackEvent: MutableState<BackEventCompat?>,
-    modifier: Modifier = Modifier,
-    inputField: @Composable () -> Unit,
-    shape: Shape = SearchBarDefaults.inputFieldShape,
-    colors: SearchBarColors = SearchBarDefaults.colors(),
-    tonalElevation: Dp = SearchBarDefaults.TonalElevation,
-    shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
-    windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val density = LocalDensity.current
-
-    val defaultFullScreenShape = SearchBarDefaults.fullScreenShape
-    val useFullScreenShape by remember {
-        derivedStateOf(structuralEqualityPolicy()) { animationProgress.value == 1f }
-    }
-    val animatedShape =
-        remember(useFullScreenShape, shape, defaultFullScreenShape) {
-            when {
-                shape == CircleShape && defaultFullScreenShape == RectangleShape ->
-                    // The shape can only be animated if it's the default spec value
-                    GenericShape { size, _ ->
-                        val radius =
-                            with(density) {
-                                (SearchBarCornerRadius * (1 - animationProgress.value)).toPx()
-                            }
-                        addRoundRect(RoundRect(size.toRect(), CornerRadius(radius)))
-                    }
-
-                useFullScreenShape -> defaultFullScreenShape
-                else -> shape
-            }
-        }
-    val surface =
-        @Composable {
-            Surface(
-                shape = animatedShape,
-                color = colors.containerColor,
-                contentColor = contentColorFor(colors.containerColor),
-                tonalElevation = tonalElevation,
-                shadowElevation = shadowElevation,
-                content = {},
-            )
-        }
-
-    val showContent by remember {
-        derivedStateOf(structuralEqualityPolicy()) { animationProgress.value > 0 }
-    }
-    val wrappedContent: (@Composable () -> Unit)? =
-        if (showContent) {
-            {
-                Column(Modifier.graphicsLayer { alpha = animationProgress.value }) {
-                    HorizontalDivider(color = colors.dividerColor)
-                    CompositionLocalProvider(
-                        LocalContentColor provides contentColorFor(colors.containerColor)
-                    ) {
-                        content()
-                    }
-                }
-            }
-        } else null
-
-    SearchBarLayout(
-        animationProgress = animationProgress,
-        finalBackProgress = finalBackProgress,
-        firstBackEvent = firstBackEvent,
-        currentBackEvent = currentBackEvent,
-        modifier = modifier,
-        windowInsets = windowInsets,
-        inputField = inputField,
-        surface = surface,
-        content = wrappedContent,
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchBarLayout(
-    animationProgress: Animatable<Float, AnimationVector1D>,
-    finalBackProgress: MutableFloatState,
-    firstBackEvent: MutableState<BackEventCompat?>,
-    currentBackEvent: MutableState<BackEventCompat?>,
-    modifier: Modifier,
-    windowInsets: WindowInsets,
-    inputField: @Composable () -> Unit,
-    surface: @Composable () -> Unit,
-    content: (@Composable () -> Unit)?,
-) {
-    // `Modifier.windowInsetsPadding` does not support animation,
-    // so the insets are converted to paddings in the Layout's MeasureScope
-    // and the animation calculations are done manually.
-    val unconsumedInsets = remember { MutableWindowInsets() }
-    Layout(
-        modifier =
-            modifier
-                .zIndex(1f)
-                .onConsumedWindowInsetsChanged { consumedInsets ->
-                    unconsumedInsets.insets = windowInsets.exclude(consumedInsets)
-                }
-                .consumeWindowInsets(windowInsets),
-        content = {
-            Box(Modifier.layoutId(LayoutIdSurface), propagateMinConstraints = true) { surface() }
-            Box(Modifier.layoutId(LayoutIdInputField), propagateMinConstraints = true) {
-                inputField()
-            }
-            content?.let { content ->
-                Box(Modifier.layoutId(LayoutIdSearchContent), propagateMinConstraints = true) {
-                    content()
-                }
-            }
-        },
-    ) { measurables, constraints ->
-        @Suppress("NAME_SHADOWING") val animationProgress = animationProgress.value
-
-        val inputFieldMeasurable = measurables.fastFirst { it.layoutId == LayoutIdInputField }
-        val surfaceMeasurable = measurables.fastFirst { it.layoutId == LayoutIdSurface }
-        val contentMeasurable = measurables.fastFirstOrNull { it.layoutId == LayoutIdSearchContent }
-
-        val topPadding = unconsumedInsets.getTop(this) + SearchBarVerticalPadding.roundToPx()
-        val bottomPadding = SearchBarVerticalPadding.roundToPx()
-
-        val defaultStartWidth =
-            constraints.constrainWidth(
-                inputFieldMeasurable.maxIntrinsicWidth(constraints.maxHeight)
-            )
-        val defaultStartHeight =
-            constraints.constrainHeight(
-                inputFieldMeasurable.minIntrinsicHeight(constraints.maxWidth)
-            )
-
-        val predictiveBackStartWidth =
-            (constraints.maxWidth * SearchBarPredictiveBackMinScale).roundToInt()
-        val predictiveBackStartHeight =
-            (constraints.maxHeight * SearchBarPredictiveBackMinScale).roundToInt()
-        val predictiveBackMultiplier =
-            calculatePredictiveBackMultiplier(
-                currentBackEvent.value,
-                animationProgress,
-                finalBackProgress.floatValue,
-            )
-
-        val startWidth = lerp(defaultStartWidth, predictiveBackStartWidth, predictiveBackMultiplier)
-        val startHeight =
-            lerp(
-                topPadding + defaultStartHeight,
-                predictiveBackStartHeight,
-                predictiveBackMultiplier,
-            )
-
-        val maxWidth = constraints.maxWidth
-        val maxHeight = constraints.maxHeight
-
-        val minWidth = lerp(startWidth, maxWidth, animationProgress)
-        val height = lerp(startHeight, maxHeight, animationProgress)
-
-        // Note: animatedTopPadding decreases w.r.t. animationProgress
-        val animatedTopPadding = lerp(topPadding, 0, animationProgress)
-        val animatedBottomPadding = lerp(0, bottomPadding, animationProgress)
-
-        val inputFieldPlaceable =
-            inputFieldMeasurable.measure(
-                Constraints(
-                    minWidth = minWidth,
-                    maxWidth = maxWidth,
-                    minHeight = defaultStartHeight,
-                    maxHeight = defaultStartHeight,
-                )
-            )
-        val width = inputFieldPlaceable.width
-
-        // As the animation proceeds, the surface loses its padding
-        // and expands to cover the entire container.
-        val surfacePlaceable =
-            surfaceMeasurable.measure(Constraints.fixed(width, height - animatedTopPadding))
-        val contentPlaceable =
-            contentMeasurable?.measure(
-                Constraints(
-                    minWidth = width,
-                    maxWidth = width,
-                    minHeight = 0,
-                    maxHeight =
-                        if (constraints.hasBoundedHeight) {
-                            (constraints.maxHeight -
-                                    (topPadding + defaultStartHeight + bottomPadding))
-                                .coerceAtLeast(0)
-                        } else {
-                            constraints.maxHeight
-                        },
-                )
-            )
-
-        layout(width, height) {
-            val minOffsetMargin = SearchBarPredictiveBackMinMargin.roundToPx()
-            val predictiveBackOffsetX =
-                calculatePredictiveBackOffsetX(
-                    constraints = constraints,
-                    minMargin = minOffsetMargin,
-                    currentBackEvent = currentBackEvent.value,
-                    layoutDirection = layoutDirection,
-                    progress = animationProgress,
-                    predictiveBackMultiplier = predictiveBackMultiplier,
-                )
-            val predictiveBackOffsetY =
-                calculatePredictiveBackOffsetY(
-                    constraints = constraints,
-                    minMargin = minOffsetMargin,
-                    currentBackEvent = currentBackEvent.value,
-                    firstBackEvent = firstBackEvent.value,
-                    height = height,
-                    maxOffsetY = SearchBarPredictiveBackMaxOffsetY.roundToPx(),
-                    predictiveBackMultiplier = predictiveBackMultiplier,
-                )
-
-            surfacePlaceable.placeRelative(
-                predictiveBackOffsetX,
-                predictiveBackOffsetY + animatedTopPadding,
-            )
-            inputFieldPlaceable.placeRelative(
-                predictiveBackOffsetX,
-                predictiveBackOffsetY + topPadding,
-            )
-            contentPlaceable?.placeRelative(
-                predictiveBackOffsetX,
-                predictiveBackOffsetY +
-                    topPadding +
-                    inputFieldPlaceable.height +
-                    animatedBottomPadding,
-            )
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -4493,58 +3475,6 @@ private fun DetectClickFromInteractionSource(
     }
 }
 
-private fun calculatePredictiveBackMultiplier(
-    currentBackEvent: BackEventCompat?,
-    progress: Float,
-    finalBackProgress: Float,
-) =
-    when {
-        currentBackEvent == null -> 0f // Not in predictive back at all.
-        finalBackProgress.isNaN() -> 1f // User is currently swiping predictive back.
-        finalBackProgress <= 0 -> 0f // Safety check for divide by zero.
-        else -> progress / finalBackProgress // User has released predictive back swipe.
-    }
-
-private fun calculatePredictiveBackOffsetX(
-    constraints: Constraints,
-    minMargin: Int,
-    currentBackEvent: BackEventCompat?,
-    layoutDirection: LayoutDirection,
-    progress: Float,
-    predictiveBackMultiplier: Float,
-): Int {
-    if (currentBackEvent == null || predictiveBackMultiplier == 0f) {
-        return 0
-    }
-    val directionMultiplier = if (currentBackEvent.swipeEdge == BackEventCompat.EDGE_LEFT) 1 else -1
-    val rtlMultiplier = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
-    val maxOffsetX = (constraints.maxWidth * SearchBarPredictiveBackMaxOffsetXRatio) - minMargin
-    val interpolatedOffsetX = maxOffsetX * (1 - progress)
-    return (interpolatedOffsetX * predictiveBackMultiplier * directionMultiplier * rtlMultiplier)
-        .roundToInt()
-}
-
-private fun calculatePredictiveBackOffsetY(
-    constraints: Constraints,
-    minMargin: Int,
-    currentBackEvent: BackEventCompat?,
-    firstBackEvent: BackEventCompat?,
-    height: Int,
-    maxOffsetY: Int,
-    predictiveBackMultiplier: Float,
-): Int {
-    if (firstBackEvent == null || currentBackEvent == null || predictiveBackMultiplier == 0f) {
-        return 0
-    }
-    val availableVerticalSpace = max(0, (constraints.maxHeight - height) / 2 - minMargin)
-    val adjustedMaxOffsetY = min(availableVerticalSpace, maxOffsetY)
-    val yDelta = currentBackEvent.touchY - firstBackEvent.touchY
-    val yProgress = abs(yDelta) / constraints.maxHeight
-    val directionMultiplier = sign(yDelta)
-    val interpolatedOffsetY = lerp(0, adjustedMaxOffsetY, yProgress)
-    return (interpolatedOffsetY * predictiveBackMultiplier * directionMultiplier).roundToInt()
-}
-
 private val UnspecifiedTextFieldColors: TextFieldColors =
     TextFieldColors(
         focusedTextColor = Color.Unspecified,
@@ -4592,9 +3522,10 @@ private val UnspecifiedTextFieldColors: TextFieldColors =
         errorSuffixColor = Color.Unspecified,
     )
 
+@VisibleForTesting
 @Composable
 @ReadOnlyComposable
-private fun getWindowContainerHeight(): Dp =
+internal fun getWindowContainerHeight(): Dp =
     with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.height.coerceAtLeast(0).toDp()
     }
@@ -4636,46 +3567,11 @@ private val SearchBarIconOffsetX: Dp
 private const val SearchBarPredictiveBackMinScale: Float = 9f / 10f
 private val SearchBarPredictiveBackMinMargin: Dp
     get() = 8.dp
-private const val SearchBarPredictiveBackMaxOffsetXRatio: Float = 1f / 20f
 private val SearchBarPredictiveBackMaxOffsetY: Dp
     get() = 24.dp
 
 // Animation specs
-private const val AnimationEnterDurationMillis: Int = MotionTokens.DurationLong4.toInt()
-private const val AnimationExitDurationMillis: Int = MotionTokens.DurationMedium3.toInt()
 private const val AnimationDelayMillis: Int = MotionTokens.DurationShort2.toInt()
-private val AnimationEnterEasing = MotionTokens.EasingEmphasizedDecelerateCubicBezier
-private val AnimationExitEasing = CubicBezierEasing(0.0f, 1.0f, 0.0f, 1.0f)
-private val AnimationEnterFloatSpec: FiniteAnimationSpec<Float> =
-    tween(
-        durationMillis = AnimationEnterDurationMillis,
-        delayMillis = AnimationDelayMillis,
-        easing = AnimationEnterEasing,
-    )
-private val AnimationExitFloatSpec: FiniteAnimationSpec<Float> =
-    tween(
-        durationMillis = AnimationExitDurationMillis,
-        delayMillis = AnimationDelayMillis,
-        easing = AnimationExitEasing,
-    )
-private val AnimationPredictiveBackExitFloatSpec: FiniteAnimationSpec<Float> =
-    tween(durationMillis = AnimationExitDurationMillis, easing = AnimationExitEasing)
-private val AnimationEnterSizeSpec: FiniteAnimationSpec<IntSize> =
-    tween(
-        durationMillis = AnimationEnterDurationMillis,
-        delayMillis = AnimationDelayMillis,
-        easing = AnimationEnterEasing,
-    )
-private val AnimationExitSizeSpec: FiniteAnimationSpec<IntSize> =
-    tween(
-        durationMillis = AnimationExitDurationMillis,
-        delayMillis = AnimationDelayMillis,
-        easing = AnimationExitEasing,
-    )
-private val DockedEnterTransition: EnterTransition =
-    fadeIn(AnimationEnterFloatSpec) + expandVertically(AnimationEnterSizeSpec)
-private val DockedExitTransition: ExitTransition =
-    fadeOut(AnimationExitFloatSpec) + shrinkVertically(AnimationExitSizeSpec)
 private val AnimationForContentFadeInSpec: FiniteAnimationSpec<Float> =
     tween(
         durationMillis = MotionTokens.DurationShort2.toInt(),
