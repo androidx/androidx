@@ -69,10 +69,10 @@ class PickerGroupTest {
     fun state_returns_initially_selected_index_at_start() {
         val initiallySelectedColumn = 1
         val selectedIndex = initiallySelectedColumn
+
         rule.setContentWithTheme {
             PickerGroup { addPickerColumns(count = 2, selectedColumn = selectedIndex) }
         }
-
         rule.waitForIdle()
 
         assertThat(selectedIndex).isEqualTo(initiallySelectedColumn)
@@ -95,7 +95,6 @@ class PickerGroupTest {
     fun picker_changes_focus_when_clicked() {
         lateinit var selectedIndex: MutableState<Int>
         val talkBackOff = overrideTalkBackState(touchExplorationServiceState = false)
-
         rule.setContentWithTheme {
             selectedIndex = remember { mutableStateOf(0) }
             CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOff) {
@@ -205,7 +204,6 @@ class PickerGroupTest {
         val pickerState2 = PickerState(10, initiallySelectedIndex = 5)
         val talkBackOff = overrideTalkBackState(touchExplorationServiceState = false)
         lateinit var selectedColumn: MutableState<Int>
-
         rule.setContentWithTheme {
             selectedColumn = remember { mutableStateOf(0) }
             CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOff) {
@@ -229,30 +227,27 @@ class PickerGroupTest {
                 }
             }
         }
-
         val bounds1 = rule.onNodeWithTag(TEST_TAG_1).fetchSemanticsNode().boundsInRoot
         val bounds2 = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot
-
         assertThat(selectedColumn.value).isEqualTo(0)
 
-        // Action 1: Put two fingers down simultaneously on different columns.
+        // Put two fingers down simultaneously on different columns and verify selection
+        // changes to Column 1.
         rule.onRoot().performTouchInput {
             down(pointerId = 1, bounds1.center)
             down(pointerId = 2, bounds2.center)
             up(pointerId = 1)
             up(pointerId = 2)
         }
-
         rule.waitForIdle()
-
-        // Assertion 1: When autoCenter is false, single-pointer semantics are NOT enforced.
+        // When autoCenter is false, single-pointer semantics are NOT enforced.
         // Therefore, the second touch successfully registers and changes the selection to Column 1.
         assertThat(selectedColumn.value).isEqualTo(1)
 
+        // Swipe both fingers up simultaneously to trigger scrolling on both columns and
+        // verify both columns scroll independently.
         val initialIndex1 = pickerState1.selectedOptionIndex
         val initialIndex2 = pickerState2.selectedOptionIndex
-
-        // Action 2: Swipe both fingers up simultaneously to trigger scrolling on both columns.
         rule.onRoot().performTouchInput {
             down(pointerId = 1, bounds1.center)
             down(pointerId = 2, bounds2.center)
@@ -268,10 +263,8 @@ class PickerGroupTest {
             up(pointerId = 1)
             up(pointerId = 2)
         }
-
         rule.waitForIdle()
-
-        // Assertion 2: Because autoCenter is false, both columns should process their
+        // Because autoCenter is false, both columns should process their
         // respective touch events and scroll independently.
         assertThat(pickerState1.selectedOptionIndex).isNotEqualTo(initialIndex1)
         assertThat(pickerState2.selectedOptionIndex).isNotEqualTo(initialIndex2)
@@ -283,7 +276,6 @@ class PickerGroupTest {
         val pickerState2 = PickerState(10, initiallySelectedIndex = 5)
         val talkBackOff = overrideTalkBackState(touchExplorationServiceState = false)
         lateinit var selectedColumn: MutableState<Int>
-
         rule.setContentWithTheme {
             selectedColumn = remember { mutableStateOf(0) }
             CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOff) {
@@ -307,12 +299,9 @@ class PickerGroupTest {
                 }
             }
         }
-
         val bounds1 = rule.onNodeWithTag(TEST_TAG_1).fetchSemanticsNode().boundsInRoot
         val bounds2 = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot
-
         assertThat(selectedColumn.value).isEqualTo(0)
-
         val initialIndex1 = pickerState1.selectedOptionIndex
         val initialIndex2 = pickerState2.selectedOptionIndex
 
@@ -333,18 +322,15 @@ class PickerGroupTest {
             up(pointerId = 1)
             up(pointerId = 2)
         }
-
         rule.waitForIdle()
 
         // Assertion 1: Because autoCenter is true and touch exploration is off, single-pointer
         // semantics are strictly enforced. The second touch (pointerId 2) must be completely
         // ignored, so Column 1 should NOT become selected.
         assertThat(selectedColumn.value).isEqualTo(0)
-
         // Assertion 2: The primary touch (pointerId 1) was allowed, so the first picker
         // should have successfully scrolled.
         assertThat(pickerState1.selectedOptionIndex).isNotEqualTo(initialIndex1)
-
         // Assertion 3: The secondary touch (pointerId 2) was consumed/blocked at the initial
         // phase, so the second picker should NOT have scrolled.
         assertThat(pickerState2.selectedOptionIndex).isEqualTo(initialIndex2)
@@ -356,7 +342,6 @@ class PickerGroupTest {
         val pickerState2 = PickerState(10, initiallySelectedIndex = 5)
         val talkBackOff = overrideTalkBackState(touchExplorationServiceState = false)
         lateinit var selectedColumn: MutableState<Int>
-
         rule.setContentWithTheme {
             selectedColumn = remember { mutableStateOf(0) }
             CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOff) {
@@ -380,12 +365,9 @@ class PickerGroupTest {
                 }
             }
         }
-
         val bounds1 = rule.onNodeWithTag(TEST_TAG_1).fetchSemanticsNode().boundsInRoot
         val bounds2 = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot
-
         assertThat(selectedColumn.value).isEqualTo(0)
-
         val initialIndex1 = pickerState1.selectedOptionIndex
         val initialIndex2 = pickerState2.selectedOptionIndex
 
@@ -408,7 +390,6 @@ class PickerGroupTest {
 
             up(pointerId = 2)
         }
-
         rule.waitForIdle()
 
         // Assertion: Once a secondary touch is ignored by the single-pointer restriction,
@@ -426,7 +407,6 @@ class PickerGroupTest {
         val pickerState2 = PickerState(10, initiallySelectedIndex = 5)
         val talkBackOff = overrideTalkBackState(touchExplorationServiceState = false)
         lateinit var selectedColumn: MutableState<Int>
-
         rule.setContentWithTheme {
             selectedColumn = remember { mutableStateOf(0) }
             CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOff) {
@@ -450,14 +430,12 @@ class PickerGroupTest {
                 }
             }
         }
-
         val bounds1 = rule.onNodeWithTag(TEST_TAG_1).fetchSemanticsNode().boundsInRoot
         val bounds2 = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot
-
         assertThat(selectedColumn.value).isEqualTo(0)
 
-        // Action 1: Execute a multi-touch gesture (touching Column 0, then Column 1).
-        // Then, fully lift ALL fingers off the screen to end the gesture.
+        // Execute a multi-touch gesture (touching Column 0, then Column 1), fully lift
+        // ALL fingers off the screen to end the gesture, and verify the second touch was ignored.
         rule.onRoot().performTouchInput {
             down(pointerId = 1, bounds1.center)
             down(pointerId = 2, bounds2.center)
@@ -466,21 +444,17 @@ class PickerGroupTest {
             up(pointerId = 1)
             up(pointerId = 2)
         }
-
         rule.waitForIdle()
-
-        // Assertion 1: Verify the multi-touch was handled correctly (second touch ignored).
         assertThat(selectedColumn.value).isEqualTo(0)
 
-        // Action 2: Start a brand new, independent gesture on Column 1.
+        // Start a brand new, independent gesture on Column 1 and verify it selects
+        // Column 1.
         rule.onRoot().performTouchInput {
             down(pointerId = 3, bounds2.center)
             up(pointerId = 3)
         }
-
         rule.waitForIdle()
-
-        // Assertion 2: The single-pointer restriction must completely reset once all fingers
+        // The single-pointer restriction must completely reset once all fingers
         // are lifted (!anyPointerDown). This brand new gesture should be recognized as a valid
         // new interaction, successfully selecting Column 1.
         assertThat(selectedColumn.value).isEqualTo(1)
@@ -490,7 +464,6 @@ class PickerGroupTest {
     fun centering_animation_does_not_recompose_picker_group() {
         val selectedColumn = mutableIntStateOf(0)
         val talkBackOff = overrideTalkBackState(touchExplorationServiceState = false)
-
         rule.withCompositionTrace { recorder ->
             rule.setContentWithTheme {
                 CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOff) {
@@ -519,21 +492,21 @@ class PickerGroupTest {
             val initialLeft = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot.left
             rule.mainClock.autoAdvance = false
 
-            // Phase 1 - switch selection and flush the selection recomposition + layout-driven
+            // Switch selection and flush the selection recomposition + layout-driven
             // targetCenteringOffset update that starts the centering animation.
             rule.runOnIdle { selectedColumn.intValue = 1 }
             rule.advanceFramesAndWaitForIdle(frameCount = 2)
             assertThat(recorder.eventsInMaterial3File("PickerGroup.kt")).isNotEmpty()
             recorder.reset()
 
-            // Phase 2 - advance partway into the fastSpatialSpec animation and verify placement
+            // Advance partway into the fastSpatialSpec animation and verify placement
             // moves without recomposing PickerGroup.
             rule.advanceFramesAndWaitForIdle(frameCount = 2)
             val midLeft = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot.left
             assertThat(midLeft).isLessThan(initialLeft)
             assertThat(recorder.eventsInMaterial3File("PickerGroup.kt")).isEmpty()
 
-            // Phase 3 - advance through the rest of the centering animation and verify it settles
+            // Advance through the rest of the centering animation and verify it settles
             // without recomposing PickerGroup.
             rule.advanceFramesAndWaitForIdle(frameCount = 30)
             val finalLeft = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot.left

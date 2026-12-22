@@ -218,7 +218,6 @@ class DurationPickerTest {
     fun durationPicker_hoursMinutesWithSeconds_roundsDownSecondsAndEmitsMinuteAlignedDuration() {
         val initialDuration = Duration.ofMinutes(1).plusSeconds(45)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -232,6 +231,7 @@ class DurationPickerTest {
                 selectionMode = SelectionMode.Minutes,
             )
             .assertIsDisplayed()
+
         rule.confirmButton().performClick()
         rule.waitForIdle()
 
@@ -245,7 +245,6 @@ class DurationPickerTest {
     fun durationPicker_withSubseconds_roundsDownToWholeSecondsOnConfirm() {
         val initialDuration = Duration.ofSeconds(15).plusMillis(850).plusNanos(123456)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -253,6 +252,7 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.MinutesSeconds,
             )
         }
+
         rule.confirmButton().performClick()
         rule.waitForIdle()
 
@@ -288,7 +288,6 @@ class DurationPickerTest {
         val initialDuration = Duration.ZERO
         val minDuration = Duration.ofHours(1).plusMinutes(15).plusSeconds(30)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -299,7 +298,7 @@ class DurationPickerTest {
         }
         rule.waitForIdle()
 
-        // On initial display, 00:00:00 remains displayed with Confirm disabled.
+        // Verify initial 00:00:00 stays displayed with Confirm disabled.
         rule.confirmButton().assertIsNotEnabled()
         rule
             .onNodeWithDurationValue(
@@ -308,6 +307,7 @@ class DurationPickerTest {
             )
             .assertIsDisplayed()
 
+        // Scroll seconds to 10 and verify auto-scroll enables Confirm.
         // Scrolling enables auto-scroll to valid bounds when settling on an invalid duration.
         rule
             .onNodeWithDurationValue(
@@ -316,11 +316,11 @@ class DurationPickerTest {
             )
             .performScrollToIndex(10)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify the auto-adjusted duration (01:59:10).
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         // 00:00:10 auto-adjusts hours 0 -> 1 (1 step either way to the valid hours 1..23, so it
         // takes the min) and minutes 0 -> 59 (1 step backwards, versus 15 steps forwards to 15).
         rule.runOnIdle {
@@ -334,7 +334,6 @@ class DurationPickerTest {
         val initialDuration = Duration.ofMinutes(30)
         val minDuration = Duration.ofHours(1).plusMinutes(15).plusSeconds(30)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -345,7 +344,8 @@ class DurationPickerTest {
         }
         rule.waitForIdle()
 
-        // Non-zero initialDuration below minValidDuration also starts parked with Confirm disabled.
+        // Verify non-zero initialDuration below minValidDuration starts parked with
+        // Confirm disabled.
         rule.confirmButton().assertIsNotEnabled()
         rule
             .onNodeWithDurationValue(
@@ -354,6 +354,7 @@ class DurationPickerTest {
             )
             .assertIsDisplayed()
 
+        // Scroll minutes to 10 and verify auto-scroll enables Confirm.
         rule
             .onNodeWithDurationValue(
                 selectedValue = 30,
@@ -361,11 +362,11 @@ class DurationPickerTest {
             )
             .performScrollToIndex(10)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify the auto-adjusted duration (01:15:59).
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         // 00:10:00 auto-adjusts hours 0 -> 1 and minutes 10 -> 15. Seconds 0 is below the min
         // second (30), and the nearest valid second is 59, 1 step backwards.
         rule.runOnIdle {
@@ -379,7 +380,6 @@ class DurationPickerTest {
         val initialDuration = Duration.ofMinutes(10).plusSeconds(20)
         val minDuration = Duration.ofMinutes(10).plusSeconds(15)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -388,6 +388,8 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.MinutesSeconds,
             )
         }
+
+        // Scroll seconds below minimum bound and verify auto-scroll enables Confirm.
         rule
             .onNodeWithDurationValue(
                 selectedValue = 20,
@@ -395,13 +397,12 @@ class DurationPickerTest {
             )
             .performScrollToIndex(12)
         rule.waitForIdle()
-
         // Valid seconds are 15..59. 12 is 3 steps forwards from 15 and 13 steps backwards from 59.
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify the duration auto-scrolled to minDuration.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(minDuration)
         }
@@ -583,7 +584,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_initialExceedingExplicitMax_opensDisabledWithoutAutoScroll() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(25),
@@ -594,6 +594,8 @@ class DurationPickerTest {
         }
         rule.waitForIdle()
 
+        // Verify the picker opens at 25h with Confirm disabled and bounds state
+        // description.
         // The picker opens at 25h, above the max, and stays there until the user scrolls.
         rule
             .onNodeWithDurationValue(selectedValue = 25, selectionMode = SelectionMode.Hours)
@@ -607,9 +609,10 @@ class DurationPickerTest {
                     "Duration must be between 1 second and 23 hours.",
                 )
             )
+
+        // Click disabled Confirm and verify onDurationPicked is not invoked.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle { assertThat(confirmedDuration).isNull() }
     }
 
@@ -743,7 +746,6 @@ class DurationPickerTest {
         val initialDuration = Duration.ofHours(5)
         val expectedDuration = Duration.ofHours(40)
         lateinit var confirmedDuration: Duration
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -752,6 +754,7 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutes,
             )
         }
+
         rule
             .onNodeWithDurationValue(
                 selectedValue = 5,
@@ -770,7 +773,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_hoursMinutesSecondsClickMinutes_shiftsFocusToMinutes() {
         val initialDuration = Duration.ofHours(14).plusMinutes(23).plusSeconds(31)
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -778,6 +780,7 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutesSeconds,
             )
         }
+
         rule
             .onNodeWithDurationValue(
                 selectedValue = 23,
@@ -796,7 +799,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_hoursMinutesSecondsClickSeconds_shiftsFocusToSeconds() {
         val initialDuration = Duration.ofHours(14).plusMinutes(23).plusSeconds(31)
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -804,6 +806,7 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutesSeconds,
             )
         }
+
         rule
             .onNodeWithDurationValue(
                 selectedValue = 31,
@@ -822,7 +825,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_hoursMinutesSecondsClickHours_shiftsFocusToHours() {
         val initialDuration = Duration.ofHours(14).plusMinutes(23).plusSeconds(31)
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -831,6 +833,7 @@ class DurationPickerTest {
                 initialSelection = DurationPickerSelection.Minutes,
             )
         }
+
         rule
             .onNodeWithDurationValue(
                 selectedValue = 14,
@@ -849,7 +852,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_minutesSecondsClickMinutes_shiftsFocusToMinutes() {
         val initialDuration = Duration.ofMinutes(23).plusSeconds(31)
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -858,6 +860,7 @@ class DurationPickerTest {
                 initialSelection = DurationPickerSelection.Seconds,
             )
         }
+
         rule
             .onNodeWithDurationValue(
                 selectedValue = 23,
@@ -877,7 +880,6 @@ class DurationPickerTest {
     fun durationPicker_hoursMinutesSecondsScrolled_confirmsExpectedDuration() {
         val initialDuration = Duration.ofHours(2).plusMinutes(10).plusSeconds(20)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -885,6 +887,7 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutesSeconds,
             )
         }
+
         rule
             .onNodeWithDurationValue(
                 selectedValue = 2,
@@ -919,7 +922,6 @@ class DurationPickerTest {
     fun durationPicker_minutesSecondsScrolled_confirmsExpectedDuration() {
         val initialDuration = Duration.ofMinutes(10).plusSeconds(20)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -927,6 +929,7 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.MinutesSeconds,
             )
         }
+
         rule
             .onNodeWithDurationValue(
                 selectedValue = 10,
@@ -954,7 +957,6 @@ class DurationPickerTest {
         val initialDuration = Duration.ofMinutes(10).plusSeconds(20)
         val maxDuration = Duration.ofMinutes(10).plusSeconds(30)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -963,6 +965,8 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.MinutesSeconds,
             )
         }
+
+        // Scroll seconds above maximum bound and verify auto-scroll enables Confirm.
         rule
             .onNodeWithDurationValue(
                 selectedValue = 20,
@@ -970,13 +974,12 @@ class DurationPickerTest {
             )
             .performScrollToIndex(40)
         rule.waitForIdle()
-
         // Valid seconds are 00..30. 40 is 10 steps backwards from 30 and 20 steps forwards from 00.
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify the duration auto-scrolled to maxDuration.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(maxDuration)
         }
@@ -987,7 +990,6 @@ class DurationPickerTest {
         val initialDuration = Duration.ofHours(36).plusMinutes(45)
         val maxDuration = Duration.ofHours(45).plusMinutes(30)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -996,6 +998,8 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutes,
             )
         }
+
+        // Scroll hours to max with a tied minute and verify auto-scroll enables Confirm.
         rule
             .onNodeWithDurationValue(
                 selectedValue = 36,
@@ -1003,13 +1007,13 @@ class DurationPickerTest {
             )
             .performScrollToIndex(45)
         rule.waitForIdle()
-
         // At 45h, valid minutes are 00..30. Minute 45 is 15 steps from both 30 and 00, so the tie
         // goes to the max (30), the minute clamped to the valid range.
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify the tie resolves to maxDuration.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(maxDuration)
         }
@@ -1019,7 +1023,6 @@ class DurationPickerTest {
     fun durationPicker_userScrollInterruptingAutoScroll_stillAutoScrollsOnSettle() {
         val minDuration = Duration.ofMinutes(10)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofMinutes(15),
@@ -1031,9 +1034,10 @@ class DurationPickerTest {
             )
         }
 
+        // Start auto-scroll from an invalid minute, interrupt it mid-flight with a user
+        // drag, and verify Confirm becomes enabled after settling.
         // Pause auto-advance so we can catch the auto-scroll animation mid-flight.
         rule.mainClock.autoAdvance = false
-
         // Scroll minutes to 5 (invalid, below minDuration of 10m). Since initialSelection was
         // Seconds, scrollToIndex's onSelected() callback focuses Minutes.
         rule
@@ -1042,7 +1046,6 @@ class DurationPickerTest {
                 selectionMode = SelectionMode.Minutes,
             )
             .performScrollToIndex(5)
-
         // Advance frames until LaunchedEffect starts the auto-scroll to the nearest valid minute
         // (10, 5 steps forwards, versus 6 steps backwards to 20), which sets
         // minuteState.isScrollInProgress = true (clearing ContentDescription on the focused
@@ -1056,7 +1059,6 @@ class DurationPickerTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-
         // Interrupt the in-progress auto-scroll on the focused Minutes column with a user drag
         // gesture (MutatePriority.UserInput) while the animation is mid-flight. Each event is
         // injected in its own performTouchInput call with a frame advanced in between, so the drag
@@ -1073,11 +1075,11 @@ class DurationPickerTest {
         focusedColumn.performTouchInput { up() }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify the settled duration is clamped to a valid bound.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         // Valid minutes are 10..20, so wherever the drag settles below 10, the nearest valid
         // minute is either the min or the max.
         rule.runOnIdle {
@@ -1089,7 +1091,6 @@ class DurationPickerTest {
     fun durationPicker_focusSwitchInterruptingAutoScroll_retriesAndAutoScrollsOnSettle() {
         val minDuration = Duration.ofMinutes(10)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofMinutes(15),
@@ -1101,8 +1102,9 @@ class DurationPickerTest {
             )
         }
 
+        // Start auto-scroll from an invalid minute, interrupt it by switching focus to
+        // Seconds, and verify Confirm becomes enabled after retrying and settling.
         rule.mainClock.autoAdvance = false
-
         // Scroll minutes to 5 (invalid, below minDuration of 10m), which focuses Minutes.
         rule
             .onNodeWithDurationValue(
@@ -1110,7 +1112,6 @@ class DurationPickerTest {
                 selectionMode = SelectionMode.Minutes,
             )
             .performScrollToIndex(5)
-
         // Advance frames until LaunchedEffect starts animateScrollToOption(10) on Minutes.
         rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000) {
             rule
@@ -1121,7 +1122,6 @@ class DurationPickerTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-
         // Switch focus to Seconds mid-animation. Minutes becomes read-only, which triggers
         // Picker's synchronous scrollToOption on Minutes and interrupts the auto-scroll to 10.
         rule
@@ -1130,14 +1130,13 @@ class DurationPickerTest {
                 selectionMode = SelectionMode.Seconds,
             )
             .performClick()
-
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify the settled duration matches minDuration.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(minDuration)
         }
@@ -1146,7 +1145,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_leadingColumnWithFewerThanThreeOptions_doesNotRepeatOptions() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofMinutes(30),
@@ -1156,6 +1154,7 @@ class DurationPickerTest {
             )
         }
 
+        // Swipe down from 0 hours and verify it does not wrap around.
         // With maxHours = 1 (options 0 and 1, < 3), shouldRepeatOptions is false on the leading
         // hours column, so swiping down from 0 stays at 0 (does not wrap circularly to 1).
         rule
@@ -1165,16 +1164,16 @@ class DurationPickerTest {
             )
             .performTouchInput { swipeDown() }
         rule.waitForIdle()
-
         rule
             .onNodeWithDurationValue(
                 selectedValue = 0,
                 selectionMode = SelectionMode.Hours,
             )
             .assertIsDisplayed()
+
+        // Click Confirm and verify the confirmed duration remains 30 minutes.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofMinutes(30))
         }
@@ -1183,7 +1182,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_leadingColumnWithThreeOrMoreOptions_repeatsOptions() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ZERO,
@@ -1193,6 +1191,7 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll past the end of the repeating hours column and verify it wraps to 1 hour.
         // With maxHours = 2 (options 0, 1, 2 -> >= 3), shouldRepeatOptions is true on the leading
         // hours column, so scrolling to repeating index 4 wraps modulo 3 to 1 Hour.
         rule
@@ -1202,16 +1201,16 @@ class DurationPickerTest {
             )
             .performScrollToIndex(4)
         rule.waitForIdle()
-
         rule
             .onNodeWithDurationValue(
                 selectedValue = 1,
                 selectionMode = SelectionMode.Hours,
             )
             .assertIsDisplayed()
+
+        // Click Confirm and verify the confirmed duration is 1 hour.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofHours(1))
         }
@@ -1220,7 +1219,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_nonRepeatingHourBelowMin_autoScrollsToClampedMinHour() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(1).plusMinutes(30),
@@ -1231,17 +1229,18 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll non-repeating hours below minimum and verify auto-scroll enables Confirm.
         // With options 0 and 1, the hours column does not repeat, so hour 0 (below the min hour)
         // auto-scrolls to the clamped hour 1.
         rule
             .onNodeWithDurationValue(selectedValue = 1, selectionMode = SelectionMode.Hours)
             .performScrollToIndex(0)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify hours auto-scrolled to the clamped min hour.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofHours(1).plusMinutes(30))
         }
@@ -1250,7 +1249,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_minutesAndSecondsColumns_wrapAcross59And00Boundary() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(1).plusMinutes(59).plusSeconds(1),
@@ -1267,7 +1265,6 @@ class DurationPickerTest {
             )
             .performScrollToIndex(60)
         rule.waitForIdle()
-
         // Scroll seconds from 1 across the 00 <-> 59 boundary via repeating index 119 (119 % 60 =
         // 59)
         rule
@@ -1277,7 +1274,6 @@ class DurationPickerTest {
             )
             .performScrollToIndex(119)
         rule.waitForIdle()
-
         rule.confirmButton().performClick()
         rule.waitForIdle()
 
@@ -1291,7 +1287,6 @@ class DurationPickerTest {
         val minDuration = Duration.ofHours(2).plusMinutes(15).plusSeconds(20)
         val maxDuration = Duration.ofHours(2).plusMinutes(45).plusSeconds(40)
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(2).plusMinutes(30).plusSeconds(30),
@@ -1302,6 +1297,8 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll minutes and seconds below min bounds and verify auto-scroll enables
+        // Confirm.
         // Scroll minutes below minValidMinute (15) and seconds below minValidSecond (20) while
         // minHours == maxHours == 2; both must auto-adjust to minDuration (02:15:20).
         rule
@@ -1311,7 +1308,6 @@ class DurationPickerTest {
             )
             .performScrollToIndex(10)
         rule.waitForIdle()
-
         rule
             .onNodeWithDurationValue(
                 selectedValue = 30,
@@ -1319,11 +1315,11 @@ class DurationPickerTest {
             )
             .performScrollToIndex(10)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify both columns auto-adjusted to minDuration.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(minDuration)
         }
@@ -1335,10 +1331,13 @@ class DurationPickerTest {
         val finnishLocale = Locale.forLanguageTag("fi-FI")
         val usLocale = Locale.US
 
+        // Verify localized time separator resolution for Danish, Finnish, and US locales.
         assertThat(getTimeSeparator(danishLocale)).isEqualTo(".")
         assertThat(getTimeSeparator(finnishLocale)).isEqualTo(".")
         assertThat(getTimeSeparator(usLocale)).isEqualTo(":")
 
+        // Compose DurationPicker with Danish locale and verify separator glyphs are
+        // omitted from semantics.
         rule.setContentWithTheme {
             DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("da-DK"))) {
                 DurationPicker(
@@ -1348,7 +1347,6 @@ class DurationPickerTest {
                 )
             }
         }
-
         // Separator glyph is excluded from TalkBack semantics via clearAndSetSemantics.
         rule.onAllNodesWithText(".", useUnmergedTree = true).assertCountEquals(0)
         rule.onAllNodesWithText(":", useUnmergedTree = true).assertCountEquals(0)
@@ -1453,7 +1451,6 @@ class DurationPickerTest {
         val fakeTouchExplorationStateProvider = TouchExplorationStateProvider {
             remember { talkBackEnabled }
         }
-
         rule.setContentWithTheme {
             CompositionLocalProvider(
                 LocalTouchExplorationStateProvider provides fakeTouchExplorationStateProvider
@@ -1465,6 +1462,7 @@ class DurationPickerTest {
                 )
             }
         }
+
         talkBackEnabled.value = true
         rule.waitForIdle()
 
@@ -1581,7 +1579,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_singularAndPluralQuantities_announcesDistinctContentDescriptions() {
         val initialDuration = Duration.ofHours(1).plusMinutes(1).plusSeconds(1)
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = initialDuration,
@@ -1590,6 +1587,7 @@ class DurationPickerTest {
             )
         }
 
+        // Verify singular quantity content descriptions for initial 1h 1m 1s.
         rule
             .onNodeWithDurationValue(
                 selectedValue = 1,
@@ -1609,6 +1607,7 @@ class DurationPickerTest {
             )
             .assertExists()
 
+        // Scroll each column to 2 and verify plural quantity content descriptions.
         // Only the selected item is announced, so select 2 in each column to check plurals.
         SelectionMode.entries.forEach { selectionMode ->
             rule
@@ -1616,7 +1615,6 @@ class DurationPickerTest {
                 .performScrollToIndex(2)
             rule.waitForIdle()
         }
-
         rule
             .onNodeWithDurationValue(
                 selectedValue = 2,
@@ -1640,7 +1638,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_stateRestorationWithoutScroll_keepsInvalidDurationAndDisabledConfirm() {
         val restorationTester = StateRestorationTester(rule)
-
         restorationTester.setContent {
             MaterialTheme {
                 DurationPicker(
@@ -1682,7 +1679,6 @@ class DurationPickerTest {
     fun durationPicker_stateRestorationAfterScroll_restoresSelectedDurationAndSelectedColumn() {
         val restorationTester = StateRestorationTester(rule)
         var confirmedDuration: Duration? = null
-
         restorationTester.setContent {
             MaterialTheme {
                 DurationPicker(
@@ -1692,6 +1688,8 @@ class DurationPickerTest {
                 )
             }
         }
+
+        // Scroll minutes to 30, restore saved state, and verify focus remains on Minutes.
         // Scrolling the minutes column also selects it.
         rule
             .onNodeWithDurationValue(
@@ -1700,10 +1698,8 @@ class DurationPickerTest {
             )
             .performScrollToIndex(30)
         rule.waitForIdle()
-
         restorationTester.emulateSavedInstanceStateRestore()
         rule.waitForIdle()
-
         rule
             .onNodeWithDurationValue(
                 selectedValue = 30,
@@ -1716,9 +1712,10 @@ class DurationPickerTest {
                 selectionMode = SelectionMode.Hours,
             )
             .assertIsNotFocused()
+
+        // Click Confirm and verify the restored duration is confirmed.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration)
                 .isEqualTo(Duration.ofHours(1).plusMinutes(30).plusSeconds(20))
@@ -1736,23 +1733,27 @@ class DurationPickerTest {
             )
         }
 
+        // Tap selected Hours column and verify focus moves to Minutes.
         // Clicking the selected column (e.g. via accessibility) moves selection to the next
         // column.
         rule
             .onNodeWithDurationValue(0, SelectionMode.Hours)
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithDurationValue(0, SelectionMode.Minutes).assertIsFocused()
+
+        // Tap selected Minutes column and verify focus moves to Seconds.
         rule
             .onNodeWithDurationValue(0, SelectionMode.Minutes)
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithDurationValue(0, SelectionMode.Seconds).assertIsFocused()
 
+        // Tap selected Seconds column and verify focus skips disabled Confirm and wraps
+        // to Hours.
         // While the duration is invalid, the disabled confirm button is skipped.
         rule
             .onNodeWithDurationValue(0, SelectionMode.Seconds)
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
-
         rule.onNodeWithDurationValue(0, SelectionMode.Hours).assertIsFocused()
         rule.onNodeWithDurationValue(0, SelectionMode.Seconds).assertIsNotFocused()
         rule.confirmButton().assert(isFocused().not())
@@ -1848,7 +1849,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_initialMinuteAboveMinutesSecondsMax_widensMinutesColumn() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofMinutes(50).plusSeconds(10),
@@ -1858,7 +1858,6 @@ class DurationPickerTest {
             )
         }
         rule.waitForIdle()
-
         rule
             .onNodeWithDurationValue(selectedValue = 50, selectionMode = SelectionMode.Minutes)
             .assertIsDisplayed()
@@ -1880,7 +1879,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_initialAboveMaxScrolledLowerColumn_autoScrollsHourThroughWrapToZero() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(30).plusMinutes(45),
@@ -1890,11 +1888,14 @@ class DurationPickerTest {
             )
         }
         rule.waitForIdle()
+
+        // Verify initial 30h opens above max with Confirm disabled.
         rule
             .onNodeWithDurationValue(selectedValue = 30, selectionMode = SelectionMode.Hours)
             .assertIsDisplayed()
         rule.confirmButton().assertIsNotEnabled()
 
+        // Scroll minutes to 10 and verify auto-scroll enables Confirm.
         // Scrolling the minutes column enables auto-scroll. The hours column shows 0..30, so hour
         // 30 is 1 step forwards (through the wrap) from the valid hour 0 and 6 steps backwards
         // from 24.
@@ -1902,18 +1903,17 @@ class DurationPickerTest {
             .onNodeWithDurationValue(selectedValue = 45, selectionMode = SelectionMode.Minutes)
             .performScrollToIndex(10)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify hours wrapped through to 0 (00:10).
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle { assertThat(confirmedDuration).isEqualTo(Duration.ofMinutes(10)) }
     }
 
     @Test
     fun durationPicker_initialAboveMaxScrolledHourNearMax_autoScrollsToMaxHourAndMinute() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(30).plusMinutes(45),
@@ -1923,6 +1923,7 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll hours to 26 near max and verify auto-scroll enables Confirm.
         // Hour 26 is 2 steps backwards from the max hour 24 and 5 steps forwards from 0 (0..30).
         // At hour 24 only minute 0 is valid; minute 45 is 15 steps forwards to 0 and 45 steps
         // backwards.
@@ -1930,11 +1931,11 @@ class DurationPickerTest {
             .onNodeWithDurationValue(selectedValue = 30, selectionMode = SelectionMode.Hours)
             .performScrollToIndex(26)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify duration auto-scrolled to max (24h 00m).
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle { assertThat(confirmedDuration).isEqualTo(Duration.ofHours(24)) }
     }
 
@@ -2037,7 +2038,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_minuteAboveMaxValidMinute_autoScrollsToNearestMinMinuteViaWrap() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(2).plusMinutes(5),
@@ -2047,6 +2047,7 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll minutes to 59 above max and verify auto-scroll enables Confirm.
         // At 2h, valid minutes are 00..10. The nearest valid minute to 59 is 00, 1 step forwards,
         // versus 49 steps backwards to the max (10).
         rule
@@ -2056,11 +2057,11 @@ class DurationPickerTest {
             )
             .performScrollToIndex(59)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify minutes wrapped forward to 00.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofHours(2))
         }
@@ -2069,7 +2070,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_minuteOutsideNarrowRange_autoScrollsToNearestMinMinuteViaWrap() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofHours(2).plusMinutes(10),
@@ -2080,6 +2080,7 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll minutes to 59 outside range and verify auto-scroll enables Confirm.
         // Valid minutes are 05..20. The nearest valid minute to 59 is 05, 6 steps forwards, versus
         // 39 steps backwards to the max (20).
         rule
@@ -2089,11 +2090,11 @@ class DurationPickerTest {
             )
             .performScrollToIndex(59)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify minutes wrapped forward to 05.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofHours(2).plusMinutes(5))
         }
@@ -2102,7 +2103,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_hourBelowMinValidHour_autoScrollsToNearestMaxHourViaWrap() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ZERO,
@@ -2112,17 +2112,18 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll minutes to 30 while hours is 0 and verify auto-scroll enables Confirm.
         // Hours 0..23 repeat and valid hours are 02..23. The nearest valid hour to 0 is 23, 1 step
         // backwards, versus 2 steps forwards to the min (02).
         rule
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Minutes)
             .performScrollToIndex(30)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify hours wrapped backward to 23.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofHours(23).plusMinutes(30))
         }
@@ -2131,7 +2132,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_minuteJustAboveZeroBelowMin_autoScrollsToNearestMaxMinuteViaWrap() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ZERO,
@@ -2141,17 +2141,18 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll minutes to 1 below min and verify auto-scroll enables Confirm.
         // At hour 0, valid minutes are 10..59. The nearest valid minute to 01 is 59, 2 steps
         // backwards, versus 9 steps forwards to the min (10).
         rule
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Minutes)
             .performScrollToIndex(1)
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify minutes wrapped backward to 59.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofMinutes(59))
         }
@@ -2160,7 +2161,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_hourBelowMinValidHour_autoScrollsForwardToNearestMinHour() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ZERO,
@@ -2170,6 +2170,7 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll hours to 15, stop auto-scroll once valid, and verify Confirm is enabled.
         // Hours 0..23 repeat and valid hours are 20..23. The nearest valid hour to 15 is 20, 5
         // steps forwards through the invalid hours 16..19, versus 16 steps backwards to 23.
         rule.mainClock.autoAdvance = false
@@ -2177,7 +2178,6 @@ class DurationPickerTest {
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Hours)
             .performScrollToIndex(15)
         rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000) { rule.isConfirmButtonEnabled() }
-
         // Stop the auto-scroll as soon as the duration becomes valid, so that the hour it settles
         // on is the first valid hour on its path. Tapping the selected hours column moves the
         // selection to the minutes column, which makes Picker snap the hours column to its
@@ -2187,11 +2187,11 @@ class DurationPickerTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify hours auto-scrolled forward to 20.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofHours(20))
         }
@@ -2200,7 +2200,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_secondFarBelowMinValidSecond_autoScrollsBackwardToNearestMaxSecond() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ZERO,
@@ -2210,6 +2209,8 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll seconds to 10, stop auto-scroll once valid, and verify Confirm is
+        // enabled.
         // At minute 0, valid seconds are 45..59. The nearest valid second to 10 is 59, 11 steps
         // backwards through the invalid seconds 09..00, versus 35 steps forwards to the min (45).
         rule.mainClock.autoAdvance = false
@@ -2217,7 +2218,6 @@ class DurationPickerTest {
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Seconds)
             .performScrollToIndex(10)
         rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000) { rule.isConfirmButtonEnabled() }
-
         // Stop the auto-scroll as soon as the duration becomes valid, so that the second it
         // settles on is the first valid second on its path. Tapping the selected seconds column
         // moves the selection to the confirm button, which makes Picker snap the seconds column
@@ -2227,11 +2227,11 @@ class DurationPickerTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
-
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify seconds auto-scrolled backward to 59.
         rule.confirmButton().performClick()
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertThat(confirmedDuration).isEqualTo(Duration.ofSeconds(59))
         }
@@ -2240,7 +2240,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_confirmClickedWhileScrollInProgress_doesNotInvokeCallback() {
         var confirmedDuration: Duration? = null
-
         rule.setContentWithTheme {
             DurationPicker(
                 initialDuration = Duration.ofMinutes(10).plusSeconds(30),
@@ -2270,7 +2269,6 @@ class DurationPickerTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-
         rule.confirmButton().performClick()
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
@@ -2291,11 +2289,11 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutesSeconds,
             )
         }
+
         rule
             .onNodeWithDurationValue(selectedValue = 30, selectionMode = SelectionMode.Hours)
             .performScrollToIndex(5)
         rule.waitForIdle()
-
         initialDuration = Duration.ofHours(10)
         rule.waitForIdle()
         rule.confirmButton().performClick()
@@ -2346,6 +2344,7 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutesSeconds,
             )
         }
+
         // Scrolling the minutes column also selects it.
         rule
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Minutes)
@@ -2353,7 +2352,6 @@ class DurationPickerTest {
         rule.waitForIdle()
         initialDuration = Duration.ofHours(10)
         rule.waitForIdle()
-
         maxValidDuration = Duration.ofHours(40)
         rule.waitForIdle()
         rule.confirmButton().performClick()
@@ -2380,12 +2378,12 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutesSeconds,
             )
         }
+
         // Scrolling the minutes column also selects it.
         rule
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Minutes)
             .performScrollToIndex(15)
         rule.waitForIdle()
-
         minValidDuration = Duration.ofMinutes(30)
         rule.waitForIdle()
         rule.confirmButton().performClick()
@@ -2411,12 +2409,12 @@ class DurationPickerTest {
                 durationPickerType = durationPickerType,
             )
         }
+
         // Scrolling the minutes column also selects it.
         rule
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Minutes)
             .performScrollToIndex(15)
         rule.waitForIdle()
-
         durationPickerType = DurationPickerType.HoursMinutes
         rule.waitForIdle()
         rule.confirmButton().performClick()
@@ -2491,6 +2489,8 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll minutes and seconds below min-hour bounds (10m, 10s) and verify
+        // confirmation.
         // At hour 2, every minute and second is valid, including minutes below the min hour's
         // min minute (40) and above the max hour's max minute (30), and likewise for seconds.
         rule
@@ -2508,6 +2508,8 @@ class DurationPickerTest {
                 .isEqualTo(Duration.ofHours(2).plusMinutes(10).plusSeconds(10))
         }
 
+        // Scroll minutes and seconds above max-hour bounds (50m, 50s) and verify
+        // confirmation.
         rule
             .onNodeWithDurationValue(selectedValue = 10, selectionMode = SelectionMode.Minutes)
             .performScrollToIndex(50)
@@ -2537,6 +2539,7 @@ class DurationPickerTest {
             )
         }
 
+        // Drag and return to invalid 00:00 and verify auto-scroll enables Confirm.
         // A slow drag that returns to its start settles on the unchanged initial 00:00. Pausing
         // before lifting the finger avoids a fling.
         rule
@@ -2549,10 +2552,11 @@ class DurationPickerTest {
                 up()
             }
         rule.waitForIdle()
-
         // The drag counts as a scroll, so settling on the invalid 00:00 auto-scrolls to the min
         // (1 step either way to the valid seconds 01..59, so the tie goes to the min).
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify duration auto-scrolled to 1 second.
         rule.confirmButton().performClick()
         rule.waitForIdle()
         rule.runOnIdle { assertThat(confirmedDuration).isEqualTo(Duration.ofSeconds(1)) }
@@ -2570,6 +2574,8 @@ class DurationPickerTest {
             )
         }
 
+        // Scroll to valid 20s then back to invalid 0s and verify auto-scroll enables
+        // Confirm.
         rule
             .onNodeWithDurationValue(selectedValue = 0, selectionMode = SelectionMode.Seconds)
             .performScrollToIndex(20)
@@ -2580,9 +2586,10 @@ class DurationPickerTest {
             .onNodeWithDurationValue(selectedValue = 20, selectionMode = SelectionMode.Seconds)
             .performScrollToIndex(0)
         rule.waitForIdle()
-
         // The nearest valid second to 00 is 59, 1 step backwards, versus 10 steps forwards to 10.
         rule.confirmButton().assertIsEnabled()
+
+        // Click Confirm and verify duration auto-scrolled to 59 seconds.
         rule.confirmButton().performClick()
         rule.waitForIdle()
         rule.runOnIdle { assertThat(confirmedDuration).isEqualTo(Duration.ofSeconds(59)) }
@@ -2601,11 +2608,11 @@ class DurationPickerTest {
                 )
             }
         }
+
         rule
             .onNodeWithDurationValue(selectedValue = 30, selectionMode = SelectionMode.Hours)
             .performScrollToIndex(5)
         rule.waitForIdle()
-
         restorationTester.emulateSavedInstanceStateRestore()
         rule.waitForIdle()
         // The restored hours column still shows 0..30 (31 options), so index 26 is hour 26, 3
@@ -2661,7 +2668,6 @@ class DurationPickerTest {
                 durationPickerType = DurationPickerType.HoursMinutes,
             )
         }
-
         rule
             .onNodeWithDurationValue(selectedValue = 23, selectionMode = SelectionMode.Hours)
             .assertIsDisplayed()
@@ -2706,7 +2712,6 @@ class DurationPickerTest {
     @Test
     fun durationPicker_fadeInAnimation_updatesAlphaPixels() {
         val initialDuration = Duration.ofMinutes(5)
-
         val expectedColor = Color.Green
 
         rule.verifyPickerFadeInUpdatesAlphaPixels(expectedColor = expectedColor) {
