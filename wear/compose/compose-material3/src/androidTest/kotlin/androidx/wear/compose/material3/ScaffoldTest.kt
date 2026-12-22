@@ -33,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -1124,14 +1123,15 @@ class ScaffoldTest {
     @Test
     fun keeps_scroll_indicator_visible_when_keep_indicator_visible_is_true() {
         val scrollIndicatorColor = Color.Red
-        lateinit var keepIndicatorVisible: MutableState<Boolean>
+        lateinit var scaffoldState: ScaffoldState
+
         rule.setContentWithTheme {
             val scrollState = rememberScalingLazyListState()
             ScreenScaffold(
                 modifier = Modifier.testTag(TEST_TAG),
                 scrollState = scrollState,
                 scrollIndicator = {
-                    keepIndicatorVisible = LocalScaffoldState.current!!.keepIndicatorVisible
+                    scaffoldState = LocalScaffoldState.current!!
                     Box(
                         modifier =
                             Modifier.size(20.dp)
@@ -1152,21 +1152,52 @@ class ScaffoldTest {
             }
         }
 
-        // Set keepIndicatorVisible to true and verify that the scroll indicator is still
-        // visible after the idle delay.
-        rule.runOnIdle { keepIndicatorVisible.value = true }
+        // Acquire a hold and verify that the scroll indicator stays visible after the idle delay.
+        rule.runOnIdle { scaffoldState.acquireKeepIndicatorVisible() }
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(4000)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(scrollIndicatorColor)
 
-        // Set keepIndicatorVisible false, and verify that the scroll indicator fades
-        // away.
-        rule.runOnIdle { keepIndicatorVisible.value = false }
+        // Release the hold and verify that the scroll indicator fades away.
+        rule.runOnIdle { scaffoldState.releaseKeepIndicatorVisible() }
         rule.mainClock.advanceTimeBy(4000)
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertDoesNotContainColor(scrollIndicatorColor)
+    }
+
+    @Test
+    fun scaffoldState_keepIndicatorVisible_concurrentHolds_staysTrueWhenOneReleased() {
+        val scaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        scaffoldState.acquireKeepIndicatorVisible()
+        scaffoldState.acquireKeepIndicatorVisible()
+
+        scaffoldState.releaseKeepIndicatorVisible()
+
+        assertThat(scaffoldState.keepIndicatorVisible.value).isTrue()
+    }
+
+    @Test
+    fun scaffoldState_keepIndicatorVisible_concurrentHolds_becomesFalseWhenAllReleased() {
+        val scaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        scaffoldState.acquireKeepIndicatorVisible()
+        scaffoldState.acquireKeepIndicatorVisible()
+        scaffoldState.releaseKeepIndicatorVisible()
+
+        scaffoldState.releaseKeepIndicatorVisible()
+
+        assertThat(scaffoldState.keepIndicatorVisible.value).isFalse()
+    }
+
+    @Test
+    fun scaffoldState_keepIndicatorVisible_extraReleaseAtZero_doesNotUnderflowSubsequentHold() {
+        val scaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        scaffoldState.releaseKeepIndicatorVisible()
+
+        scaffoldState.acquireKeepIndicatorVisible()
+
+        assertThat(scaffoldState.keepIndicatorVisible.value).isTrue()
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
@@ -2394,9 +2425,12 @@ class ScaffoldTest {
             assertThat(innerStandaloneState).isNotSameInstanceAs(outerStandaloneState)
             assertThat(standalonePagerChildState).isNotSameInstanceAs(outerStandaloneState)
 
-            // Mutating inner standalone state must not mutate the outer standalone state.
-            innerStandaloneState!!.keepIndicatorVisible.value = true
+            // Acquiring a hold on inner standalone state must not affect outer standalone state.
+            innerStandaloneState!!.acquireKeepIndicatorVisible()
+            assertThat(innerStandaloneState!!.keepIndicatorVisible.value).isTrue()
             assertThat(outerStandaloneState!!.keepIndicatorVisible.value).isFalse()
+            innerStandaloneState!!.releaseKeepIndicatorVisible()
+            assertThat(innerStandaloneState!!.keepIndicatorVisible.value).isFalse()
         }
     }
 

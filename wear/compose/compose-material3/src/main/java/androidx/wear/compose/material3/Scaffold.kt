@@ -16,12 +16,12 @@
 
 package androidx.wear.compose.material3
 
+import android.util.Log
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -43,8 +43,34 @@ import kotlinx.coroutines.delay
  * visibility, screen idling state, screen content/status bar registration, and parent scaling.
  */
 internal sealed class ScaffoldState {
-    /** Whether the scroll indicator should be kept visible even when it's idle. */
-    val keepIndicatorVisible: MutableState<Boolean> = mutableStateOf(false)
+    private var keepIndicatorVisibleCount = 0
+    private val _keepIndicatorVisible = mutableStateOf(false)
+
+    /** Whether any active hold requires the scroll indicator to stay visible even when idle. */
+    val keepIndicatorVisible: State<Boolean>
+        get() = _keepIndicatorVisible
+
+    /**
+     * Acquires a hold keeping the scroll indicator visible even when idle. Each call must be paired
+     * with one call to [releaseKeepIndicatorVisible].
+     */
+    fun acquireKeepIndicatorVisible() {
+        if (keepIndicatorVisibleCount++ == 0) {
+            _keepIndicatorVisible.value = true
+        }
+    }
+
+    /**
+     * Releases a hold previously acquired via [acquireKeepIndicatorVisible]. Logs a warning and
+     * leaves the count at zero if no holds are active.
+     */
+    fun releaseKeepIndicatorVisible() {
+        if (keepIndicatorVisibleCount <= 0) {
+            Log.w(TAG, "Attempted to release a keepIndicatorVisible hold when none are active.")
+        } else if (--keepIndicatorVisibleCount == 0) {
+            _keepIndicatorVisible.value = false
+        }
+    }
 
     /** Holds and derives [screenStage] from the active [ScrollInfoProvider] for this scaffold. */
     protected abstract val screenStageHolder: ScreenStageHolder
@@ -308,3 +334,5 @@ internal class ScreenStageHolder(private val scrollInfoProvider: State<ScrollInf
 internal val LocalScaffoldState = compositionLocalOf<ScaffoldState?> { null }
 
 internal const val IDLE_DELAY = 2000L
+
+private const val TAG = "Scaffold"
