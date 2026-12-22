@@ -19,9 +19,11 @@ package androidx.compose.material3
 import android.os.Build
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollIndicatorState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -37,6 +39,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
@@ -47,6 +51,7 @@ import androidx.compose.material3.tokens.SearchBarTokens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -113,6 +118,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -1298,6 +1304,399 @@ class SearchBarTest {
         rule.runOnIdle {
             assertThat(scrollBehavior!!.scrollState.scrollOffsetLimit).isEqualTo(-350f)
             assertThat(scrollBehavior!!.scrollState.scrollOffset).isEqualTo(-300f)
+        }
+    }
+
+    @Test
+    fun searchBarScrollState_overlappedFraction() {
+        val scrollState =
+            SearchBarScrollState(
+                initialScrollOffsetLimit = -200f,
+                initialScrollOffset = 0f,
+                initialContentOffset = 0f,
+            )
+        assertThat(scrollState.overlappedFraction).isEqualTo(0f)
+
+        // content is partially scrolled under the search bar
+        scrollState.contentOffset = -50f
+        assertThat(scrollState.overlappedFraction).isEqualTo(0.25f)
+
+        // content is scrolled further than the height of the search bar
+        scrollState.contentOffset = -300f
+        assertThat(scrollState.overlappedFraction).isEqualTo(1f)
+
+        // a positive content offset also counts as scrolled content
+        scrollState.contentOffset = 50f
+        assertThat(scrollState.overlappedFraction).isEqualTo(0.25f)
+
+        // zero scrollOffsetLimit returns 0f
+        scrollState.scrollOffsetLimit = 0f
+        assertThat(scrollState.overlappedFraction).isEqualTo(0f)
+
+        // positive scrollOffsetLimit returns 0f without crashing
+        scrollState.scrollOffsetLimit = 200f
+        assertThat(scrollState.overlappedFraction).isEqualTo(0f)
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_preScrolledContent() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        lateinit var lazyListState: LazyListState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            scope = rememberCoroutineScope()
+            lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = 10)
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    scrollableState = lazyListState
+                )
+            SearchBarWithScrollableContent(
+                searchBarScrollBehavior = scrollBehavior,
+                lazyListState = lazyListState,
+            )
+        }
+
+        // content starts scrolled under the search bar
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f) }
+
+        // content moves to its start without dispatching nested scroll events
+        rule.runOnIdle { scope.launch { lazyListState.scrollToItem(0) } }
+        rule.waitForIdle()
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f) }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_preScrolledContent_swipeToStart() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        rule.setMaterialContent(lightColorScheme()) {
+            val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = 10)
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    scrollableState = lazyListState
+                )
+            SearchBarWithScrollableContent(
+                searchBarScrollBehavior = scrollBehavior,
+                lazyListState = lazyListState,
+            )
+        }
+
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f) }
+
+        // swipe down/scroll up a little -> content is still fully scrolled under the search bar
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + 100f)
+        }
+        rule.runOnIdle {
+            assertThat(scrollBehavior.scrollState.contentOffset).isGreaterThan(0f)
+            assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f)
+        }
+
+        // swipe down/scroll up all the way -> content is at its start
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            swipeDown(startY = centerY, endY = height * 2f)
+        }
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f) }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_scrollToTopAfterTouchScroll() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        lateinit var lazyListState: LazyListState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            scope = rememberCoroutineScope()
+            lazyListState = rememberLazyListState()
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    scrollableState = lazyListState
+                )
+            SearchBarWithScrollableContent(
+                searchBarScrollBehavior = scrollBehavior,
+                lazyListState = lazyListState,
+            )
+        }
+
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f) }
+
+        // touch scroll down so contentOffset becomes non-zero
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollBehavior.scrollState.contentOffset).isLessThan(0f)
+            assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f)
+        }
+
+        // programmatically jump back to item 0 without dispatching nested scroll events
+        rule.runOnIdle { scope.launch { lazyListState.scrollToItem(0) } }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollBehavior.scrollState.contentOffset).isLessThan(0f)
+            assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f)
+        }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_slowDragToTopWithoutFling() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        lateinit var lazyListState: LazyListState
+        rule.setMaterialContent(lightColorScheme()) {
+            lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = 2)
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    scrollableState = lazyListState
+                )
+            SearchBarWithScrollableContent(
+                searchBarScrollBehavior = scrollBehavior,
+                lazyListState = lazyListState,
+            )
+        }
+
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f) }
+
+        // slowly drag back to the top and pause before releasing so no fling resets contentOffset
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 100f), delayMillis = 100L) }
+            advanceEventTime(200L)
+            up()
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(lazyListState.firstVisibleItemIndex).isEqualTo(0)
+            assertThat(lazyListState.firstVisibleItemScrollOffset).isEqualTo(0)
+            assertThat(scrollBehavior.scrollState.contentOffset).isGreaterThan(0f)
+            assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f)
+        }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_reverseLayout() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        lateinit var lazyListState: LazyListState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            scope = rememberCoroutineScope()
+            lazyListState = rememberLazyListState()
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    scrollableState = lazyListState
+                )
+            SearchBarWithScrollableContent(
+                searchBarScrollBehavior = scrollBehavior,
+                reverseLayout = true,
+                lazyListState = lazyListState,
+            )
+        }
+
+        // content is laid out from the bottom, so it extends under the search bar
+        rule.onNodeWithTag(SearchBarTestTag).assertIsDisplayed()
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f) }
+
+        // content moves to its last item, which is the top edge of a reversed layout
+        rule.runOnIdle { scope.launch { lazyListState.scrollToItem(99) } }
+        rule.waitForIdle()
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f) }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_reverseLayout_touchScroll() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        lateinit var lazyListState: LazyListState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            scope = rememberCoroutineScope()
+            lazyListState = rememberLazyListState()
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    scrollableState = lazyListState
+                )
+            SearchBarWithScrollableContent(
+                searchBarScrollBehavior = scrollBehavior,
+                reverseLayout = true,
+                lazyListState = lazyListState,
+            )
+        }
+
+        rule.onNodeWithTag(SearchBarTestTag).assertIsDisplayed()
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f) }
+
+        // swipe down toward top of reversed list -> search bar stays visible and fully overlapped
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + 300f)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SearchBarTestTag).assertIsDisplayed()
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(1f) }
+
+        // swipe up -> search bar hides
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SearchBarTestTag).assertIsNotDisplayed()
+
+        // swipe down -> search bar reappears
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            swipeDown(startY = centerY)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SearchBarTestTag).assertIsDisplayed()
+
+        // scroll near the visual top and swipe all the way to the top edge
+        rule.runOnIdle { scope.launch { lazyListState.scrollToItem(95) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            swipeDown(startY = centerY, endY = height * 2f)
+        }
+        rule.runOnIdle { assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f) }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_unknownScrollOffsetFallsBackToContentOffset() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        val unmeasuredState =
+            object : ScrollableState by ScrollableState({ 0f }) {
+                override val scrollIndicatorState: ScrollIndicatorState =
+                    object : ScrollIndicatorState {
+                        override val scrollOffset: Int = Int.MAX_VALUE
+                        override val contentSize: Int = Int.MAX_VALUE
+                        override val viewportSize: Int = Int.MAX_VALUE
+                    }
+            }
+        rule.setMaterialContent(lightColorScheme()) {
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    scrollableState = unmeasuredState
+                )
+            SearchBarWithScrollableContent(searchBarScrollBehavior = scrollBehavior)
+        }
+
+        // Unknown scrollOffset (Int.MAX_VALUE) should not be treated as scrolled.
+        rule.runOnIdle {
+            assertThat(scrollBehavior.scrollState.scrollOffsetLimit).isLessThan(0f)
+            assertThat(scrollBehavior.scrollState.overlappedFraction).isEqualTo(0f)
+            scrollBehavior.scrollState.contentOffset =
+                scrollBehavior.scrollState.scrollOffsetLimit / 2f
+            assertThat(scrollBehavior.scrollState.overlappedFraction).isWithin(0.01f).of(0.5f)
+        }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_scrollableState_recompositionAndCleanup() {
+        var mode by mutableIntStateOf(0)
+        var observedOverlappedFraction = -1f
+        val onObserved: (Float) -> Unit = { observedOverlappedFraction = it }
+
+        rule.setMaterialContent(lightColorScheme()) {
+            val scrollState = rememberSearchBarScrollState()
+            val atTopListState = rememberLazyListState(initialFirstVisibleItemIndex = 0)
+            val preScrolledListState = rememberLazyListState(initialFirstVisibleItemIndex = 10)
+            val scrollBehavior =
+                when (mode) {
+                    0 ->
+                        SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                            scrollableState = atTopListState,
+                            scrollState = scrollState,
+                        )
+                    1 ->
+                        SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                            scrollableState = preScrolledListState,
+                            scrollState = scrollState,
+                        )
+                    else ->
+                        SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                            scrollState = scrollState
+                        )
+                }
+            ObserveOverlappedFraction(scrollState = scrollState, onObserved = onObserved)
+            Scaffold(
+                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                topBar = {
+                    val searchBarState = rememberSearchBarState()
+                    AppBarWithSearch(
+                        modifier = Modifier.testTag(SearchBarTestTag),
+                        scrollBehavior = scrollBehavior,
+                        windowInsets = WindowInsets(0),
+                        state = searchBarState,
+                        inputField = {
+                            InputField(
+                                searchBarState = searchBarState,
+                                textFieldState = rememberTextFieldState(),
+                            )
+                        },
+                    )
+                },
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(state = atTopListState, contentPadding = innerPadding) {
+                        items(50) { Box(modifier = Modifier.fillMaxWidth().height(60.dp)) }
+                    }
+                    LazyColumn(state = preScrolledListState, contentPadding = innerPadding) {
+                        items(50) { Box(modifier = Modifier.fillMaxWidth().height(60.dp)) }
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle { assertThat(observedOverlappedFraction).isEqualTo(0f) }
+
+        // Swap to the pre-scrolled list -> observer recomposes without reading `mode`.
+        rule.runOnIdle { mode = 1 }
+        rule.runOnIdle { assertThat(observedOverlappedFraction).isEqualTo(1f) }
+
+        // Reuse hoisted scrollState without a ScrollableState -> stale provider is cleared.
+        rule.runOnIdle { mode = 2 }
+        rule.runOnIdle { assertThat(observedOverlappedFraction).isEqualTo(0f) }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_nullAnimationSpecs() {
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            scope = rememberCoroutineScope()
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
+                    snapAnimationSpec = null,
+                    flingAnimationSpec = null,
+                )
+            SearchBarWithScrollableContent(searchBarScrollBehavior = scrollBehavior)
+        }
+
+        val halfHeight = rule.runOnIdle { -scrollBehavior.scrollState.scrollOffsetLimit / 2f }
+        assertThat(halfHeight).isGreaterThan(0f)
+
+        // Drag up by half the search bar height; with null snap spec it remains partially
+        // collapsed instead of snapping.
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop - 1f))
+            moveBy(Offset(0f, -halfHeight))
+            advanceEventTime(200L)
+            up()
+        }
+        rule.waitForIdle()
+
+        val offsetAfterDrag = rule.runOnIdle { scrollBehavior.scrollState.scrollOffset }
+        assertThat(offsetAfterDrag).isLessThan(0f)
+        assertThat(offsetAfterDrag).isGreaterThan(scrollBehavior.scrollState.scrollOffsetLimit)
+
+        // With null fling spec, a non-zero fling velocity leaves scrollOffset unchanged and
+        // reports zero consumed velocity.
+        var consumedVelocity: Velocity? = null
+        rule.runOnIdle {
+            scope.launch {
+                consumedVelocity =
+                    scrollBehavior.nestedScrollConnection.onPostFling(
+                        consumed = Velocity.Zero,
+                        available = Velocity(0f, -1000f),
+                    )
+            }
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(scrollBehavior.scrollState.scrollOffset).isEqualTo(offsetAfterDrag)
+            assertThat(consumedVelocity).isEqualTo(Velocity.Zero)
         }
     }
 
@@ -3068,10 +3467,21 @@ class SearchBarTest {
     }
 
     @Composable
+    private fun ObserveOverlappedFraction(
+        scrollState: SearchBarScrollState,
+        onObserved: (Float) -> Unit,
+    ) {
+        val overlappedFraction by
+            remember(scrollState) { derivedStateOf { scrollState.overlappedFraction } }
+        onObserved(overlappedFraction)
+    }
+
+    @Composable
     private fun SearchBarWithScrollableContent(
         searchBarScrollBehavior: SearchBarScrollBehavior =
             SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(),
         reverseLayout: Boolean = false,
+        lazyListState: LazyListState = rememberLazyListState(),
     ) {
         val textFieldState = rememberTextFieldState()
         val searchBarState = rememberSearchBarState()
@@ -3110,6 +3520,7 @@ class SearchBarTest {
         ) { innerPadding ->
             LazyColumn(
                 modifier = Modifier.testTag(ScrollableContentTestTag),
+                state = lazyListState,
                 contentPadding = innerPadding,
                 reverseLayout = reverseLayout,
             ) {
