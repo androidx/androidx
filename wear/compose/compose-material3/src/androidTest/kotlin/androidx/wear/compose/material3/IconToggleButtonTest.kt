@@ -205,8 +205,11 @@ class IconToggleButtonTest {
             )
         }
         rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
     }
 
     @Test
@@ -221,8 +224,11 @@ class IconToggleButtonTest {
             )
         }
         rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @Test
@@ -238,8 +244,11 @@ class IconToggleButtonTest {
             )
         }
         rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
@@ -652,6 +661,7 @@ class IconToggleButtonTest {
         val uncheckedShape = RoundedCornerShape(20.dp)
         val checkedShape = RoundedCornerShape(10.dp)
         val pressedShape = RoundedCornerShape(0.dp)
+
         rule.verifyRoundedButtonTapAnimationEnd(
             uncheckedShape,
             checkedShape,
@@ -676,6 +686,7 @@ class IconToggleButtonTest {
         val uncheckedShape = RoundedCornerShape(10.dp)
         val checkedShape = RoundedCornerShape(20.dp)
         val pressedShape = RoundedCornerShape(0.dp)
+
         rule.verifyRoundedButtonTapAnimationEnd(
             checkedShape,
             uncheckedShape,
@@ -866,14 +877,15 @@ class IconToggleButtonTest {
         content: @Composable () -> Unit,
     ) {
         var shapeColor = Color.Transparent
+
         setContentWithTheme {
             shapeColor = shapeColorComposable.invoke()
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 Box(Modifier.padding(padding).background(backgroundColor)) { content() }
             }
         }
-
         this.waitForIdle()
+
         onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertShape(
@@ -897,6 +909,7 @@ class IconToggleButtonTest {
         var finalExpectedContainerColor = Color.Transparent
         var finalExpectedContent = Color.Transparent
         var actualContentColor = Color.Transparent
+
         setContentWithTheme {
             finalExpectedContainerColor =
                 expectedContainerColor().compositeOver(testBackgroundColor)
@@ -905,6 +918,7 @@ class IconToggleButtonTest {
                 actualContentColor = content()
             }
         }
+
         Assert.assertEquals(finalExpectedContent, actualContentColor)
         onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(finalExpectedContainerColor)
     }
@@ -946,11 +960,9 @@ class IconToggleButtonTest {
                 shape = startShape,
             )
 
-        // Update state
+        // Update state and confirm that the end state is correct
         updateState()
         this.waitForIdle()
-
-        // Confirm that the end state is correct
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()

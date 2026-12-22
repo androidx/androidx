@@ -207,8 +207,11 @@ class TextToggleButtonTest {
             )
         }
         rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
     }
 
     @Test
@@ -223,8 +226,11 @@ class TextToggleButtonTest {
             )
         }
         rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @Test
@@ -240,8 +246,11 @@ class TextToggleButtonTest {
             )
         }
         rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
@@ -559,7 +568,6 @@ class TextToggleButtonTest {
 
     @Test
     fun default_role_checkbox() {
-
         rule.setContentWithTheme {
             TextToggleButton(
                 checked = false,
@@ -636,6 +644,7 @@ class TextToggleButtonTest {
         val uncheckedShape = RoundedCornerShape(20.dp)
         val checkedShape = RoundedCornerShape(10.dp)
         val pressedShape = RoundedCornerShape(0.dp)
+
         rule.verifyRoundedButtonTapAnimationEnd(
             uncheckedShape,
             checkedShape,
@@ -660,6 +669,7 @@ class TextToggleButtonTest {
         val uncheckedShape = RoundedCornerShape(10.dp)
         val checkedShape = RoundedCornerShape(20.dp)
         val pressedShape = RoundedCornerShape(0.dp)
+
         rule.verifyRoundedButtonTapAnimationEnd(
             checkedShape,
             uncheckedShape,
@@ -844,14 +854,15 @@ class TextToggleButtonTest {
         content: @Composable () -> Unit,
     ) {
         var shapeColor = Color.Transparent
+
         setContentWithTheme {
             shapeColor = shapeColorComposable.invoke()
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 Box(Modifier.padding(padding).background(backgroundColor)) { content() }
             }
         }
-
         this.waitForIdle()
+
         onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertShape(
@@ -875,6 +886,7 @@ class TextToggleButtonTest {
         var finalExpectedContainerColor = Color.Transparent
         var finalExpectedContent = Color.Transparent
         var actualContentColor = Color.Transparent
+
         setContentWithTheme {
             finalExpectedContainerColor =
                 expectedContainerColor().compositeOver(testBackgroundColor)
@@ -883,6 +895,7 @@ class TextToggleButtonTest {
                 actualContentColor = content()
             }
         }
+
         Assert.assertEquals(finalExpectedContent, actualContentColor)
         onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(finalExpectedContainerColor)
     }
@@ -936,11 +949,9 @@ class TextToggleButtonTest {
                 shape = startShape,
             )
 
-        // Update state
+        // Update state and confirm that the end state is correct
         updateState()
         this.waitForIdle()
-
-        // Confirm that the end state is correct
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
