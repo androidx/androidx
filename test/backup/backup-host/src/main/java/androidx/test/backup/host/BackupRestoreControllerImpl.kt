@@ -1098,11 +1098,34 @@ internal class BackupRestoreControllerImpl(
      * is left to the backup service, which reports it.
      */
     private suspend fun requireGmsRestoreSupport() {
-        // Reads the minor API level as Build.VERSION.SDK_INT_FULL does.
+        // Android 16 QPR2 (API 36.1) devices report `sdk_full` without `sdk_minor`; fall back to
+        // `sdk_minor` only when `sdk_full` is absent or not `<major>` / `<major>.<minor>`.
         val isApi36Point1OrHigher =
-            apiLevel > 36 ||
-                (apiLevel == 36 &&
-                    (shell.getProperty("ro.build.version.sdk_minor")?.toIntOrNull() ?: 0) > 0)
+            when {
+                apiLevel > 36 -> true
+                apiLevel < 36 -> false
+                else -> {
+                    val fromSdkFull =
+                        shell
+                            .getProperty("ro.build.version.sdk_full")
+                            ?.split('.')
+                            ?.takeIf { it.size <= 2 }
+                            ?.let { parts ->
+                                val major = parts[0].toIntOrNull() ?: return@let null
+                                val minor =
+                                    if (parts.size == 2) {
+                                        parts[1].toIntOrNull() ?: return@let null
+                                    } else {
+                                        0
+                                    }
+                                if (major < 0 || minor < 0) null
+                                else major > 36 || (major == 36 && minor > 0)
+                            }
+                    fromSdkFull
+                        ?: ((shell.getProperty("ro.build.version.sdk_minor")?.toIntOrNull() ?: 0) >
+                            0)
+                }
+            }
         if (!isApi36Point1OrHigher) return
         val versionCode = shell.packageVersionCode("com.google.android.gms") ?: return
         if (versionCode >= MIN_GMS_VERSION_CODE_API_36_1) return
