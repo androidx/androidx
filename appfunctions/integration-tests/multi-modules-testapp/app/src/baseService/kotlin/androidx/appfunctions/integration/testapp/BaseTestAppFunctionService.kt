@@ -38,6 +38,7 @@ import androidx.appfunction.integration.test.sharedschema.OpenableNote
 import androidx.appfunction.integration.test.sharedschema.Owner
 import androidx.appfunction.integration.test.sharedschema.ProxyTypesWrapper
 import androidx.appfunction.integration.test.sharedschema.ResourceFunctionResponse
+import androidx.appfunction.integration.test.sharedschema.SchemaFunctionWithRequestAppFunction
 import androidx.appfunction.integration.test.sharedschema.UpdateNoteParams
 import androidx.appfunctions.AppFunctionAccessLevel
 import androidx.appfunctions.AppFunctionBehaviorHints
@@ -67,7 +68,10 @@ import kotlinx.coroutines.delay
     appFunctionXmlFileName = "test_app_function_service",
 )
 abstract class BaseTestAppFunctionService :
-    AppFunctionService(), CreateNoteAppFunction, CreateNoteDisabledAppFunction {
+    AppFunctionService(),
+    CreateNoteAppFunction,
+    CreateNoteDisabledAppFunction,
+    SchemaFunctionWithRequestAppFunction {
     /**
      * Returns the sum of the given two numbers.
      *
@@ -418,6 +422,14 @@ abstract class BaseTestAppFunctionService :
             AppFunctionNote(id = "testId", title = parameters.title),
             tag = tag,
         )
+    }
+
+    @AppFunctionDeclaration(isDescribedByKDoc = false)
+    override fun schemaFunctionWithRequest(
+        request: ExecuteAppFunctionRequest,
+        input: String,
+    ): String {
+        return "${request.functionIdentifier}:$input"
     }
 
     @AppFunctionDeclaration(isDescribedByKDoc = false)

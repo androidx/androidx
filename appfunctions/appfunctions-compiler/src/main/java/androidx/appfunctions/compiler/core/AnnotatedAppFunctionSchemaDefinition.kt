@@ -78,7 +78,7 @@ class AnnotatedAppFunctionSchemaDefinition(private val classDeclaration: KSClass
 
         val parameterTypeMetadataList =
             metadataCreatorHelper.buildParameterTypeMetadataList(
-                parameters = schemaFunctionDeclaration.parameters,
+                parameters = schemaFunctionDeclaration.appFunctionParameters(),
                 resolvedAnnotatedSerializableProxies = resolvedAnnotatedSerializableProxies,
                 sharedDataTypeMap = sharedDataTypeMap,
                 seenDataTypeQualifiers = seenDataTypeQualifiers,
