@@ -73,6 +73,7 @@ Write a clear commit message, placing all tags in a contiguous block at the end:
 - **`Bug:` / `Fixes:` tag (Optional)**: Numeric Buganizer issue ID (e.g. `Bug: <BUG_ID>` or `Fixes: <BUG_ID>`). If there is no associated bug, ask the developer if there is one, offer to create one, but don't force the issue.
   - **Verify Relevance**: Always look up any `Bug:` or `Fixes:` ID in Buganizer to confirm the issue exists and is relevant to the current change, removing stale tags from unrelated commits. Never invent, guess, or hallucinate bug numbers.
 - **`Relnote:` tag**: Required for release artifact changes under `src/main/` or `src/commonMain/`. Use `Relnote: "Description"` or `Relnote: N/A`.
+- **`Tested-internally:` tag**: Required for commits that add, change, delete, or move Kotlin and Java production sources in `compose/ui`, `compose/foundation`, and `compose/animation`. Changes to these modules are high risk, so CLs must be tested internally before submitting. Provide the date the change was tested internally (not in AndroidX) in `YYYY-MM-DD` format (e.g. `Tested-internally: <YYYY-MM-DD>`), or a reason no test was needed (e.g. `Tested-internally: N/A - comment-only change`). Reverts need the line too and can write `Tested-internally: N/A - revert`. Authors who cannot run the internal tests, such as external contributors, write `Tested-internally: not tested yet` so that a reviewer sees it and can run the tests on their behalf. Never put links of any kind, CL numbers, or test run identifiers in this line. Never invent, guess, or hallucinate a test date or reason. If the change was not tested internally, ask the developer.
 - **`Change-Id:` tag**: Generated automatically on first commit in standard Git checkouts via `commit-msg` hook. In CoG workspaces `Change-Id` is also added automatically. **NEVER modify or remove `Change-Id` when amending.**
 
 #### Sample Commit Message
@@ -84,6 +85,7 @@ This change optimizes LazyColumn to prevent unnecessary recompositions
 when item animations are playing.
 
 Test: ./gradlew :compose:foundation:foundation:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=androidx.compose.foundation.lazy.LazyColumnAnimationTest
+Tested-internally: <YYYY-MM-DD>
 Relnote: Improved performance of LazyColumn animations by reducing redundant recompositions.
 Fixes: <BUG_ID>
 Change-Id: Iabcdef1234567890abcdef1234567890abcdef12345
