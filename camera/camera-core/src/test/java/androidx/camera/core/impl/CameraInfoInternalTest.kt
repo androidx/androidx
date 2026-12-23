@@ -19,6 +19,7 @@ import android.graphics.ImageFormat.JPEG
 import android.graphics.ImageFormat.RAW_SENSOR
 import android.graphics.ImageFormat.YUV_420_888
 import android.os.Build
+import android.util.Log
 import android.util.Range
 import android.util.Size
 import androidx.camera.core.CameraFilter
@@ -66,6 +67,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadows.ShadowLog
 
 private const val CAMERA_ID = "2"
 
@@ -642,6 +644,64 @@ internal class CameraInfoInternalTest {
 
         assertThat(cameraInfo.resolveRepeatingStream(unionInfo, emptyList())).isNotNull()
         assertThat(observedCameraMode).isEqualTo(CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA)
+    }
+
+    @Test
+    fun isSessionConfigSupported_whenUnsupported_doesNotLogThrowable() {
+        val env = createSimulationEnvironment()
+        val analysisSessionConfig = SessionConfig(listOf(ImageAnalysis.Builder().build()))
+        val extensionConfig = createAnalysisRejectingExtensionConfig(Identifier.create("ext_no_ia"))
+        val extensionCameraInfo = AdapterCameraInfo(env.cameraInfo, extensionConfig)
+
+        ShadowLog.clear()
+        ShadowLog.setLoggable("CameraInfoInternal", Log.DEBUG)
+
+        assertThat(extensionCameraInfo.isSessionConfigSupported(analysisSessionConfig)).isFalse()
+
+        val logs = ShadowLog.getLogsForTag("CameraInfoInternal")
+        assertThat(logs).isNotEmpty()
+        assertThat(
+                logs.any {
+                    it.type == Log.DEBUG &&
+                        it.msg.contains("CameraInfoInternal.isSessionConfigSupported failed") &&
+                        it.msg.contains("ImageAnalysis is not supported with Extensions.")
+                }
+            )
+            .isTrue()
+        assertThat(logs.all { it.throwable == null }).isTrue()
+    }
+
+    @Test
+    fun isResolvedFeatureGroupSupported_whenUnsupported_doesNotLogThrowable() {
+        val env = createSimulationEnvironment()
+        val analysisSessionConfig = SessionConfig(listOf(ImageAnalysis.Builder().build()))
+        val extensionConfig = createAnalysisRejectingExtensionConfig(Identifier.create("ext_no_ia"))
+        val extensionCameraInfo = AdapterCameraInfo(env.cameraInfo, extensionConfig)
+
+        ShadowLog.clear()
+        ShadowLog.setLoggable("CameraInfoInternal", Log.DEBUG)
+
+        assertThat(
+                extensionCameraInfo.isResolvedFeatureGroupSupported(
+                    ResolvedFeatureGroup(emptySet()),
+                    analysisSessionConfig,
+                )
+            )
+            .isFalse()
+
+        val logs = ShadowLog.getLogsForTag("CameraInfoInternal")
+        assertThat(logs).isNotEmpty()
+        assertThat(
+                logs.any {
+                    it.type == Log.DEBUG &&
+                        it.msg.contains(
+                            "CameraInfoInternal.isResolvedFeatureGroupSupported failed"
+                        ) &&
+                        it.msg.contains("ImageAnalysis is not supported with Extensions.")
+                }
+            )
+            .isTrue()
+        assertThat(logs.all { it.throwable == null }).isTrue()
     }
 
     private class SimulationEnvironment(

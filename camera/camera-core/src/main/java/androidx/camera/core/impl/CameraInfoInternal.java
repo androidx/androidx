@@ -424,7 +424,7 @@ public interface CameraInfoInternal extends CameraInfo {
             return true;
         } catch (IllegalArgumentException | CameraUseCaseAdapter.CameraException e) {
             Logger.d("CameraInfoInternal",
-                    "CameraInfoInternal.isSessionConfigSupported failed", e);
+                    "CameraInfoInternal.isSessionConfigSupported failed: " + e);
         }
 
         return false;
@@ -541,7 +541,7 @@ public interface CameraInfoInternal extends CameraInfo {
             return true;
         } catch (IllegalArgumentException | CameraUseCaseAdapter.CameraException e) {
             Logger.d("CameraInfoInternal",
-                    "CameraInfoInternal.isResolvedFeatureGroupSupported failed", e);
+                    "CameraInfoInternal.isResolvedFeatureGroupSupported failed: " + e);
         }
 
         return false;
