@@ -221,6 +221,24 @@ validThroughLibraryVersion = "1.0.0"
 reason = "b/567567898 - released together by the same team with Remote Compose as libraries are intentionally using unreleased APIs."
 
 [[exemption]]
+library = "androidx.glance.wear:wear-material3"
+dependsOn = "androidx.compose.remote:remote-creation-compose"
+validThroughLibraryVersion = "1.0.0-beta01"
+reason = "b/591043554 - Remote Compose has no beta release yet and wear-material3 is developed against its unreleased APIs."
+
+[[exemption]]
+library = "androidx.glance.wear:wear-material3"
+dependsOn = "androidx.compose.remote.foundation:foundation"
+validThroughLibraryVersion = "1.0.0-beta01"
+reason = "b/591043554 - Remote Compose Foundation has no beta release yet and wear-material3 is developed against its unreleased APIs."
+
+[[exemption]]
+library = "androidx.glance.wear:wear-material3"
+dependsOn = "androidx.wear.compose.remote:remote-material3"
+validThroughLibraryVersion = "1.0.0-beta01"
+reason = "b/591043554 - Wear Remote Material 3 has no beta release yet and wear-material3 is developed against its unreleased APIs."
+
+[[exemption]]
 library = "androidx.glance.wear:wear-testing"
 dependsOn = "androidx.compose.remote:remote-testing"
 validThroughLibraryVersion = "1.0.0"
