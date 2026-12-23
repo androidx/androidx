@@ -491,6 +491,13 @@ public class CallStats extends BaseStats {
             return this;
         }
 
+        /**
+         * Gets the accumulated payload size in bytes of the responses received from Icing so far.
+         */
+        public long getIcingSearchEngineResponseBytes() {
+            return mIcingSearchEngineResponseBytes;
+        }
+
         /** Adds the payload size of the given request send to AppSearch service. */
         @CanIgnoreReturnValue
         public @NonNull Builder addAppSearchRequestBytes(int requestBytes) {
