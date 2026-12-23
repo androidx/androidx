@@ -163,6 +163,7 @@ class RadioButtonTest {
         rule.setContentWithTheme {
             SplitRadioButtonWithDefaults(modifier = Modifier.testTag(TEST_TAG))
         }
+
         rule.onNodeWithTag(TEST_TAG).onChildAt(0).assertHasClickAction()
     }
 
@@ -249,8 +250,11 @@ class RadioButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsNotSelected()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsNotSelected().performClick().assertIsSelected()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsSelected()
     }
 
     @Test
@@ -264,13 +268,11 @@ class RadioButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsNotSelected()
 
-        rule
-            .onNodeWithTag(TEST_TAG)
-            .onChildAt(1)
-            .assertIsNotSelected()
-            .performClick()
-            .assertIsSelected()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsSelected()
     }
 
     @Test
@@ -294,10 +296,11 @@ class RadioButtonTest {
                 )
             }
         }
-
         rule.onNodeWithTag(buttonA).assertIsSelected()
         rule.onNodeWithTag(buttonB).assertIsNotSelected()
+
         rule.onNodeWithTag(buttonB).performClick()
+
         rule.onNodeWithTag(buttonA).assertIsNotSelected()
         rule.onNodeWithTag(buttonB).assertIsSelected()
     }
@@ -323,10 +326,11 @@ class RadioButtonTest {
                 )
             }
         }
-
         rule.onNodeWithTag(buttonA).onChildAt(1).assertIsSelected()
         rule.onNodeWithTag(buttonB).onChildAt(1).assertIsNotSelected()
+
         rule.onNodeWithTag(buttonB).onChildAt(1).performClick()
+
         rule.onNodeWithTag(buttonA).onChildAt(1).assertIsNotSelected()
         rule.onNodeWithTag(buttonB).onChildAt(1).assertIsSelected()
     }
@@ -342,8 +346,11 @@ class RadioButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsNotSelected()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsNotSelected().performClick().assertIsNotSelected()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsNotSelected()
     }
 
     @Test
@@ -357,13 +364,11 @@ class RadioButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsNotSelected()
 
-        rule
-            .onNodeWithTag(TEST_TAG)
-            .onChildAt(1)
-            .assertIsNotSelected()
-            .performClick()
-            .assertIsNotSelected()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsNotSelected()
     }
 
     @Test
@@ -410,6 +415,7 @@ class RadioButtonTest {
             )
         }
 
+        // Verify custom actions are propagated only to the clickable row
         rule
             .onNodeWithTag(TEST_TAG)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
@@ -422,6 +428,7 @@ class RadioButtonTest {
             .onChildAt(1)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
 
+        // Invoke the propagated custom action and verify it executes
         val actions =
             rule
                 .onNodeWithTag(TEST_TAG)
@@ -449,7 +456,6 @@ class RadioButtonTest {
                 },
             )
         }
-
         Assert.assertEquals(1, compositionCount)
         Assert.assertEquals(
             "Delete",
@@ -478,6 +484,7 @@ class RadioButtonTest {
     @Test
     fun split_button_keeps_other_semantics_on_outer_node() {
         val customActions = listOf(CustomAccessibilityAction("Delete") { true })
+
         rule.setContentWithTheme {
             SplitRadioButtonWithDefaults(
                 modifier =
@@ -519,6 +526,7 @@ class RadioButtonTest {
     @Test
     fun split_button_clear_and_set_semantics_keeps_custom_actions_on_outer_node() {
         val customActions = listOf(CustomAccessibilityAction("Delete") { true })
+
         rule.setContentWithTheme {
             SplitRadioButtonWithDefaults(
                 modifier =
@@ -575,58 +583,58 @@ class RadioButtonTest {
     fun radio_button_hasAdjustableHeight() {
         val minHeight: Dp = 53.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                RadioButtonWithDefaults(
-                    label = {
-                        Text(
-                            text =
-                                "RadioButton text spanning over multiple lines of text " +
-                                    "to test height is adjustable. This should exceed the minimum height" +
-                                    " for the RadioButton."
-                        )
-                    },
-                    secondaryLabel = { Text(text = "Secondary label with text.") },
-                )
-            }
-            .assertHeightIsAtLeast(minHeight)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            RadioButtonWithDefaults(
+                label = {
+                    Text(
+                        text =
+                            "RadioButton text spanning over multiple lines of text " +
+                                "to test height is adjustable. This should exceed the minimum height" +
+                                " for the RadioButton."
+                    )
+                },
+                secondaryLabel = { Text(text = "Secondary label with text.") },
+            )
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun split_radio_button_hasAdjustableHeight() {
         val minHeight: Dp = 53.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                SplitRadioButtonWithDefaults(
-                    label = { Text(text = "Primary label with 3 lines of text.") },
-                    secondaryLabel = {
-                        Text(
-                            text =
-                                "SplitRadioButton text spanning over multiple lines of text " +
-                                    "to test height is adjustable. This should exceed the minimum height" +
-                                    " for the SplitRadioButton."
-                        )
-                    },
-                )
-            }
-            .assertHeightIsAtLeast(minHeight)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            SplitRadioButtonWithDefaults(
+                label = { Text(text = "Primary label with 3 lines of text.") },
+                secondaryLabel = {
+                    Text(
+                        text =
+                            "SplitRadioButton text spanning over multiple lines of text " +
+                                "to test height is adjustable. This should exceed the minimum height" +
+                                " for the SplitRadioButton."
+                    )
+                },
+            )
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun radio_button_height_defaults_52dp() {
-        rule
-            .setContentWithThemeForSizeAssertions {
-                RadioButtonWithDefaults(secondaryLabel = { Text("Secondary label") })
-            }
-            .assertHeightIsEqualTo(52.dp)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            RadioButtonWithDefaults(secondaryLabel = { Text("Secondary label") })
+        }
+
+        node.assertHeightIsEqualTo(52.dp)
     }
 
     @Test
     fun split_radio_button_height_defaults_52dp() {
-        rule
-            .setContentWithThemeForSizeAssertions { SplitRadioButtonWithDefaults() }
-            .assertHeightIsEqualTo(52.dp)
+        val node = rule.setContentWithThemeForSizeAssertions { SplitRadioButtonWithDefaults() }
+
+        node.assertHeightIsEqualTo(52.dp)
     }
 
     @Test

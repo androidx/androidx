@@ -157,6 +157,7 @@ class SwitchButtonTest {
         rule.setContentWithTheme {
             SplitSwitchButtonWithDefaults(modifier = Modifier.testTag(TEST_TAG))
         }
+
         rule.onNodeWithTag(TEST_TAG).onChildAt(0).assertHasClickAction()
     }
 
@@ -243,8 +244,11 @@ class SwitchButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
     }
 
     @Test
@@ -258,8 +262,11 @@ class SwitchButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOn()
     }
 
     @Test
@@ -273,8 +280,11 @@ class SwitchButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @Test
@@ -288,8 +298,11 @@ class SwitchButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOn()
 
-        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
     }
 
     @Test
@@ -303,8 +316,11 @@ class SwitchButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @Test
@@ -318,8 +334,11 @@ class SwitchButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
     }
 
     @Test
@@ -366,6 +385,7 @@ class SwitchButtonTest {
             )
         }
 
+        // Verify custom actions are propagated only to the clickable row
         rule
             .onNodeWithTag(TEST_TAG)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
@@ -378,6 +398,7 @@ class SwitchButtonTest {
             .onChildAt(1)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
 
+        // Invoke the propagated custom action and verify it executes
         val actions =
             rule
                 .onNodeWithTag(TEST_TAG)
@@ -405,7 +426,6 @@ class SwitchButtonTest {
                 },
             )
         }
-
         Assert.assertEquals(1, compositionCount)
         Assert.assertEquals(
             "Delete",
@@ -434,6 +454,7 @@ class SwitchButtonTest {
     @Test
     fun split_button_keeps_other_semantics_on_outer_node() {
         val customActions = listOf(CustomAccessibilityAction("Delete") { true })
+
         rule.setContentWithTheme {
             SplitSwitchButtonWithDefaults(
                 modifier =
@@ -475,6 +496,7 @@ class SwitchButtonTest {
     @Test
     fun split_button_clear_and_set_semantics_keeps_custom_actions_on_outer_node() {
         val customActions = listOf(CustomAccessibilityAction("Delete") { true })
+
         rule.setContentWithTheme {
             SplitSwitchButtonWithDefaults(
                 modifier =
@@ -531,58 +553,58 @@ class SwitchButtonTest {
     fun switch_button_hasAdjustableHeight() {
         val minHeight: Dp = 53.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                SwitchButtonWithDefaults(
-                    label = {
-                        Text(
-                            text =
-                                "SwitchButton text spanning over multiple lines of text " +
-                                    "to test height is adjustable. This should exceed the minimum " +
-                                    "height for the SwitchButton."
-                        )
-                    },
-                    secondaryLabel = { Text(text = "Secondary label with text.") },
-                )
-            }
-            .assertHeightIsAtLeast(minHeight)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            SwitchButtonWithDefaults(
+                label = {
+                    Text(
+                        text =
+                            "SwitchButton text spanning over multiple lines of text " +
+                                "to test height is adjustable. This should exceed the minimum " +
+                                "height for the SwitchButton."
+                    )
+                },
+                secondaryLabel = { Text(text = "Secondary label with text.") },
+            )
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun split_switch_button_hasAdjustableHeight() {
         val minHeight: Dp = 53.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                SplitSwitchButtonWithDefaults(
-                    label = { Text(text = "Primary label with 3 lines of text.") },
-                    secondaryLabel = {
-                        Text(
-                            text =
-                                "SplitSwitchButton text spanning over multiple lines of text " +
-                                    "to test height is adjustable. This should exceed the " +
-                                    "minimum height for the SplitSwitchButton."
-                        )
-                    },
-                )
-            }
-            .assertHeightIsAtLeast(minHeight)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            SplitSwitchButtonWithDefaults(
+                label = { Text(text = "Primary label with 3 lines of text.") },
+                secondaryLabel = {
+                    Text(
+                        text =
+                            "SplitSwitchButton text spanning over multiple lines of text " +
+                                "to test height is adjustable. This should exceed the " +
+                                "minimum height for the SplitSwitchButton."
+                    )
+                },
+            )
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun switch_button_height_defaults_52dp() {
-        rule
-            .setContentWithThemeForSizeAssertions {
-                SwitchButtonWithDefaults(secondaryLabel = { Text("Secondary label") })
-            }
-            .assertHeightIsEqualTo(52.dp)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            SwitchButtonWithDefaults(secondaryLabel = { Text("Secondary label") })
+        }
+
+        node.assertHeightIsEqualTo(52.dp)
     }
 
     @Test
     fun split_switch_button_height_defaults_52dp() {
-        rule
-            .setContentWithThemeForSizeAssertions { SplitSwitchButtonWithDefaults() }
-            .assertHeightIsEqualTo(52.dp)
+        val node = rule.setContentWithThemeForSizeAssertions { SplitSwitchButtonWithDefaults() }
+
+        node.assertHeightIsEqualTo(52.dp)
     }
 
     @Test
@@ -796,6 +818,7 @@ class SwitchButtonTest {
         val thumbIconColor = Color.Yellow
         val trackColor = Color.Blue
         val trackBorderColor = Color.Red
+
         rule.setContentWithTheme {
             SwitchButtonWithDefaults(
                 enabled = true,
@@ -824,6 +847,7 @@ class SwitchButtonTest {
         val thumbColor = Color.Green
         val trackColor = Color.Blue
         val trackBorderColor = Color.Red
+
         rule.setContentWithTheme {
             // NB thumb icon is erased during animation, so unchecked thumb icon color
             // is not tested here.
@@ -853,6 +877,7 @@ class SwitchButtonTest {
         val thumbIconColor = Color.Yellow
         val trackColor = Color.Blue
         val trackBorderColor = Color.Red
+
         rule.setContentWithTheme {
             SwitchButtonWithDefaults(
                 enabled = false,
@@ -880,6 +905,7 @@ class SwitchButtonTest {
     fun disabled_switch_unchecked_colors_are_customisable() {
         val thumbColor = Color.Green
         val trackBorderColor = Color.Red
+
         rule.setContentWithTheme {
             // NB thumb icon and track are omitted for unchecked + disabled
             // so are not tested here.
@@ -1031,6 +1057,7 @@ private fun ComposeContentTestRule.verifySwitchButtonColors(enabled: Boolean, ch
     var actualLabelColor = Color.Transparent
     var actualIconColor = Color.Transparent
     var actualSecondaryLabelColor = Color.Transparent
+
     setContentWithTheme {
         expectedContainerColor =
             switch_button_container_color(checked, enabled).compositeOver(testBackgroundColor)
@@ -1049,10 +1076,10 @@ private fun ComposeContentTestRule.verifySwitchButtonColors(enabled: Boolean, ch
             )
         }
     }
+
     Assert.assertEquals(expectedLabelColor, actualLabelColor)
     Assert.assertEquals(expectedSecondaryLabelColor, actualSecondaryLabelColor)
     Assert.assertEquals(expectedIconColor, actualIconColor)
-
     onNodeWithTag(TEST_TAG)
         .captureToImage()
         .assertContainsColor(
@@ -1072,6 +1099,7 @@ private fun ComposeContentTestRule.verifySplitToggleButtonColors(
     var expectedSecondaryLabelColor = Color.Transparent
     var actualLabelColor = Color.Transparent
     var actualSecondaryLabelColor = Color.Transparent
+
     setContentWithTheme {
         expectedContainerColor =
             split_switch_button_container_color(checked, enabled).compositeOver(testBackgroundColor)
@@ -1091,9 +1119,9 @@ private fun ComposeContentTestRule.verifySplitToggleButtonColors(
             )
         }
     }
+
     Assert.assertEquals(expectedLabelColor, actualLabelColor)
     Assert.assertEquals(expectedSecondaryLabelColor, actualSecondaryLabelColor)
-
     onNodeWithTag(TEST_TAG)
         .captureToImage()
         .assertContainsColor(

@@ -164,6 +164,7 @@ class CheckboxButtonTest {
         rule.setContentWithTheme {
             SplitCheckboxButtonWithDefaults(modifier = Modifier.testTag(TEST_TAG))
         }
+
         rule.onNodeWithTag(TEST_TAG).onChildAt(0).assertHasClickAction()
     }
 
@@ -250,8 +251,11 @@ class CheckboxButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
     }
 
     @Test
@@ -265,8 +269,11 @@ class CheckboxButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff().performClick().assertIsOn()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOn()
     }
 
     @Test
@@ -280,8 +287,11 @@ class CheckboxButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsOn()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @Test
@@ -295,8 +305,11 @@ class CheckboxButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOn()
 
-        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOn().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
     }
 
     @Test
@@ -310,8 +323,11 @@ class CheckboxButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).assertIsOff().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).assertIsOff()
     }
 
     @Test
@@ -325,8 +341,11 @@ class CheckboxButtonTest {
                 modifier = Modifier.testTag(TEST_TAG),
             )
         }
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
 
-        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff().performClick().assertIsOff()
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).performClick()
+
+        rule.onNodeWithTag(TEST_TAG).onChildAt(1).assertIsOff()
     }
 
     @Test
@@ -373,6 +392,7 @@ class CheckboxButtonTest {
             )
         }
 
+        // Verify custom actions are propagated only to the clickable row
         rule
             .onNodeWithTag(TEST_TAG)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
@@ -385,6 +405,7 @@ class CheckboxButtonTest {
             .onChildAt(1)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
 
+        // Invoke the propagated custom action and verify it executes
         val actions =
             rule
                 .onNodeWithTag(TEST_TAG)
@@ -412,7 +433,6 @@ class CheckboxButtonTest {
                 },
             )
         }
-
         Assert.assertEquals(1, compositionCount)
         Assert.assertEquals(
             "Delete",
@@ -441,6 +461,7 @@ class CheckboxButtonTest {
     @Test
     fun split_button_keeps_other_semantics_on_outer_node() {
         val customActions = listOf(CustomAccessibilityAction("Delete") { true })
+
         rule.setContentWithTheme {
             SplitCheckboxButtonWithDefaults(
                 modifier =
@@ -482,6 +503,7 @@ class CheckboxButtonTest {
     @Test
     fun split_button_clear_and_set_semantics_keeps_custom_actions_on_outer_node() {
         val customActions = listOf(CustomAccessibilityAction("Delete") { true })
+
         rule.setContentWithTheme {
             SplitCheckboxButtonWithDefaults(
                 modifier =
@@ -538,58 +560,58 @@ class CheckboxButtonTest {
     fun checkbox_button_hasAdjustableHeight() {
         val minHeight: Dp = 53.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                CheckboxButtonWithDefaults(
-                    label = {
-                        Text(
-                            text =
-                                "ToggleButton text spanning over multiple lines of text " +
-                                    "to test height is adjustable. This should exceed the minimum height" +
-                                    " for the ToggleButton."
-                        )
-                    },
-                    secondaryLabel = { Text(text = "Secondary label with text.") },
-                )
-            }
-            .assertHeightIsAtLeast(minHeight)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            CheckboxButtonWithDefaults(
+                label = {
+                    Text(
+                        text =
+                            "ToggleButton text spanning over multiple lines of text " +
+                                "to test height is adjustable. This should exceed the minimum height" +
+                                " for the ToggleButton."
+                    )
+                },
+                secondaryLabel = { Text(text = "Secondary label with text.") },
+            )
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun split_checkbox_button_hasAdjustableHeight() {
         val minHeight: Dp = 53.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                SplitCheckboxButtonWithDefaults(
-                    label = { Text(text = "Primary label with 3 lines of text.") },
-                    secondaryLabel = {
-                        Text(
-                            text =
-                                "SplitToggleButton text spanning over multiple lines of text " +
-                                    "to test height is adjustable. This should exceed the minimum height" +
-                                    " for the SplitToggleButton."
-                        )
-                    },
-                )
-            }
-            .assertHeightIsAtLeast(minHeight)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            SplitCheckboxButtonWithDefaults(
+                label = { Text(text = "Primary label with 3 lines of text.") },
+                secondaryLabel = {
+                    Text(
+                        text =
+                            "SplitToggleButton text spanning over multiple lines of text " +
+                                "to test height is adjustable. This should exceed the minimum height" +
+                                " for the SplitToggleButton."
+                    )
+                },
+            )
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun checkbox_button_height_defaults_52dp() {
-        rule
-            .setContentWithThemeForSizeAssertions {
-                CheckboxButtonWithDefaults(secondaryLabel = { Text("Secondary label") })
-            }
-            .assertHeightIsEqualTo(52.dp)
+        val node = rule.setContentWithThemeForSizeAssertions {
+            CheckboxButtonWithDefaults(secondaryLabel = { Text("Secondary label") })
+        }
+
+        node.assertHeightIsEqualTo(52.dp)
     }
 
     @Test
     fun split_checkbox_button_height_defaults_52dp() {
-        rule
-            .setContentWithThemeForSizeAssertions { SplitCheckboxButtonWithDefaults() }
-            .assertHeightIsEqualTo(52.dp)
+        val node = rule.setContentWithThemeForSizeAssertions { SplitCheckboxButtonWithDefaults() }
+
+        node.assertHeightIsEqualTo(52.dp)
     }
 
     @Test
@@ -801,6 +823,7 @@ class CheckboxButtonTest {
     fun checkbox_checked_colors_are_customisable() {
         val boxColor = Color.Green
         val checkmarkColor = Color.Blue
+
         rule.setContentWithTheme {
             CheckboxButtonWithDefaults(
                 enabled = true,
@@ -825,6 +848,7 @@ class CheckboxButtonTest {
         // NB checkmark is erased during animation, so we don't test uncheckedCheckmarkColor
         // as it is just used as a target color for the animation.
         val boxColor = Color.Green
+
         rule.setContentWithTheme {
             CheckboxButtonWithDefaults(
                 enabled = true,
@@ -843,6 +867,7 @@ class CheckboxButtonTest {
     fun disabled_checkbox_checked_colors_are_customisable() {
         val boxColor = Color.Green
         val checkmarkColor = Color.Blue
+
         rule.setContentWithTheme {
             CheckboxButtonWithDefaults(
                 enabled = false,
@@ -867,6 +892,7 @@ class CheckboxButtonTest {
         // NB checkmark is erased during animation, so we don't test uncheckedCheckmarkColor
         // as it is just used as a target color for the animation.
         val boxColor = Color.Green
+
         rule.setContentWithTheme {
             CheckboxButtonWithDefaults(
                 enabled = false,
@@ -1031,6 +1057,7 @@ private fun ComposeContentTestRule.verifyCheckboxButtonColors(enabled: Boolean, 
     var actualLabelColor = Color.Transparent
     var actualIconColor = Color.Transparent
     var actualSecondaryLabelColor = Color.Transparent
+
     setContentWithTheme {
         expectedContainerColor =
             checkbox_button_container_color(checked, enabled).compositeOver(testBackgroundColor)
@@ -1049,10 +1076,10 @@ private fun ComposeContentTestRule.verifyCheckboxButtonColors(enabled: Boolean, 
             )
         }
     }
+
     Assert.assertEquals(expectedLabelColor, actualLabelColor)
     Assert.assertEquals(expectedSecondaryLabelColor, actualSecondaryLabelColor)
     Assert.assertEquals(expectedIconColor, actualIconColor)
-
     onNodeWithTag(TEST_TAG)
         .captureToImage()
         .assertContainsColor(
@@ -1072,6 +1099,7 @@ private fun ComposeContentTestRule.verifySplitCheckboxButtonColors(
     var expectedSecondaryLabelColor = Color.Transparent
     var actualLabelColor = Color.Transparent
     var actualSecondaryLabelColor = Color.Transparent
+
     setContentWithTheme {
         expectedContainerColor =
             split_checkbox_button_container_color(checked, enabled)
@@ -1092,9 +1120,9 @@ private fun ComposeContentTestRule.verifySplitCheckboxButtonColors(
             )
         }
     }
+
     Assert.assertEquals(expectedLabelColor, actualLabelColor)
     Assert.assertEquals(expectedSecondaryLabelColor, actualSecondaryLabelColor)
-
     onNodeWithTag(TEST_TAG)
         .captureToImage()
         .assertContainsColor(
