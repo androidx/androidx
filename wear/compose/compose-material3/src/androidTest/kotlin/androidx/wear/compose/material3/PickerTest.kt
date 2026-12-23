@@ -93,6 +93,7 @@ class PickerTest {
     @Test
     fun start_on_first_item() {
         lateinit var state: PickerState
+
         rule.setContent {
             WithTouchSlop(0f) {
                 Picker(
@@ -104,7 +105,6 @@ class PickerTest {
                 }
             }
         }
-
         rule.waitForIdle()
 
         assertThat(state.selectedOptionIndex).isEqualTo(0)
@@ -140,8 +140,8 @@ class PickerTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             swipeWithVelocity(
                 start = Offset(centerX, bottom),
@@ -149,8 +149,8 @@ class PickerTest {
                 endVelocity = NOT_A_FLING_SPEED,
             )
         }
-
         rule.waitForIdle()
+
         assertThat(state.selectedOptionIndex).isEqualTo(1)
     }
 
@@ -169,8 +169,8 @@ class PickerTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             swipeWithVelocity(
                 start = Offset(centerX, top),
@@ -178,8 +178,8 @@ class PickerTest {
                 endVelocity = NOT_A_FLING_SPEED,
             )
         }
-
         rule.waitForIdle()
+
         assertThat(state.selectedOptionIndex).isEqualTo(numberOfOptions - 1)
     }
 
@@ -221,7 +221,6 @@ class PickerTest {
                 }
             }
         }
-
         rule.waitForIdle()
         val itemsToScroll = 4
 
@@ -241,8 +240,8 @@ class PickerTest {
                 endVelocity = NOT_A_FLING_SPEED,
             )
         }
-
         rule.waitForIdle()
+
         assertThat(state.selectedOptionIndex).isEqualTo(itemsToScroll)
     }
 
@@ -322,9 +321,7 @@ class PickerTest {
         val totalOptions = 10
         val firstTarget = 7
         val secondTarget = 9
-
         val targetDelta = 4
-
         lateinit var state: PickerState
         lateinit var scope: CoroutineScope
         rule.setContent {
@@ -350,6 +347,7 @@ class PickerTest {
             }
         }
         rule.waitForIdle()
+
         assertThat(state.selectedOptionIndex).isEqualTo(secondTarget)
         assertThat(state.scalingLazyListState.centerItemIndex)
             .isEqualTo(initialItemIndex + targetDelta)
@@ -391,10 +389,9 @@ class PickerTest {
                 }
             }
         }
-
         val initialItemIndex = state.scalingLazyListState.centerItemIndex
-        rule.runOnIdle { runBlocking { state.numberOfOptions = 31 } }
 
+        rule.runOnIdle { runBlocking { state.numberOfOptions = 31 } }
         rule.waitForIdle()
 
         assertThat(state.selectedOptionIndex).isEqualTo(initialOption)
@@ -428,7 +425,6 @@ class PickerTest {
                 state.scrollToOption(targetOption)
             }
         }
-
         rule.waitForIdle()
 
         assertThat(state.selectedOptionIndex).isEqualTo(targetOption)
@@ -438,6 +434,7 @@ class PickerTest {
     fun scrolls_before_initialization_correctly() {
         lateinit var state: PickerState
         val targetIndex = 5
+
         rule.setContent {
             state = rememberPickerState(20)
             LaunchedEffect(state) { state.scrollToOption(targetIndex) }
@@ -446,7 +443,6 @@ class PickerTest {
                 Box(Modifier.requiredSize(itemSizeDp))
             }
         }
-
         rule.waitForIdle()
 
         assertThat(state.selectedOptionIndex).isEqualTo(targetIndex)
@@ -456,13 +452,13 @@ class PickerTest {
     fun setting_initial_value_on_state_works() {
         lateinit var state: PickerState
         val targetIndex = 5
+
         rule.setContent {
             state = rememberPickerState(20, initiallySelectedIndex = targetIndex)
             Picker(state = state, contentDescription = { CONTENT_DESCRIPTION }) {
                 Box(Modifier.requiredSize(itemSizeDp))
             }
         }
-
         rule.waitForIdle()
 
         assertThat(state.selectedOptionIndex).isEqualTo(targetIndex)
@@ -532,8 +528,8 @@ class PickerTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithText(labelText).assertExists()
     }
 
@@ -554,8 +550,8 @@ class PickerTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithText(labelText).assertDoesNotExist()
     }
 
@@ -565,7 +561,6 @@ class PickerTest {
         val initialOption = 4
         val selectedOption = 2
         lateinit var state: PickerState
-
         rule.setContent {
             WithTouchSlop(0f) {
                 Picker(
@@ -584,6 +579,7 @@ class PickerTest {
                 LaunchedEffect(state) { state.scrollToOption(selectedOption) }
             }
         }
+
         readOnly.value = true
         rule.waitForIdle()
 
@@ -594,7 +590,6 @@ class PickerTest {
     fun can_scroll_picker_up_when_read_only() {
         val initialOption = 3
         lateinit var state: PickerState
-
         rule.setContent {
             WithTouchSlop(0f) {
                 Picker(
@@ -621,8 +616,8 @@ class PickerTest {
                 endVelocity = NOT_A_FLING_SPEED,
             )
         }
-
         rule.waitForIdle()
+
         assertThat(state.selectedOptionIndex).isNotEqualTo(initialOption)
     }
 
@@ -634,8 +629,8 @@ class PickerTest {
             scope = rememberCoroutineScope()
             pickerDriver.Picker()
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             // Move before the first item, so we are not in the "canonical" items
             // (the ones that will be used on a recently created Picker)
@@ -715,10 +710,11 @@ class PickerTest {
                 )
             SimplePicker(state)
         }
-
         val initialItemIndex = state.scalingLazyListState.centerItemIndex
+
         rule.runOnIdle { scope.launch { async { state.animateScrollToOption(targetOption) } } }
         rule.waitForIdle()
+
         assertThat(state.selectedOptionIndex).isEqualTo(targetOption)
         assertThat(state.scalingLazyListState.centerItemIndex)
             .isEqualTo(initialItemIndex + expectedItemsScrolled)
@@ -739,8 +735,8 @@ class PickerTest {
     ) {
         val pickerDriver = PickerDriver(separationSign)
         rule.setContent { pickerDriver.Picker() }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(TEST_TAG).performTouchInput { touchInput() }
         rule.waitForIdle()
 

@@ -66,6 +66,7 @@ class DatePickerTest {
     @Test
     fun dayMonthYear_initial_state() {
         val initialDate = LocalDate.of(/* year= */ 2024, /* month= */ 8, /* dayOfMonth= */ 15)
+
         rule.setContentWithTheme {
             DatePicker(
                 onDatePicked = {},
@@ -99,6 +100,7 @@ class DatePickerTest {
     @Test
     fun monthDayYear_initial_state() {
         val initialDate = LocalDate.of(/* year= */ 2024, /* month= */ 2, /* dayOfMonth= */ 29)
+
         rule.setContentWithTheme {
             DatePicker(
                 onDatePicked = {},
@@ -132,6 +134,7 @@ class DatePickerTest {
     @Test
     fun yearMonthDay_initial_state() {
         val initialDate = LocalDate.of(/* year= */ 2024, /* month= */ 12, /* dayOfMonth= */ 31)
+
         rule.setContentWithTheme {
             DatePicker(
                 onDatePicked = {},
@@ -605,10 +608,8 @@ class DatePickerTest {
             )
             .performScrollToIndex(2025 - 1900)
         rule.waitForIdle()
-
         rule.nextButton().performClick()
         rule.waitForIdle()
-
         rule.confirmButton().performClick()
         rule.waitForIdle()
 
@@ -812,7 +813,6 @@ class DatePickerTest {
     @Test
     fun fade_in_animation_updates_alpha_pixels() {
         val initialDate = LocalDate.of(/* year= */ 2024, /* month= */ 8, /* dayOfMonth= */ 15)
-
         val expectedColor = Color.Green
 
         rule.verifyPickerFadeInUpdatesAlphaPixels(expectedColor = expectedColor) {

@@ -82,6 +82,7 @@ class TimePickerTest {
     @Test
     fun timePicker_hhmmss_initial_state() {
         val initialTime = LocalTime.of(/* hour= */ 14, /* minute= */ 23, /* second= */ 31)
+
         rule.setContentWithTheme {
             TimePicker(
                 onTimePicked = {},
@@ -116,6 +117,7 @@ class TimePickerTest {
     @Test
     fun timePicker_hhmm_initial_state() {
         val initialTime = LocalTime.of(/* hour= */ 14, /* minute= */ 23)
+
         rule.setContentWithTheme {
             TimePicker(
                 onTimePicked = {},
@@ -151,6 +153,7 @@ class TimePickerTest {
     @Suppress("DEPRECATION")
     fun timePicker_mmss_initial_state() {
         val initialTime = LocalTime.of(/* hour= */ 14, /* minute= */ 23, /* second= */ 45)
+
         rule.setContentWithTheme {
             TimePicker(
                 onTimePicked = {},
@@ -185,6 +188,7 @@ class TimePickerTest {
     @Test
     fun timePicker_hhmm12h_initial_state() {
         val initialTime = LocalTime.of(/* hour= */ 14, /* minute= */ 23)
+
         rule.setContentWithTheme {
             TimePicker(
                 onTimePicked = {},
@@ -552,7 +556,6 @@ class TimePickerTest {
                 TimePatternPart.ComponentPart(TimePickerSelection.Second),
             )
             .inOrder()
-
         assertThat(grouped).containsExactly(TimeLayoutElement.TimeGroup(parsed)).inOrder()
     }
 
@@ -570,7 +573,6 @@ class TimePickerTest {
                 TimePatternPart.ComponentPart(TimePickerSelection.Minute),
             )
             .inOrder()
-
         assertThat(grouped).containsExactly(TimeLayoutElement.TimeGroup(parsed)).inOrder()
     }
 
@@ -590,7 +592,6 @@ class TimePickerTest {
                 TimePatternPart.ComponentPart(TimePickerSelection.Period),
             )
             .inOrder()
-
         assertThat(grouped)
             .containsExactly(
                 TimeLayoutElement.TimeGroup(
@@ -639,11 +640,9 @@ class TimePickerTest {
                 selectedValue = initialTime.hour,
                 selectionMode = SelectionMode.Hour,
             )
-
         val localizedAmContentDescription =
             DateTimeFormatter.ofPattern("a", newLocale).format(LocalTime.of(0, 0))
         val periodNode = rule.onNodeWithContentDescription(localizedAmContentDescription)
-
         // Time components are NOT reversed in a RTL configuration, preserving the natural h:m:s
         // order,
         // except for the period element (AM/PM) which is allowed to be reversed in RTL.
@@ -697,6 +696,7 @@ class TimePickerTest {
     @Test
     fun invalid_initial_selection_falls_back_to_first_element() {
         val initialTime = LocalTime.of(10, 20, 30)
+
         rule.setContentWithTheme {
             TimePicker(
                 onTimePicked = {},
@@ -722,7 +722,6 @@ class TimePickerTest {
         val fakeTouchExplorationStateProvider = TouchExplorationStateProvider {
             remember { talkBackEnabled }
         }
-
         rule.setContentWithTheme {
             CompositionLocalProvider(
                 LocalTouchExplorationStateProvider provides fakeTouchExplorationStateProvider
@@ -735,10 +734,9 @@ class TimePickerTest {
             }
         }
 
+        // With touch exploration disabled, verify no heading and hour picker is focused.
         talkBackEnabled.value = false
         rule.waitForIdle()
-
-        // Initially, with touch exploration disabled, the hour picker should be focused.
         rule.heading().assertDoesNotExist()
         rule
             .onNodeWithTimeValue(
@@ -747,10 +745,9 @@ class TimePickerTest {
             )
             .assertIsFocused()
 
-        // Enable touch exploration
+        // Enable touch exploration and verify selection is cleared and heading is shown.
         talkBackEnabled.value = true
         rule.waitForIdle()
-
         // Now, the selection should be 'None', and the instruction heading should be displayed.
         rule.heading().assertIsDisplayed()
         rule
@@ -765,6 +762,7 @@ class TimePickerTest {
     @Test
     fun confirm_button_initial_selection_is_correctly_set() {
         val initialTime = LocalTime.of(10, 20, 30)
+
         rule.setContentWithTheme {
             TimePicker(
                 onTimePicked = {},
@@ -807,7 +805,6 @@ class TimePickerTest {
         val initialTime = LocalTime.of(10, 23) // AM
         val locale = Locale.getDefault()
         val amString = DateTimeFormatter.ofPattern("a", locale).format(LocalTime.of(0, 0))
-
         rule.setContentWithTheme {
             TimePicker(
                 onTimePicked = {},
@@ -815,7 +812,6 @@ class TimePickerTest {
                 timePickerType = TimePickerType.HoursMinutesAmPm12H,
             )
         }
-
         // Verify hour heading exists initially
         val resources = InstrumentationRegistry.getInstrumentation().context.resources
         val hourHeadingString = resources.getString(Strings.TimePickerHour.value)
@@ -828,7 +824,6 @@ class TimePickerTest {
 
         // Verify hour heading no longer exists
         rule.onNodeWithText(hourHeadingString).assertDoesNotExist()
-
         // Verify no heading exists
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
     }
@@ -845,7 +840,6 @@ class TimePickerTest {
     @Test
     fun timePicker_fade_in_animation_updates_alpha_pixels() {
         val initialTime = LocalTime.of(/* hour= */ 14, /* minute= */ 23, /* second= */ 31)
-
         val expectedColor = Color.Green
 
         rule.verifyPickerFadeInUpdatesAlphaPixels(expectedColor = expectedColor) {
