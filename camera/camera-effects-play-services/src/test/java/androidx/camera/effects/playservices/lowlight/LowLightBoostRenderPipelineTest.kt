@@ -704,6 +704,96 @@ class LowLightBoostRenderPipelineTest {
         assertThat(inputRenderer().snapshotCalls.size).isEqualTo(snapshotsBefore + 2)
     }
 
+    @Test
+    fun enqueueSnapshot_recyclesBitmapEarlyBeforeWritingJpeg() {
+        val localRenderers = mutableListOf<FakeGlRenderer>()
+        val recycledAtWrite = mutableListOf<Boolean>()
+        val writtenBytes = mutableListOf<ByteArray>()
+        var localWriteSuccess = true
+        val localPipeline =
+            LowLightBoostRenderPipeline(
+                glHandler = handler,
+                rendererFactory = {
+                    FakeGlRenderer(localRenderers.size + 1).also { localRenderers.add(it) }
+                },
+                onInputFrameAvailable = { _, _ -> },
+                onOutputFrameAvailable = { _, _ -> },
+                jpegWriter = { _, bytes ->
+                    recycledAtWrite.add(localRenderers.single().snapshotBitmaps.last().isRecycled)
+                    writtenBytes.add(bytes)
+                    localWriteSuccess
+                },
+            )
+        try {
+            localPipeline.ensureInputGlInitialized(Size(1920, 1080))
+            val jpegSurface = createSurface()
+            val jpegOutput = FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+            assertThat(localPipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+            val renderer = localRenderers.single()
+
+            fun runBatch(specs: List<Pair<Int, Int>>): List<ListenableFuture<Void>> {
+                val futures = specs.map { (quality, rotation) ->
+                    CallbackToFutureAdapter.getFuture { completer ->
+                        localPipeline.enqueueSnapshot(quality, rotation, completer)
+                        "test-early-recycle"
+                    }
+                }
+                localPipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+                return futures
+            }
+
+            // 1) Single snapshot: bitmap is recycled before jpegWriter runs.
+            runBatch(listOf(95 to 0)).forEach { it.get() }
+            assertThat(renderer.snapshotCalls).hasSize(1)
+            assertThat(recycledAtWrite).containsExactly(true)
+
+            // 2) Identical-quality pair: bitmap is recycled before the first write and cached JPEG
+            //    bytes are reused for the second write without capturing a second bitmap.
+            recycledAtWrite.clear()
+            writtenBytes.clear()
+            runBatch(listOf(95 to 0, 95 to 0)).forEach { it.get() }
+            assertThat(renderer.snapshotCalls).hasSize(2)
+            assertThat(recycledAtWrite).containsExactly(true, true).inOrder()
+            assertThat(writtenBytes[1]).isSameInstanceAs(writtenBytes[0])
+
+            // 3) Quality change followed by identical trailing quality: bitmap is retained for the
+            //    quality change, then recycled before the second write and cached JPEG reused.
+            recycledAtWrite.clear()
+            writtenBytes.clear()
+            runBatch(listOf(95 to 0, 80 to 0, 80 to 0)).forEach { it.get() }
+            assertThat(renderer.snapshotCalls).hasSize(3)
+            assertThat(recycledAtWrite).containsExactly(false, true, true).inOrder()
+            assertThat(writtenBytes[2]).isSameInstanceAs(writtenBytes[1])
+
+            // 4) Mixed burst across same-quality, non-adjacent quality flip-back, and rotation
+            //    boundaries: each rotation run retains its bitmap until its final distinct-quality
+            //    encode, then recycles before writing.
+            recycledAtWrite.clear()
+            writtenBytes.clear()
+            runBatch(listOf(95 to 0, 95 to 0, 80 to 0, 95 to 0, 95 to 90, 95 to 0, 95 to 0))
+                .forEach { it.get() }
+            assertThat(renderer.snapshotCalls).hasSize(6)
+            assertThat(recycledAtWrite)
+                .containsExactly(false, false, false, true, true, true, true)
+                .inOrder()
+            assertThat(writtenBytes[1]).isSameInstanceAs(writtenBytes[0])
+            assertThat(writtenBytes[6]).isSameInstanceAs(writtenBytes[5])
+
+            // 5) Write failure mid-run while bitmap is retained for a later quality change:
+            //    finally still recycles the retained bitmap cleanly and fails remaining futures.
+            recycledAtWrite.clear()
+            localWriteSuccess = false
+            val failFutures = runBatch(listOf(95 to 0, 80 to 0))
+            failFutures.forEach { future ->
+                assertThrows(ExecutionException::class.java) { future.get() }
+            }
+            assertThat(recycledAtWrite).containsExactly(false)
+            assertThat(renderer.snapshotBitmaps.all { it.isRecycled }).isTrue()
+        } finally {
+            localPipeline.releaseBridges()
+        }
+    }
+
     private fun enqueueSnapshotFuture(
         jpegQuality: Int,
         rotationDegrees: Int,
