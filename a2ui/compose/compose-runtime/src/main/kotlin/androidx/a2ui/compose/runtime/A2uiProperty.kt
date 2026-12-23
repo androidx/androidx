@@ -86,6 +86,7 @@ public sealed class A2uiProperty<out T> {
         /**
          * Creates a static property expecting a literal string value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyStringSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -101,6 +102,7 @@ public sealed class A2uiProperty<out T> {
         /**
          * Creates a static property expecting a literal numeric value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -123,8 +125,11 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a literal numeric value with an integer
          * default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberSample
          * @param key The key for this property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -144,8 +149,11 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a literal numeric value with a float
          * default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberSample
          * @param key The key for this property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -165,8 +173,11 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a literal numeric value with a double
          * default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberSample
          * @param key The key for this property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -186,8 +197,11 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a literal numeric value with a long default
          * value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberSample
          * @param key The key for this property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -206,6 +220,7 @@ public sealed class A2uiProperty<out T> {
         /**
          * Creates a static property expecting a literal boolean value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyBooleanSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -228,8 +243,11 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a literal boolean value with a default
          * value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyBooleanSample
          * @param key The key for this property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Boolean] at runtime.
          */
@@ -250,9 +268,10 @@ public sealed class A2uiProperty<out T> {
          *
          * The payload is read verbatim, without type enforcement or evaluation: an object such as
          * `{"path": "/user"}` is returned as a `Map`, not resolved against the data model. Use it
-         * for opaque data the component passes through, such as options forwarded to a library. For
-         * a value the agent may bind to the data model or compute with a function call, use
-         * [dynamicAny] instead; for a list of arbitrary values, use [anyList].
+         * for opaque data the component passes through, such as options forwarded to a library. If
+         * the structure of the value is known, use [nestedObject] or [custom] instead, which
+         * validate it. For a value the agent may bind to the data model or compute with a function
+         * call, use [dynamicAny]; for a list of arbitrary values, use [anyList].
          *
          * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyAnySample
          * @param key The key for this property.
@@ -310,6 +329,7 @@ public sealed class A2uiProperty<out T> {
         /**
          * Creates a static property expecting a list of strings.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyStringListSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -333,6 +353,7 @@ public sealed class A2uiProperty<out T> {
         /**
          * Creates a static property expecting a list of numbers.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberListSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -356,6 +377,7 @@ public sealed class A2uiProperty<out T> {
         /**
          * Creates a static property expecting a list of booleans.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyBooleanListSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -381,6 +403,7 @@ public sealed class A2uiProperty<out T> {
          *
          * Like [any], the items are read as sent, without type enforcement or evaluation.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyAnyListSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -454,6 +477,7 @@ public sealed class A2uiProperty<out T> {
          * Creates a static property expecting a string value strictly bounded to a predefined list
          * of options.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyStringEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid string values the agent is allowed to supply for this
          *   property.
@@ -480,10 +504,13 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a string value strictly bounded to a
          * predefined list of options with a default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyStringEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid string values the agent is allowed to supply for this
          *   property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [String] at runtime.
          */
@@ -505,6 +532,7 @@ public sealed class A2uiProperty<out T> {
          * Creates a static property expecting a number value strictly bounded to a predefined list
          * of options.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid number values the agent is allowed to supply for this
          *   property.
@@ -531,10 +559,13 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting an integer value strictly bounded to a
          * predefined list of options with a specified default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid integer values the agent is allowed to supply for this
          *   property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -556,10 +587,13 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a float value strictly bounded to a
          * predefined list of options with a specified default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid float values the agent is allowed to supply for this
          *   property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -581,10 +615,13 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a double value strictly bounded to a
          * predefined list of options with a specified default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid double values the agent is allowed to supply for this
          *   property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -606,10 +643,13 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting a long value strictly bounded to a
          * predefined list of options with a specified default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyNumberEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid long values the agent is allowed to supply for this
          *   property.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to a [Number] at runtime.
          */
@@ -632,6 +672,7 @@ public sealed class A2uiProperty<out T> {
          * of enum options with the ability to map values to custom types to support statically
          * typed enums.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid enum values the agent is allowed to supply for this
          *   property.
@@ -666,6 +707,7 @@ public sealed class A2uiProperty<out T> {
          * Creates an optional static property expecting an enum value strictly bounded to a
          * predefined list of enum options with a default value.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyEnumSample
          * @param key The key for this property.
          * @param enumValues A list of valid enum values the agent is allowed to supply for this
          *   property.
@@ -673,7 +715,9 @@ public sealed class A2uiProperty<out T> {
          *   value.
          * @param convertFromString A parsing function to convert a raw string value into an enum
          *   entry.
-         * @param defaultValue The default value for this property.
+         * @param defaultValue The default value for this property. It is only declared to the
+         *   agent: reading the property returns `null` if the agent omits it, so the component has
+         *   to apply the default value itself.
          * @param description An optional string explaining this property's purpose to the agent.
          * @return A [StaticA2uiProperty] that resolves to [T] at runtime.
          */
@@ -701,6 +745,7 @@ public sealed class A2uiProperty<out T> {
          * This allows defining a property that is constrained by a custom JSON schema (e.g.,
          * `oneOf` with specific literal schemas).
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyCustomSample
          * @param key The key for this property.
          * @param schema The custom [A2uiSchema] defining this property's structural requirements.
          * @param safeCast A function to safely cast the raw payload into the expected type [T].
@@ -721,6 +766,7 @@ public sealed class A2uiProperty<out T> {
          * The resolved runtime value will automatically be safely coerced or stringified if the
          * bound path points to non-string primitives or complex objects.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyDynamicSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -740,6 +786,7 @@ public sealed class A2uiProperty<out T> {
          * The resolved runtime value will safely attempt to coerce compliant [String]s (e.g.
          * `"42"`) or [Boolean]s (`true` -> `1`) into a [Number].
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyDynamicSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -759,6 +806,7 @@ public sealed class A2uiProperty<out T> {
          * The resolved runtime value will safely attempt to coerce compliant [String]s (e.g.
          * `"true"`) or [Number]s (`1` -> `true`, `0` -> `false`) into a [Boolean].
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyDynamicSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -782,7 +830,7 @@ public sealed class A2uiProperty<out T> {
          * `Boolean`, `List`, or `Map`); the component narrows it as needed. The generated schema is
          * the protocol's `DynamicValue` common type, see [A2uiDynamicValueSchema].
          *
-         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyAnySample
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyDynamicAnySample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -803,6 +851,7 @@ public sealed class A2uiProperty<out T> {
          * The resolved runtime value must be a list. Its children will automatically be coerced or
          * stringified into [String] values.
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyDynamicStringListSample
          * @param key The key for this property.
          * @param required Whether the agent must provide this property to successfully render the
          *   component.
@@ -822,6 +871,7 @@ public sealed class A2uiProperty<out T> {
          * This allows defining a property that is dynamically evaluated against the data model, but
          * constrained by a custom JSON schema (e.g., `oneOf` with specific literal schemas).
          *
+         * @sample androidx.a2ui.compose.runtime.samples.A2uiPropertyDynamicCustomSample
          * @param key The key for this property.
          * @param schema The custom [A2uiSchema] defining this property's structural requirements.
          * @param safeCast A function to safely cast the evaluated payload into the expected type
@@ -913,6 +963,9 @@ public sealed class A2uiProperty<out T> {
  *
  * Unlike dynamic bindings, the payloads mapped to `StaticA2uiProperty` are extracted natively from
  * the component payload without invoking the surface's dynamic evaluator.
+ *
+ * Create one with a factory function such as [A2uiProperty.string] or [A2uiProperty.nestedObject],
+ * and read its value with [A2uiComponentProperties.get].
  */
 @Immutable
 public sealed class StaticA2uiProperty<T> : A2uiProperty<T>() {
@@ -925,6 +978,9 @@ public sealed class StaticA2uiProperty<T> : A2uiProperty<T>() {
  * Values targeted by this property type are processed by the surface's evaluator, meaning they can
  * seamlessly resolve hardcoded literals, data-model JSON pointer bindings (`path`), or local
  * renderer-side functional expressions (`call`).
+ *
+ * Create one with a factory function such as [A2uiProperty.dynamicString] or
+ * [A2uiProperty.dynamicNumber], and evaluate it with [A2uiComponentScope.bind].
  */
 @Immutable
 public sealed class DynamicA2uiProperty<T> : A2uiProperty<T>() {
@@ -937,6 +993,9 @@ public sealed class DynamicA2uiProperty<T> : A2uiProperty<T>() {
  * This unique property type delegates its resolution to the component rendering scope, transforming
  * either static lists or dynamic data-model list templates into an actionable list of
  * [A2uiComponentReference] items linked to individual data contexts.
+ *
+ * Create one with [A2uiProperty.childList], and resolve it with
+ * [A2uiComponentScope.bindChildReferences].
  */
 @Immutable public sealed class ChildListA2uiProperty : A2uiProperty<List<A2uiComponentReference>>()
 
