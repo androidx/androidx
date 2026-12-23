@@ -88,13 +88,12 @@ class AnimationCoordinatorTest {
             }
         }
 
-        // Register again before Looper() recomposes so running returns to true.
+        // Register again before Looper() recomposes so running returns to true,
+        // advance frames, and verify Looper() produces a first tick rather than stalling
         rule.runOnUiThread {
             assertThat(isUnregistered).isTrue()
             coordinator.register()
         }
-
-        // Advance several frames: Looper() must keep ticking rather than stalling permanently.
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         var firstTick = 0L
         rule.runOnUiThread {
@@ -102,6 +101,7 @@ class AnimationCoordinatorTest {
             assertThat(firstTick).isNotEqualTo(Long.MAX_VALUE)
         }
 
+        // Advance another frame and verify Looper() keeps ticking
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
             val secondTick = coordinator.frameMillis.longValue
@@ -115,11 +115,13 @@ class AnimationCoordinatorTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { coordinator.Looper() }
 
+        // Advance frames while unregistered and verify frameMillis remains MAX_VALUE
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         rule.runOnUiThread {
             assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
         }
 
+        // Register coordinator, advance frames, and verify first tick is recorded
         rule.runOnUiThread { coordinator.register() }
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         var firstTick = 0L
@@ -128,6 +130,7 @@ class AnimationCoordinatorTest {
             assertThat(firstTick).isNotEqualTo(Long.MAX_VALUE)
         }
 
+        // Advance another frame and verify frameMillis continues advancing
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
             val secondTick = coordinator.frameMillis.longValue
@@ -135,6 +138,7 @@ class AnimationCoordinatorTest {
             assertThat(secondTick).isLessThan(Long.MAX_VALUE)
         }
 
+        // Unregister coordinator, advance frames, and verify frameMillis resets
         rule.runOnUiThread { coordinator.unregister() }
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         rule.runOnUiThread {
@@ -153,12 +157,14 @@ class AnimationCoordinatorTest {
             }
         }
 
+        // Verify Looper is ticking before removing it from composition
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         rule.runOnUiThread {
             assertThat(coordinator.frameMillis.longValue).isNotEqualTo(Long.MAX_VALUE)
             showLooper = false
         }
 
+        // Advance a frame and verify frameMillis resets to MAX_VALUE
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
             assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
@@ -172,22 +178,27 @@ class AnimationCoordinatorTest {
             coordinator.register()
             coordinator.frameMillis.longValue = 1234L
 
+            // Unregister one user and verify frameMillis is preserved while another remains
             coordinator.unregister()
             assertThat(coordinator.frameMillis.longValue).isEqualTo(1234L)
 
+            // Unregister the last user and verify frameMillis resets to MAX_VALUE
             coordinator.unregister()
             assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
 
             // Extra unregister calls must fail fast without corrupting subsequent registrations.
             assertThrows(IllegalStateException::class.java) { coordinator.unregister() }
 
+            // Re-register two users with a new frame timestamp
             coordinator.register()
             coordinator.register()
             coordinator.frameMillis.longValue = 5678L
 
+            // Unregister one user and verify frameMillis is preserved
             coordinator.unregister()
             assertThat(coordinator.frameMillis.longValue).isEqualTo(5678L)
 
+            // Unregister the last user and verify frameMillis resets to MAX_VALUE
             coordinator.unregister()
             assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
         }

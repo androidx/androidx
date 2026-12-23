@@ -54,9 +54,11 @@ class AnimatedStateTest {
                     ),
                 )
         }
+
         progress.value = 1f
         // Set the time to 1ms past halfway through the animation
         rule.mainClock.advanceTimeBy(513)
+
         assertThat(smoothProgress.value).isEqualTo(0.5f)
     }
 
@@ -70,7 +72,9 @@ class AnimatedStateTest {
             smoothProgress = rememberAnimatedStateOf({ progress.value }, snap())
             LaunchedEffect(Unit) { progress.value = 1f }
         }
+
         rule.mainClock.advanceTimeBy(1)
+
         assertThat(smoothProgress.value).isEqualTo(1f)
     }
 
@@ -90,11 +94,14 @@ class AnimatedStateTest {
                     ),
                 )
         }
+
+        // Animate halfway toward 1f and verify midpoint value
         progress.value = 1f
         // Set the time to 1ms past halfway through the animation
         rule.mainClock.advanceTimeBy(513)
         assertThat(smoothProgress.value).isEqualTo(0.5f)
-        // Revert back to 0, this should interrupt the animation and restart it
+
+        // Revert back to 0 to interrupt and restart the animation, then verify midpoint
         progress.value = 0f
         // Set the time to 1ms past halfway through the animation, again
         rule.mainClock.advanceTimeBy(513)

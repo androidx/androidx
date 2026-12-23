@@ -60,7 +60,6 @@ class RippleTest {
     fun ripple_focus_opacity_when_opacityConfiguration() {
         val interactionSource = MutableInteractionSource()
         var scope: CoroutineScope? = null
-
         rule.setContent {
             scope = rememberCoroutineScope()
             MaterialTheme {
@@ -80,7 +79,6 @@ class RippleTest {
         with(rule.onNodeWithTag(Tag)) {
             val centerPixel =
                 captureToImage().asAndroidBitmap().run { getPixel(width / 2, height / 2) }
-
             // Ripple focus opacity should be showing
             Assert.assertNotEquals(RippleBoxBackgroundColor, Color(centerPixel))
         }
@@ -90,7 +88,6 @@ class RippleTest {
     fun ripple_focus_disabled_when_insetRingConfiguration() {
         val interactionSource = MutableInteractionSource()
         var scope: CoroutineScope? = null
-
         rule.setContent {
             scope = rememberCoroutineScope()
             MaterialTheme {
@@ -110,7 +107,6 @@ class RippleTest {
         with(rule.onNodeWithTag(Tag)) {
             val centerPixel =
                 captureToImage().asAndroidBitmap().run { getPixel(width / 2, height / 2) }
-
             // Ripple focus opacity should NOT be showing
             Assert.assertEquals(RippleBoxBackgroundColor, Color(centerPixel))
         }
@@ -124,7 +120,6 @@ class RippleTest {
         try {
             val interactionSource = MutableInteractionSource()
             var scope: CoroutineScope? = null
-
             rule.setContent {
                 scope = rememberCoroutineScope()
                 MaterialTheme {
@@ -144,7 +139,6 @@ class RippleTest {
             with(rule.onNodeWithTag(Tag)) {
                 val centerPixel =
                     captureToImage().asAndroidBitmap().run { getPixel(width / 2, height / 2) }
-
                 // Ripple focus opacity should be showing when flag is disabled
                 Assert.assertNotEquals(RippleBoxBackgroundColor, Color(centerPixel))
             }
@@ -157,7 +151,6 @@ class RippleTest {
     fun ripple_press_enabled_when_insetRingConfiguration() {
         val interactionSource = MutableInteractionSource()
         var scope: CoroutineScope? = null
-
         rule.setContent {
             scope = rememberCoroutineScope()
             MaterialTheme {
@@ -179,7 +172,6 @@ class RippleTest {
         with(rule.onNodeWithTag(Tag)) {
             val centerPixel =
                 captureToImage().asAndroidBitmap().run { getPixel(width / 2, height / 2) }
-
             // Press ripple should still be showing
             Assert.assertNotEquals(RippleBoxBackgroundColor, Color(centerPixel))
         }
@@ -197,15 +189,12 @@ class RippleTest {
 
     private fun rippleConfiguration_dragged(isRippleEnabled: Boolean = true) {
         val interactionSource = MutableInteractionSource()
-
         var scope: CoroutineScope? = null
-
         val boxContent: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RippleBoxWithBackground(interactionSource, ripple())
             }
         }
-
         rule.setContent {
             scope = rememberCoroutineScope()
             MaterialTheme {
@@ -224,7 +213,6 @@ class RippleTest {
         with(rule.onNodeWithTag(Tag)) {
             val centerPixel =
                 captureToImage().asAndroidBitmap().run { getPixel(width / 2, height / 2) }
-
             if (isRippleEnabled) {
                 // Ripple should be showing and background should be different with Box's background
                 Assert.assertNotEquals(RippleBoxBackgroundColor, Color(centerPixel))
