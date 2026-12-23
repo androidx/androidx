@@ -1618,12 +1618,16 @@ internal constructor(lookaheadScope: LookaheadScope, val coroutineScope: Corouti
         renderersVersion++
     }
 
+    internal var overlayDrawPassId: Int = 0
+        private set
+
     internal fun drawInOverlay(scope: ContentDrawScope, graphicsContext: GraphicsContext) {
         val version = renderersVersion // Read to register dependency
         if (lastSortedVersion != version) {
             renderers.sortWith(LayerRenderer.LayerRendererComparator)
             lastSortedVersion = version
         }
+        if (++overlayDrawPassId == 0) overlayDrawPassId = 1
         renderers.forEach { it.drawInOverlay(drawScope = scope, graphicsContext) }
     }
 
@@ -1678,7 +1682,7 @@ internal constructor(lookaheadScope: LookaheadScope, val coroutineScope: Corouti
         renderersVersion++
     }
 
-    private class ShapeBasedClip(val clipShape: Shape) : OverlayClip {
+    internal class ShapeBasedClip(val clipShape: Shape) : OverlayClip {
         private val path = Path()
 
         override fun getClipPath(
@@ -1720,7 +1724,7 @@ internal interface LayerRenderer {
 private val DefaultSpring =
     spring(stiffness = StiffnessMediumLow, visibilityThreshold = Rect.VisibilityThreshold)
 
-private val ParentClip: OverlayClip =
+internal val ParentClip: OverlayClip =
     object : OverlayClip {
         override fun getClipPath(
             sharedContentState: SharedContentState,

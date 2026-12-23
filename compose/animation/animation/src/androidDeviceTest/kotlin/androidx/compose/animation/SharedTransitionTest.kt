@@ -89,6 +89,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
@@ -114,6 +115,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -6392,6 +6394,179 @@ class SharedTransitionTest {
         rule.waitForIdle()
         assertFalse(transitionScope!!.isTransitionActive)
     }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testOverlayClipMatchesShrinkingBoundsInAnimatedContent() {
+        var expanded by mutableStateOf(true)
+        var transitionScope: SharedTransitionScopeImpl? = null
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                SharedTransitionLayout(
+                    Modifier.size(200.dp).testTag("scope").background(Color.White)
+                ) {
+                    transitionScope = this as SharedTransitionScopeImpl
+                    AnimatedContent(
+                        targetState = expanded,
+                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) },
+                    ) { isExpanded ->
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("card"),
+                                        animatedVisibilityScope = this@AnimatedContent,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        boundsTransform = { _, _ ->
+                                            tween(durationMillis = 160, easing = LinearEasing)
+                                        },
+                                        resizeMode =
+                                            scaleToBounds(ContentScale.FillWidth, TopCenter),
+                                        clipInOverlayDuringTransition =
+                                            OverlayClip(RoundedCornerShape(30.dp)),
+                                    )
+                                    .fillMaxWidth()
+                                    .height(if (isExpanded) 200.dp else 80.dp)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = false
+        var checkedShrinkingFrames = 0
+        try {
+            rule.runOnIdle { expanded = false }
+            rule.waitForIdle()
+            for (frame in 0..10) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val expected =
+                    transitionScope?.sharedElementForKey("card")?.state?.currentBounds ?: continue
+                if (expected.height >= 195f || expected.height <= 85f) continue
+                val pixels = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+                val rendered = findRedBounds(pixels)
+                assertTrue(
+                    "Frame $frame clip lagged: rendered=$rendered, expected=$expected",
+                    abs(rendered.bottom - expected.bottom.roundToInt()) <= 2 &&
+                        abs(rendered.top - expected.top.roundToInt()) <= 2,
+                )
+                checkedShrinkingFrames++
+                val inset = 3
+                assertEquals(Color.White, pixels[rendered.left + inset, rendered.top + inset])
+                assertEquals(Color.White, pixels[rendered.right - inset, rendered.top + inset])
+                assertEquals(Color.White, pixels[rendered.left + inset, rendered.bottom - inset])
+                assertEquals(Color.White, pixels[rendered.right - inset, rendered.bottom - inset])
+            }
+            assertTrue(
+                "Expected to check multiple shrinking frames, got $checkedShrinkingFrames",
+                checkedShrinkingFrames >= 3,
+            )
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testOverlayClipParentRefreshedBeforeLowerZIndexChildInAnimatedContent() {
+        var expanded by mutableStateOf(true)
+        var transitionScope: SharedTransitionScopeImpl? = null
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                SharedTransitionLayout(
+                    Modifier.size(200.dp).testTag("scope").background(Color.White)
+                ) {
+                    transitionScope = this as SharedTransitionScopeImpl
+                    AnimatedContent(
+                        targetState = expanded,
+                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) },
+                    ) { isExpanded ->
+                        Box(
+                            Modifier.sharedBounds(
+                                    rememberSharedContentState("parent"),
+                                    animatedVisibilityScope = this@AnimatedContent,
+                                    enter = EnterTransition.None,
+                                    exit = ExitTransition.None,
+                                    boundsTransform = { _, _ ->
+                                        tween(durationMillis = 160, easing = LinearEasing)
+                                    },
+                                    zIndexInOverlay = 1f,
+                                    clipInOverlayDuringTransition =
+                                        OverlayClip(RoundedCornerShape(30.dp)),
+                                )
+                                .fillMaxWidth()
+                                .height(if (isExpanded) 200.dp else 80.dp)
+                        ) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("child"),
+                                        animatedVisibilityScope = this@AnimatedContent,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        zIndexInOverlay = 0f,
+                                    )
+                                    .size(200.dp)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = false
+        var checkedFrames = 0
+        try {
+            rule.runOnIdle { expanded = false }
+            rule.waitForIdle()
+            for (frame in 0..8) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val parentBounds =
+                    transitionScope?.sharedElementForKey("parent")?.state?.currentBounds ?: continue
+                if (parentBounds.height >= 195f || parentBounds.height <= 85f) continue
+                val pixels = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+                val rendered = findRedBounds(pixels)
+                assertTrue(
+                    "Frame $frame child clip lagged: rendered=$rendered, parent=$parentBounds",
+                    abs(rendered.bottom - parentBounds.bottom.roundToInt()) <= 2 &&
+                        abs(rendered.top - parentBounds.top.roundToInt()) <= 2,
+                )
+                checkedFrames++
+                assertEquals(Color.White, pixels[rendered.left + 3, rendered.bottom - 3])
+                assertEquals(Color.White, pixels[rendered.right - 3, rendered.bottom - 3])
+            }
+            assertTrue("Expected multiple checked frames, got $checkedFrames", checkedFrames >= 3)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+}
+
+private fun findRedBounds(pixelMap: PixelMap): IntRect {
+    var minX = pixelMap.width
+    var maxX = -1
+    var minY = pixelMap.height
+    var maxY = -1
+    for (y in 0 until pixelMap.height) {
+        for (x in 0 until pixelMap.width) {
+            val color = pixelMap[x, y]
+            if (color.red > 0.5f && color.green < 0.1f) {
+                minX = minOf(minX, x)
+                maxX = maxOf(maxX, x)
+                minY = minOf(minY, y)
+                maxY = maxOf(maxY, y)
+            }
+        }
+    }
+    return if (maxX == -1) IntRect.Zero else IntRect(minX, minY, maxX + 1, maxY + 1)
 }
 
 private fun assertEquals(a: IntSize, b: IntSize, delta: IntSize) {

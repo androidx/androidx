@@ -48,6 +48,7 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -134,6 +135,12 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
             }
             return state
         }
+
+    override val layoutDirection: LayoutDirection?
+        get() = if (isAttached) requireLayoutDirection() else null
+
+    override val density: Density?
+        get() = if (isAttached) requireDensity() else null
 
     private val approachCoordinates: LayoutCoordinates
         get() = requireLayoutCoordinates()

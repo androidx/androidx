@@ -16,6 +16,7 @@
 
 package androidx.compose.animation
 
+import androidx.compose.animation.SharedTransitionScopeImpl.ShapeBasedClip
 import androidx.compose.animation.core.DeferredTransition
 import androidx.compose.animation.core.Transition
 import androidx.compose.runtime.RememberObserver
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.fastFirstOrNull
 
@@ -194,6 +197,49 @@ internal class SharedElementEntry(
 
     internal var clipPathInOverlay: Path? = null
 
+    private var lastClipRefreshPassId: Int = 0
+
+    private fun refreshClipPath(
+        scope: SharedTransitionScopeImpl,
+        passId: Int,
+        drawScope: DrawScope,
+        knownBounds: Rect?,
+    ): Path? {
+        if (passId != 0) {
+            if (lastClipRefreshPassId == passId) return clipPathInOverlay
+            lastClipRefreshPassId = passId
+        }
+        val bounds =
+            knownBounds ?: if (shouldRenderInOverlay) sharedElement.state.currentBounds else null
+        val result =
+            if (bounds == null) {
+                null
+            } else {
+                val clip = overlayClip
+                val parent = if (clip is ShapeBasedClip) null else parentState
+                val parentClip =
+                    parent?.refreshClipPath(
+                        scope,
+                        if (passId != 0 && parent.sharedElement.scope === scope) passId else 0,
+                        drawScope,
+                        knownBounds = null,
+                    )
+                if (clip === ParentClip) {
+                    parentClip
+                } else {
+                    val provider = boundsProvider
+                    clip.getClipPath(
+                        userState,
+                        bounds,
+                        provider?.layoutDirection ?: drawScope.layoutDirection,
+                        provider?.density ?: drawScope,
+                    )
+                }
+            }
+        clipPathInOverlay = result
+        return result
+    }
+
     override fun drawInOverlay(drawScope: DrawScope, graphicsContext: GraphicsContext) {
         sharedTransitionDebug {
             "Rendering in overlay for key ${sharedElement.key}, becoming visible? $target"
@@ -228,7 +274,8 @@ internal class SharedElementEntry(
 
                 val mutableTransformState = activeMutableTransformState
                 val parentCoords = mutableTransformState?.parentLayoutCoordinates
-                val rootCoords = sharedElement.scope.root
+                val scope = sharedElement.scope
+                val rootCoords = scope.root
                 if (
                     mutableTransformState?.isMutating == true &&
                         shouldApplyContainerTransform &&
@@ -252,7 +299,11 @@ internal class SharedElementEntry(
                         " at $x, $y current size: ${currentBounds.size} " +
                         "state: $matchState"
                 }
-                val clipPath = clipPathInOverlay
+                // An intermediate GraphicsLayer can cause drawInOverlay to record before
+                // SharedBoundsNode.draw() runs, so refresh the overlay clip here instead of
+                // relying on a null or previous-frame value. Reading overlayClip here also
+                // registers it with the overlay draw observer when currentBounds is unchanged.
+                val clipPath = refreshClipPath(scope, scope.overlayDrawPassId, this, currentBounds)
                 translate(offsetX, offsetY) {
                     scale(scale, scale, pivot = Offset(pivotX, pivotY)) {
                         if (clipPath != null) {
@@ -386,5 +437,11 @@ internal interface BoundsProvider {
     fun calculateAlternativeTargetBounds(targetBoundsBeforeDisposed: Rect): Rect?
 
     val modifierLocalTransformState: SharedMutableTransformState?
+        get() = null
+
+    val layoutDirection: LayoutDirection?
+        get() = null
+
+    val density: Density?
         get() = null
 }
