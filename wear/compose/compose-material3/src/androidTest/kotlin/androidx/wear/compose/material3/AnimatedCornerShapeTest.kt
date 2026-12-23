@@ -47,7 +47,6 @@ class AnimatedCornerShapeTest {
         assertThat(roundedPolygon).isNotNull()
         assertThat(roundedPolygon!!.calculateBounds()).isEqualTo(floatArrayOf(0f, 0f, 1f, 1f))
         assertThat(roundedPolygon.cubics.size).isEqualTo(9)
-
         val points =
             roundedPolygon.cubics.flatMap {
                 listOf(Offset(it.anchor0X, it.anchor0Y), Offset(it.anchor1X, it.anchor1Y))
@@ -79,7 +78,6 @@ class AnimatedCornerShapeTest {
         assertThat(roundedPolygon).isNotNull()
         assertThat(roundedPolygon!!.calculateBounds()).isEqualTo(floatArrayOf(0f, 0f, 1f, 1f))
         assertThat(roundedPolygon.cubics.size).isEqualTo(8)
-
         val points =
             roundedPolygon.cubics.flatMap {
                 listOf(Offset(it.anchor0X, it.anchor0Y), Offset(it.anchor1X, it.anchor1Y))
@@ -111,7 +109,6 @@ class AnimatedCornerShapeTest {
         assertThat(roundedPolygon).isNotNull()
         assertThat(roundedPolygon!!.calculateBounds()).isEqualTo(floatArrayOf(0f, 0f, 1f, 1f))
         assertThat(roundedPolygon.cubics.size).isEqualTo(9)
-
         val points =
             roundedPolygon.cubics.flatMap {
                 listOf(Offset(it.anchor0X, it.anchor0Y), Offset(it.anchor1X, it.anchor1Y))
@@ -143,7 +140,6 @@ class AnimatedCornerShapeTest {
         assertThat(roundedPolygon).isNotNull()
         assertThat(roundedPolygon!!.calculateBounds()).isEqualTo(floatArrayOf(0f, 0f, 1f, 1f))
         assertThat(roundedPolygon.cubics.size).isEqualTo(8)
-
         val points =
             roundedPolygon.cubics.flatMap {
                 listOf(Offset(it.anchor0X, it.anchor0Y), Offset(it.anchor1X, it.anchor1Y))

@@ -94,7 +94,6 @@ class RippleThemeConfigurationTest {
             RippleThemeConfiguration(ring1).hashCode(),
             RippleThemeConfiguration(ring2).hashCode(),
         )
-
         assertNotEquals(ring1, ring3)
         assertNotEquals(ring1.hashCode(), ring3.hashCode())
         assertNotEquals(RippleThemeConfiguration(ring1), RippleThemeConfiguration(ring3))
@@ -147,6 +146,7 @@ class RippleThemeConfigurationTest {
     @Test
     fun rippleConfiguration_focus_insetRing_defaultsToUnspecified() {
         val config = RippleConfiguration.Focus.InsetRing()
+
         assertEquals(Color.Unspecified, config.outerStrokeColor)
         assertEquals(Color.Unspecified, config.innerStrokeColor)
     }
@@ -171,7 +171,6 @@ class RippleThemeConfigurationTest {
 
         assertEquals(config1, config2)
         assertEquals(config1.hashCode(), config2.hashCode())
-
         assertNotEquals(config1, config3)
         assertNotEquals(config1.hashCode(), config3.hashCode())
     }

@@ -70,7 +70,6 @@ class PlaceholderTest {
             visible = remember { mutableStateOf(false) }
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
         }
-
         // For testing we need to manually manage the frame clock for the placeholder animation
         placeholderState.initializeTestFrameMillis(PlaceholderStage.HidePlaceholder)
 
@@ -90,22 +89,21 @@ class PlaceholderTest {
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
             Box(Modifier.placeholderShimmer(placeholderState))
         }
-
         // For testing we need to manually manage the frame clock for the placeholder animation
         placeholderState.initializeTestFrameMillis()
 
-        // Advance placeholder clock without changing the content ready and confirm still in
+        // Advance placeholder clock without changing content ready and confirm still in
         // ShowPlaceholder
         placeholderState.advanceFrameMillisAndCheckState(
             PLACEHOLDER_SHIMMER_GAP_BETWEEN_ANIMATION_LOOPS_MS,
             PlaceholderStage.ShowPlaceholder,
         )
 
-        // Change visible and confirm that state is now WipeOff
+        // Change visible to false and confirm state is now WipeOff
         visible.value = false
         placeholderState.advanceFrameMillisAndCheckState(1L, PlaceholderStage.WipeOff)
 
-        // Advance the clock by one cycle and check we have moved to ShowContent
+        // Advance clock by one cycle and confirm transition to HidePlaceholder
         placeholderState.advanceFrameMillisAndCheckState(
             PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS,
             PlaceholderStage.HidePlaceholder,
@@ -126,19 +124,17 @@ class PlaceholderTest {
                 colors = ButtonDefaults.filledTonalButtonColors(),
             )
         }
-
         // For testing we need to manually manage the frame clock for the placeholder animation
         placeholderState.initializeTestFrameMillis(PlaceholderStage.HidePlaceholder)
 
-        // Advance placeholder clock without changing the content ready and confirm still in
-        // ShowPlaceholder
+        // Advance placeholder clock without changing content ready and confirm still in
+        // HidePlaceholder
         placeholderState.advanceToNextPlaceholderAnimationLoopAndCheckStage(
             PlaceholderStage.HidePlaceholder
         )
 
+        // Set visible to true and verify state transitions to ResetContent
         visible.value = true
-
-        // Check that the state is set to ResetContent
         placeholderState.advanceFrameMillisAndCheckState(
             (PLACEHOLDER_RESET_ANIMATION_DURATION_MS * 0.5f).toLong(),
             PlaceholderStage.ResetContent,
@@ -180,23 +176,21 @@ class PlaceholderTest {
             )
         }
 
+        // Initialize frame clock and verify initial placeholder color
         rule.waitForIdle()
-
         // For testing we need to manually manage the frame clock for the placeholder animation
         placeholderState.initializeTestFrameMillis()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedPlaceholderColor)
 
-        // Change placeholderState.visible and confirm that state is now WipeOff
+        // Change placeholderState.isVisible to false and confirm state is now WipeOff
         placeholderState.isVisible = false
         placeholderState.advanceFrameMillisAndCheckState(1L, PlaceholderStage.WipeOff)
 
-        // Advance the clock by one cycle and check we have moved to HidePlaceholder
+        // Advance clock by one cycle, confirm HidePlaceholder, and verify background color
         placeholderState.advanceFrameMillisAndCheckState(
             PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS,
             PlaceholderStage.HidePlaceholder,
         )
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedBackgroundColor)
     }
 
@@ -220,20 +214,16 @@ class PlaceholderTest {
             )
         }
 
+        // Initialize frame clock and verify initial background color
         placeholderState.initializeTestFrameMillis()
-
-        // Check the background color is correct
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedBackgroundColor)
 
+        // Advance halfway into the next shimmer animation and verify shimmer is visible
         placeholderState.moveToStartOfNextAnimationLoop(PlaceholderStage.ShowPlaceholder)
-
-        // Move the start of the next placeholder shimmer animation loop and them advance the
-        // clock to show the shimmer.
         placeholderState.advanceFrameMillisAndCheckState(
             (PLACEHOLDER_SHIMMER_DURATION_MS * 0.5f).toLong(),
             PlaceholderStage.ShowPlaceholder,
         )
-
         // The placeholder shimmer effect is faint and largely transparent gradient, but it should
         // reduce the amount of the normal color.
         rule
@@ -241,20 +231,16 @@ class PlaceholderTest {
             .captureToImage()
             .assertDoesNotContainColor(expectedBackgroundColor)
 
-        // Change visible and confirm that state is now WipeOff
+        // Change visible to false, confirm WipeOff, and verify background color
         visible.value = false
         placeholderState.advanceFrameMillisAndCheckState(1L, PlaceholderStage.WipeOff)
-
-        // Check the background color is correct
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedBackgroundColor)
 
-        // Advance the clock by one cycle and check we have moved to ShowContent
+        // Advance clock by one cycle, confirm HidePlaceholder, and verify shimmer is gone
         placeholderState.advanceFrameMillisAndCheckState(
             PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS,
             PlaceholderStage.HidePlaceholder,
         )
-
-        // Check that the shimmer is no longer visible
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedBackgroundColor)
     }
 
@@ -277,19 +263,18 @@ class PlaceholderTest {
             TestPlaceholderButton(contents = contents.value, placeholderState)
         }
 
+        // Wait for idle, initialize frame clock, and verify initial ShowPlaceholder stage
         rule.waitForIdle()
-
         placeholderState.value?.initializeTestFrameMillis()
-
         assertThat(placeholderState.value).isNotNull()
         assertThat(placeholderState.value?.placeholderStage)
             .isEqualTo(PlaceholderStage.ShowPlaceholder)
 
+        // Update contents to trigger WipeOff stage and verify transition
         contents.value = "Test"
-
-        // Trigger move to WipeOff stage
         placeholderState.value?.advanceFrameMillisAndCheckState(1, PlaceholderStage.WipeOff)
 
+        // Advance wipe-off duration and verify transition to HidePlaceholder
         placeholderState.value?.advanceFrameMillisAndCheckState(
             PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS,
             PlaceholderStage.HidePlaceholder,
@@ -308,11 +293,9 @@ class PlaceholderTest {
             }
             placeholderState = rememberPlaceholderState(isVisible = visible.value)
         }
-
         placeholderState.initializeTestFrameMillis()
 
         rule.runOnIdle { visible.value = false }
-
         rule.waitForIdle()
 
         // No Modifiers using the state, transition in instant.
@@ -328,7 +311,6 @@ class PlaceholderTest {
         var secondState: PlaceholderState? = null
         val contentColor = Color.Red
         val placeholderColor = Color.Blue
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             when (activeScaffold) {
@@ -381,7 +363,6 @@ class PlaceholderTest {
         // AppScaffold.
         rule.mainClock.autoAdvance = true
         rule.runOnUiThread { activeScaffold = 2 }
-
         rule.runOnIdle {
             assertThat(secondCoordinator).isNotNull()
             assertThat(secondCoordinator).isNotSameInstanceAs(firstCoordinator)
@@ -395,7 +376,6 @@ class PlaceholderTest {
 
         // Reveal content: wipe-off must not freeze at 0% against a stale timestamp.
         rule.runOnIdle { secondVisible = false }
-
         rule.runOnIdle {
             assertThat(secondState!!.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
         }
@@ -412,7 +392,6 @@ class PlaceholderTest {
         var placeholderState: PlaceholderState? = null
         val contentColor = Color.Red
         val placeholderColor = Color.Blue
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             AppScaffold {
@@ -429,6 +408,7 @@ class PlaceholderTest {
             }
         }
 
+        // Start Looper and verify frameMillis advances to a real timestamp
         advanceFramesToStartLooper()
         rule.runOnUiThread {
             assertThat(coordinator).isNotNull()
@@ -438,12 +418,12 @@ class PlaceholderTest {
         // Re-enabling autoAdvance while AppScaffold stays composed triggers InfiniteAnimationPolicy
         // cancellation in Looper(), whose finally block must reset frameMillis.
         rule.mainClock.autoAdvance = true
-
         rule.runOnIdle {
             assertThat(coordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
             visible = false
         }
 
+        // Verify placeholder hides and content is revealed
         rule.runOnIdle {
             assertThat(placeholderState!!.placeholderStage)
                 .isEqualTo(PlaceholderStage.HidePlaceholder)
@@ -458,7 +438,6 @@ class PlaceholderTest {
     fun animationCoordinator_twoAppScaffolds_areIsolated() {
         var firstCoordinator: AnimationCoordinator? = null
         var secondCoordinator: AnimationCoordinator? = null
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             Box {
@@ -485,7 +464,6 @@ class PlaceholderTest {
     @Test
     fun placeholderState_createdOutsideAppScaffold_usesAppScaffoldCoordinator() {
         val hoistedState = PlaceholderState(isVisible = true)
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             AppScaffold {
@@ -493,18 +471,18 @@ class PlaceholderTest {
             }
         }
 
+        // Start Looper, verify initial ShowPlaceholder stage, then hide and verify WipeOff
         advanceFramesToStartLooper()
-
         rule.runOnUiThread {
             assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.ShowPlaceholder)
             hoistedState.isVisible = false
         }
         rule.mainClock.advanceTimeByFrame()
-
         rule.runOnUiThread {
             assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
         }
 
+        // Advance past wipe-off duration and verify HidePlaceholder stage
         rule.mainClock.advanceTimeBy(PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS + 100L)
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
@@ -517,7 +495,6 @@ class PlaceholderTest {
         val hoistedState = PlaceholderState(isVisible = true)
         val coordinator = AnimationCoordinator()
         var attached by mutableStateOf(true)
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalAnimationCoordinator provides coordinator) {
                 if (attached) {
@@ -530,12 +507,12 @@ class PlaceholderTest {
             }
         }
 
+        // Start wipe-off transition, verify WipeOff stage, then detach
         rule.runOnIdle {
             coordinator.frameMillis.longValue = 1000L
             hoistedState.isVisible = false
             coordinator.frameMillis.longValue = 1001L
         }
-
         rule.runOnIdle {
             assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
             attached = false
@@ -550,7 +527,6 @@ class PlaceholderTest {
             coordinator.frameMillis.longValue = 1050L
             attached = true
         }
-
         rule.runOnIdle {
             assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
         }
@@ -561,32 +537,32 @@ class PlaceholderTest {
         val hoistedState = PlaceholderState(isVisible = true)
         val coordinator = AnimationCoordinator()
         var activeCoordinator by mutableStateOf<AnimationCoordinator?>(coordinator)
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalAnimationCoordinator provides activeCoordinator) {
                 Box(Modifier.size(48.dp).placeholderShimmer(hoistedState).placeholder(hoistedState))
             }
         }
 
+        // Tick coordinator, verify state observes it, then switch coordinator to null
         rule.runOnIdle { coordinator.frameMillis.longValue = 1000L }
-
         rule.runOnIdle {
             assertThat(hoistedState.frameTimeMillis).isEqualTo(1000L)
             activeCoordinator = null
         }
 
+        // Verify old coordinator resets and future ticks are ignored, then hide placeholder
         rule.runOnIdle {
             assertThat(coordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
             // Even if the old coordinator ticks again for another consumer, hoistedState must not
             // observe it.
             coordinator.frameMillis.longValue = 2000L
         }
-
         rule.runOnIdle {
             assertThat(hoistedState.frameTimeMillis).isEqualTo(Long.MAX_VALUE)
             hoistedState.isVisible = false
         }
 
+        // Verify placeholder transitions immediately to HidePlaceholder
         rule.runOnIdle {
             assertThat(hoistedState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
         }
@@ -609,17 +585,15 @@ class PlaceholderTest {
         val secondState = PlaceholderState(isVisible = true)
         var activeState by mutableStateOf(firstState)
         var attached by mutableStateOf(true)
-
         setContentWithCoordinator {
             if (attached) {
                 Box(Modifier.size(48.dp).placeholderModifier(activeState))
             }
         }
 
+        // Set frame time, swap active state, verify transfer, and start wipe-off
         rule.runOnIdle { animationCoordinator.frameMillis.longValue = 1000L }
-
         rule.runOnIdle { activeState = secondState }
-
         rule.runOnIdle {
             assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(1000L)
             assertThat(firstState.frameTimeMillis).isEqualTo(Long.MAX_VALUE)
@@ -629,11 +603,11 @@ class PlaceholderTest {
             animationCoordinator.frameMillis.longValue = 1001L
         }
 
+        // Verify WipeOff stage, detach modifier, and verify coordinator and state reset
         rule.runOnIdle {
             assertThat(secondState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
             attached = false
         }
-
         rule.runOnIdle {
             assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
             assertThat(secondState.frameTimeMillis).isEqualTo(Long.MAX_VALUE)
@@ -645,7 +619,6 @@ class PlaceholderTest {
         val placeholderState = PlaceholderState(isVisible = true)
         var shimmerColor by mutableStateOf(Color.Blue)
         var shimmerShape by mutableStateOf<Shape>(RectangleShape)
-
         setContentWithCoordinator {
             Box(
                 Modifier.size(48.dp)
@@ -657,18 +630,19 @@ class PlaceholderTest {
             )
         }
 
+        // Start wipe-off animation, verify WipeOff stage, then update color and shape
         rule.runOnIdle {
             animationCoordinator.frameMillis.longValue = 1000L
             placeholderState.isVisible = false
             animationCoordinator.frameMillis.longValue = 1050L
         }
-
         rule.runOnIdle {
             assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
             shimmerColor = Color.Red
             shimmerShape = CircleShape
         }
 
+        // Verify WipeOff continues, advance to end of wipe-off, and verify HidePlaceholder
         rule.runOnIdle {
             assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(1050L)
             assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
@@ -676,7 +650,6 @@ class PlaceholderTest {
             animationCoordinator.frameMillis.longValue =
                 1000L + PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS
         }
-
         rule.runOnIdle {
             assertThat(placeholderState.placeholderStage)
                 .isEqualTo(PlaceholderStage.HidePlaceholder)
@@ -689,7 +662,6 @@ class PlaceholderTest {
         val backgroundColor = Color.Green
         var placeholderColor by mutableStateOf(Color.Blue)
         var placeholderShape by mutableStateOf<Shape>(RectangleShape)
-
         setContentWithCoordinator {
             Box(
                 Modifier.testTag(TEST_TAG)
@@ -703,12 +675,14 @@ class PlaceholderTest {
             )
         }
 
+        // Advance frame and verify initial blue placeholder color
         rule.runOnIdle { animationCoordinator.frameMillis.longValue = 1000L }
         rule.onNodeWithTag(TEST_TAG).captureToImage().run {
             assertContainsColor(Color.Blue)
             assertDoesNotContainColor(backgroundColor)
         }
 
+        // Update color and shape and verify red circle redraws over green background
         rule.runOnIdle {
             placeholderColor = Color.Red
             placeholderShape = CircleShape
@@ -719,6 +693,7 @@ class PlaceholderTest {
             assertDoesNotContainColor(Color.Blue)
         }
 
+        // Start wipe-off, verify WipeOff stage, then update color and shape mid-animation
         rule.runOnIdle {
             placeholderState.isVisible = false
             animationCoordinator.frameMillis.longValue = 1050L
@@ -728,6 +703,8 @@ class PlaceholderTest {
             placeholderColor = Color.Yellow
             placeholderShape = RectangleShape
         }
+
+        // Verify WipeOff continues, advance to end of wipe-off, and verify HidePlaceholder
         rule.runOnIdle {
             assertThat(animationCoordinator.frameMillis.longValue).isEqualTo(1050L)
             assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.WipeOff)
@@ -748,7 +725,6 @@ class PlaceholderTest {
         lateinit var placeholderState: PlaceholderState
         val contentColor = Color.Green
         val placeholderColor = Color.Blue
-
         rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             AppScaffold {
@@ -772,6 +748,7 @@ class PlaceholderTest {
             }
         }
 
+        // Verify coordinator stays idle and static placeholder is drawn under Reduce Motion
         advanceFramesToStartLooper()
         rule.runOnUiThread {
             assertThat(coordinator).isNotNull()
@@ -782,6 +759,7 @@ class PlaceholderTest {
             assertDoesNotContainColor(contentColor)
         }
 
+        // Hide placeholder and verify instant content reveal while coordinator stays idle
         rule.runOnUiThread { visible = false }
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
@@ -794,6 +772,7 @@ class PlaceholderTest {
             assertDoesNotContainColor(placeholderColor)
         }
 
+        // Disable Reduce Motion, verify coordinator starts ticking, then re-enable it
         rule.runOnUiThread {
             visible = true
             reduceMotion = false
@@ -804,6 +783,7 @@ class PlaceholderTest {
             reduceMotion = true
         }
 
+        // Advance a frame and verify coordinator resets to idle
         rule.mainClock.advanceTimeByFrame()
         rule.runOnUiThread {
             assertThat(coordinator!!.frameMillis.longValue).isEqualTo(Long.MAX_VALUE)
@@ -816,7 +796,6 @@ class PlaceholderTest {
         val secondCoordinator = AnimationCoordinator()
         var activeCoordinator by mutableStateOf(firstCoordinator)
         val recordedStates = mutableListOf<PlaceholderState>()
-
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalAnimationCoordinator provides activeCoordinator) {
                 val state = rememberPlaceholderState(isVisible = true)
@@ -825,6 +804,7 @@ class PlaceholderTest {
             }
         }
 
+        // Tick first coordinator, verify state observes it, then switch to second coordinator
         var initialCount = 0
         rule.runOnIdle {
             firstCoordinator.frameMillis.longValue = 1000L
@@ -835,6 +815,7 @@ class PlaceholderTest {
             activeCoordinator = secondCoordinator
         }
 
+        // Verify state instance is preserved and first coordinator resets, then tick first again
         rule.runOnIdle {
             assertThat(recordedStates.size).isGreaterThan(initialCount)
             val expectedState = recordedStates.first()
@@ -845,12 +826,12 @@ class PlaceholderTest {
             firstCoordinator.frameMillis.longValue = 1200L
         }
 
+        // Verify first coordinator is ignored, tick second coordinator, and verify update
         rule.runOnIdle {
             assertThat(recordedStates.last().frameTimeMillis).isEqualTo(Long.MAX_VALUE)
 
             secondCoordinator.frameMillis.longValue = 1500L
         }
-
         rule.runOnIdle { assertThat(recordedStates.last().frameTimeMillis).isEqualTo(1500L) }
     }
 
@@ -860,7 +841,6 @@ class PlaceholderTest {
         lateinit var placeholderState: PlaceholderState
         val contentColor = Color.Red
         val placeholderColor = Color.Blue
-
         rule.setContentWithTheme {
             placeholderState = rememberPlaceholderState(isVisible = visible)
             Box(
@@ -871,7 +851,6 @@ class PlaceholderTest {
                     .background(contentColor)
             )
         }
-
         rule.runOnIdle {
             assertThat(placeholderState.placeholderStage)
                 .isEqualTo(PlaceholderStage.ShowPlaceholder)

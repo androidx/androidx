@@ -268,10 +268,11 @@ class FocusRingTest {
                 )
         )
         emit(FocusInteraction.Focus())
-
-        // Transparent outer stroke reveals inner stroke color, as it's drawn on top of it.
+        // Transparent outer stroke reveals inner stroke color (outer stroke is drawn on top).
         assertFocusRingColors(outerRingColor = InnerRingColor, innerRingColor = InnerRingColor)
+
         rule.mainClock.advanceTimeBy(FocusRingFadeTimeout.inWholeMilliseconds)
+
         // Transparent outer stroke remains as is after inactivity timeout.
         assertFocusRingColors(outerRingColor = InnerRingColor, innerRingColor = InnerRingColor)
     }
@@ -295,12 +296,15 @@ class FocusRingTest {
         val press = PressInteraction.Press(Offset.Zero)
         emit(press)
 
+        // Advance past 2x fade timeout while pressed and verify outer stroke stays unfaded
         rule.mainClock.advanceTimeBy((FocusRingFadeTimeout * 2).inWholeMilliseconds)
         assertOuterStrokeFaded(false)
 
+        // Release press and verify outer stroke is still unfaded immediately
         emit(PressInteraction.Release(press))
         assertOuterStrokeFaded(false)
 
+        // Advance past fade timeout after release and verify outer stroke fades
         rule.mainClock.advanceTimeBy(FocusRingFadeTimeout.inWholeMilliseconds)
         assertOuterStrokeFaded(true)
     }
@@ -323,7 +327,6 @@ class FocusRingTest {
     @Test
     fun focusRing_movedWithMovableContent_doesNotCrash() {
         var moveContent by mutableStateOf(false)
-
         rule.setContent {
             MaterialTheme {
                 CompositionLocalProvider(
@@ -366,15 +369,15 @@ class FocusRingTest {
             }
         }
 
+        // Focus before move, verify focus ring is drawn, then unfocus
         val focus = FocusInteraction.Focus()
         emit(focus)
         assertFocusRingColors(outerRingColor = SingleRingColor, innerRingColor = SingleRingColor)
         emit(FocusInteraction.Unfocus(focus))
 
-        // Move the content - the ripple node is detached, updated and attached again.
+        // Move content (ripple node is detached, updated, and attached again), refocus,
+        // and verify focus ring is still drawn
         rule.runOnIdle { moveContent = true }
-
-        // Verify that the focus ring is still drawn after the move.
         emit(FocusInteraction.Focus())
         assertFocusRingColors(outerRingColor = SingleRingColor, innerRingColor = SingleRingColor)
     }
@@ -405,13 +408,13 @@ class FocusRingTest {
             }
         }
 
+        // Focus button and verify initial CircleShape focus ring
         emit(FocusInteraction.Focus())
-
         assertFocusRingShape(CircleShape)
 
+        // Update shape while focused and verify focus ring updates to RoundedCornerShape
         val newShape = RoundedCornerShape(0.dp)
         rule.runOnIdle { shape = newShape }
-
         assertFocusRingShape(newShape)
     }
 
@@ -445,8 +448,8 @@ class FocusRingTest {
             }
         }
 
+        // Focus button and verify initial pill-shaped focus ring colors
         emit(FocusInteraction.Focus())
-
         val pixelMapBefore = rule.onNodeWithTag(Tag).captureToImage().toPixelMap()
         val outerRingPx = with(rule.density) { OuterRingSampleOffset.roundToPx() }
         val innerRingPx = with(rule.density) { InnerRingSampleOffset.roundToPx() }
@@ -454,11 +457,10 @@ class FocusRingTest {
         assertThat(pixelMapBefore[outerRingPx, centerY]).isEqualTo(OuterRingColor)
         assertThat(pixelMapBefore[innerRingPx, centerY]).isEqualTo(InnerRingColor)
 
-        // Mutate the SplitCheckboxButton shape while focused; active focus must not be lost.
+        // Mutate SplitCheckboxButton shape while focused; verify focus is kept and ring updates.
         // Use 8.dp (distinct from SPLIT_SECTIONS_SHAPE = 4.dp) so startSectionShape remains
         // asymmetric on API < 33.
         rule.runOnIdle { shape = RoundedCornerShape(8.dp) }
-
         val pixelMapAfter = rule.onNodeWithTag(Tag).captureToImage().toPixelMap()
         assertThat(pixelMapAfter[outerRingPx, centerY]).isEqualTo(OuterRingColor)
         assertThat(pixelMapAfter[innerRingPx, centerY]).isEqualTo(InnerRingColor)

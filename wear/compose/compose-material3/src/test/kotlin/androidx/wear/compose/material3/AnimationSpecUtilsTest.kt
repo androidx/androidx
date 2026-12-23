@@ -45,6 +45,7 @@ class AnimationSpecUtilsTest {
     fun testFaster() {
         createAnimationSpecs().forEach { spec ->
             val fasterSpec = spec.faster(100f)
+
             assertEquals(spec.getDuration() / 2f, fasterSpec.getDuration().toFloat(), 10f)
         }
     }
@@ -53,6 +54,7 @@ class AnimationSpecUtilsTest {
     fun testSlower() {
         createAnimationSpecs().forEach { spec ->
             val slowerSpec = spec.slower(50f)
+
             assertEquals(spec.getDuration() * 2f, slowerSpec.getDuration().toFloat(), 10f)
         }
     }
@@ -61,6 +63,7 @@ class AnimationSpecUtilsTest {
     fun testDelay() {
         createAnimationSpecs().forEach { spec ->
             val delayedSpec = spec.delayMillis(200)
+
             assertEquals(spec.getDuration() + 200f, delayedSpec.getDuration().toFloat(), 1f)
         }
     }
@@ -120,7 +123,6 @@ class AnimationSpecUtilsTest {
         val initialValue = 0f
         val intermediateTarget = 50f
         val finalTargetValue = 100f
-
         testAnimationWithClock(
             initialValue = initialValue,
             targetValue = finalTargetValue,
@@ -132,12 +134,15 @@ class AnimationSpecUtilsTest {
                         intermediateTargetProvider = { _, _ -> intermediateTarget },
                     ),
         ) { animatable ->
+            // Start animation and verify initial value
             start()
             assertEquals(initialValue, animatable.value, 1e-6f)
 
+            // Advance halfway through stage 1 and verify midpoint value
             advanceTo(50)
             assertEquals(25f, animatable.value, 1e-6f)
 
+            // Advance to stage 1 cutoff and verify intermediate target
             advanceTo(100)
             assertEquals(intermediateTarget, animatable.value, 1e-6f)
         }
@@ -148,7 +153,6 @@ class AnimationSpecUtilsTest {
         val initialValue = 0f
         val intermediateTarget = 40f
         val finalTargetValue = 100f
-
         testAnimationWithClock(
             initialValue = initialValue,
             targetValue = finalTargetValue,
@@ -160,10 +164,12 @@ class AnimationSpecUtilsTest {
                         intermediateTargetProvider = { _, _ -> intermediateTarget },
                     ),
         ) { animatable ->
+            // Start and advance halfway through stage 2 to verify interpolated value
             start()
             advanceTo(250)
             assertEquals(60f, animatable.value, 1e-6f)
 
+            // Advance to end of stage 2 and verify final target value
             advanceTo(400)
             assertEquals(finalTargetValue, animatable.value, 1e-6f)
         }
@@ -174,7 +180,6 @@ class AnimationSpecUtilsTest {
         val initialValue = 0f
         val intermediateTarget = 50f
         val finalTargetValue = 100f
-
         val firstSpec = spring<Float>(dampingRatio = 0.5f, stiffness = 800f)
         val secondSpec = spring<Float>(dampingRatio = 0.8f, stiffness = 1500f)
         val chainedSpec =
@@ -205,7 +210,6 @@ class AnimationSpecUtilsTest {
         val initialValue = 0f
         val intermediateTarget = 40f
         val finalTargetValue = 100f
-
         val firstSpec = spring<Float>(stiffness = 300f)
         val secondSpec = tween<Float>(durationMillis = 400, easing = FastOutSlowInEasing)
         val chainedSpec =
@@ -231,7 +235,6 @@ class AnimationSpecUtilsTest {
         val intermediateTarget1 = 40f
         val intermediateTarget2 = 80f
         val finalTargetValue = 100f
-
         testAnimationWithClock(
             initialValue = initialValue,
             targetValue = finalTargetValue,
@@ -248,12 +251,15 @@ class AnimationSpecUtilsTest {
                         intermediateTargetProvider = { _, _ -> intermediateTarget2 },
                     ),
         ) { animatable ->
+            // Start animation and verify initial value
             start()
             assertEquals(initialValue, animatable.value, 1e-6f)
 
+            // Advance to first cutoff and verify stage 1 progress
             advanceTo(100)
             assertEquals(20f, animatable.value, 1e-6f)
 
+            // Advance to end of chained animation and verify final target value
             advanceTo(550)
             assertEquals(finalTargetValue, animatable.value, 1e-6f)
         }
@@ -263,7 +269,6 @@ class AnimationSpecUtilsTest {
     fun testThen_reusingSpecAcrossDifferentAnimations() {
         val startValue = 0f
         val endValue = 100f
-
         val firstSpec = tween<Float>(durationMillis = 200, easing = LinearEasing)
         val secondSpec = tween<Float>(durationMillis = 200, easing = LinearEasing)
         val chainedSpec =
@@ -273,6 +278,7 @@ class AnimationSpecUtilsTest {
                 intermediateTargetProvider = { initial, target -> (initial + target) / 2f },
             )
 
+        // Animate forward from startValue to endValue and verify checkpoints
         testAnimationWithClock(
             initialValue = startValue,
             targetValue = endValue,
@@ -288,6 +294,7 @@ class AnimationSpecUtilsTest {
             assertEquals(endValue, animatable.value, 1e-5f)
         }
 
+        // Reuse the same spec in reverse from endValue to startValue and verify
         testAnimationWithClock(
             initialValue = endValue,
             targetValue = startValue,
@@ -309,7 +316,6 @@ class AnimationSpecUtilsTest {
         val initialValue = 0f
         val intermediateTarget = 40f
         val finalTargetValue = 100f
-
         val firstSpec = spring<Float>(dampingRatio = 0.6f, stiffness = 800f)
         val secondSpec = tween<Float>(durationMillis = 350, easing = FastOutSlowInEasing)
         val chainedSpec =
@@ -318,12 +324,10 @@ class AnimationSpecUtilsTest {
                 delayMillis = 100,
                 intermediateTargetProvider = { _, _ -> intermediateTarget },
             )
-
         val clock = TestFrameClock()
         withContext(clock) {
             val manualAnimatable = Animatable(initialValue)
             val chainedAnimatable = Animatable(initialValue)
-
             // Launch single .animateTo call using chainedSpec
             val chainedJob = launch {
                 chainedAnimatable.animateTo(
@@ -331,7 +335,6 @@ class AnimationSpecUtilsTest {
                     animationSpec = chainedSpec,
                 )
             }
-
             // Launch manual sequential animation for Stage 1 towards intermediateTarget (40f)
             var manualJob = launch {
                 manualAnimatable.animateTo(
@@ -340,7 +343,7 @@ class AnimationSpecUtilsTest {
                 )
             }
 
-            // Advance frames from 0ms to 100ms (Stage 1 cutoff)
+            // Advance frames from 0ms to 100ms (Stage 1 cutoff) and verify positions match
             for (ms in 0..100 step 1) {
                 clock.frame(TimeUnit.MILLISECONDS.toNanos(ms.toLong()))
                 assertEquals(
@@ -351,7 +354,8 @@ class AnimationSpecUtilsTest {
                 )
             }
 
-            // At t = 100ms: Start Stage 2 animateTo towards final target (100f) using secondSpec
+            // At t = 100ms, start Stage 2 towards final target (100f) using secondSpec
+            // and verify positions match across Stage 2 playback
             manualJob.cancel()
             manualJob = launch {
                 manualAnimatable.animateTo(
@@ -359,7 +363,6 @@ class AnimationSpecUtilsTest {
                     animationSpec = secondSpec,
                 )
             }
-
             // Advance frames from 110ms to 500ms (Stage 2 playback)
             for (ms in 101..500 step 1) {
                 clock.frame(TimeUnit.MILLISECONDS.toNanos(ms.toLong()))
