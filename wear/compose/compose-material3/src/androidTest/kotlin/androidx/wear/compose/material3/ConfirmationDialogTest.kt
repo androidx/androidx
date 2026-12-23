@@ -57,6 +57,7 @@ class ConfirmationDialogTest {
                 text = {},
             ) {}
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -70,12 +71,14 @@ class ConfirmationDialogTest {
                 curvedText = {},
             ) {}
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
     @Test
     fun confirmationDialog_keepsScreenOn_whenVisible() {
         var dialogView: View? = null
+
         rule.setContentWithTheme {
             ConfirmationDialog(
                 visible = true,
@@ -85,6 +88,7 @@ class ConfirmationDialogTest {
                 dialogView = LocalView.current
             }
         }
+
         rule.runOnIdle {
             Assert.assertTrue(dialogView?.keepScreenOn == true)
         }
@@ -99,6 +103,7 @@ class ConfirmationDialogTest {
                 onDismissRequest = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -111,6 +116,7 @@ class ConfirmationDialogTest {
                 onDismissRequest = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -131,6 +137,7 @@ class ConfirmationDialogTest {
         }
 
         rule.swipeToDismiss()
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -152,6 +159,7 @@ class ConfirmationDialogTest {
         }
 
         rule.swipeToDismiss()
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -173,8 +181,10 @@ class ConfirmationDialogTest {
         }
         // Advancing time so that animation will finish its motion.
         rule.mainClock.advanceTimeBy(1000)
+
         rule.swipeToDismiss()
         rule.mainClock.advanceTimeBy(1000)
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -196,8 +206,10 @@ class ConfirmationDialogTest {
         }
         // Advancing time so that animation will finish its motion.
         rule.mainClock.advanceTimeBy(1000)
+
         rule.swipeToDismiss()
         rule.mainClock.advanceTimeBy(1000)
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -212,6 +224,7 @@ class ConfirmationDialogTest {
                 text = {},
             ) {}
         }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
     }
 
@@ -225,6 +238,7 @@ class ConfirmationDialogTest {
                 curvedText = {},
             ) {}
         }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
     }
 
@@ -237,6 +251,7 @@ class ConfirmationDialogTest {
                 onDismissRequest = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
     }
 
@@ -249,6 +264,7 @@ class ConfirmationDialogTest {
                 onDismissRequest = {},
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
     }
 
@@ -268,7 +284,9 @@ class ConfirmationDialogTest {
             ) {}
         }
         rule.waitForIdle()
+
         visible.value = false
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(0, dismissCounter)
     }
@@ -289,7 +307,9 @@ class ConfirmationDialogTest {
             ) {}
         }
         rule.waitForIdle()
+
         visible.value = false
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(0, dismissCounter)
     }
@@ -309,7 +329,9 @@ class ConfirmationDialogTest {
             )
         }
         rule.waitForIdle()
+
         visible.value = false
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(0, dismissCounter)
     }
@@ -329,7 +351,9 @@ class ConfirmationDialogTest {
             )
         }
         rule.waitForIdle()
+
         visible.value = false
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(0, dismissCounter)
     }
@@ -339,6 +363,7 @@ class ConfirmationDialogTest {
     fun confirmation_linearText_calls_onDismissRequest_on_timeout() {
         val visible = mutableStateOf(true)
         var dismissCounter = 0
+
         rule.setContentWithTheme {
             ConfirmationDialog(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -351,6 +376,7 @@ class ConfirmationDialogTest {
                 visible = visible.value,
             ) {}
         }
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(1, dismissCounter)
     }
@@ -373,6 +399,7 @@ class ConfirmationDialogTest {
                 visible = visible.value,
             ) {}
         }
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(1, dismissCounter)
     }
@@ -394,6 +421,7 @@ class ConfirmationDialogTest {
                 visible = visible.value,
             )
         }
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(1, dismissCounter)
     }
@@ -415,6 +443,7 @@ class ConfirmationDialogTest {
                 visible = visible.value,
             )
         }
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(1, dismissCounter)
     }
@@ -430,6 +459,7 @@ class ConfirmationDialogTest {
                 TestImage(IconTestTag)
             }
         }
+
         rule.onNodeWithTag(IconTestTag).assertExists()
         rule.onNodeWithTag(TextTestTag).assertExists()
     }
@@ -445,6 +475,7 @@ class ConfirmationDialogTest {
                 TestImage(IconTestTag)
             }
         }
+
         rule.onNodeWithTag(IconTestTag).assertExists()
         rule.onNodeWithContentDescription(CurvedText).assertExists()
     }
@@ -461,6 +492,7 @@ class ConfirmationDialogTest {
                 TestImage(IconTestTag)
             }
         }
+
         rule.onNodeWithTag(IconTestTag).assertExists()
         rule.onNodeWithContentDescription(CurvedText).assertExists()
     }
@@ -477,6 +509,7 @@ class ConfirmationDialogTest {
                 TestImage(IconTestTag)
             }
         }
+
         rule.onNodeWithTag(IconTestTag).assertExists()
         rule.onNodeWithContentDescription(CurvedText).assertExists()
     }
@@ -492,8 +525,10 @@ class ConfirmationDialogTest {
                 visible = true,
             ) {}
         }
+
         // Timeout longer than default confirmation duration
         rule.mainClock.advanceTimeBy(ConfirmationDialogDefaults.DurationMillis + 1000)
+
         assert(dismissed)
     }
 
@@ -508,8 +543,10 @@ class ConfirmationDialogTest {
                 curvedText = {},
             ) {}
         }
+
         // Timeout longer than default confirmation duration
         rule.mainClock.advanceTimeBy(ConfirmationDialogDefaults.DurationMillis + 1000)
+
         assert(dismissed)
     }
 
@@ -520,8 +557,10 @@ class ConfirmationDialogTest {
         rule.setContentWithTheme {
             SuccessConfirmationTest(onDismissRequest = { dismissed = true }, visible = true)
         }
+
         // Timeout longer than default confirmation duration
         rule.mainClock.advanceTimeBy(ConfirmationDialogDefaults.DurationMillis + 1000)
+
         assert(dismissed)
     }
 
@@ -532,8 +571,10 @@ class ConfirmationDialogTest {
         rule.setContentWithTheme {
             FailureConfirmationTest(onDismissRequest = { dismissed = true }, visible = true)
         }
+
         // Timeout longer than default confirmation duration
         rule.mainClock.advanceTimeBy(ConfirmationDialogDefaults.DurationMillis + 1000)
+
         assert(dismissed)
     }
 
@@ -560,7 +601,6 @@ class ConfirmationDialogTest {
         val iconCenter =
             rule.onNodeWithTag(IconTestTag).getUnclippedBoundsInRoot().run { (top + bottom) / 2 }
         val textTop = rule.onNodeWithTag(TextTestTag).getUnclippedBoundsInRoot().top
-
         // Stepping down half of the container height with vertical content padding
         textTop.assertIsEqualTo(
             iconCenter + ConfirmationLinearIconContainerSize / 2 + LinearContentSpacing
@@ -589,12 +629,10 @@ class ConfirmationDialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedIconColor)
-
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertContainsColor(expectedIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedTextColor)
     }
 
@@ -604,6 +642,7 @@ class ConfirmationDialogTest {
         var expectedIconColor: Color = Color.Unspecified
         var expectedIconContainerColor: Color = Color.Unspecified
         var expectedTextColor: Color = Color.Unspecified
+
         rule.setContentWithTheme {
             val style = ConfirmationDialogDefaults.curvedTextStyle
             ConfirmationDialog(
@@ -620,12 +659,10 @@ class ConfirmationDialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedIconColor)
-
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertContainsColor(expectedIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedTextColor)
     }
 
@@ -646,13 +683,12 @@ class ConfirmationDialogTest {
             expectedIconContainerColor = MaterialTheme.colorScheme.onPrimary
             expectedTextColor = MaterialTheme.colorScheme.onBackground
         }
-        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedIconColor)
 
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedIconColor)
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertContainsColor(expectedIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedTextColor)
     }
 
@@ -663,6 +699,7 @@ class ConfirmationDialogTest {
         var expectedIconContainerColor: Color = Color.Unspecified
         var expectedTextColor: Color = Color.Unspecified
         val backgroundColor = Color.Black
+
         rule.setContentWithTheme {
             FailureConfirmationTest(
                 onDismissRequest = {},
@@ -679,12 +716,10 @@ class ConfirmationDialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedIconColor)
-
         rule
             .onNodeWithTag(TEST_TAG)
             .captureToImage()
             .assertContainsColor(expectedIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedTextColor)
     }
 
@@ -713,9 +748,7 @@ class ConfirmationDialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customTextColor)
     }
 
@@ -745,9 +778,7 @@ class ConfirmationDialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customTextColor)
     }
 
@@ -777,9 +808,7 @@ class ConfirmationDialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customTextColor)
     }
 
@@ -809,9 +838,7 @@ class ConfirmationDialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customIconContainerColor)
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(customTextColor)
     }
 

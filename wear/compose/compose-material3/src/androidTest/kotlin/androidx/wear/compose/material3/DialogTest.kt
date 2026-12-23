@@ -71,6 +71,7 @@ class DialogTest {
         rule.setContentWithTheme {
             Dialog(visible = true, modifier = Modifier.testTag(TEST_TAG), onDismissRequest = {}) {}
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -89,8 +90,10 @@ class DialogTest {
                 recomposeCounter++
             }
         }
+
         rule.onNodeWithTag(SHOW_BUTTON_TAG).performClick()
         rule.waitForIdle()
+
         Assert.assertEquals(1, recomposeCounter)
     }
 
@@ -101,6 +104,7 @@ class DialogTest {
                 Text("Text", modifier = Modifier.testTag(TEST_TAG))
             }
         }
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
     }
 
@@ -120,6 +124,7 @@ class DialogTest {
         }
 
         rule.swipeToDismiss()
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -140,6 +145,7 @@ class DialogTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeRight() }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -175,7 +181,6 @@ class DialogTest {
 
         // At progress = 0.5f, parentScale is lerp(0.85f, 1.0f, 0.5f) = 0.925f
         Assert.assertEquals(0.925f, scaffoldState!!.parentScale.floatValue, 0.01f)
-
         // Dialog should be translated right (0.5f * width) and scaled down around center
         // (lerp(1f, 0.8f, 0.5f) = 0.9f, which shifts top-left by 0.05f * size).
         val progressedBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
@@ -209,6 +214,7 @@ class DialogTest {
         rule.waitForIdle()
         val initialBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
 
+        // Start and progress predictive back gesture and verify parent scale increases
         val dispatcher = rule.dialogOnBackPressedDispatcher(TEST_TAG)
         rule.runOnIdle {
             dispatcher.dispatchOnBackStarted(
@@ -221,9 +227,10 @@ class DialogTest {
         rule.waitForIdle()
         Assert.assertTrue(scaffoldState!!.parentScale.floatValue > 0.85f)
 
+        // Cancel predictive back gesture and verify dialog stays visible with restored
+        // state
         rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         rule.waitForIdle()
-
         // Dialog must remain visible, not invoke onDismissRequest, and restore bounds & parentScale
         rule.onNodeWithTag(TEST_TAG).assertExists()
         Assert.assertEquals(0, dismissCounter)
@@ -252,15 +259,14 @@ class DialogTest {
                 },
             ) {}
         }
-
         val initialBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
 
-        // First predictive back dismissal
+        // First predictive back dismissal and verify dialog is dismissed
         rule.swipeToDismiss()
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
 
-        // Reopen the dialog
+        // Reopen the dialog and verify it reappears with initial bounds
         rule.onNodeWithTag(SHOW_BUTTON_TAG).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).assertExists()
@@ -268,7 +274,7 @@ class DialogTest {
         Assert.assertEquals(initialBounds.left.value, reopenedBounds.left.value, 1f)
         Assert.assertEquals(initialBounds.width.value, reopenedBounds.width.value, 1f)
 
-        // Second predictive back dismissal
+        // Second predictive back dismissal and verify dialog is dismissed again
         rule.swipeToDismiss()
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(2, dismissCounter)
@@ -289,6 +295,7 @@ class DialogTest {
 
         rule.swipeToDismiss()
         rule.waitForIdle()
+
         rule.onNodeWithTag(TEST_TAG).assertExists()
         Assert.assertEquals(0, dismissCounter)
     }
@@ -345,10 +352,11 @@ class DialogTest {
         }
         rule.waitForIdle()
 
-        // Before swiping, the top-left corner of the dialog should not be clipped.
+        // Before swiping, verify the top-left corner of the dialog is not clipped
         val initialPixelMap = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
         Assert.assertEquals(dialogColor, initialPixelMap[2, 2])
 
+        // While swiping, verify the top-left corner of the dialog is clipped to a circle
         val dispatcher = rule.dialogOnBackPressedDispatcher(TEST_TAG)
         rule.runOnIdle {
             dispatcher.dispatchOnBackStarted(
@@ -359,17 +367,14 @@ class DialogTest {
             )
         }
         rule.waitForIdle()
-
-        // While swiping, the top-left corner of the dialog should be clipped to a circle.
         val swipingPixelMap = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
         Assert.assertEquals(dialogColor, swipingPixelMap[5, swipingPixelMap.height / 2])
         Assert.assertNotEquals(dialogColor, swipingPixelMap[2, 2])
 
+        // After cancelling the swipe and returning to rest, verify the top-left corner
+        // is not clipped
         rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         rule.waitForIdle()
-
-        // After cancelling the swipe and returning to rest, the top-left corner should not be
-        // clipped.
         val restoredPixelMap = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
         Assert.assertEquals(dialogColor, restoredPixelMap[2, 2])
     }
@@ -403,7 +408,6 @@ class DialogTest {
             dispatcher.onBackPressed()
         }
         rule.mainClock.advanceTimeBy(48)
-
         // Start and cancel a new back gesture while the commit settle animation is in flight.
         rule.runOnIdle {
             dispatcher.dispatchOnBackStarted(
@@ -446,12 +450,10 @@ class DialogTest {
             )
         }
         rule.mainClock.advanceTimeByFrame()
-
         // Hide the dialog mid-gesture (e.g. a ConfirmationDialog timeout).
         visible = false
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-
         rule.runOnIdle { dispatcher.onBackPressed() }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
@@ -479,11 +481,10 @@ class DialogTest {
         }
         rule.waitForIdle()
         val initialBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
-
         val dispatcher = rule.dialogOnBackPressedDispatcher(TEST_TAG)
         rule.mainClock.autoAdvance = false
 
-        // Cancel with reduce motion enabled should snap back to initial bounds immediately.
+        // Cancel with reduce motion enabled and verify snapping back to initial bounds
         rule.runOnIdle {
             dispatcher.dispatchOnBackStarted(
                 BackEventCompat(0.1f, 0.1f, 0.1f, BackEventCompat.EDGE_LEFT)
@@ -496,12 +497,11 @@ class DialogTest {
         rule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-
         val restoredBounds = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot()
         Assert.assertEquals(initialBounds.left.value, restoredBounds.left.value, 1f)
         Assert.assertEquals(0, dismissCounter)
 
-        // Commit with reduce motion enabled should snap and dismiss immediately.
+        // Commit with reduce motion enabled and verify immediate snap and dismissal
         rule.runOnIdle {
             dispatcher.dispatchOnBackStarted(
                 BackEventCompat(0.1f, 0.1f, 0.1f, BackEventCompat.EDGE_LEFT)
@@ -513,7 +513,6 @@ class DialogTest {
         }
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
         Assert.assertEquals(1, dismissCounter)
     }
@@ -531,7 +530,9 @@ class DialogTest {
             ) {}
         }
         rule.waitForIdle()
+
         visible.value = false
+
         rule.waitUntilDoesNotExist(hasTestTag(TEST_TAG))
         Assert.assertEquals(0, dismissCounter)
     }
@@ -541,6 +542,7 @@ class DialogTest {
         rule.setContentWithTheme {
             Dialog(modifier = Modifier.testTag(TEST_TAG), onDismissRequest = {}, visible = false) {}
         }
+
         rule.onNodeWithTag(TEST_TAG).assertDoesNotExist()
     }
 
@@ -563,8 +565,10 @@ class DialogTest {
                 ) {}
             }
         }
+
         rule.onNodeWithTag(SHOW_BUTTON_TAG).performClick()
         rule.waitForIdle()
+
         assert(scaffoldState!!.parentScale.floatValue < 1f)
     }
 
@@ -587,8 +591,10 @@ class DialogTest {
                 ) {}
             }
         }
+
         rule.onNodeWithTag(SHOW_BUTTON_TAG).performClick()
         rule.waitForIdle()
+
         Assert.assertEquals(scaffoldState!!.parentScale.floatValue, 1f, 0.01f)
     }
 
@@ -613,14 +619,17 @@ class DialogTest {
                 }
             }
         }
+
         rule.onNodeWithTag(SHOW_BUTTON_TAG).performClick()
         rule.waitForIdle()
+
         Assert.assertEquals(scaffoldState!!.parentScale.floatValue, 1f, 0.01f)
     }
 
     @Test
     fun dialogProperties_whenStatusBarEnabled_forcesEdgeToEdgeAndPreservesProperties() {
         var window: Window? = null
+
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 Dialog(
@@ -642,6 +651,7 @@ class DialogTest {
             }
         }
         rule.waitForIdle()
+
         Assert.assertNotNull(window)
         Assert.assertEquals("CustomTitle", window!!.attributes.title)
         val flags = window!!.attributes.flags
@@ -654,6 +664,7 @@ class DialogTest {
     @Test
     fun dialogProperties_whenStatusBarDisabled_preservesPassedProperties() {
         var window: Window? = null
+
         rule.setContentWithTheme {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
                 Dialog(
@@ -674,6 +685,7 @@ class DialogTest {
             }
         }
         rule.waitForIdle()
+
         Assert.assertNotNull(window)
         Assert.assertEquals("CustomTitle", window!!.attributes.title)
         val flags = window!!.attributes.flags
@@ -686,6 +698,7 @@ class DialogTest {
     @Test
     fun plainDialog_withoutScaffold_providesLocalStatusBarStateDisabled() {
         var observedState: StatusBarState? = null
+
         rule.setContentWithTheme {
             WithMockStatusBarInsets {
                 Dialog(visible = true, onDismissRequest = {}) {
@@ -694,6 +707,7 @@ class DialogTest {
             }
         }
         rule.waitForIdle()
+
         Assert.assertNotNull(observedState)
         Assert.assertEquals(false, observedState?.showStatusBar?.value)
     }
@@ -702,6 +716,7 @@ class DialogTest {
     fun plainDialog_withInnerScreenScaffoldInherit_inheritsDisabled() {
         var innerShow: Boolean? = null
         val observedPaddings = mutableListOf<Dp>()
+
         rule.setContentWithTheme {
             WithMockStatusBarInsets {
                 Dialog(visible = true, onDismissRequest = {}) {
@@ -722,6 +737,7 @@ class DialogTest {
             }
         }
         rule.waitForIdle()
+
         Assert.assertEquals(false, innerShow)
         Assert.assertTrue("Observed at least one measure pass", observedPaddings.isNotEmpty())
         Assert.assertTrue(
@@ -1352,7 +1368,6 @@ class DialogTest {
     @Test
     fun show_animation_does_not_recompose_dialog() {
         var visible by mutableStateOf(false)
-
         rule.withCompositionTrace { recorder ->
             rule.setContentWithTheme {
                 CompositionLocalProvider(LocalReduceMotion provides false) {
@@ -1365,7 +1380,7 @@ class DialogTest {
             recorder.reset()
             rule.mainClock.autoAdvance = false
 
-            // Phase 1 - show the dialog and flush entry composition + show-transition start.
+            // Show the dialog and flush entry composition + show-transition start
             rule.runOnIdle { visible = true }
             rule.advanceFramesAndWaitForIdle(frameCount = 2)
             assertThat(recorder.eventsInMaterial3File("Dialog.kt")).isNotEmpty()
@@ -1374,8 +1389,8 @@ class DialogTest {
             val midShowLeft = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().left
             recorder.reset()
 
-            // Phase 2 - advance through the show animation and verify placement settles without
-            // recomposing Dialog.
+            // Advance through the show animation and verify placement settles without
+            // recomposing Dialog
             rule.advanceFramesAndWaitForIdle(frameCount = 30)
             val settledLeft = rule.onNodeWithTag(TEST_TAG).getUnclippedBoundsInRoot().left
             assertThat(midShowLeft).isLessThan(settledLeft)
