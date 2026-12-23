@@ -87,6 +87,10 @@ public class DeviceQuirksLoader {
                 HdrRepeatingRequestFailureQuirk.load())) {
             quirks.add(HdrRepeatingRequestFailureQuirk.INSTANCE);
         }
+        if (quirkSettings.shouldEnableQuirk(VideoEncoderSurfaceWithYuvStreamFailureQuirk.class,
+                VideoEncoderSurfaceWithYuvStreamFailureQuirk.load())) {
+            quirks.add(VideoEncoderSurfaceWithYuvStreamFailureQuirk.INSTANCE);
+        }
 
         return quirks;
     }

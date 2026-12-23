@@ -519,6 +519,44 @@ class CameraUseCaseAdapterTest {
         assertThat(video.isSurfaceProcessingForceEnabled()).isFalse()
     }
 
+    @Test
+    fun attachVideoCaptureWithImageAnalysis_onAffectedDevice_surfaceProcessingForceEnabled() {
+        // Arrange: a device affected by VideoEncoderSurfaceWithYuvStreamFailureQuirk.
+        setRedmiNote12Device()
+        val video = createFakeVideoCaptureUseCase(SDR)
+
+        // Act.
+        adapter.addUseCases(setOf(ImageAnalysis.Builder().build(), video))
+
+        // Assert.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isTrue()
+    }
+
+    @Test
+    fun attachVideoCaptureWithoutImageAnalysis_onAffectedDevice_surfaceProcessingNotForceEnabled() {
+        // Arrange.
+        setRedmiNote12Device()
+        val video = createFakeVideoCaptureUseCase(SDR)
+
+        // Act.
+        adapter.addUseCases(setOf(Preview.Builder().build(), video))
+
+        // Assert.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isFalse()
+    }
+
+    @Test
+    fun attachVideoCaptureWithImageAnalysis_onOtherDevice_surfaceProcessingNotForceEnabled() {
+        // Arrange.
+        val video = createFakeVideoCaptureUseCase(SDR)
+
+        // Act.
+        adapter.addUseCases(setOf(ImageAnalysis.Builder().build(), video))
+
+        // Assert.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isFalse()
+    }
+
     @Test(expected = CameraException::class)
     fun attachTwoVideoCaptures_streamSharingNotEnabled() {
         // Arrange: bind 2 videos with an ImageCapture. Request fails without enabling StreamSharing
@@ -2583,6 +2621,12 @@ class CameraUseCaseAdapterTest {
             .apply { dynamicRange?.let { setDynamicRange(it) } }
             .build()
             .apply { this.supportedEffectTargets = setOf(VIDEO_CAPTURE) }
+    }
+
+    private fun setRedmiNote12Device() {
+        ShadowBuild.setBrand("Redmi")
+        ShadowBuild.setManufacturer("Xiaomi")
+        ShadowBuild.setDevice("tapas")
     }
 
     private fun setSamsungDevice() {
