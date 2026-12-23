@@ -147,7 +147,6 @@ class StepperTest {
     fun decreases_value_by_clicking_decrease() {
         val state = mutableStateOf(2f)
         val range = 1f..4f
-
         rule.setContentWithTheme {
             Stepper(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -167,6 +166,7 @@ class StepperTest {
         }
 
         rule.onNodeWithTag(ICON_TAG, true).performTouchInput { click() }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(1f) }
     }
 
@@ -174,7 +174,6 @@ class StepperTest {
     fun increases_value_by_clicking_increase() {
         val state = mutableStateOf(2f)
         val range = 1f..4f
-
         rule.setContentWithTheme {
             Stepper(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -194,6 +193,7 @@ class StepperTest {
         }
 
         rule.onNodeWithTag(ICON_TAG, true).performTouchInput { click() }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(3f) }
     }
 
@@ -202,7 +202,6 @@ class StepperTest {
         // Start one step above the minimum.
         val state = mutableStateOf(2f)
         val range = 1f..4f
-
         rule.setContentWithTheme {
             Stepper(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -222,6 +221,7 @@ class StepperTest {
         }
 
         rule.onNodeWithTag(ICON_TAG, true).performTouchInput { click() }
+
         rule.runOnIdle { Truth.assertThat(state.value).isWithin(0.001f).of(1f) }
     }
 
@@ -230,7 +230,6 @@ class StepperTest {
         // Start one step below the maximum.
         val state = mutableStateOf(3f)
         val range = 1f..4f
-
         rule.setContentWithTheme {
             Stepper(
                 modifier = Modifier.testTag(TEST_TAG),
@@ -462,7 +461,6 @@ class StepperTest {
         val value = 1f
         val steps = 5
         val valueRange = 0f..(steps + 1).toFloat()
-
         val modifier = Modifier.testTag(TEST_TAG)
 
         rule.setContentWithTheme {
@@ -476,6 +474,7 @@ class StepperTest {
                 increaseIcon = {},
             ) {}
         }
+
         rule.waitForIdle()
         // Should throw assertion error for assertRangeInfoEquals
         rule
@@ -502,6 +501,7 @@ class StepperTest {
                     Modifier.testTag(TEST_TAG).rangeSemantics(value, true, {}, valueRange, steps),
             ) {}
         }
+
         rule.waitForIdle()
         rule
             .onNodeWithTag(TEST_TAG, true)
@@ -642,6 +642,7 @@ class IntegerStepperTest {
                 modifier = Modifier.testTag(TEST_TAG),
             ) {}
         }
+
         rule.waitForIdle()
         // Should throw assertion error for assertRangeInfoEquals
         rule
@@ -679,8 +680,8 @@ class IntegerStepperTest {
                         ),
             ) {}
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         rule
             .onNodeWithTag(TEST_TAG, true)
             .assertExists()
@@ -702,13 +703,12 @@ private fun ComposeContentTestRule.setNewValueAndCheck(
     expectedFinalValue: Float,
 ) {
     val state = mutableStateOf(initialValue)
-
     initDefaultStepper(state, range, steps)
 
     runOnIdle { state.value = newValue }
+
     onNodeWithTag(TEST_TAG, true)
         .assertRangeInfoEquals(ProgressBarRangeInfo(expectedFinalValue, range, steps))
-
     // State value is not coerced to expectedValue - thus we expect it to be equal to
     // the last set value, which is newValue
     waitForIdle()
@@ -721,7 +721,6 @@ private fun ComposeContentTestRule.initDefaultStepper(
     steps: Int,
 ) {
     val onValueChange: (Float) -> Unit = { state.value = it }
-
     setContentWithTheme {
         Stepper(
             value = state.value,
@@ -744,10 +743,10 @@ private fun ComposeContentTestRule.setNewValueAndCheck(
     expectedFinalValue: Int,
 ) {
     val state = mutableStateOf(initialValue)
-
     initDefaultStepper(state, progression)
 
     runOnIdle { state.value = newValue }
+
     onNodeWithTag(TEST_TAG)
         .assertRangeInfoEquals(
             ProgressBarRangeInfo(
@@ -756,7 +755,6 @@ private fun ComposeContentTestRule.setNewValueAndCheck(
                 progression.stepsNumber(),
             )
         )
-
     // State value is not coerced to expectedValue - thus we expect it to be equal to
     // the last set value, which is newValue
     waitForIdle()
@@ -770,7 +768,6 @@ private fun ComposeContentTestRule.initDefaultStepper(
     val onValueChange: (Int) -> Unit = { state.value = it }
     val steps = valueProgression.stepsNumber()
     val valueRange = valueProgression.first.toFloat()..valueProgression.last.toFloat()
-
     setContentWithTheme {
         Stepper(
             value = state.value,
