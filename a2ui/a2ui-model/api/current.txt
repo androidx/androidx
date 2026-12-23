@@ -403,9 +403,37 @@ package androidx.a2ui.model.processor {
 
 package androidx.a2ui.model.protocol {
 
+  public final class A2uiAgentFunctionResponseMessage implements androidx.a2ui.model.protocol.A2uiAgentToRendererMessage {
+    ctor public A2uiAgentFunctionResponseMessage(String functionCallId);
+    ctor public A2uiAgentFunctionResponseMessage(String functionCallId, optional Object? value);
+    ctor public A2uiAgentFunctionResponseMessage(String functionCallId, optional Object? value, optional androidx.a2ui.model.protocol.A2uiFunctionResponseError? error);
+    ctor @BytecodeOnly public A2uiAgentFunctionResponseMessage(String!, Object!, androidx.a2ui.model.protocol.A2uiFunctionResponseError!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public androidx.a2ui.model.protocol.A2uiFunctionResponseError? getError();
+    method @InaccessibleFromKotlin public String getFunctionCallId();
+    method @InaccessibleFromKotlin public Object? getValue();
+    property public androidx.a2ui.model.protocol.A2uiFunctionResponseError? error;
+    property public String functionCallId;
+    property public Object? value;
+  }
+
   public sealed exhaustive interface A2uiAgentToRendererMessage {
-    method @InaccessibleFromKotlin public String getSurfaceId();
-    property public abstract String surfaceId;
+  }
+
+  public final class A2uiCallRendererFunctionMessage implements androidx.a2ui.model.protocol.A2uiAgentToRendererMessage {
+    ctor public A2uiCallRendererFunctionMessage(String functionCallId, String catalogId, String functionName);
+    ctor @BytecodeOnly public A2uiCallRendererFunctionMessage(String!, String!, String!, java.util.Map!, String!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public A2uiCallRendererFunctionMessage(String functionCallId, String catalogId, String functionName, optional java.util.Map<java.lang.String,? extends java.lang.Object?> args);
+    ctor public A2uiCallRendererFunctionMessage(String functionCallId, String catalogId, String functionName, optional java.util.Map<java.lang.String,? extends java.lang.Object?> args, optional String? surfaceId);
+    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getArgs();
+    method @InaccessibleFromKotlin public String getCatalogId();
+    method @InaccessibleFromKotlin public String getFunctionCallId();
+    method @InaccessibleFromKotlin public String getFunctionName();
+    method @InaccessibleFromKotlin public String? getSurfaceId();
+    property public java.util.Map<java.lang.String,java.lang.Object?> args;
+    property public String catalogId;
+    property public String functionCallId;
+    property public String functionName;
+    property public String? surfaceId;
   }
 
   public final class A2uiComponentPayload {
@@ -419,13 +447,21 @@ package androidx.a2ui.model.protocol {
   }
 
   public final class A2uiCreateSurfaceMessage implements androidx.a2ui.model.protocol.A2uiAgentToRendererMessage {
-    ctor @BytecodeOnly public A2uiCreateSurfaceMessage(String!, String!, java.util.Map!, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public A2uiCreateSurfaceMessage(String surfaceId, String catalogId);
+    ctor @BytecodeOnly public A2uiCreateSurfaceMessage(String!, String!, java.util.Map!, boolean, java.util.List!, java.util.Map!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public A2uiCreateSurfaceMessage(String surfaceId, String catalogId, optional java.util.Map<java.lang.String,? extends java.lang.Object?> theme);
     ctor public A2uiCreateSurfaceMessage(String surfaceId, String catalogId, optional java.util.Map<java.lang.String,? extends java.lang.Object?> theme, optional boolean shouldSendDataModel);
+    ctor public A2uiCreateSurfaceMessage(String surfaceId, String catalogId, optional java.util.Map<java.lang.String,? extends java.lang.Object?> theme, optional boolean shouldSendDataModel, optional java.util.List<androidx.a2ui.model.protocol.A2uiComponentPayload> components);
+    ctor public A2uiCreateSurfaceMessage(String surfaceId, String catalogId, optional java.util.Map<java.lang.String,? extends java.lang.Object?> theme, optional boolean shouldSendDataModel, optional java.util.List<androidx.a2ui.model.protocol.A2uiComponentPayload> components, optional java.util.Map<java.lang.String,? extends java.lang.Object?> dataModel);
     method @InaccessibleFromKotlin public String getCatalogId();
+    method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiComponentPayload> getComponents();
+    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getDataModel();
     method @InaccessibleFromKotlin public String getSurfaceId();
     method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getTheme();
     method @InaccessibleFromKotlin public boolean shouldSendDataModel();
     property public String catalogId;
+    property public java.util.List<androidx.a2ui.model.protocol.A2uiComponentPayload> components;
+    property public java.util.Map<java.lang.String,java.lang.Object?> dataModel;
     property public boolean shouldSendDataModel;
     property public String surfaceId;
     property public java.util.Map<java.lang.String,java.lang.Object?> theme;
@@ -528,6 +564,14 @@ package androidx.a2ui.model.protocol {
     property public long timestamp;
   }
 
+  public final class A2uiFunctionResponseError {
+    ctor public A2uiFunctionResponseError(String code, String message);
+    method @InaccessibleFromKotlin public String getCode();
+    method @InaccessibleFromKotlin public String getMessage();
+    property public String code;
+    property public String message;
+  }
+
   public interface A2uiInlineCatalog {
     method @InaccessibleFromKotlin public String getId();
     method public java.util.Map<java.lang.String,java.lang.Object?> toJsonSchemaMap();
@@ -594,6 +638,19 @@ package androidx.a2ui.model.protocol {
     property public long timestamp;
     property public String type;
     property public String? userMessage;
+  }
+
+  public final class A2uiRendererFunctionResponseMessage implements androidx.a2ui.model.protocol.A2uiRendererToAgentMessage {
+    ctor public A2uiRendererFunctionResponseMessage(String functionCallId);
+    ctor public A2uiRendererFunctionResponseMessage(String functionCallId, optional Object? value);
+    ctor public A2uiRendererFunctionResponseMessage(String functionCallId, optional Object? value, optional androidx.a2ui.model.protocol.A2uiFunctionResponseError? error);
+    ctor @BytecodeOnly public A2uiRendererFunctionResponseMessage(String!, Object!, androidx.a2ui.model.protocol.A2uiFunctionResponseError!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public androidx.a2ui.model.protocol.A2uiFunctionResponseError? getError();
+    method @InaccessibleFromKotlin public String getFunctionCallId();
+    method @InaccessibleFromKotlin public Object? getValue();
+    property public androidx.a2ui.model.protocol.A2uiFunctionResponseError? error;
+    property public String functionCallId;
+    property public Object? value;
   }
 
   public sealed exhaustive interface A2uiRendererToAgentMessage {

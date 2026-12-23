@@ -27,6 +27,7 @@ import androidx.a2ui.model.catalog.A2uiFunctionCollection
 import androidx.a2ui.model.catalog.A2uiFunctionDefinition
 import androidx.a2ui.model.catalog.A2uiFunctionReturnType
 import androidx.a2ui.model.processor.A2uiActionInterceptor
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
@@ -82,7 +83,7 @@ class A2uiCoreSurfaceActorTest {
     fun enqueue_whenChannelOpen_tracksPendingMessagesAndReturnsTrue() = runTest {
         val actor = createActor()
 
-        val result = actor.enqueue(A2uiEngineExternalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
+        val result = actor.enqueue(externalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
 
         assertThat(result).isTrue()
         assertThat(actor.isPendingMessagesEmpty).isFalse()
@@ -93,7 +94,7 @@ class A2uiCoreSurfaceActorTest {
         val actor = createActor()
         actor.closeChannel()
 
-        val result = actor.enqueue(A2uiEngineExternalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
+        val result = actor.enqueue(externalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
 
         assertThat(result).isFalse()
         assertThat(actor.isPendingMessagesEmpty).isTrue()
@@ -105,7 +106,10 @@ class A2uiCoreSurfaceActorTest {
         val job = launch { assertFailsWith<IllegalArgumentException> { actor.runProcessingLoop() } }
 
         actor.enqueue(
-            A2uiEngineExternalMessage(A2uiCreateSurfaceMessage("wrong-surface-id", CATALOG_ID))
+            A2uiEngineExternalMessage(
+                A2uiCreateSurfaceMessage("wrong-surface-id", CATALOG_ID),
+                "wrong-surface-id",
+            )
         )
         advanceUntilIdle()
 
@@ -127,7 +131,7 @@ class A2uiCoreSurfaceActorTest {
                 shouldSendDataModel = true,
             )
 
-        actor.enqueue(A2uiEngineExternalMessage(message))
+        actor.enqueue(externalMessage(message))
         advanceUntilIdle()
 
         val surface = surfaceGroup.getSurface(SURFACE_ID)
@@ -154,7 +158,7 @@ class A2uiCoreSurfaceActorTest {
                     surfaceId = SURFACE_ID,
                     catalogId = "https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json",
                 )
-            actor.enqueue(A2uiEngineExternalMessage(message))
+            actor.enqueue(externalMessage(message))
             advanceUntilIdle()
 
             val surface = surfaceGroup.getSurface(SURFACE_ID)
@@ -171,9 +175,7 @@ class A2uiCoreSurfaceActorTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
 
-        actor.enqueue(
-            A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, "non-existent-catalog"))
-        )
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, "non-existent-catalog")))
         advanceUntilIdle()
 
         val collectedErrors = outboundEvents.replayCache
@@ -190,10 +192,10 @@ class A2uiCoreSurfaceActorTest {
     fun runProcessingLoop_surfaceCreationMessageForExistingSurface_emitsA2uiException() = runTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         advanceUntilIdle()
 
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         advanceUntilIdle()
 
         val collectedErrors = outboundEvents.replayCache
@@ -210,16 +212,14 @@ class A2uiCoreSurfaceActorTest {
     fun runProcessingLoop_componentUpdatesMessage_appliesToSurface() = runTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         advanceUntilIdle()
 
         val registry =
             surfaceGroup.getSurface(SURFACE_ID)!!.componentRegistry as TestComponentRegistry
         val payload = A2uiComponentPayload("btn-1", "button", mapOf("text" to "Click"))
 
-        actor.enqueue(
-            A2uiEngineExternalMessage(A2uiUpdateComponentsMessage(SURFACE_ID, listOf(payload)))
-        )
+        actor.enqueue(externalMessage(A2uiUpdateComponentsMessage(SURFACE_ID, listOf(payload))))
         advanceUntilIdle()
 
         assertThat(registry.updates).containsExactly(payload)
@@ -231,9 +231,7 @@ class A2uiCoreSurfaceActorTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
 
-        actor.enqueue(
-            A2uiEngineExternalMessage(A2uiUpdateComponentsMessage(SURFACE_ID, emptyList()))
-        )
+        actor.enqueue(externalMessage(A2uiUpdateComponentsMessage(SURFACE_ID, emptyList())))
         advanceUntilIdle()
 
         val collectedErrors = outboundEvents.replayCache
@@ -249,13 +247,11 @@ class A2uiCoreSurfaceActorTest {
     fun runProcessingLoop_dataModelUpdatesMessage_appliesToSurface() = runTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         advanceUntilIdle()
         val dataModel = surfaceGroup.getSurface(SURFACE_ID)!!.dataModel as TestDataModel
 
-        actor.enqueue(
-            A2uiEngineExternalMessage(A2uiUpdateDataModelMessage(SURFACE_ID, "/volume", 15))
-        )
+        actor.enqueue(externalMessage(A2uiUpdateDataModelMessage(SURFACE_ID, "/volume", 15)))
         advanceUntilIdle()
 
         assertThat(dataModel.updates).containsEntry("/volume", 15)
@@ -267,9 +263,7 @@ class A2uiCoreSurfaceActorTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
 
-        actor.enqueue(
-            A2uiEngineExternalMessage(A2uiUpdateDataModelMessage(SURFACE_ID, "/test", "val"))
-        )
+        actor.enqueue(externalMessage(A2uiUpdateDataModelMessage(SURFACE_ID, "/test", "val")))
         advanceUntilIdle()
 
         val collectedErrors = outboundEvents.replayCache
@@ -289,7 +283,7 @@ class A2uiCoreSurfaceActorTest {
     fun runProcessingLoop_actionMessageWithoutInterceptor_propagatesToOutboundEvents() = runTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         val actionMessage =
             A2uiEngineActionMessage(
                 surfaceId = SURFACE_ID,
@@ -323,7 +317,7 @@ class A2uiCoreSurfaceActorTest {
         }
         val actor = createActor(interceptors = listOf(interceptor))
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
 
         actor.enqueue(
             A2uiEngineActionMessage(
@@ -388,9 +382,7 @@ class A2uiCoreSurfaceActorTest {
             }
             val actor = createActor(interceptors = listOf(interceptor1, interceptor2))
             val job = launch { actor.runProcessingLoop() }
-            actor.enqueue(
-                A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID))
-            )
+            actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
 
             actor.enqueue(
                 A2uiEngineActionMessage(
@@ -420,7 +412,7 @@ class A2uiCoreSurfaceActorTest {
     fun runProcessingLoop_functionCallAction_isExecutedButNotEmittedToAgent() = runTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
 
         actor.enqueue(
             A2uiEngineActionMessage(
@@ -449,7 +441,7 @@ class A2uiCoreSurfaceActorTest {
     fun runProcessingLoop_errorMessage_propagatesToOutboundEvents() = runTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         val testError =
             A2uiRendererErrorMessage(code = "TEST", surfaceId = SURFACE_ID, message = "msg")
 
@@ -469,7 +461,7 @@ class A2uiCoreSurfaceActorTest {
         val actor = createActor(dataModelFactoryOverride = badDataModelFactory)
 
         val job = launch { assertFailsWith<RuntimeException> { actor.runProcessingLoop() } }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         advanceUntilIdle()
         job.cancel()
     }
@@ -483,11 +475,9 @@ class A2uiCoreSurfaceActorTest {
         runTest {
             val actor = createActor(onActorIdleAndDeleted = { false })
             val job = launch { actor.runProcessingLoop() }
-            actor.enqueue(
-                A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID))
-            )
+            actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
 
-            actor.enqueue(A2uiEngineExternalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
+            actor.enqueue(externalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
             actor.enqueue(
                 A2uiEngineActionMessage(
                     surfaceId = SURFACE_ID,
@@ -525,13 +515,11 @@ class A2uiCoreSurfaceActorTest {
                 }
             )
         val job = launch { actor.runProcessingLoop() }
-        actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
+        actor.enqueue(externalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         advanceUntilIdle()
 
-        actor.enqueue(A2uiEngineExternalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
-        actor.enqueue(
-            A2uiEngineExternalMessage(A2uiUpdateComponentsMessage(SURFACE_ID, emptyList()))
-        )
+        actor.enqueue(externalMessage(A2uiDeleteSurfaceMessage(SURFACE_ID)))
+        actor.enqueue(externalMessage(A2uiUpdateComponentsMessage(SURFACE_ID, emptyList())))
         advanceUntilIdle()
 
         assertThat(surfaceGroup.getSurface(SURFACE_ID)).isNull()
@@ -546,6 +534,9 @@ class A2uiCoreSurfaceActorTest {
 
         job.cancel()
     }
+
+    private fun externalMessage(message: A2uiAgentToRendererMessage) =
+        A2uiEngineExternalMessage(message, SURFACE_ID)
 
     private fun createActor(
         interceptors: List<A2uiActionInterceptor> = emptyList(),

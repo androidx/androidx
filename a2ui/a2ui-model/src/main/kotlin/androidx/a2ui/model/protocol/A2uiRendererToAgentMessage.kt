@@ -88,7 +88,9 @@ public constructor(
 }
 
 /**
- * Represents a renderer-side execution or validation error reported to the agent.
+ * Reports a standalone renderer error to the agent.
+ *
+ * For errors within a function response, see [A2uiFunctionResponseError].
  *
  * @property code An error category identifier (such as "`VALIDATION_FAILED`" or "`RUNTIME_ERROR`").
  * @property surfaceId The unique ID of the surface where the error occurred.
@@ -134,5 +136,57 @@ public class A2uiRendererErrorMessage(
 
     override fun toString(): String {
         return "A2uiRendererErrorMessage(code=$code, surfaceId=$surfaceId, message=$message, context=$context)"
+    }
+}
+
+/**
+ * Reports the renderer's return value or error in response to an [A2uiCallRendererFunctionMessage].
+ *
+ * On success, the JSON response must include [value], even for a void function (`"value": null`).
+ * On failure, it must include [error] and omit [value].
+ *
+ * @property functionCallId Unique identifier copied from the initiating
+ *   [A2uiCallRendererFunctionMessage].
+ * @property value The return value produced by the renderer function, or `null` for void functions
+ *   or when [error] is set.
+ * @property error Error details if the function call was rejected or failed, or `null` on success.
+ * @throws IllegalArgumentException if both [value] and [error] are non-null, or if [value] is an
+ *   [A2uiFunctionResponseError].
+ */
+public class A2uiRendererFunctionResponseMessage
+@JvmOverloads
+public constructor(
+    public val functionCallId: String,
+    public val value: Any? = null,
+    public val error: A2uiFunctionResponseError? = null,
+) : A2uiRendererToAgentMessage {
+    init {
+        require(error == null || value == null) {
+            "A2uiRendererFunctionResponseMessage cannot specify both value and error."
+        }
+        require(value !is A2uiFunctionResponseError) {
+            "A2uiRendererFunctionResponseMessage value cannot be an A2uiFunctionResponseError; " +
+                "pass it via the error parameter instead."
+        }
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is A2uiRendererFunctionResponseMessage) return false
+        return (functionCallId == other.functionCallId) &&
+            (value == other.value) &&
+            (error == other.error)
+    }
+
+    override fun hashCode(): Int {
+        var result = functionCallId.hashCode()
+        result = (31 * result) + (value?.hashCode() ?: 0)
+        result = (31 * result) + (error?.hashCode() ?: 0)
+        return result
+    }
+
+    override fun toString(): String {
+        return "A2uiRendererFunctionResponseMessage(functionCallId=$functionCallId, value=$value, " +
+            "error=$error)"
     }
 }
