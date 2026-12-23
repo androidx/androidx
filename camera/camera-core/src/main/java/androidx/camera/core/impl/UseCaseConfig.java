@@ -162,6 +162,16 @@ public interface UseCaseConfig<T extends UseCase> extends TargetConfig<T>, Image
     Option<Boolean> OPTION_IS_VIDEO_QUALITY_SELECTOR_DEFAULT = Option.create(
             "camerax.core.useCase.isVideoQualitySelectorDefault", Boolean.class);
 
+    /**
+     * Option: camerax.core.useCase.allowLowerResolutionFallback
+     *
+     * <p>Whether {@link androidx.camera.core.streamsharing.ResolutionsMerger} may append
+     * smaller LEGACY fallback parent resolutions below a child's
+     * {@link ImageOutputConfig#OPTION_CUSTOM_ORDERED_RESOLUTIONS}.
+     */
+    Option<Boolean> OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK = Option.create(
+            "camerax.core.useCase.allowLowerResolutionFallback", Boolean.class);
+
     Option<TakePictureManager.Provider> OPTION_TAKE_PICTURE_MANAGER_PROVIDER =
             Option.create("camerax.core.useCase.takePictureManagerProvider",
                     TakePictureManager.Provider.class);

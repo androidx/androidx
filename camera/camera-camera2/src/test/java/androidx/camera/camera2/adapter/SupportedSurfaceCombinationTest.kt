@@ -73,15 +73,18 @@ import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.testing.TestShadowWindowManager
 import androidx.camera.common.CameraId
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraSelector.LensFacing
 import androidx.camera.core.CameraX
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.CompositionSettings
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.DynamicRange.BIT_DEPTH_10_BIT
 import androidx.camera.core.DynamicRange.HLG_10_BIT
 import androidx.camera.core.DynamicRange.SDR
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.concurrent.CameraCoordinator
 import androidx.camera.core.featuregroup.impl.FeatureCombinationQuery
@@ -97,6 +100,7 @@ import androidx.camera.core.impl.FrameRates.FRAME_RATE_UNLIMITED
 import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.ImageFormatConstants
 import androidx.camera.core.impl.ImageInputConfig
+import androidx.camera.core.impl.ImageOutputConfig
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
@@ -126,7 +130,9 @@ import androidx.camera.core.internal.utils.SizeUtil.RESOLUTION_1440P_16_9
 import androidx.camera.core.internal.utils.SizeUtil.RESOLUTION_720P
 import androidx.camera.core.internal.utils.SizeUtil.RESOLUTION_UHD
 import androidx.camera.core.internal.utils.SizeUtil.RESOLUTION_VGA
+import androidx.camera.core.streamsharing.StreamSharing
 import androidx.camera.testing.fakes.FakeCamera
+import androidx.camera.testing.fakes.FakeCameraControl
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CameraXUtil
@@ -135,6 +141,7 @@ import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
 import androidx.camera.testing.impl.fakes.FakeCameraFactory
 import androidx.camera.testing.impl.fakes.FakeEncoderProfilesProvider
 import androidx.camera.testing.impl.fakes.FakeFeatureCombinationQuery
+import androidx.camera.testing.impl.fakes.FakeUseCase
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfig
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
 import androidx.test.core.app.ApplicationProvider
@@ -6356,6 +6363,138 @@ class SupportedSurfaceCombinationTest {
         recordingQuery.queriedConfigs.forEach { sessionConfig ->
             assertThat(sessionConfig.colorSpace)
                 .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        }
+    }
+
+    @Test
+    fun getSuggestedStreamSpecifications_legacyQhdStreamSharingWithImageCapture_respectsFallback() {
+        // Reproduce sm-j260mu: LEGACY camera with 4:3 sensor (2576x1932), qHD display (540x960 ->
+        // PREVIEW = 960x540), and PRIV sizes [1440x1080, 1280x720, 640x480] (no 16:9 <= PREVIEW).
+        val legacySensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val legacyPrivSizes = listOf(size1440x1080, RESOLUTION_720P, RESOLUTION_VGA)
+        val legacyAllSizes =
+            arrayOf(legacySensorSize, size1440x1080, RESOLUTION_720P, RESOLUTION_VGA)
+
+        DisplayInfoManager.releaseInstance()
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        Shadows.shadowOf(windowManager.defaultDisplay).setRealWidth(540)
+        Shadows.shadowOf(windowManager.defaultDisplay).setRealHeight(960)
+        setupCamera(
+            hardwareLevel = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY,
+            pixelArraySize = legacySensorSize,
+            supportedSizes = legacyAllSizes,
+        )
+
+        val supportedSurfaceCombination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                NO_OP_FEATURE_COMBINATION_QUERY,
+            )
+        val fakeCamera =
+            FakeCamera(
+                FakeCameraControl(),
+                FakeCameraInfoInternal().apply {
+                    setImplementationType(CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY)
+                    setSupportedResolutions(PRIVATE, legacyPrivSizes)
+                },
+            )
+        val configFactory = FakeUseCaseConfigFactory()
+        val imageCaptureConfig =
+            FakeUseCaseConfig.Builder(
+                    configFactory.getConfig(
+                        CaptureType.IMAGE_CAPTURE,
+                        ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    ),
+                    CaptureType.IMAGE_CAPTURE,
+                    JPEG,
+                )
+                .apply {
+                    mutableConfig.insertOption(
+                        ImageInputConfig.OPTION_INPUT_DYNAMIC_RANGE,
+                        SDR,
+                    )
+                }
+                .useCaseConfig
+
+        fun createMergedStreamSharingConfig(allowLowerFallback: Boolean): UseCaseConfig<*> {
+            val preview = Preview.Builder().build()
+            val videoChild =
+                FakeUseCase(
+                    FakeUseCaseConfig.Builder(CaptureType.VIDEO_CAPTURE, PRIVATE)
+                        .apply {
+                            setCustomOrderedResolutions(listOf(RESOLUTION_720P))
+                            mutableConfig.insertOption(
+                                UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK,
+                                allowLowerFallback,
+                            )
+                        }
+                        .useCaseConfig
+                )
+            val streamSharing =
+                StreamSharing(
+                    fakeCamera,
+                    null,
+                    CompositionSettings.DEFAULT,
+                    CompositionSettings.DEFAULT,
+                    setOf(preview, videoChild),
+                    emptyList(),
+                    configFactory,
+                )
+            return streamSharing.mergeConfigs(
+                fakeCamera.cameraInfoInternal,
+                null,
+                streamSharing.getDefaultConfig(true, configFactory),
+            )
+        }
+
+        // Subcase 1 (flexible QualitySelector): ResolutionsMerger keeps 1280x720 (exact HD) and
+        // appends 640x480 fallback tail, enabling (PRIV, PREVIEW) + (JPEG, MAXIMUM) to succeed at
+        // 640x480 + 2576x1932 on qHD LEGACY (maxPreview = 960x540).
+        val flexibleConfig = createMergedStreamSharingConfig(allowLowerFallback = true)
+        val flexibleSizes =
+            (flexibleConfig as ImageOutputConfig).getCustomOrderedResolutions(emptyList())!!
+        assertThat(flexibleSizes)
+            .containsExactly(size1440x1080, RESOLUTION_720P, RESOLUTION_VGA)
+            .inOrder()
+        val queryResult =
+            supportedSurfaceCombination.getSuggestedStreamSpecifications(
+                CameraMode.DEFAULT,
+                emptyList(),
+                mapOf(
+                    flexibleConfig to flexibleSizes,
+                    imageCaptureConfig to listOf(legacySensorSize),
+                ),
+                videoStabilization = VideoStabilization.UNSPECIFIED,
+                isFeatureComboInvocation = false,
+                findSupportedFrameRateRanges = false,
+            )
+        assertThat(queryResult.useCaseStreamSpecs[flexibleConfig]?.resolution)
+            .isEqualTo(RESOLUTION_VGA)
+        assertThat(queryResult.useCaseStreamSpecs[imageCaptureConfig]?.resolution)
+            .isEqualTo(legacySensorSize)
+
+        // Subcase 2 (strict QualitySelector / RecordingQualityFeature): 640x480 is excluded (only
+        // sizes >= 1280x720 remain), so SupportedSurfaceCombination rejects on qHD (960x540) rather
+        // than silently downgrading to 640x360.
+        val strictConfig = createMergedStreamSharingConfig(allowLowerFallback = false)
+        val strictSizes =
+            (strictConfig as ImageOutputConfig).getCustomOrderedResolutions(emptyList())!!
+        assertThat(strictSizes).containsExactly(size1440x1080, RESOLUTION_720P).inOrder()
+        assertThrows<IllegalArgumentException> {
+            supportedSurfaceCombination.getSuggestedStreamSpecifications(
+                CameraMode.DEFAULT,
+                emptyList(),
+                mapOf(
+                    strictConfig to strictSizes,
+                    imageCaptureConfig to listOf(legacySensorSize),
+                ),
+                videoStabilization = VideoStabilization.UNSPECIFIED,
+                isFeatureComboInvocation = false,
+                findSupportedFrameRateRanges = false,
+            )
         }
     }
 

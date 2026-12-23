@@ -1669,6 +1669,18 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
                             requestedDynamicRange));
         }
 
+        // Allow ResolutionsMerger's LEGACY smaller-parent fallback only when no strict
+        // RecordingQualityFeature is active and the QualitySelector permits lower quality
+        // (including explicit SD selection when SD has no native candidate for the aspect ratio).
+        boolean allowLowerResolutionFallback =
+                getFeatureGroupQualitySelector() == null
+                        && (qualitySelector.allowsLowerQualityFallback()
+                        || (selectedQualities.contains(Quality.SD)
+                        && !supportedQualityToSizeMap.containsKey(Quality.SD)));
+        builder.getMutableConfig().insertOption(
+                UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK,
+                allowLowerResolutionFallback);
+
         // set to custom ordered resolutions
         setCustomOrderedResolutions(builder, supportedQualityToSizeMap);
     }

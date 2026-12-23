@@ -38,6 +38,7 @@ import android.util.Size;
 import android.view.Surface;
 
 import androidx.annotation.VisibleForTesting;
+import androidx.camera.core.CameraInfo;
 import androidx.camera.core.Logger;
 import androidx.camera.core.impl.CameraInfoInternal;
 import androidx.camera.core.impl.CameraInternal;
@@ -46,8 +47,10 @@ import androidx.camera.core.impl.MutableConfig;
 import androidx.camera.core.impl.UseCaseConfig;
 import androidx.camera.core.impl.utils.CompareSizesByArea;
 import androidx.camera.core.internal.SupportedOutputSizesSorter;
+import androidx.camera.core.internal.utils.SizeUtil;
 import androidx.camera.core.resolutionselector.ResolutionFilter;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
+import androidx.camera.core.resolutionselector.ResolutionStrategy;
 import androidx.core.util.Predicate;
 
 import org.jspecify.annotations.NonNull;
@@ -203,8 +206,10 @@ public class ResolutionsMerger {
      * child.
      *
      * <p>The first size in the child's ordered size list that does not require the parent to
-     * upscale and does not cause double-cropping will be used to generate the result, or {@code
-     * parentCropRect} will be used if no matching is found.
+     * upscale and does not cause double-cropping will be used to generate the result. If all child
+     * sizes exceed {@code parentCropRect}, {@code parentCropRect} is used when {@code
+     * isViewportSet} is {@code true} or a child candidate matches its aspect ratio; otherwise
+     * {@code parentCropRect} is center-cropped to the child's first-choice aspect ratio.
      *
      * <p>The returned crop rect and size will have the same aspect-ratio. When {@code
      * isViewportSet}, the viewport setting will be respected, so the aspect-ratio of resulting
@@ -270,7 +275,9 @@ public class ResolutionsMerger {
      * Returns the preferred child size with considering parent size and child's configuration.
      *
      * <p>Returns the first size in the child's ordered size list that can be cropped from {@code
-     * parentSize} without upscaling it, or {@code parentSize} if no matching is found.
+     * parentSize} without upscaling it. If all child sizes would require upscaling, returns {@code
+     * parentSize} when at least one child candidate matches {@code parentSize}'s aspect ratio, or
+     * otherwise crops {@code parentSize} to the aspect ratio of the child's first-choice size.
      *
      * <p>The child size not causing double-cropping will be selected in priority.
      *
@@ -299,6 +306,28 @@ public class ResolutionsMerger {
         for (Size childSize : candidateChildSizes) {
             if (!hasUpscaling(childSize, parentSize)) {
                 return childSize;
+            }
+        }
+
+        // If every child candidate is larger than parentSize and none matches parentSize's aspect
+        // ratio (e.g. a 16:9-only VideoCapture backed by a 4:3 LEGACY fallback parent without a
+        // ViewPort), crop parentSize to the child's first-choice aspect ratio so the child keeps
+        // its requested aspect ratio without upscaling.
+        if (!candidateChildSizes.isEmpty()) {
+            Rational parentRatio = toRationalWithMod16Considered(parentSize);
+            boolean hasMatchingAspectRatio = false;
+            for (Size childSize : candidateChildSizes) {
+                if (parentRatio.equals(toRationalWithMod16Considered(childSize))) {
+                    hasMatchingAspectRatio = true;
+                    break;
+                }
+            }
+            if (!hasMatchingAspectRatio) {
+                Size croppedSize = rectToSize(getCenterCroppedRectangle(
+                        toRationalWithMod16Considered(candidateChildSizes.get(0)), parentSize));
+                if (croppedSize.getWidth() > 0 && croppedSize.getHeight() > 0) {
+                    return croppedSize;
+                }
             }
         }
 
@@ -446,9 +475,141 @@ public class ResolutionsMerger {
                     candidateParentResolutions, true));
         }
 
+        if (!result.isEmpty() && isLegacyCamera()) {
+            appendSmallerFallbackResolutionsForLegacy(result, candidateParentResolutions);
+        }
+
         Logger.d(TAG, "Parent resolutions: " + result);
 
         return result;
+    }
+
+    private boolean isLegacyCamera() {
+        return CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY.equals(
+                mCameraInfo.getImplementationType());
+    }
+
+    private static @Nullable ResolutionSelector getResolutionSelector(
+            @NonNull UseCaseConfig<?> childConfig) {
+        return childConfig instanceof ImageOutputConfig
+                ? ((ImageOutputConfig) childConfig).getResolutionSelector(null)
+                : null;
+    }
+
+    private static boolean hasStrictLowerBound(@NonNull UseCaseConfig<?> childConfig) {
+        if (!(childConfig instanceof ImageOutputConfig)) {
+            return false;
+        }
+        ImageOutputConfig imageOutputConfig = (ImageOutputConfig) childConfig;
+        if (imageOutputConfig.getCustomOrderedResolutions(null) != null) {
+            return !Boolean.TRUE.equals(childConfig.retrieveOption(
+                    UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK, false));
+        }
+        ResolutionSelector selector = getResolutionSelector(childConfig);
+        if (selector == null) {
+            return false;
+        }
+        if (selector.getResolutionFilter() != null) {
+            return true;
+        }
+        ResolutionStrategy strategy = selector.getResolutionStrategy();
+        if (strategy != null && strategy.getBoundSize() != null) {
+            int fallbackRule = strategy.getFallbackRule();
+            return fallbackRule == ResolutionStrategy.FALLBACK_RULE_NONE
+                    || fallbackRule == ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER;
+        }
+        return false;
+    }
+
+    /**
+     * Appends smaller parent candidates as lowest-priority fallbacks on LEGACY cameras.
+     *
+     * <p>The only guaranteed LEGACY combination pairing a {@code PRIV} stream with a
+     * {@code MAXIMUM} {@code JPEG} stream is {@code (PRIV, PREVIEW) + (JPEG, MAXIMUM)}. On
+     * small-display LEGACY devices (e.g. qHD 960x540), a child with only HD+ candidates causes
+     * {@link #filterOutParentSizeThatIsTooSmall} to prune every size within {@code PREVIEW},
+     * causing {@code StreamSharing + ImageCapture} binding to fail. Appending smaller candidates
+     * strictly after primary sizes lets surface combination selection succeed on LEGACY devices
+     * without affecting non-LEGACY devices (b/595990698).
+     */
+    private void appendSmallerFallbackResolutionsForLegacy(
+            @NonNull List<Size> result, @NonNull List<Size> candidateParentResolutions) {
+        int minArea = Integer.MAX_VALUE;
+        for (Size size : result) {
+            minArea = Math.min(minArea, SizeUtil.getArea(size));
+        }
+        // SurfaceConfig's VGA bucket (640x480) is always <= PREVIEW in SupportedSurfaceCombination,
+        // so a primary list already reaching VGA can satisfy (PRIV, PREVIEW) without a tail.
+        if (minArea <= SizeUtil.getArea(SizeUtil.RESOLUTION_VGA)) {
+            return;
+        }
+
+        List<Size> smallerCandidates = new ArrayList<>();
+        for (Size size : candidateParentResolutions) {
+            if (size.getWidth() > 0
+                    && size.getHeight() > 0
+                    && SizeUtil.getArea(size) < minArea) {
+                smallerCandidates.add(size);
+            }
+        }
+        if (smallerCandidates.isEmpty()) {
+            return;
+        }
+
+        // Honor per-child strict lower bounds (strict ResolutionStrategy, ResolutionFilter, or
+        // strict custom-ordered resolutions such as QualitySelector.from(HD) / feature groups) so
+        // fallback parents retain only sizes that satisfy every strict child without upscaling.
+        for (UseCaseConfig<?> childConfig : mChildrenConfigs) {
+            if (hasStrictLowerBound(childConfig)) {
+                smallerCandidates = filterOutParentSizeThatIsTooSmall(
+                        getSortedChildSizes(childConfig), smallerCandidates);
+                if (smallerCandidates.isEmpty()) {
+                    return;
+                }
+            }
+        }
+
+        result.addAll(orderByAspectRatioPriority(smallerCandidates));
+    }
+
+    /**
+     * Orders candidate sizes by sensor/fallback aspect-ratio priority, then other aspect ratios
+     * by FOV descending, deduplicating and applying the parent effect validator when eligible.
+     */
+    private @NonNull List<Size> orderByAspectRatioPriority(@NonNull List<Size> candidates) {
+        List<Size> sensorSizes = filterResolutionsByAspectRatio(mSensorAspectRatio, candidates);
+        sortInDescendingOrder(sensorSizes);
+        List<Size> fallbackAspectRatioSizes =
+                filterResolutionsByAspectRatio(mFallbackAspectRatio, candidates);
+        sortInDescendingOrder(fallbackAspectRatioSizes);
+
+        List<Size> ordered = new ArrayList<>();
+        if (shouldPrioritizeFallbackAspectRatio()) {
+            ordered.addAll(fallbackAspectRatioSizes);
+            ordered.addAll(sensorSizes);
+        } else {
+            ordered.addAll(sensorSizes);
+            ordered.addAll(fallbackAspectRatioSizes);
+        }
+
+        Map<Rational, List<Size>> ratioToSizesMap = groupSizesByAspectRatio(candidates);
+        List<Rational> ratios = new ArrayList<>(ratioToSizesMap.keySet());
+        sortByFov(ratios);
+        for (Rational ratio : ratios) {
+            if (ratio.equals(ASPECT_RATIO_16_9) || ratio.equals(ASPECT_RATIO_4_3)) {
+                continue;
+            }
+            List<Size> sizes = Objects.requireNonNull(ratioToSizesMap.get(ratio));
+            sortInDescendingOrder(sizes);
+            ordered.addAll(sizes);
+        }
+
+        ordered = removeDuplicates(ordered);
+        if (shouldPrioritizeParentEffectResolutions()) {
+            ordered = SupportedOutputSizesSorter.prioritizeSupportedResolutions(
+                    ordered, Objects.requireNonNull(mParentEffectResolutionValidator));
+        }
+        return ordered;
     }
 
     private List<Size> selectParentResolutionsByAspectRatio(@NonNull Rational aspectRatio,
