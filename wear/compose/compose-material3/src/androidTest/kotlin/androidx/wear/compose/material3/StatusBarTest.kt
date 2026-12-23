@@ -81,7 +81,9 @@ class StatusBarTest {
     @Test
     fun isStatusBarEnabled_doesNotCrash() {
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+
         val result = isStatusBarEnabled(targetContext)
+
         // Verify invocation completes safely without throwing uncaught exceptions
         Assert.assertNotNull(result)
     }
@@ -89,17 +91,20 @@ class StatusBarTest {
     @Test
     fun localStatusBarEnabled_canBeOverridden() {
         var actual: Boolean? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 actual = LocalStatusBarEnabled.current
             }
         }
+
         Assert.assertEquals(true, actual)
     }
 
     @Test
     fun isStatusBarSupported_whenLocalStatusBarEnabled_propagatesToScaffold() {
         var showStatusBar = false
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -112,6 +117,7 @@ class StatusBarTest {
                 }
             }
         }
+
         Assert.assertTrue(
             "Expected status bar support to propagate when LocalStatusBarEnabled is true",
             showStatusBar,
@@ -121,6 +127,7 @@ class StatusBarTest {
     @Test
     fun statusBar_resolution_whenSupported_isTrue() {
         var resolvedStatus: Boolean? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -133,12 +140,14 @@ class StatusBarTest {
                 }
             }
         }
+
         Assert.assertEquals(true, resolvedStatus)
     }
 
     @Test
     fun statusBar_resolution_whenNotSupported_resolvesToFalse() {
         var resolvedStatus: Boolean? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
                 AppScaffold {
@@ -151,12 +160,14 @@ class StatusBarTest {
                 }
             }
         }
+
         Assert.assertEquals(false, resolvedStatus)
     }
 
     @Test
     fun appScaffold_whenNotSupported_displaysLocalTimeText() {
         var scaffoldState: ScaffoldState? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
                 AppScaffold(timeText = { Text("10:10") }) {
@@ -166,6 +177,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithText("10:10").assertIsDisplayed()
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldAppWindowShowStatusBar.value)
@@ -174,7 +186,6 @@ class StatusBarTest {
     @Test
     fun appScaffold_dynamicTimeTextMutation_updatesDisplayedTimeText() {
         var timeTextContent by mutableStateOf<@Composable () -> Unit>({ Text("InitialTimeText") })
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
                 AppScaffold(timeText = timeTextContent) {
@@ -182,12 +193,12 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("InitialTimeText").assertIsDisplayed()
 
         composeTestRule.runOnUiThread { timeTextContent = { Text("UpdatedTimeText") } }
         composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithText("UpdatedTimeText").assertIsDisplayed()
         composeTestRule.onNodeWithText("InitialTimeText").assertDoesNotExist()
     }
@@ -196,7 +207,6 @@ class StatusBarTest {
     fun appScaffold_dynamicTimeTextMutation_withSuppressionToggling_updatesDisplayedTimeText() {
         var timeTextContent by mutableStateOf<@Composable () -> Unit>({ Text("InitialTimeText") })
         var suppress by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
                 AppScaffold(
@@ -207,22 +217,23 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
+
+        // Verify initial time text is displayed
         composeTestRule.onNodeWithText("InitialTimeText").assertIsDisplayed()
 
-        // 1. Suppress time bar -> time text silenced
+        // Suppress time bar and verify time text is silenced
         composeTestRule.runOnUiThread { suppress = true }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("InitialTimeText").assertDoesNotExist()
 
-        // 2. Mutate timeText while suppressed -> remains silenced
+        // Mutate timeText while suppressed and verify it remains silenced
         composeTestRule.runOnUiThread { timeTextContent = { Text("UpdatedTimeText") } }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("InitialTimeText").assertDoesNotExist()
         composeTestRule.onNodeWithText("UpdatedTimeText").assertDoesNotExist()
 
-        // 3. Unsuppress -> latest updated time text is displayed, not stale initial
+        // Unsuppress and verify latest updated time text is displayed (not stale initial)
         composeTestRule.runOnUiThread { suppress = false }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("UpdatedTimeText").assertIsDisplayed()
@@ -233,6 +244,7 @@ class StatusBarTest {
     fun screenScaffold_padding_whenNotSupported_ignoresInsetPaddings() {
         var resolvedTopPadding = 0.dp
         var defaultTopPadding = 0.dp
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
                 AppScaffold {
@@ -245,6 +257,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             "When status bar is not supported, top padding should ignore status bar insets and match scaffold default",
             defaultTopPadding,
@@ -255,6 +268,7 @@ class StatusBarTest {
     @Test
     fun statusBar_override_propagates() {
         var scaffoldState: ScaffoldState? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -266,6 +280,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             false,
             scaffoldState?.screenContent?.shouldActiveWindowShowStatusBar?.value,
@@ -275,6 +290,7 @@ class StatusBarTest {
     @Test
     fun screenScaffold_customTimeText_disablesStatusBar() {
         var scaffoldState: ScaffoldState? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -286,6 +302,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             false,
             scaffoldState?.screenContent?.shouldActiveWindowShowStatusBar?.value,
@@ -295,6 +312,7 @@ class StatusBarTest {
     @Test
     fun screenScaffold_emptyTimeText_disablesStatusBar() {
         var scaffoldState: ScaffoldState? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -304,6 +322,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             false,
             scaffoldState?.screenContent?.shouldActiveWindowShowStatusBar?.value,
@@ -313,6 +332,7 @@ class StatusBarTest {
     @Test
     fun screenScaffold_defaultTimeText_enablesStatusBar() {
         var scaffoldState: ScaffoldState? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -322,6 +342,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             true,
             scaffoldState?.screenContent?.shouldActiveWindowShowStatusBar?.value,
@@ -353,7 +374,6 @@ class StatusBarTest {
                 override val lastItemOffset: Float
                     get() = 0f
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -366,10 +386,9 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
 
-        // 1. Initial State (Stationary) -> show() should be called
+        // Initial stationary state -> show() should be called
         Assert.assertTrue(
             "Initially stationary: show() should be called",
             testView.testController.showCount > 0,
@@ -380,14 +399,12 @@ class StatusBarTest {
             testView.testController.hideCount,
         )
 
+        // Start scrolling -> hide() should be called
         // Reset counters for the action phase
         testView.testController.showCount = 0
         testView.testController.hideCount = 0
-
-        // 2. Scroll State to true -> hide() should be called
         composeTestRule.runOnUiThread { scrollState.value = true }
         composeTestRule.waitForIdle()
-
         Assert.assertTrue(
             "Scrolling list: hide() should be called",
             testView.testController.hideCount > 0,
@@ -398,20 +415,17 @@ class StatusBarTest {
             testView.testController.showCount,
         )
 
+        // Stop scrolling (returns to idle/stationary) -> show() called after delay
         // Reset counters
         testView.testController.showCount = 0
         testView.testController.hideCount = 0
-
-        // 3. Scroll stops (returns to idle/stationary)
         composeTestRule.runOnUiThread { scrollState.value = false }
         composeTestRule.waitForIdle()
-
         // Allow wait for IDLE_DELAY (2000ms)
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.mainClock.advanceTimeBy(3000)
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
-
         // Idle stationary -> show() should yield triggers
         Assert.assertTrue(
             "Returning to stationary: show() should be called after delay",
@@ -445,7 +459,6 @@ class StatusBarTest {
                 override val lastItemOffset: Float
                     get() = 0f
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -458,26 +471,23 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
 
-        // 1. Initial State (Stationary) -> show() should be called
+        // Initial stationary state -> show() should be called
         Assert.assertTrue(
             "Initially stationary: show() should be called",
             testView.testController.showCount > 0,
         )
 
+        // Start scrolling with NaN anchorItemOffset -> hide() must be called
         // Reset counters for the action phase
         testView.testController.showCount = 0
         testView.testController.hideCount = 0
-
-        // 2. Start scrolling when anchorItemOffset is NaN -> hide() must be called
         composeTestRule.runOnUiThread {
             scrollState.value = true
             offsetState.value = Float.NaN
         }
         composeTestRule.waitForIdle()
-
         Assert.assertTrue(
             "Scrolling with NaN offset: hide() must be called",
             testView.testController.hideCount > 0,
@@ -488,12 +498,11 @@ class StatusBarTest {
             testView.testController.showCount,
         )
 
-        // 3. While scrolling, scroll back to top (offset <= 0f) -> show() should be called
+        // While scrolling, return to top (offset <= 0f) -> show() should be called
         testView.testController.showCount = 0
         testView.testController.hideCount = 0
         composeTestRule.runOnUiThread { offsetState.value = 0f }
         composeTestRule.waitForIdle()
-
         Assert.assertTrue(
             "Scrolling at top (offset <= 0): show() must be called",
             testView.testController.showCount > 0,
@@ -516,7 +525,6 @@ class StatusBarTest {
                 AppScaffold(timeText = {}) { Box(modifier = Modifier.fillMaxSize()) }
             }
         }
-
         composeTestRule.waitForIdle()
 
         Assert.assertTrue(
@@ -550,7 +558,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
 
         Assert.assertEquals(
@@ -570,7 +577,6 @@ class StatusBarTest {
         var backgroundScreenTopPadding = 0.dp
         var expectedStatusBarTopPadding = 0.dp
         var showOverlayScreen by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -596,7 +602,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
         val initialBackgroundPadding = backgroundScreenTopPadding
         Assert.assertEquals(
@@ -623,7 +628,6 @@ class StatusBarTest {
         var expectedTopPadding = 0.dp
         var showOverlayScreen by mutableStateOf(false)
         val customTopPadding = 16.dp
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -649,7 +653,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
         val initialBackgroundPadding = backgroundScreenTopPadding
         Assert.assertEquals(
@@ -697,7 +700,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
 
         Assert.assertTrue("Observed at least one measure pass", observedPaddings.isNotEmpty())
@@ -711,7 +713,6 @@ class StatusBarTest {
     fun screenScaffold_switchingFromEnabledToDisabledScreen_paddingIsStableAcrossFrames() {
         val observedDisabledPaddings = mutableListOf<androidx.compose.ui.unit.Dp>()
         var showDisabledScreen by mutableStateOf(false)
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -743,7 +744,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
 
         // Navigate / switch from Enabled screen to Disabled screen
@@ -793,7 +793,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
 
         Assert.assertTrue(
@@ -811,7 +810,6 @@ class StatusBarTest {
         var scaffoldState: ScaffoldState? = null
         var showDialog by mutableStateOf(false)
         var backgroundTopPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -832,8 +830,9 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
+
+        // Verify initial closed-dialog state has enabled status bar and positive padding
         val initialPadding = checkNotNull(backgroundTopPadding)
         Assert.assertTrue(initialPadding > 0.dp)
         // When dialog is closed, background screen is active with Enabled ->
@@ -844,9 +843,9 @@ class StatusBarTest {
             scaffoldState?.screenContent?.shouldActiveWindowShowStatusBar?.value,
         )
 
+        // Open dialog and verify status bar is suppressed while padding stays isolated
         composeTestRule.runOnUiThread { showDialog = true }
         composeTestRule.waitForIdle()
-
         // When dialog is open and top-most, it suppresses status bar ->
         // shouldActiveWindowShowStatusBar
         // is false
@@ -858,9 +857,9 @@ class StatusBarTest {
         // Background screen content padding remains isolated and unchanged
         Assert.assertEquals(initialPadding, backgroundTopPadding)
 
+        // Dismiss dialog and verify background status bar state and padding are restored
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.waitForIdle()
-
         // When dialog is dismissed, it restores the background screen state ->
         // shouldActiveWindowShowStatusBar
         // is true
@@ -889,8 +888,8 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
+
         // Inner screen with Inherit must inherit Disabled from enclosing Dialog
         Assert.assertEquals(
             "Inner ScreenScaffold with Inherit must inherit Disabled from Dialog",
@@ -903,7 +902,6 @@ class StatusBarTest {
     fun dialog_whenOpen_doesNotTriggerAppScaffoldBackgroundTimeText() {
         var showDialog by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -916,7 +914,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldAppWindowShowStatusBar.value)
@@ -933,6 +930,7 @@ class StatusBarTest {
     fun screenScaffold_padding_whenSupportedAndShowStatusBarTrue_appliesInsetPaddings() {
         var resolvedTopPadding = 0.dp
         var expectedStatusBarTopPercent = 0.dp
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -950,6 +948,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         // The top padding should include the status bar top insets
         Assert.assertTrue(
             "Expected finalTopPadding ($resolvedTopPadding) to be >= system status bar top inset ($expectedStatusBarTopPercent)",
@@ -961,6 +960,7 @@ class StatusBarTest {
     fun screenScaffold_padding_whenSupportedAndShowStatusBarFalse_ignoresInsetPaddings() {
         var resolvedTopPadding = 0.dp
         var defaultTopPadding = 0.dp
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -973,6 +973,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         // When showStatusBar is false, status bar insets should be ignored (0.dp), falling back
         // strictly
         // to ScreenScaffoldDefaults
@@ -988,18 +989,17 @@ class StatusBarTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val testView = TestView(context)
         Assert.assertNull(testView.rootWindowInsets)
-
         val orchestrator = StatusBarOrchestrator(testView)
-
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
-
         testView.simulateAttach()
 
+        // Hide status bar and verify hide() is called
         orchestrator.hide()
         Assert.assertEquals(1, testView.testController.hideCount)
 
+        // Restore initial status bar state and verify show() is called
         orchestrator.restoreInitialStatusBarState()
         Assert.assertEquals(1, testView.testController.showCount)
     }
@@ -1009,16 +1009,16 @@ class StatusBarTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val testView = TestView(context)
         Assert.assertNull(testView.rootWindowInsets)
-
         val orchestrator = StatusBarOrchestrator(testView)
-
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
 
+        // Hide status bar to capture initial visibility and verify hide() is called
         orchestrator.hide()
         Assert.assertEquals(1, testView.testController.hideCount)
 
+        // Restore initial status bar state and verify show() is called
         orchestrator.restoreInitialStatusBarState()
         Assert.assertEquals(1, testView.testController.showCount)
     }
@@ -1028,20 +1028,18 @@ class StatusBarTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val testView = TestView(context)
         Assert.assertNull(testView.rootWindowInsets)
-
         val orchestrator = StatusBarOrchestrator(testView)
-
         // Mock initial system status bar as visible before hide() is called
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
 
-        // hide() is called first
+        // Call hide() first and verify hideCount increments while showCount stays 0
         orchestrator.hide()
         Assert.assertEquals("hide() count should be 1", 1, testView.testController.hideCount)
         Assert.assertEquals("show() count should be 0", 0, testView.testController.showCount)
 
-        // restoreInitialStatusBarState() should restore the initially captured visible state
+        // Call restoreInitialStatusBarState() to restore initially captured visible state
         orchestrator.restoreInitialStatusBarState()
         Assert.assertEquals(
             "restoreInitialStatusBarState() should invoke show() to restore initial state",
@@ -1055,26 +1053,24 @@ class StatusBarTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val testView = TestView(context)
         Assert.assertNull(testView.rootWindowInsets)
-
         val orchestrator = StatusBarOrchestrator(testView)
-
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
 
+        // Consecutive hide() calls are idempotent
         orchestrator.hide()
         orchestrator.hide()
         orchestrator.hide()
-
         Assert.assertEquals(
             "hide() should only be invoked once for redundant calls",
             1,
             testView.testController.hideCount,
         )
 
+        // Consecutive show() calls are idempotent
         orchestrator.show()
         orchestrator.show()
-
         Assert.assertEquals(
             "show() should only be invoked once for redundant calls",
             1,
@@ -1090,15 +1086,17 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
         testView.simulateAttach()
-
         val orchestrator = StatusBarOrchestrator(testView)
+
+        // Hide status bar and verify hide() is called
         orchestrator.hide()
         Assert.assertEquals(1, testView.testController.hideCount)
 
+        // Restore initial status bar state and verify show() is called
         orchestrator.restoreInitialStatusBarState()
         Assert.assertEquals(1, testView.testController.showCount)
 
-        // Simulate subsequent layout pass or view event; orchestrator should not re-hide
+        // Simulate subsequent layout pass and verify orchestrator does not re-hide
         testView.simulateLayout()
         Assert.assertEquals(1, testView.testController.hideCount)
     }
@@ -1106,6 +1104,7 @@ class StatusBarTest {
     @Test
     fun statusBar_nestedOverrides_innermostTakesPrecedence() {
         var scaffoldState: ScaffoldState? = null
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -1119,6 +1118,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             "Innermost ScreenScaffold override (false) should take precedence over parent (true)",
             false,
@@ -1132,25 +1132,22 @@ class StatusBarTest {
         val testView = TestView(context)
         var controllerAvailable = false
         testView.controllerProvider = { if (controllerAvailable) testView.testController else null }
-
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
-
         val orchestrator = StatusBarOrchestrator(testView)
-        orchestrator.hide()
 
-        // Controller is null initially, so hideCount should be 0
+        // Request hide() while controller is null and verify hideCount stays 0
+        orchestrator.hide()
         Assert.assertEquals(0, testView.testController.hideCount)
 
-        // Simulate layout change while controller is null
+        // Simulate layout change while controller is still null
         testView.simulateLayout()
         Assert.assertEquals(0, testView.testController.hideCount)
 
-        // Make controller available and trigger layout pass
+        // Make controller available, trigger layout pass, and verify hide() runs
         controllerAvailable = true
         testView.simulateLayout()
-
         // Verify hide() was called once controller became available
         Assert.assertEquals(1, testView.testController.hideCount)
     }
@@ -1166,17 +1163,16 @@ class StatusBarTest {
         Assert.assertEquals(1, testView.attachListenerCount)
         Assert.assertEquals(1, testView.layoutListenerCount)
 
-        // Attach view when insets are not yet available
+        // Attach view when insets are not yet available; listeners stay registered
         testView.simulateAttach()
         Assert.assertEquals(1, testView.attachListenerCount)
         Assert.assertEquals(1, testView.layoutListenerCount)
 
-        // Insets arrive during layout pass: both listeners must be cleaned up
+        // Insets arrive during layout pass; verify both listeners are cleaned up
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
         testView.simulateLayout()
-
         Assert.assertEquals(
             "Attach listener should be cleaned up when layout pass achieves readiness",
             0,
@@ -1200,12 +1196,11 @@ class StatusBarTest {
         Assert.assertEquals(1, testView.attachListenerCount)
         Assert.assertEquals(1, testView.layoutListenerCount)
 
-        // Insets available upon attachment: both listeners must be cleaned up
+        // Insets available upon attachment; verify both listeners are cleaned up
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
         testView.simulateAttach()
-
         Assert.assertEquals(
             "Attach listener should be cleaned up when attach achieves readiness",
             0,
@@ -1229,9 +1224,8 @@ class StatusBarTest {
         Assert.assertEquals(1, testView.attachListenerCount)
         Assert.assertEquals(1, testView.layoutListenerCount)
 
-        // Disposing / restoring before attachment must unregister both listeners
+        // Restore before attachment and verify both listeners are unregistered
         orchestrator.restoreInitialStatusBarState()
-
         Assert.assertEquals(
             "Attach listener should be cleaned up on restoreInitialStatusBarState",
             0,
@@ -1247,6 +1241,7 @@ class StatusBarTest {
     @Test
     fun screenScaffold_doesNotRecompose_onInitialFrame() {
         var compositionCount = 0
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -1258,6 +1253,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             "ScreenScaffold should only compose once on initial frame without spurious" +
                 " recomposition",
@@ -1270,6 +1266,7 @@ class StatusBarTest {
     fun screenScaffold_padding_whenParentConsumesInsets_excludesConsumedInsets() {
         var resolvedTopPadding = 0.dp
         var defaultTopPadding = 0.dp
+
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -1286,6 +1283,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             "When parent layout consumes status bar insets, ScreenScaffold should exclude" +
                 " them and match default contentPadding",
@@ -1298,16 +1296,16 @@ class StatusBarTest {
     fun orchestrator_dispose_cleansUpListenersWithoutMutatingInsets() {
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         val testView = TestView(targetContext)
-
         val orchestrator = StatusBarOrchestrator(testView)
-        // Request show to establish listeners and desired state
+
+        // Request show() to establish listeners and desired state
         orchestrator.show()
         Assert.assertTrue(
             "Listener should be attached if view is not yet attached to window",
             testView.attachListenerCount > 0,
         )
 
-        // Dispose orchestrator
+        // Dispose orchestrator and verify listeners removed without mutating insets
         orchestrator.dispose()
         Assert.assertEquals(
             "Dispose should remove attach listeners",
@@ -1335,7 +1333,6 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         hostWindow.mockRootWindowInsets = mockInsets
         otherWindow.mockRootWindowInsets = mockInsets
-
         val view1 =
             TestView(targetContext).apply {
                 mockRootView = otherWindow
@@ -1348,17 +1345,16 @@ class StatusBarTest {
                 mockRootWindowInsets = mockInsets
                 controllerProvider = { otherWindow.testController }
             }
-
         val screenContent =
             ScreenContent(
                 appWindowView = mutableStateOf(hostWindow),
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val key1 = Any()
         val key2 = Any()
 
+        // Add two screens sharing the same window and verify they share an orchestrator
         // Add first screen
         screenContent.addStatusBar(
             key = key1,
@@ -1366,7 +1362,6 @@ class StatusBarTest {
             showStatusBar = mutableStateOf(true),
         )
         val orchestrator1 = screenContent.currentActiveOrchestrator.value
-
         // Add second screen sharing the same window
         screenContent.addStatusBar(
             key = key2,
@@ -1374,7 +1369,6 @@ class StatusBarTest {
             showStatusBar = mutableStateOf(true),
         )
         val orchestrator2 = screenContent.currentActiveOrchestrator.value
-
         // Both screens should resolve to the exact same orchestrator instance
         Assert.assertSame(
             "Screens sharing same rootView should share the exact same orchestrator",
@@ -1386,8 +1380,7 @@ class StatusBarTest {
         orchestrator2.hide()
         Assert.assertEquals(1, otherWindow.testController.hideCount)
 
-        // Remove first screen: window is still in use by screen 2, so restore() should NOT be
-        // called yet
+        // Remove first screen; window still in use by screen 2 so restore() not called
         screenContent.removeStatusBar(key1)
         Assert.assertEquals(
             "Removing first screen should not restore window when second screen is still active",
@@ -1395,8 +1388,7 @@ class StatusBarTest {
             otherWindow.testController.showCount,
         )
 
-        // Remove second screen: window is no longer in use, orchestrator is disposed without insets
-        // mutation
+        // Remove second screen; orchestrator is disposed without mutating insets
         screenContent.removeStatusBar(key2)
         Assert.assertEquals(
             "Removing last screen in window must dispose orchestrator without mutating window insets",
@@ -1414,9 +1406,7 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         appWindowView.mockRootWindowInsets = mockInsets
         dialogView.mockRootWindowInsets = mockInsets
-
         var showDialog by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -1434,10 +1424,9 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
 
-        // App window should be active initially
+        // Verify app window is active initially and dialog window is untouched
         Assert.assertTrue(
             "Initial app window should receive show()",
             appWindowView.testController.showCount > 0,
@@ -1448,24 +1437,21 @@ class StatusBarTest {
             dialogView.testController.showCount,
         )
 
-        // Open Dialog
+        // Open Dialog and verify dialog window receives show()
         composeTestRule.runOnUiThread { showDialog = true }
         composeTestRule.waitForIdle()
-
         // Dialog window should now receive show()
         Assert.assertTrue(
             "Dialog window should receive show() when dialog screen is top-of-stack",
             dialogView.testController.showCount > 0,
         )
 
+        // Close Dialog and verify disposal without mutating dialog insets
         // Reset dialog controller counts before closing
         dialogView.testController.showCount = 0
         dialogView.testController.hideCount = 0
-
-        // Close Dialog
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.waitForIdle()
-
         // Dismissing dialog screen should dispose the dialog window without mutating dialog insets
         Assert.assertEquals(
             "Dismissing dialog screen should not mutate dialog window insets (lets WindowManager transition naturally)",
@@ -1486,9 +1472,7 @@ class StatusBarTest {
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         appWindowView.mockRootWindowInsets = mockInsets
-
         var mountAppScaffold by mutableStateOf(true)
-
         composeTestRule.setContent {
             if (mountAppScaffold) {
                 CompositionLocalProvider(
@@ -1499,7 +1483,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
         Assert.assertTrue(
             "App window should receive show()",
@@ -1526,9 +1509,7 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         appWindowViewA.mockRootWindowInsets = mockInsets
         appWindowViewB.mockRootWindowInsets = mockInsets
-
         var currentAppWindowView by mutableStateOf(appWindowViewA)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -1537,7 +1518,6 @@ class StatusBarTest {
                 AppScaffold { ScreenScaffold { Box(modifier = Modifier.fillMaxSize()) } }
             }
         }
-
         composeTestRule.waitForIdle()
         Assert.assertTrue(
             "Initial app window should receive show()",
@@ -1548,7 +1528,6 @@ class StatusBarTest {
             0,
             appWindowViewB.testController.showCount,
         )
-
         // Reset show count on view A before switching
         appWindowViewA.testController.showCount = 0
 
@@ -1580,16 +1559,16 @@ class StatusBarTest {
         hostWindow.mockRootWindowInsets = mockInsets
         windowA.mockRootWindowInsets = mockInsets
         windowB.mockRootWindowInsets = mockInsets
-
         val screenContent =
             ScreenContent(
                 appWindowView = mutableStateOf(hostWindow),
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val key = Any()
         var currentScreenView by mutableStateOf<View>(windowA)
+
+        // Register screen on windowA and verify hide() targets windowA
         screenContent.addStatusBar(
             key = key,
             view = derivedStateOf { currentScreenView },
@@ -1598,7 +1577,7 @@ class StatusBarTest {
         screenContent.currentActiveOrchestrator.value.hide()
         Assert.assertEquals(1, windowA.testController.hideCount)
 
-        // Update screen view to windowB: windowA should be disposed as it's no longer in use
+        // Switch screen view to windowB and verify windowA disposed without mutation
         currentScreenView = windowB
         // WindowB is now active
         val activeOrchestrator = screenContent.currentActiveOrchestrator.value
@@ -1610,7 +1589,7 @@ class StatusBarTest {
             windowA.testController.showCount,
         )
 
-        // Removing screen disposes windowB without insets mutation
+        // Remove screen and verify windowB is disposed without insets mutation
         screenContent.removeStatusBar(key)
         Assert.assertEquals(
             "Removing screen should dispose new window without insets mutation",
@@ -1626,15 +1605,15 @@ class StatusBarTest {
         val mockInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         hostWindow.mockRootWindowInsets = mockInsets
-
         val screenContent =
             ScreenContent(
                 appWindowView = mutableStateOf(hostWindow),
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val key = Any()
+
+        // Add screen sharing hostWindow and hide status bar
         screenContent.addStatusBar(
             key = key,
             view = mutableStateOf(hostWindow),
@@ -1643,8 +1622,7 @@ class StatusBarTest {
         screenContent.currentActiveOrchestrator.value.hide()
         Assert.assertEquals(1, hostWindow.testController.hideCount)
 
-        // Removing screen that shares hostWindow should NOT restore hostWindow because hostWindow
-        // is still in use
+        // Remove screen and verify hostWindow is not restored while still in use
         screenContent.removeStatusBar(key)
         Assert.assertEquals(
             "Host window should not be restored while still used by appWindowView",
@@ -1662,16 +1640,16 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         hostWindow.mockRootWindowInsets = mockInsets
         dialogWindow.mockRootWindowInsets = mockInsets
-
         val screenContent =
             ScreenContent(
                 appWindowView = mutableStateOf(hostWindow),
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val key1 = Any()
         val key2 = Any()
+
+        // Add two screens sharing dialogWindow and hide status bar
         screenContent.addStatusBar(
             key = key1,
             view = mutableStateOf(dialogWindow),
@@ -1682,12 +1660,10 @@ class StatusBarTest {
             view = mutableStateOf(dialogWindow),
             showStatusBar = mutableStateOf(true),
         )
-
         screenContent.currentActiveOrchestrator.value.hide()
         Assert.assertEquals(1, dialogWindow.testController.hideCount)
 
-        // Removing key2 leaves key1 still using dialogWindow -> dialogWindow should NOT be disposed
-        // yet
+        // Remove key2; dialogWindow stays active while key1 still uses it
         screenContent.removeStatusBar(key2)
         Assert.assertEquals(
             "Dialog window should not be disposed while key1 is still using it",
@@ -1695,8 +1671,7 @@ class StatusBarTest {
             dialogWindow.testController.showCount,
         )
 
-        // Removing key1 leaves no screens using dialogWindow -> dialogWindow is disposed without
-        // mutating insets
+        // Remove key1; dialogWindow is disposed without mutating insets
         screenContent.removeStatusBar(key1)
         Assert.assertEquals(
             "Dialog window should be disposed without mutating insets once all screens using it are removed",
@@ -1714,14 +1689,12 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         windowA.mockRootWindowInsets = mockInsets
         windowB.mockRootWindowInsets = mockInsets
-
         val screenContent =
             ScreenContent(
                 appWindowView = mutableStateOf(windowA),
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val keyA = Any()
         val keyB = Any()
         screenContent.addStatusBar(
@@ -1738,6 +1711,7 @@ class StatusBarTest {
         screenContent.currentActiveOrchestrator.value.hide()
 
         screenContent.cleanupAllOrchestrators()
+
         Assert.assertEquals(
             "cleanupAllOrchestrators should restore windowA",
             1,
@@ -1759,7 +1733,6 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         windowA.mockRootWindowInsets = mockInsets
         windowB.mockRootWindowInsets = mockInsets
-
         var currentAppWindowView by mutableStateOf(windowA)
         val screenContent =
             ScreenContent(
@@ -1789,17 +1762,15 @@ class StatusBarTest {
         val decorView = TestView(targetContext)
         val view1 = TestView(targetContext)
         val view2 = TestView(targetContext)
-
         val orchestrator = StatusBarOrchestrator(view1)
 
         // When unattached, isForWindow matches view1 by identity
         Assert.assertTrue(orchestrator.isForWindow(view1))
         Assert.assertFalse(orchestrator.isForWindow(view2))
 
-        // When both attach to the same DecorView root window
+        // Attach both views to the same DecorView root window and verify match
         view1.mockRootView = decorView
         view2.mockRootView = decorView
-
         // Now isForWindow matches view2 because both share the same rootView (DecorView)
         Assert.assertTrue(orchestrator.isForWindow(view2))
     }
@@ -1812,9 +1783,9 @@ class StatusBarTest {
         val view1 = TestView(targetContext)
         val view2 = TestView(targetContext)
 
+        // Unattached views match only by instance identity
         // Same instance matches
         Assert.assertTrue(view1.isSameWindow(view1))
-
         // Different unattached instances do not match
         Assert.assertFalse(view1.isSameWindow(view2))
 
@@ -1835,18 +1806,16 @@ class StatusBarTest {
         val dialogDecor = TestView(targetContext)
         val appView = TestView(targetContext).apply { mockRootView = appDecor }
         val dialogView = TestView(targetContext).apply { mockRootView = dialogDecor }
-
         val screenContent =
             ScreenContent(
                 appWindowView = mutableStateOf(appView),
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val appScreenKey = Any()
         val dialogScreenKey = Any()
 
-        // 1. App screen with showStatusBar = true
+        // Add app screen with showStatusBar = true
         screenContent.addStatusBar(
             key = appScreenKey,
             view = mutableStateOf(appView),
@@ -1855,13 +1824,12 @@ class StatusBarTest {
         Assert.assertTrue(screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(screenContent.shouldAppWindowShowStatusBar.value)
 
-        // 2. Dialog screen added on top with showStatusBar = false
+        // Add dialog screen on top with showStatusBar = false; app window stays true
         screenContent.addStatusBar(
             key = dialogScreenKey,
             view = mutableStateOf(dialogView),
             showStatusBar = mutableStateOf(false),
         )
-
         // Top-of-stack (dialog) drives shouldActiveWindowShowStatusBar to false (for System status
         // bar
         // hide)
@@ -1879,10 +1847,8 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         appWindowView.mockRootWindowInsets = mockInsets
         dialogView.mockRootWindowInsets = mockInsets
-
         var showDialog by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -1900,7 +1866,6 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
         val state = checkNotNull(scaffoldState)
         // App window has status bar enabled -> shouldAppWindowShowStatusBar is true
@@ -1915,7 +1880,6 @@ class StatusBarTest {
             "Dialog window should receive hide()",
             dialogView.testController.hideCount > 0,
         )
-
         // But local AppTimeText in AppScaffold must STILL NOT be displayed!
         Assert.assertTrue(state.screenContent.shouldAppWindowShowStatusBar.value)
     }
@@ -1924,7 +1888,6 @@ class StatusBarTest {
     fun multiWindow_realDialogWithDisabledStatusBar_doesNotShowLocalTimeTextInAppScaffold() {
         var showDialog by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -1939,28 +1902,25 @@ class StatusBarTest {
                 }
             }
         }
-
         composeTestRule.waitForIdle()
+
+        // Verify initial app window has status bar enabled and dialog is closed
         val state = checkNotNull(scaffoldState)
-        // App window has status bar enabled
         Assert.assertTrue(state.screenContent.shouldAppWindowShowStatusBar.value)
         composeTestRule.onNodeWithText("DialogContent").assertDoesNotExist()
 
-        // Open Real Dialog with empty timeText (Disabled)
+        // Open real Dialog with empty timeText (Disabled); app window stays enabled
         composeTestRule.runOnUiThread { showDialog = true }
         composeTestRule.waitForIdle()
-
         // Dialog content is displayed
         composeTestRule.onNodeWithText("DialogContent").assertIsDisplayed()
-
         // Local AppTimeText in AppScaffold must STILL NOT be displayed because AppScaffold's
         // window status bar remains enabled for the app window
         Assert.assertTrue(state.screenContent.shouldAppWindowShowStatusBar.value)
 
-        // Dismiss Dialog
+        // Dismiss Dialog and verify dialog is gone while app window stays enabled
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.waitForIdle()
-
         composeTestRule.onNodeWithText("DialogContent").assertDoesNotExist()
         Assert.assertTrue(state.screenContent.shouldAppWindowShowStatusBar.value)
     }
@@ -1974,31 +1934,28 @@ class StatusBarTest {
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val backgroundScreenKey = Any()
         val overlayScreenKey = Any()
 
-        // 1. Add background screen with showStatusBar = true
+        // Add background screen with showStatusBar = true
         screenContent.addStatusBar(
             key = backgroundScreenKey,
             view = testView,
             showStatusBar = mutableStateOf(true),
         )
-
         // Background screen makes shouldActiveWindowShowStatusBar true
         Assert.assertTrue(screenContent.shouldActiveWindowShowStatusBar.value)
 
-        // 2. Add overlay screen with showStatusBar = false
+        // Add overlay screen with showStatusBar = false
         screenContent.addStatusBar(
             key = overlayScreenKey,
             view = testView,
             showStatusBar = mutableStateOf(false),
         )
-
         // Active top screen (overlay) sets shouldActiveWindowShowStatusBar to false
         Assert.assertFalse(screenContent.shouldActiveWindowShowStatusBar.value)
 
-        // 3. Remove overlay screen -> shouldActiveWindowShowStatusBar reverts to true
+        // Remove overlay screen -> shouldActiveWindowShowStatusBar reverts to true
         screenContent.removeStatusBar(overlayScreenKey)
         Assert.assertTrue(screenContent.shouldActiveWindowShowStatusBar.value)
     }
@@ -2016,16 +1973,16 @@ class StatusBarTest {
         // With no screens, falls back to doesAppScaffoldWantStatusBar (true)
         Assert.assertTrue(screenContent.shouldActiveWindowShowStatusBar.value)
 
+        // Add screen with showStatusBar = false and verify active window reflects false
         val screenKey = Any()
         screenContent.addStatusBar(
             key = screenKey,
             view = testView,
             showStatusBar = mutableStateOf(false),
         )
-        // With screen added, reflects screen showStatusBar (false)
         Assert.assertFalse(screenContent.shouldActiveWindowShowStatusBar.value)
 
-        // After removing screen, reverts to doesAppScaffoldWantStatusBar (true)
+        // Remove screen and verify fallback to doesAppScaffoldWantStatusBar (true)
         screenContent.removeStatusBar(screenKey)
         Assert.assertTrue(screenContent.shouldActiveWindowShowStatusBar.value)
     }
@@ -2069,7 +2026,6 @@ class StatusBarTest {
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val screenKey = Any()
         val mockScrollInfo =
             object : ScrollInfoProvider {
@@ -2080,27 +2036,25 @@ class StatusBarTest {
                 override val lastItemOffset: Float = 0f
             }
 
+        // Add screen content and verify scrollInfoProvider is active
         screenContent.addScreenContent(
             key = screenKey,
             timeText = mutableStateOf(null),
             scrollInfoProvider = mutableStateOf(mockScrollInfo),
         )
-
         Assert.assertSame(mockScrollInfo, screenContent.currentScrollInfoProvider.value)
 
-        // Adding a status bar layer (e.g. from Modifier.suppressStatusBar) should NOT affect
-        // screen content or scroll info provider.
+        // Add status bar layer (e.g. Modifier.suppressStatusBar); screen content intact
         val statusBarKey = Any()
         screenContent.addStatusBar(
             key = statusBarKey,
             view = testView,
             showStatusBar = mutableStateOf(false),
         )
-
         Assert.assertFalse(screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, screenContent.currentScrollInfoProvider.value)
 
-        // Removing status bar restores status bar visibility while screen content remains intact.
+        // Remove status bar; visibility restored while screen content remains intact
         screenContent.removeStatusBar(statusBarKey)
         Assert.assertTrue(screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, screenContent.currentScrollInfoProvider.value)
@@ -2116,17 +2070,16 @@ class StatusBarTest {
                 appTimeText = mutableStateOf({}),
             )
 
+        // Add status bar layer with showStatusBar = false
         val statusBarKey = Any()
         screenContent.addStatusBar(
             key = statusBarKey,
             view = testView,
             showStatusBar = mutableStateOf(false),
         )
-
         Assert.assertFalse(screenContent.shouldActiveWindowShowStatusBar.value)
 
-        // Adding screen content (e.g. PagerScaffold settled page) should NOT affect
-        // status bar visibility.
+        // Add screen content (e.g. PagerScaffold settled page); status bar unaffected
         val screenKey = Any()
         val mockScrollInfo =
             object : ScrollInfoProvider {
@@ -2141,7 +2094,6 @@ class StatusBarTest {
             timeText = mutableStateOf(null),
             scrollInfoProvider = mutableStateOf(mockScrollInfo),
         )
-
         Assert.assertFalse(screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, screenContent.currentScrollInfoProvider.value)
     }
@@ -2156,7 +2108,6 @@ class StatusBarTest {
                 doesAppScaffoldWantStatusBar = mutableStateOf(true),
                 appTimeText = mutableStateOf({}),
             )
-
         val key = Any()
         val mockScrollInfo =
             object : ScrollInfoProvider {
@@ -2178,12 +2129,10 @@ class StatusBarTest {
             view = mutableStateOf(secondaryWindow),
             showStatusBar = mutableStateOf(false),
         )
-
         val orchestrator = screenContent.currentActiveOrchestrator.value
         Assert.assertTrue(orchestrator.isForWindow(secondaryWindow))
 
-        // Removing only status bar should clean up the secondary window's orchestrator,
-        // even though screen content remains on the stack.
+        // Remove only status bar; cleans up secondary orchestrator while content remains
         screenContent.removeStatusBar(key)
         Assert.assertTrue(screenContent.currentActiveOrchestrator.value.isForWindow(hostWindow))
         Assert.assertSame(mockScrollInfo, screenContent.currentScrollInfoProvider.value)
@@ -2194,7 +2143,6 @@ class StatusBarTest {
         var showStepper by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
         var topPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -2223,10 +2171,13 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial unsuppressed status bar and positive top padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(topPadding) > 0.dp)
 
+        // Show Stepper and verify suppression, 0.dp padding, and no appTimeText fallback
         composeTestRule.runOnUiThread { showStepper = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2237,6 +2188,7 @@ class StatusBarTest {
             state.screenContent.currentTimeText.value,
         )
 
+        // Hide Stepper and verify status bar and top padding are restored
         composeTestRule.runOnUiThread { showStepper = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2274,6 +2226,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
     }
@@ -2307,6 +2260,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
@@ -2343,6 +2297,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
@@ -2353,7 +2308,6 @@ class StatusBarTest {
         var screenIsActive by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
         var topPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -2405,7 +2359,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var showStepper by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -2425,12 +2378,16 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify status bar is initially unhidden
         Assert.assertEquals(0, testView.testController.hideCount)
 
+        // Show Stepper outside scaffold and verify hide() is called
         composeTestRule.runOnUiThread { showStepper = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
+        // Hide Stepper and verify show() restores status bar
         composeTestRule.runOnUiThread { showStepper = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -2439,7 +2396,6 @@ class StatusBarTest {
     @Test
     fun dialog_whenDisplayedOutOfScaffold_doesNotCrashAndHardHidesStatusBar() {
         var showDialog by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 Dialog(visible = showDialog, onDismissRequest = { showDialog = false }) {
@@ -2448,10 +2404,13 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Open dialog outside scaffold and verify it is displayed without crashing
         composeTestRule.runOnUiThread { showDialog = true }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("DialogOutOfScaffold").assertIsDisplayed()
 
+        // Dismiss dialog and verify dismissal completes without crashing
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.waitForIdle()
     }
@@ -2462,7 +2421,6 @@ class StatusBarTest {
         var scaffoldState: ScaffoldState? = null
         var hostView: View? = null
         var dialogView: View? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 ScreenScaffold(contentPadding = PaddingValues(0.dp)) {
@@ -2475,10 +2433,13 @@ class StatusBarTest {
                 }
             }
         }
+
+        // Verify standalone ScreenScaffold provides ScreenScaffoldState
         composeTestRule.runOnIdle {
             Assert.assertEquals(ScreenScaffoldState::class.java, scaffoldState?.javaClass)
         }
 
+        // Open dialog and verify standalone suppression count increments to 1
         composeTestRule.runOnUiThread { showDialog = true }
         composeTestRule.onNodeWithText("DialogInStandaloneScaffold").assertIsDisplayed()
         composeTestRule.runOnIdle {
@@ -2490,6 +2451,7 @@ class StatusBarTest {
             )
         }
 
+        // Dismiss dialog and verify standalone suppression count returns to 0
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.onNodeWithText("DialogInStandaloneScaffold").assertDoesNotExist()
         composeTestRule.runOnIdle {
@@ -2513,7 +2475,6 @@ class StatusBarTest {
                 unsuppressedStatusBarMode = mode,
                 parentStatusBarState = parentState,
             )
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -2524,6 +2485,7 @@ class StatusBarTest {
             }
         }
 
+        // Verify initial Disabled layer registers without eagerly reading parentState
         composeTestRule.runOnIdle {
             Assert.assertEquals(0, parentState.readCount)
             Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2531,6 +2493,7 @@ class StatusBarTest {
             parentState.resetReadCount()
         }
 
+        // Switch to Enabled mode and verify lazy read on status bar evaluation
         composeTestRule.runOnUiThread {
             mode.value = StatusBarMode.Enabled
             parentState.invalidate()
@@ -2542,7 +2505,7 @@ class StatusBarTest {
             parentState.resetReadCount()
         }
 
-        // Toggle LocalScreenIsActive to force recomposition, disposal, and re-registration.
+        // Deactivate screen (force recomposition and disposal) and verify unregistration
         composeTestRule.runOnUiThread {
             mode.value = StatusBarMode.Disabled
             screenIsActive = false
@@ -2554,6 +2517,7 @@ class StatusBarTest {
             parentState.resetReadCount()
         }
 
+        // Reactivate screen and verify re-registration without eager parentState read
         composeTestRule.runOnUiThread {
             screenIsActive = true
             parentState.invalidate()
@@ -2577,7 +2541,6 @@ class StatusBarTest {
                 suppressWhenStandalone = mutableStateOf(true),
             )
         var activeScaffoldState by mutableStateOf<ScaffoldState>(appScaffoldState1)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -2586,6 +2549,8 @@ class StatusBarTest {
                 activeScaffoldState.StatusBarRegistration(statusBarState)
             }
         }
+
+        // Verify initial registration on appScaffoldState1
         composeTestRule.runOnIdle {
             Assert.assertFalse(
                 appScaffoldState1.screenContent.shouldActiveWindowShowStatusBar.value
@@ -2595,6 +2560,7 @@ class StatusBarTest {
             Assert.assertEquals(0, view.testController.hideCount)
         }
 
+        // Switch to screenScaffoldState and verify handoff to standalone suppression
         composeTestRule.runOnUiThread { activeScaffoldState = screenScaffoldState }
         composeTestRule.runOnIdle {
             Assert.assertTrue(appScaffoldState1.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2603,6 +2569,7 @@ class StatusBarTest {
             Assert.assertEquals(0, view.testController.showCount)
         }
 
+        // Switch to appScaffoldState2 and verify standalone released and layer registered
         composeTestRule.runOnUiThread { activeScaffoldState = appScaffoldState2 }
         composeTestRule.runOnIdle {
             Assert.assertFalse(
@@ -2612,6 +2579,7 @@ class StatusBarTest {
             Assert.assertEquals(1, view.testController.showCount)
         }
 
+        // Switch back to appScaffoldState1 and verify appScaffoldState2 disposed
         composeTestRule.runOnUiThread { activeScaffoldState = appScaffoldState1 }
         composeTestRule.runOnIdle {
             Assert.assertTrue(appScaffoldState2.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2631,7 +2599,6 @@ class StatusBarTest {
         var currentScaffoldState by mutableStateOf<ScaffoldState?>(appScaffoldState)
         var showDialog by mutableStateOf(true)
         var dialogView: View? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -2643,6 +2610,8 @@ class StatusBarTest {
                 }
             }
         }
+
+        // Verify dialog registers on appScaffoldState with zero standalone suppression
         composeTestRule.onNodeWithText("HandoffDialog").assertIsDisplayed()
         composeTestRule.runOnIdle {
             val capturedDialogView = checkNotNull(dialogView)
@@ -2653,6 +2622,7 @@ class StatusBarTest {
             )
         }
 
+        // Switch to screenScaffoldState and verify handoff to standalone suppression
         composeTestRule.runOnUiThread { currentScaffoldState = screenScaffoldState }
         composeTestRule.runOnIdle {
             Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2663,6 +2633,7 @@ class StatusBarTest {
             )
         }
 
+        // Switch to null scaffoldState and verify standalone suppression remains active
         composeTestRule.runOnUiThread { currentScaffoldState = null }
         composeTestRule.runOnIdle {
             Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2673,6 +2644,7 @@ class StatusBarTest {
             )
         }
 
+        // Switch back to appScaffoldState and verify handoff back to scaffold layer
         composeTestRule.runOnUiThread { currentScaffoldState = appScaffoldState }
         composeTestRule.runOnIdle {
             Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -2683,6 +2655,7 @@ class StatusBarTest {
             )
         }
 
+        // Dismiss dialog and verify all registrations are disposed
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.onNodeWithText("HandoffDialog").assertDoesNotExist()
         composeTestRule.runOnIdle {
@@ -2711,7 +2684,6 @@ class StatusBarTest {
         var suppressStandalone by mutableStateOf(false)
         var suppressDirectStandalone by mutableStateOf(false)
         var showModal by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -2748,6 +2720,8 @@ class StatusBarTest {
                 }
             }
         }
+
+        // Verify no coordinator creation or suppression initially
         composeTestRule.runOnIdle {
             // While unsuppressed, StandaloneStatusBarSuppression skips coordinator creation.
             Assert.assertEquals(0, standaloneView.attachListenerCount)
@@ -2760,6 +2734,7 @@ class StatusBarTest {
             Assert.assertEquals(0, modalView.testController.showCount)
         }
 
+        // Enable standalone and modal suppressions and verify hide() on all views
         composeTestRule.runOnUiThread {
             suppressStandalone = true
             suppressDirectStandalone = true
@@ -2776,6 +2751,7 @@ class StatusBarTest {
             Assert.assertEquals(0, modalView.testController.showCount)
         }
 
+        // Disable all suppressions and verify show() restores all views
         composeTestRule.runOnUiThread {
             suppressStandalone = false
             suppressDirectStandalone = false
@@ -2797,7 +2773,6 @@ class StatusBarTest {
         val scaffoldState = ScreenScaffoldState(mutableStateOf(null))
         var suppressWhenStandalone by mutableStateOf(false)
         var latestState: StatusBarState? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -2812,6 +2787,8 @@ class StatusBarTest {
                 scaffoldState.StatusBarRegistration(statusBarState)
             }
         }
+
+        // Capture initial StatusBarState and verify no suppression initially
         lateinit var initialState: StatusBarState
         composeTestRule.runOnIdle {
             initialState = latestState!!
@@ -2820,6 +2797,7 @@ class StatusBarTest {
             Assert.assertEquals(0, view.testController.showCount)
         }
 
+        // Enable suppressWhenStandalone; verify instance preserved and hide() called
         composeTestRule.runOnUiThread { suppressWhenStandalone = true }
         composeTestRule.runOnIdle {
             Assert.assertSame(initialState, latestState)
@@ -2828,6 +2806,7 @@ class StatusBarTest {
             Assert.assertEquals(0, view.testController.showCount)
         }
 
+        // Disable suppressWhenStandalone; verify instance preserved and show() called
         composeTestRule.runOnUiThread { suppressWhenStandalone = false }
         composeTestRule.runOnIdle {
             Assert.assertSame(initialState, latestState)
@@ -2849,7 +2828,6 @@ class StatusBarTest {
         val standaloneStatusBarState = createStatusBarState(parentStatusBarState = standaloneParent)
         val directStandaloneStatusBarState =
             createStatusBarState(parentStatusBarState = directStandaloneParent)
-
         composeTestRule.setContent {
             Box(suppressedParent.coordinatorModifier) { Box(Modifier.suppressStatusBar()) }
             CompositionLocalProvider(
@@ -2867,6 +2845,8 @@ class StatusBarTest {
                 )
             }
         }
+
+        // Verify zero reads and no listeners while status bar is initially disabled
         composeTestRule.runOnIdle {
             Assert.assertEquals(0, standaloneParent.readCount)
             Assert.assertEquals(0, directStandaloneParent.readCount)
@@ -2874,7 +2854,8 @@ class StatusBarTest {
             Assert.assertEquals(0, directStandaloneView.attachListenerCount)
         }
 
-        // Mutating suppression state while disabled must not read isStandaloneSuppressed or hide.
+        // Mutate suppression state while disabled (must not read isStandaloneSuppressed
+        // or hide)
         composeTestRule.runOnUiThread { activeParent.value = suppressedParent }
         composeTestRule.runOnIdle {
             Assert.assertEquals(0, standaloneParent.readCount)
@@ -2885,7 +2866,7 @@ class StatusBarTest {
             Assert.assertEquals(0, directStandaloneView.testController.hideCount)
         }
 
-        // Enabling status bar evaluates isStandaloneSuppressed and applies suppression.
+        // Enable status bar; verify isStandaloneSuppressed is evaluated and applied
         var standaloneReadsWhenEnabled = 0
         var directStandaloneReadsWhenEnabled = 0
         composeTestRule.runOnUiThread { statusBarEnabled = true }
@@ -2902,7 +2883,7 @@ class StatusBarTest {
             Assert.assertEquals(0, directStandaloneView.testController.showCount)
         }
 
-        // Disabling status bar while active releases suppression and stops reading state.
+        // Disable status bar while active; verify suppression released and reads stop
         composeTestRule.runOnUiThread { statusBarEnabled = false }
         composeTestRule.runOnIdle {
             Assert.assertEquals(standaloneReadsWhenEnabled, standaloneParent.readCount)
@@ -2913,6 +2894,7 @@ class StatusBarTest {
             Assert.assertEquals(1, directStandaloneView.testController.showCount)
         }
 
+        // Clear activeParent while disabled and verify no further reads or mutations
         composeTestRule.runOnUiThread { activeParent.value = null }
         composeTestRule.runOnIdle {
             Assert.assertEquals(standaloneReadsWhenEnabled, standaloneParent.readCount)
@@ -2937,7 +2919,6 @@ class StatusBarTest {
         val standaloneStatusBarState = createStatusBarState(parentStatusBarState = standaloneParent)
         val directStandaloneStatusBarState =
             createStatusBarState(parentStatusBarState = directStandaloneParent)
-
         composeTestRule.setContent {
             Box(suppressedParent.coordinatorModifier) { Box(Modifier.suppressStatusBar()) }
             CompositionLocalProvider(
@@ -2957,6 +2938,8 @@ class StatusBarTest {
                 )
             }
         }
+
+        // Verify zero reads and no suppression while screen is initially inactive
         composeTestRule.runOnIdle {
             Assert.assertEquals(0, standaloneParent.readCount)
             Assert.assertEquals(0, directStandaloneParent.readCount)
@@ -2966,7 +2949,8 @@ class StatusBarTest {
             Assert.assertEquals(0, directStandaloneView.testController.hideCount)
         }
 
-        // Mutating suppression state while inactive must not read isStandaloneSuppressed or hide.
+        // Mutate suppression state while inactive (must not read isStandaloneSuppressed
+        // or hide)
         composeTestRule.runOnUiThread { activeParent.value = suppressedParent }
         composeTestRule.runOnIdle {
             Assert.assertEquals(0, standaloneParent.readCount)
@@ -2977,7 +2961,7 @@ class StatusBarTest {
             Assert.assertEquals(0, directStandaloneView.testController.hideCount)
         }
 
-        // Becoming active evaluates isStandaloneSuppressed and applies suppression.
+        // Become active; verify isStandaloneSuppressed is evaluated and applied
         var standaloneReadsWhenActive = 0
         var directStandaloneReadsWhenActive = 0
         composeTestRule.runOnUiThread { screenIsActive = true }
@@ -2994,7 +2978,7 @@ class StatusBarTest {
             Assert.assertEquals(0, directStandaloneView.testController.showCount)
         }
 
-        // Becoming inactive again releases suppression and stops reading suppression state.
+        // Become inactive again; verify suppression released and reads stop
         composeTestRule.runOnUiThread { screenIsActive = false }
         composeTestRule.runOnIdle {
             Assert.assertEquals(standaloneReadsWhenActive, standaloneParent.readCount)
@@ -3005,6 +2989,7 @@ class StatusBarTest {
             Assert.assertEquals(1, directStandaloneView.testController.showCount)
         }
 
+        // Clear activeParent while inactive and verify no further reads or mutations
         composeTestRule.runOnUiThread { activeParent.value = null }
         composeTestRule.runOnIdle {
             Assert.assertEquals(standaloneReadsWhenActive, standaloneParent.readCount)
@@ -3029,7 +3014,6 @@ class StatusBarTest {
                 override val isScrollable: Boolean = true
                 override val lastItemOffset: Float = 0f
             }
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -3052,25 +3036,27 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial enabled status bar, scrollInfoProvider, and positive padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
         val initialUnderlyingPadding = checkNotNull(underlyingPadding)
         Assert.assertTrue(initialUnderlyingPadding > 0.dp)
 
+        // Open dialog and verify suppression while underlying screen state is preserved
         composeTestRule.runOnUiThread { showDialog = true }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("DialogContent").assertIsDisplayed()
-
         // Status bar is suppressed by dialog, but underlying screen's scrollInfoProvider and
         // contentPadding are preserved and isolated
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
         Assert.assertEquals(initialUnderlyingPadding, underlyingPadding)
 
+        // Dismiss dialog and verify status bar restored with screen state preserved
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.waitForIdle()
-
         // Status bar restored, scrollInfoProvider and padding still preserved
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
@@ -3083,7 +3069,6 @@ class StatusBarTest {
         var showStepper by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
         var screenPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -3116,6 +3101,8 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial unsuppressed status bar and positive screen padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(screenPadding) > 0.dp)
@@ -3126,8 +3113,7 @@ class StatusBarTest {
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(screenPadding) > 0.dp)
 
-        // Show Stepper while Dialog is still open -> still suppressed, and screen padding collapses
-        // to 0.dp
+        // Show Stepper while Dialog open -> still suppressed, padding collapses to 0.dp
         composeTestRule.runOnUiThread { showStepper = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3139,7 +3125,7 @@ class StatusBarTest {
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(screenPadding) > 0.dp)
 
-        // Dismiss Dialog -> restored
+        // Dismiss Dialog -> status bar and padding restored
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3150,6 +3136,7 @@ class StatusBarTest {
     fun stepper_withCallerSuppressionModifier_doesNotDuplicateSuppression() {
         var scaffoldState: AppScaffoldState? = null
         var observedPadding: Dp? = null
+
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -3173,6 +3160,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, observedPadding)
@@ -3190,7 +3178,6 @@ class StatusBarTest {
                 override val isScrollable: Boolean = true
                 override val lastItemOffset: Float = 0f
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -3212,13 +3199,18 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial scrollInfoProvider is registered
         val state = checkNotNull(scaffoldState)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
+
+        // Show Stepper and verify suppression preserves underlying scrollInfoProvider
         composeTestRule.runOnUiThread { showStepper = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
 
+        // Hide Stepper and verify status bar restored with scrollInfoProvider preserved
         composeTestRule.runOnUiThread { showStepper = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3237,7 +3229,6 @@ class StatusBarTest {
                 override val isScrollable: Boolean = true
                 override val lastItemOffset: Float = 0f
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -3251,13 +3242,18 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial scrollInfoProvider is registered
         val state = checkNotNull(scaffoldState)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
+
+        // Show TimePicker and verify suppression preserves underlying scrollInfoProvider
         composeTestRule.runOnUiThread { showTimePicker = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
 
+        // Hide TimePicker and verify status bar restored with scrollInfoProvider intact
         composeTestRule.runOnUiThread { showTimePicker = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3276,7 +3272,6 @@ class StatusBarTest {
                 override val isScrollable: Boolean = true
                 override val lastItemOffset: Float = 0f
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -3290,14 +3285,18 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial scrollInfoProvider is registered
         val state = checkNotNull(scaffoldState)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
 
+        // Show DatePicker and verify suppression preserves underlying scrollInfoProvider
         composeTestRule.runOnUiThread { showDatePicker = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(mockScrollInfo, state.screenContent.currentScrollInfoProvider.value)
 
+        // Hide DatePicker and verify status bar restored with scrollInfoProvider intact
         composeTestRule.runOnUiThread { showDatePicker = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3324,7 +3323,6 @@ class StatusBarTest {
                 override val isScrollable: Boolean = true
                 override val lastItemOffset: Float = 0f
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -3342,17 +3340,19 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify Screen A is initially active with status bar enabled and scrollInfoA
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(scrollInfoA, state.screenContent.currentScrollInfoProvider.value)
 
-        // Switch to Screen B
+        // Switch to Screen B and verify status bar disabled and scrollInfoB active
         composeTestRule.runOnUiThread { activeScreen = "B" }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertSame(scrollInfoB, state.screenContent.currentScrollInfoProvider.value)
 
-        // Switch back to Screen A
+        // Switch back to Screen A and verify status bar enabled and scrollInfoA active
         composeTestRule.runOnUiThread { activeScreen = "A" }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3371,7 +3371,6 @@ class StatusBarTest {
                 override val isScrollable: Boolean = true
                 override val lastItemOffset: Float = 0f
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -3403,7 +3402,6 @@ class StatusBarTest {
     fun appScaffold_dynamicToggle_updatesInheritedScreens() {
         var doesAppScaffoldWantStatusBar by mutableStateOf(true)
         var scaffoldState: ScaffoldState? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 val emptyTimeText: @Composable () -> Unit = {}
@@ -3418,13 +3416,17 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify inherited screen initially enables status bar
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
 
+        // Toggle AppScaffold timeText to empty and verify status bar is disabled
         composeTestRule.runOnUiThread { doesAppScaffoldWantStatusBar = false }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
 
+        // Restore AppScaffold default timeText and verify status bar is re-enabled
         composeTestRule.runOnUiThread { doesAppScaffoldWantStatusBar = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3443,6 +3445,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertNull(state.screenContent.currentScrollInfoProvider.value)
@@ -3453,7 +3456,6 @@ class StatusBarTest {
         var suppress by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
         var topPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -3476,15 +3478,19 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial unsuppressed status bar and positive top padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(topPadding) > 0.dp)
 
+        // Apply Modifier.suppressStatusBar() and verify suppression and 0.dp padding
         composeTestRule.runOnUiThread { suppress = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
 
+        // Remove Modifier.suppressStatusBar() and verify status bar and padding restored
         composeTestRule.runOnUiThread { suppress = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3513,6 +3519,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
@@ -3528,7 +3535,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var suppress by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -3538,12 +3544,16 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify status bar is initially unhidden
         Assert.assertEquals(0, testView.testController.hideCount)
 
+        // Apply Modifier.suppressStatusBar() outside scaffold and verify hide() called
         composeTestRule.runOnUiThread { suppress = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
+        // Remove Modifier.suppressStatusBar() and verify show() restores status bar
         composeTestRule.runOnUiThread { suppress = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -3559,7 +3569,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var suppress by mutableStateOf(true)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -3570,10 +3579,12 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify inactive screen does not mutate status bar while suppressed
         Assert.assertEquals(0, testView.testController.hideCount)
         Assert.assertEquals(0, testView.testController.showCount)
 
-        // Dispose without ever activating screen
+        // Dispose without ever activating screen and verify no mutation or restore
         composeTestRule.runOnUiThread { suppress = false }
         composeTestRule.waitForIdle()
         Assert.assertEquals(0, testView.testController.hideCount)
@@ -3590,6 +3601,7 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         val orchestrator = StatusBarOrchestrator(testView)
+
         orchestrator.restoreInitialStatusBarState()
 
         Assert.assertEquals(0, testView.testController.showCount)
@@ -3601,7 +3613,6 @@ class StatusBarTest {
         var suppress by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
         var topPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -3619,15 +3630,19 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial unsuppressed status bar and positive top padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(topPadding) > 0.dp)
 
+        // Apply Modifier.suppressStatusBar() on ScreenScaffold and verify 0.dp padding
         composeTestRule.runOnUiThread { suppress = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
 
+        // Remove Modifier.suppressStatusBar() and verify status bar and padding restored
         composeTestRule.runOnUiThread { suppress = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3676,6 +3691,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(false, inheritedShow)
@@ -3727,6 +3743,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(false, innerInheritedShow)
@@ -3788,6 +3805,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(false, innerInheritedShow)
@@ -3849,6 +3867,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(false, innerInheritedShow)
@@ -3864,7 +3883,6 @@ class StatusBarTest {
         var showTimePicker by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
         var topPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -3885,15 +3903,19 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial unsuppressed status bar and positive top padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(topPadding) > 0.dp)
 
+        // Show TimePicker and verify suppression and 0.dp top padding
         composeTestRule.runOnUiThread { showTimePicker = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
 
+        // Hide TimePicker and verify status bar and top padding are restored
         composeTestRule.runOnUiThread { showTimePicker = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3910,7 +3932,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var showTimePicker by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -3922,12 +3943,16 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify status bar is initially unhidden
         Assert.assertEquals(0, testView.testController.hideCount)
 
+        // Show TimePicker outside scaffold and verify hide() is called
         composeTestRule.runOnUiThread { showTimePicker = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
+        // Hide TimePicker and verify show() restores status bar
         composeTestRule.runOnUiThread { showTimePicker = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -3938,7 +3963,6 @@ class StatusBarTest {
         var showDatePicker by mutableStateOf(false)
         var scaffoldState: ScaffoldState? = null
         var topPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -3962,15 +3986,19 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial unsuppressed status bar and positive top padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(topPadding) > 0.dp)
 
+        // Show DatePicker and verify suppression and 0.dp top padding
         composeTestRule.runOnUiThread { showDatePicker = true }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
 
+        // Hide DatePicker and verify status bar and top padding are restored
         composeTestRule.runOnUiThread { showDatePicker = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
@@ -3987,7 +4015,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var showDatePicker by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -3999,12 +4026,16 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify status bar is initially unhidden
         Assert.assertEquals(0, testView.testController.hideCount)
 
+        // Show DatePicker outside scaffold and verify hide() is called
         composeTestRule.runOnUiThread { showDatePicker = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
+        // Hide DatePicker and verify show() restores status bar
         composeTestRule.runOnUiThread { showDatePicker = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -4020,7 +4051,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var suppress by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -4035,12 +4065,16 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify status bar is initially unhidden
         Assert.assertEquals(0, testView.testController.hideCount)
 
+        // Suppress standalone ScreenScaffold and verify hide() is called
         composeTestRule.runOnUiThread { suppress = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
+        // Unsuppress standalone ScreenScaffold and verify show() restores status bar
         composeTestRule.runOnUiThread { suppress = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -4056,7 +4090,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var showTimePicker by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -4072,12 +4105,16 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify status bar is initially unhidden
         Assert.assertEquals(0, testView.testController.hideCount)
 
+        // Show TimePicker inside standalone ScreenScaffold and verify hide() is called
         composeTestRule.runOnUiThread { showTimePicker = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
+        // Hide TimePicker and verify show() restores status bar
         composeTestRule.runOnUiThread { showTimePicker = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -4106,6 +4143,7 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
         val state = checkNotNull(scaffoldState)
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, topPadding)
@@ -4149,7 +4187,6 @@ class StatusBarTest {
             true,
             frame0ShowStatusBar,
         )
-
         // After layout pass attaches the suppression node, it recomposes and settles to suppressed.
         Assert.assertEquals(
             "Expected recomposition once suppression node attaches during layout",
@@ -4187,7 +4224,6 @@ class StatusBarTest {
         var parentStateInstance by mutableStateOf<StatusBarState?>(falseState)
         var observedShowStatusBar: Boolean? = null
         var observedTopPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -4205,10 +4241,12 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial binding to falseState disables status bar and collapses padding
         Assert.assertEquals(false, observedShowStatusBar)
         Assert.assertEquals(0.dp, observedTopPadding)
 
-        // Rebind to trueState
+        // Rebind to trueState and verify status bar enabled and top padding expands
         parentStateInstance = trueState
         composeTestRule.waitForIdle()
         Assert.assertEquals(
@@ -4221,7 +4259,7 @@ class StatusBarTest {
             checkNotNull(observedTopPadding) > 0.dp,
         )
 
-        // Rebind back to falseState
+        // Rebind back to falseState and verify status bar disabled and 0.dp padding
         parentStateInstance = falseState
         composeTestRule.waitForIdle()
         Assert.assertEquals(
@@ -4237,7 +4275,6 @@ class StatusBarTest {
         var enabled by mutableStateOf(true)
         var observedTopPadding: androidx.compose.ui.unit.Dp? = null
         var observedShowStatusBar: Boolean? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -4257,11 +4294,11 @@ class StatusBarTest {
         }
         composeTestRule.waitForIdle()
 
-        // 1. Initial state (enabled = true)
+        // Verify initial suppressed state (enabled = true)
         Assert.assertEquals(false, observedShowStatusBar)
         Assert.assertEquals(0.dp, observedTopPadding)
 
-        // 2. Toggle to false -> unsuppresses
+        // Toggle to false -> unsuppresses and expands top padding
         enabled = false
         composeTestRule.waitForIdle()
         Assert.assertEquals(true, observedShowStatusBar)
@@ -4270,7 +4307,7 @@ class StatusBarTest {
             checkNotNull(observedTopPadding) > 0.dp,
         )
 
-        // 3. Toggle back to true -> re-suppresses
+        // Toggle back to true -> re-suppresses and collapses top padding
         enabled = true
         composeTestRule.waitForIdle()
         Assert.assertEquals(false, observedShowStatusBar)
@@ -4285,16 +4322,17 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         testView.mockRootWindowInsets = mockInsets
         testView.simulateAttach()
-
         val coordinator = StandaloneStatusBarCoordinator.getOrCreate(testView)
+
+        // Acquire suppression and verify hide() is called
         coordinator.acquireSuppression()
         Assert.assertEquals(1, testView.testController.hideCount)
 
-        // Re-attachment to window should safely dispose old orchestrator and create new one
+        // Re-attach to window; disposes old orchestrator and creates new one
         testView.simulateAttach()
         Assert.assertEquals(2, testView.testController.hideCount)
 
-        // Releasing suppression restores the window status bar through active orchestrator
+        // Release suppression; restores status bar through active orchestrator
         coordinator.releaseSuppression()
         Assert.assertEquals(1, testView.testController.showCount)
     }
@@ -4302,6 +4340,7 @@ class StatusBarTest {
     @Test
     fun screenScaffold_contentPadding_implementsStructuralEqualityAndToString() {
         var observedPaddingValues: androidx.compose.foundation.layout.PaddingValues? = null
+
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -4321,12 +4360,11 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
-        val padding = checkNotNull(observedPaddingValues)
 
+        val padding = checkNotNull(observedPaddingValues)
         // Verifies equality with itself
         Assert.assertEquals(padding, padding)
         Assert.assertEquals(padding.hashCode(), padding.hashCode())
-
         // Verifies it is not equal to a standard PaddingValues instance
         val standardPadding =
             androidx.compose.foundation.layout.PaddingValues(
@@ -4336,7 +4374,6 @@ class StatusBarTest {
                 bottom = 20.dp,
             )
         Assert.assertNotEquals(padding, standardPadding)
-
         Assert.assertEquals(
             10.dp,
             padding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
@@ -4373,7 +4410,6 @@ class StatusBarTest {
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
         var suppress by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -4389,17 +4425,17 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
-        // Prior to suppression, the physical status bar is unmutated.
+
+        // Prior to suppression, verify physical status bar is unmutated
         Assert.assertEquals(0, testView.testController.hideCount)
 
-        // Standalone HorizontalPagerScaffold coordinates directly with
-        // StandaloneStatusBarCoordinator
-        // to hide the window status bar even when not enclosed in AppScaffold.
+        // Suppress standalone HorizontalPagerScaffold; coordinates directly with
+        // StandaloneStatusBarCoordinator to hide status bar without AppScaffold
         composeTestRule.runOnUiThread { suppress = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
-        // Unsuppressing restores the window's initial status bar visibility state.
+        // Unsuppress and verify initial window status bar visibility is restored
         composeTestRule.runOnUiThread { suppress = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -4416,7 +4452,6 @@ class StatusBarTest {
             }
         var suppressFirst by mutableStateOf(false)
         var suppressSecond by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -4429,29 +4464,28 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify status bar is initially unmutated
         Assert.assertEquals(0, testView.testController.hideCount)
         Assert.assertEquals(0, testView.testController.showCount)
 
-        // 1. First standalone node requests suppression -> hides the window status bar.
+        // First standalone node requests suppression -> hides window status bar
         composeTestRule.runOnUiThread { suppressFirst = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
 
-        // 2. Second standalone node requests suppression concurrently ->
-        // StandaloneStatusBarCoordinator
-        // ref-counts the suppression request on the shared View, preventing baseline corruption.
+        // Second standalone node requests suppression concurrently; ref-counted on
+        // shared View without baseline corruption
         composeTestRule.runOnUiThread { suppressSecond = true }
         composeTestRule.waitForIdle()
         Assert.assertEquals(0, testView.testController.showCount)
 
-        // 3. Dismiss the first node -> status bar must NOT be restored prematurely because the
-        // second node is still actively holding suppression.
+        // Dismiss first node -> not restored yet while second node holds suppression
         composeTestRule.runOnUiThread { suppressFirst = false }
         composeTestRule.waitForIdle()
         Assert.assertEquals(0, testView.testController.showCount)
 
-        // 4. Dismiss the second node -> now all active callers on this View have released
-        // suppression, cleanly restoring the status bar to its true initial baseline.
+        // Dismiss second node -> all callers released, restores initial baseline
         composeTestRule.runOnUiThread { suppressSecond = false }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.showCount > 0)
@@ -4495,18 +4529,16 @@ class StatusBarTest {
                 mockRootWindowInsets =
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
-
         val coordinator = StandaloneStatusBarCoordinator.getOrCreate(testView)
+
+        // Acquire suppression and verify active suppression with attached listeners
         coordinator.acquireSuppression()
         testView.simulateLayout()
-
-        // Prior to detachment, suppression is active and listeners are attached
         Assert.assertTrue(testView.testController.hideCount > 0)
         Assert.assertTrue(testView.layoutListenerCount > 0 || testView.attachListenerCount > 0)
 
-        // Simulate view detachment from window
+        // Simulate view detachment and verify listeners cleared and baseline restored
         testView.simulateDetach()
-
         // Verify orchestrator.dispose() cleared all view listeners, suppression is released,
         // and baseline is restored
         Assert.assertEquals(0, testView.layoutListenerCount)
@@ -4522,7 +4554,6 @@ class StatusBarTest {
                 mockRootWindowInsets =
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -4532,18 +4563,19 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify initial suppression is active
         Assert.assertTrue(testView.testController.hideCount > 0)
         val initialHideCount = testView.testController.hideCount
 
-        // 1. Simulate view detachment -> window baseline is restored while detached
+        // Simulate view detachment -> window baseline is restored while detached
         testView.simulateDetach()
         Assert.assertTrue(testView.testController.showCount > 0)
 
-        // 2. Simulate view re-attachment to window -> suppression is automatically re-applied
-        // without requiring artificial Compose state mutations.
+        // Simulate view re-attachment -> suppression is automatically re-applied
+        // without requiring artificial Compose state mutations
         testView.simulateAttach()
         testView.simulateLayout()
-
         // Verify suppression was successfully re-applied on the re-attached window
         Assert.assertTrue(testView.testController.hideCount > initialHideCount)
     }
@@ -4552,7 +4584,6 @@ class StatusBarTest {
     fun screenScaffold_transitionFromDisabledToInherit_doesNotRenderComposeTimeText() {
         var screenTimeText by mutableStateOf<(@Composable () -> Unit)?>({ Text("ScreenDisabled") })
         var scaffoldState: ScaffoldState? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -4565,7 +4596,6 @@ class StatusBarTest {
         }
         composeTestRule.waitForIdle()
         val state = checkNotNull(scaffoldState)
-
         // On screenTimeText != null, status bar is disabled for the screen, local screen timeText
         // is shown
         Assert.assertFalse(state.screenContent.shouldAppWindowShowStatusBar.value)
@@ -4585,7 +4615,6 @@ class StatusBarTest {
     fun screenScaffold_transitionFromEmptyToInherit_doesNotRenderComposeTimeText() {
         var screenTimeText by mutableStateOf<(@Composable () -> Unit)?>({})
         var scaffoldState: ScaffoldState? = null
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 AppScaffold {
@@ -4598,7 +4627,6 @@ class StatusBarTest {
         }
         composeTestRule.waitForIdle()
         val state = checkNotNull(scaffoldState)
-
         // Empty lambda ({}) disables status bar, but renders no visible content
         Assert.assertFalse(state.screenContent.shouldAppWindowShowStatusBar.value)
 
@@ -4617,7 +4645,6 @@ class StatusBarTest {
         var page1Padding: androidx.compose.ui.unit.Dp? = null
         var page2Padding: androidx.compose.ui.unit.Dp? = null
         var page3Padding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -4673,23 +4700,25 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify Page 1 initially shows status bar with positive padding
         val state = checkNotNull(scaffoldState)
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(page1Padding) > 0.dp)
 
-        // Swipe to Page 2
+        // Swipe to Page 2 (Stepper) and verify status bar suppressed and 0.dp padding
         composeTestRule.runOnIdle { currentPage = 1 }
         composeTestRule.waitForIdle()
         Assert.assertFalse(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertEquals(0.dp, page2Padding)
 
-        // Swipe to Page 3
+        // Swipe to Page 3 and verify status bar restored with positive padding
         composeTestRule.runOnIdle { currentPage = 2 }
         composeTestRule.waitForIdle()
         Assert.assertTrue(state.screenContent.shouldActiveWindowShowStatusBar.value)
         Assert.assertTrue(checkNotNull(page3Padding) > 0.dp)
 
-        // Swipe back to Page 2
+        // Swipe back to Page 2 and verify status bar suppression is maintained
         composeTestRule.runOnIdle { currentPage = 1 }
         composeTestRule.waitForIdle()
         Assert.assertFalse(
@@ -4725,7 +4754,6 @@ class StatusBarTest {
 
         // Time text composable should be completely silenced
         composeTestRule.onNodeWithTag(testTag).assertDoesNotExist()
-
         // Inner screen inherits suppression: isSuppressed is true, and top padding collapses to
         // 0.dp
         Assert.assertEquals(true, isSuppressedObserved)
@@ -4775,7 +4803,6 @@ class StatusBarTest {
         val testTag = "inner_screen_time_text"
         var isSuppressed by mutableStateOf(true)
         var observedPadding: androidx.compose.ui.unit.Dp? = null
-
         composeTestRule.setContent {
             WithMockStatusBarInsets {
                 CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
@@ -4795,14 +4822,13 @@ class StatusBarTest {
         }
         composeTestRule.waitForIdle()
 
-        // 1. Initially suppressed: timeText does not exist and padding collapses to 0.dp
+        // Initially suppressed -> timeText does not exist and padding collapses to 0.dp
         composeTestRule.onNodeWithTag(testTag).assertDoesNotExist()
         Assert.assertEquals(0.dp, observedPadding)
 
-        // 2. Toggle suppression off: custom timeText is restored
+        // Toggle suppression off -> custom timeText is restored
         isSuppressed = false
         composeTestRule.waitForIdle()
-
         composeTestRule.onNodeWithTag(testTag).assertIsDisplayed()
     }
 
@@ -4814,7 +4840,6 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         val hiddenInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), false).build()
-
         val fragmentView1 =
             TestView(targetContext).apply {
                 mockIsAttachedToWindow = true
@@ -4836,11 +4861,9 @@ class StatusBarTest {
                 mockRootWindowInsets = visibleInsets
                 controllerProvider = { decorView.testController }
             }
-
         var activeScreen by mutableIntStateOf(1)
         val scrollInProgress = mutableStateOf(false)
         val mockScrollInfo = TestScrollInfoProvider(scrollInProgress)
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 when (activeScreen) {
@@ -4868,10 +4891,12 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify Screen 1 initially shows status bar on the shared window
         Assert.assertEquals(1, decorView.testController.showCount)
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // 1. Screen 1 (e.g. Folder List) scrolls down -> status bar hides on the shared window
+        // Screen 1 (e.g. Folder List) scrolls down -> status bar hides on shared window
         composeTestRule.runOnUiThread {
             scrollInProgress.value = true
             fragmentView1.mockRootWindowInsets = hiddenInsets
@@ -4881,8 +4906,8 @@ class StatusBarTest {
         composeTestRule.waitForIdle()
         Assert.assertEquals(1, decorView.testController.hideCount)
 
-        // 2. Navigate to Screen 2 (e.g. Sent folder) while status bar is still hidden from scroll.
-        // Screen 2 must NOT mistake Screen 1's scroll-away hide for the window's initial baseline.
+        // Navigate to Screen 2 (e.g. Sent folder) while hidden from scroll; Screen 2
+        // must NOT mistake Screen 1's scroll-away hide for the window's initial baseline
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread { activeScreen = 2 }
@@ -4897,8 +4922,8 @@ class StatusBarTest {
             decorView.testController.hideCount,
         )
 
-        // 3. Navigate on to Screen 3 (e.g. Primary folder).
-        // Disposing Screen 2 must NOT restore a poisoned false baseline and hide the status bar.
+        // Navigate to Screen 3 (e.g. Primary folder); disposing Screen 2 must NOT
+        // restore a poisoned false baseline and hide the status bar
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread { activeScreen = 3 }
@@ -4918,7 +4943,6 @@ class StatusBarTest {
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         val hiddenInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), false).build()
-
         val primaryFragmentView =
             TestView(targetContext).apply {
                 mockIsAttachedToWindow = true
@@ -4933,11 +4957,9 @@ class StatusBarTest {
                 mockRootWindowInsets = visibleInsets
                 controllerProvider = { decorView.testController }
             }
-
         var showDetailFragment by mutableStateOf(false)
         val scrollInProgress = mutableStateOf(false)
         val mockScrollInfo = TestScrollInfoProvider(scrollInProgress)
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 // Underlying Fragment 1 (e.g. Primary inbox) remains in composition
@@ -4958,10 +4980,12 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify Primary screen initially shows status bar
         Assert.assertEquals(1, decorView.testController.showCount)
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // 1. Scroll down on Primary screen -> status bar is hidden
+        // Scroll down on Primary screen -> status bar is hidden
         composeTestRule.runOnUiThread {
             scrollInProgress.value = true
             primaryFragmentView.mockRootWindowInsets = hiddenInsets
@@ -4970,8 +4994,7 @@ class StatusBarTest {
         composeTestRule.waitForIdle()
         Assert.assertEquals(1, decorView.testController.hideCount)
 
-        // 2. Tap an item -> scroll stops and Detail Fragment is stacked on top while status bar is
-        // hidden
+        // Stop scrolling and stack Detail Fragment while hidden -> shows status bar
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -4986,14 +5009,13 @@ class StatusBarTest {
         )
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // 3. Advance clock past IDLE_DELAY (2000ms) while Detail Fragment is open so Primary
-        // returns to ScreenStage.Idle in the background
+        // Advance clock past IDLE_DELAY (2000ms) so Primary returns to ScreenStage.Idle,
+        // then pop Detail Fragment and verify status bar stays visible
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.mainClock.advanceTimeBy(3000)
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
-
-        // 4. Pop Detail Fragment (navigate back to Primary) -> status bar must stay visible!
+        // Pop Detail Fragment (navigate back to Primary) -> status bar must stay visible!
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread { showDetailFragment = false }
@@ -5012,11 +5034,9 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         var showSuppressedOverlayScaffold by mutableStateOf(false)
         val scrollInProgress = mutableStateOf(false)
         val mockScrollInfo = TestScrollInfoProvider(scrollInProgress)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5035,14 +5055,17 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify background scaffold initially shows status bar
         Assert.assertEquals(1, decorView.testController.showCount)
 
-        // 1. Background scaffold starts scrolling -> hides status bar, then stops scrolling and
-        // opens a foreground AppScaffold that disables status bar (timeText = {})
+        // Background scaffold starts scrolling -> hides status bar
         composeTestRule.runOnUiThread { scrollInProgress.value = true }
         composeTestRule.waitForIdle()
         Assert.assertEquals(1, decorView.testController.hideCount)
 
+        // Stop scrolling, open suppressed foreground AppScaffold (timeText = {}), and
+        // verify background IDLE_DELAY (2000ms) does not override foreground suppression
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5050,9 +5073,6 @@ class StatusBarTest {
             showSuppressedOverlayScaffold = true
         }
         composeTestRule.waitForIdle()
-
-        // 2. Background scaffold's IDLE_DELAY (2000ms) elapses while foreground scaffold is on top.
-        // Background scaffold must NOT show the status bar over the foreground suppressed scaffold.
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.mainClock.advanceTimeBy(3000)
         composeTestRule.mainClock.autoAdvance = true
@@ -5063,8 +5083,7 @@ class StatusBarTest {
             decorView.testController.showCount,
         )
 
-        // 3. When foreground suppressed AppScaffold is dismissed, background AppScaffold's idle
-        // show() state is immediately applied.
+        // Dismiss foreground suppressed AppScaffold -> background show() applied
         composeTestRule.runOnUiThread { showSuppressedOverlayScaffold = false }
         composeTestRule.waitForIdle()
         Assert.assertEquals(
@@ -5081,11 +5100,9 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         val sharedLifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         decorView.setViewTreeLifecycleOwner(sharedLifecycle)
         var activeScaffold by mutableIntStateOf(1)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5103,17 +5120,19 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify active AppScaffold 1 initially shows status bar
         Assert.assertEquals(1, decorView.testController.showCount)
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // Switch active screen to AppScaffold 2 (which disables status bar)
+        // Switch active screen to AppScaffold 2 (disables status bar)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread { activeScaffold = 2 }
         composeTestRule.waitForIdle()
         Assert.assertEquals(1, decorView.testController.hideCount)
 
-        // Switch active screen back to AppScaffold 1 (which enables status bar)
+        // Switch active screen back to AppScaffold 1 (enables status bar)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread { activeScaffold = 1 }
@@ -5121,8 +5140,8 @@ class StatusBarTest {
         Assert.assertEquals(1, decorView.testController.showCount)
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // Pausing the shared Activity lifecycle while AppScaffold 2 has LocalScreenIsActive = false
-        // must NOT fall back to AppScaffold 2 and hide the status bar.
+        // Pause shared Activity lifecycle while AppScaffold 2 has
+        // LocalScreenIsActive = false; must NOT fall back to AppScaffold 2 and hide status bar
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5143,11 +5162,9 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         val fragment1Lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         // Offscreen ViewPager2 fragment is composed in STARTED state after the RESUMED fragment
         val fragment2Lifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
-
         val fragmentView1 =
             TestView(targetContext).apply {
                 mockIsAttachedToWindow = true
@@ -5164,7 +5181,6 @@ class StatusBarTest {
                 controllerProvider = { decorView.testController }
                 setViewTreeLifecycleOwner(fragment2Lifecycle)
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 CompositionLocalProvider(
@@ -5184,12 +5200,14 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify RESUMED Fragment 1 stays in control over STARTED Fragment 2
         // Even though Fragment 2 (disabled status bar) was composed last, Fragment 1 is RESUMED
         // while Fragment 2 is only STARTED, so Fragment 1 must stay in control.
         Assert.assertEquals(1, decorView.testController.showCount)
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // Swipe to Fragment 2 -> Fragment 1 moves to STARTED, Fragment 2 moves to RESUMED
+        // Swipe to Fragment 2 (Fragment 1 -> STARTED, Fragment 2 -> RESUMED)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5200,7 +5218,7 @@ class StatusBarTest {
         Assert.assertEquals(1, decorView.testController.hideCount)
         Assert.assertEquals(0, decorView.testController.showCount)
 
-        // Swipe back to Fragment 1 -> Fragment 2 moves to STARTED, Fragment 1 moves to RESUMED
+        // Swipe back to Fragment 1 (Fragment 2 -> STARTED, Fragment 1 -> RESUMED)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5218,7 +5236,6 @@ class StatusBarTest {
         val decorView = TestView(targetContext)
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
-
         // Start unattached with no insets
         val composeView =
             TestView(targetContext).apply {
@@ -5227,9 +5244,7 @@ class StatusBarTest {
                 mockRootWindowInsets = null
                 controllerProvider = { null }
             }
-
         var isActive by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5248,7 +5263,7 @@ class StatusBarTest {
         composeTestRule.waitForIdle()
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // Now view attaches and lays out with insets -> hide() should retry and succeed
+        // Attach and lay out view with insets -> hide() retries and succeeds
         composeTestRule.runOnUiThread {
             composeView.mockIsAttachedToWindow = true
             composeView.mockRootView = decorView
@@ -5268,10 +5283,8 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         var isActive by mutableStateOf(true)
         var inComposition by mutableStateOf(true)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5286,12 +5299,13 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify single AppScaffold initially hides status bar
         Assert.assertEquals(1, decorView.testController.hideCount)
         Assert.assertEquals(0, decorView.testController.showCount)
 
-        // Briefly flip LocalScreenIsActive to false and back to true while AppScaffold is still
-        // the only scaffold in composition -> must NOT reset WindowInsetsController to initial
-        // visible state and flash the status bar.
+        // Flip LocalScreenIsActive to false while sole scaffold -> must NOT flash
+        // WindowInsetsController back to initial visible state
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread { isActive = false }
@@ -5302,12 +5316,13 @@ class StatusBarTest {
             decorView.testController.showCount,
         )
 
+        // Flip LocalScreenIsActive back to true -> no redundant show() or hide()
         composeTestRule.runOnUiThread { isActive = true }
         composeTestRule.waitForIdle()
         Assert.assertEquals(0, decorView.testController.showCount)
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // When AppScaffold actually leaves composition, it must restore the initial visible state.
+        // Remove AppScaffold from composition -> restores initial visible state
         composeTestRule.runOnUiThread { inComposition = false }
         composeTestRule.waitForIdle()
         Assert.assertEquals(1, decorView.testController.showCount)
@@ -5319,7 +5334,6 @@ class StatusBarTest {
         val decorView = TestView(targetContext)
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
-
         val fragmentView1 =
             TestView(targetContext).apply {
                 mockIsAttachedToWindow = true
@@ -5334,12 +5348,10 @@ class StatusBarTest {
                 mockRootWindowInsets = visibleInsets
                 controllerProvider = { decorView.testController }
             }
-
         var showFragment1 by mutableStateOf(true)
         var showFragment2 by mutableStateOf(true)
         val scrollInProgress = mutableStateOf(false)
         val mockScrollInfo = TestScrollInfoProvider(scrollInProgress)
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 if (showFragment1) {
@@ -5361,11 +5373,12 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
-        // Fragment 2 is on top and hides the status bar
+
+        // Verify top Fragment 2 initially hides status bar
         Assert.assertEquals(1, decorView.testController.hideCount)
 
-        // Simulate Android detaching Fragment 2's ComposeView from DecorView BEFORE Compose runs
-        // DisposableEffect.onDispose
+        // Detach Fragment 2's ComposeView from DecorView before DisposableEffect
+        // onDispose -> still unregisters and hands off to Fragment 1 (show)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5383,12 +5396,12 @@ class StatusBarTest {
             decorView.testController.showCount,
         )
 
-        // Have Fragment 1 hide the status bar via scroll-away first
+        // Fragment 1 hides status bar via scroll-away
         composeTestRule.runOnUiThread { scrollInProgress.value = true }
         composeTestRule.waitForIdle()
         Assert.assertEquals(1, decorView.testController.hideCount)
 
-        // Now detach and remove Fragment 1 after it hides the status bar -> must restore baseline
+        // Detach and remove Fragment 1 -> restores window's initial visible baseline
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5413,7 +5426,6 @@ class StatusBarTest {
         val decorView = TestView(targetContext)
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
-
         // Start in STARTED (e.g. Activity during onStart() before onResume())
         val sharedLifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
         val view1 =
@@ -5432,9 +5444,7 @@ class StatusBarTest {
                 controllerProvider = { decorView.testController }
                 setViewTreeLifecycleOwner(sharedLifecycle)
             }
-
         var showOverlay by mutableStateOf(true)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5455,13 +5465,13 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
-        // Registered while both are inactive (STARTED): after view1's initial show(), foreground
-        // scaffold (view2) is appended after view1 and wins by hiding the status bar.
+
+        // Registered while both are STARTED; after view1's initial show(), foreground
+        // overlay scaffold (view2) wins by hiding the status bar
         Assert.assertEquals(1, decorView.testController.showCount)
         Assert.assertEquals(1, decorView.testController.hideCount)
 
-        // Transition shared lifecycle STARTED -> RESUMED -> STARTED -> RESUMED:
-        // Background scaffold (view1) must never momentarily win and cause a show()/hide() flicker!
+        // Resume shared lifecycle (STARTED -> RESUMED); background view1 must not flicker
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5475,6 +5485,7 @@ class StatusBarTest {
         )
         Assert.assertEquals(0, decorView.testController.hideCount)
 
+        // Pause shared lifecycle (RESUMED -> STARTED); background view1 must not flicker
         composeTestRule.runOnUiThread {
             sharedLifecycle.registry.currentState = Lifecycle.State.STARTED
         }
@@ -5486,6 +5497,7 @@ class StatusBarTest {
         )
         Assert.assertEquals(0, decorView.testController.hideCount)
 
+        // Re-resume shared lifecycle (STARTED -> RESUMED); must not flicker
         composeTestRule.runOnUiThread {
             sharedLifecycle.registry.currentState = Lifecycle.State.RESUMED
         }
@@ -5497,13 +5509,13 @@ class StatusBarTest {
         )
         Assert.assertEquals(0, decorView.testController.hideCount)
 
-        // Dismiss overlay while RESUMED -> background scaffold (view1) shows status bar.
-        // Then pause shared lifecycle to STARTED, add overlay back while STARTED, and resume:
-        // overlay (view2) must retain foreground precedence over background (view1) once RESUMED.
+        // Dismiss overlay while RESUMED -> background scaffold (view1) shows status bar
         composeTestRule.runOnUiThread { showOverlay = false }
         composeTestRule.waitForIdle()
         Assert.assertEquals(1, decorView.testController.showCount)
 
+        // Pause to STARTED, re-add overlay, and resume -> overlay (view2) retains
+        // foreground precedence over background (view1)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5530,11 +5542,9 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         var showScaffold1 by mutableStateOf(true)
         var showScaffold2 by mutableStateOf(true)
         var scaffold2Active by mutableStateOf(false)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5555,12 +5565,12 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
-        // Scaffold 1 mutated the window to hidden; Scaffold 2 registered while inactive
+
+        // Scaffold 1 mutates window to hidden while Scaffold 2 is registered inactive
         Assert.assertEquals(1, decorView.testController.hideCount)
         Assert.assertEquals(0, decorView.testController.showCount)
 
-        // Scaffold 1 leaves composition -> hands off to Scaffold 2 (which also wants hidden, so no
-        // new platform call is needed)
+        // Scaffold 1 leaves and hands off to Scaffold 2 (also wants hidden, no new call)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5570,8 +5580,8 @@ class StatusBarTest {
         composeTestRule.waitForIdle()
         Assert.assertEquals(0, decorView.testController.showCount)
 
-        // Now Scaffold 2 leaves composition as the last handle on the window -> must restore the
-        // window's initial visible baseline even though Scaffold 1 performed the original hide()!
+        // Scaffold 2 leaves as last handle -> restores initial visible baseline even
+        // though Scaffold 1 performed the original hide()
         composeTestRule.runOnUiThread { showScaffold2 = false }
         composeTestRule.waitForIdle()
         Assert.assertEquals(
@@ -5588,11 +5598,9 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         val fragment1Lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         // Pre-composed offscreen ViewPager2 neighbor starts in STARTED
         val fragment2Lifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
-
         val fragmentView1 =
             TestView(targetContext).apply {
                 mockIsAttachedToWindow = true
@@ -5609,7 +5617,6 @@ class StatusBarTest {
                 controllerProvider = { decorView.testController }
                 setViewTreeLifecycleOwner(fragment2Lifecycle)
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 CompositionLocalProvider(
@@ -5640,6 +5647,7 @@ class StatusBarTest {
             fragment1Lifecycle.registry.currentState = Lifecycle.State.STARTED
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             "Pre-composed STARTED ViewPager2 page must not override previously RESUMED page when Activity pauses",
             0,
@@ -5654,10 +5662,8 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         val fragment1Lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         val fragment2Lifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
-
         val fragmentView1 =
             TestView(targetContext).apply {
                 mockIsAttachedToWindow = true
@@ -5674,7 +5680,6 @@ class StatusBarTest {
                 controllerProvider = { decorView.testController }
                 setViewTreeLifecycleOwner(fragment2Lifecycle)
             }
-
         composeTestRule.setContent {
             CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
                 // Fragment 1: RESUMED with AppScaffold showing status bar
@@ -5697,6 +5702,9 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify offscreen STARTED standalone ScreenScaffold does not override RESUMED
+        // AppScaffold
         Assert.assertEquals(1, decorView.testController.showCount)
         Assert.assertEquals(
             "Offscreen STARTED standalone ScreenScaffold without AppScaffold must not override RESUMED AppScaffold",
@@ -5704,8 +5712,8 @@ class StatusBarTest {
             decorView.testController.hideCount,
         )
 
-        // When user swipes to Fragment 2 (Fragment 1 -> STARTED, Fragment 2 -> RESUMED),
-        // standalone ScreenScaffold suppression takes effect
+        // Swipe to Fragment 2 (Fragment 1 -> STARTED, Fragment 2 -> RESUMED); standalone
+        // ScreenScaffold suppression takes effect
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5723,15 +5731,12 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         // Host Activity ViewTreeLifecycleOwner stays RESUMED throughout (as in Compose Navigation
         // where all NavBackStackEntry destinations share one ComposeView).
         val activityLifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         decorView.setViewTreeLifecycleOwner(activityLifecycle)
-
         val destination1Lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         val destination2Lifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5748,6 +5753,8 @@ class StatusBarTest {
             }
         }
         composeTestRule.waitForIdle()
+
+        // Verify RESUMED Destination 1 stays in control over STARTED Destination 2
         // Destination 2 is composed last on the exact same View (whose ViewTreeLifecycleOwner is
         // RESUMED), but Destination 2's LocalLifecycleOwner is STARTED while Destination 1 is
         // RESUMED -> Destination 1 must stay in control.
@@ -5765,7 +5772,8 @@ class StatusBarTest {
         Assert.assertEquals(1, decorView.testController.hideCount)
         Assert.assertEquals(0, decorView.testController.showCount)
 
-        // Navigate back to Destination 1 (Destination 2 -> STARTED, Destination 1 -> RESUMED)
+        // Navigate back to Destination 1 (Destination 2 -> STARTED, Destination 1 ->
+        // RESUMED)
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
         composeTestRule.runOnUiThread {
@@ -5831,16 +5839,17 @@ class StatusBarTest {
                 mockRootWindowInsets =
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
-
         val handle1 = StatusBarOrchestrator(decorView)
+
+        // Hide status bar via handle1
         handle1.hide()
         Assert.assertEquals(1, decorView.testController.hideCount)
 
-        // Dispose handle1 without restoring baseline (leaves hasMutatedStatusBar = true).
+        // Dispose handle1 without restoring baseline (leaves hasMutatedStatusBar = true)
+        // and verify untouched handle restore does not spuriously restore baseline
         handle1.dispose()
         decorView.testController.showCount = 0
         decorView.testController.hideCount = 0
-
         // An untouched handle that was never added to activeHandles must not spuriously restore the
         // window baseline when restoreInitialStatusBarState() is called.
         val untouchedHandle = StatusBarOrchestrator(decorView)
@@ -5856,13 +5865,10 @@ class StatusBarTest {
         val visibleInsets =
             WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
         decorView.mockRootWindowInsets = visibleInsets
-
         val activityLifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         decorView.setViewTreeLifecycleOwner(activityLifecycle)
-
         val destination1Lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
         val destination2Lifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
-
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalStatusBarEnabledForTest provides true,
@@ -5892,6 +5898,7 @@ class StatusBarTest {
             decorView.simulateLayout()
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(0, decorView.testController.hideCount)
         Assert.assertEquals(0, destination2Lifecycle.registry.observerCount)
     }
@@ -5905,14 +5912,11 @@ class StatusBarTest {
                 mockRootWindowInsets =
                     WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
             }
-
         val lifecycle1 = TestLifecycleOwner(Lifecycle.State.STARTED)
         val lifecycle2 = TestLifecycleOwner(Lifecycle.State.STARTED)
-
         val handle1 = StatusBarOrchestrator(decorView)
         val handle2 = StatusBarOrchestrator(decorView)
         val handle3 = StatusBarOrchestrator(decorView)
-
         // Order: [handle1(L1, screenActive=false, hide), handle2(L2, screenActive=false, show),
         //         handle3(L1, screenActive=true, hide)]
         composeTestRule.runOnUiThread {
@@ -5940,6 +5944,7 @@ class StatusBarTest {
             handle3.restoreInitialStatusBarState()
         }
         composeTestRule.waitForIdle()
+
         Assert.assertEquals(
             "Inactive sibling handle1 must remain behind handle2 after lifecycle1 resumes",
             1,

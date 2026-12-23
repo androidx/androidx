@@ -150,7 +150,6 @@ class PagerScaffoldTest {
     fun standalone_horizontal_page_indicator_fades_out_when_animation_spec_set() {
         val pageIndicatorColor = Color.Blue
         lateinit var pagerState: PagerState
-
         rule.setContentWithTheme {
             Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
                 pagerState = rememberPagerState(pageCount = { 10 })
@@ -176,31 +175,31 @@ class PagerScaffoldTest {
             }
         }
 
-        // Page indicator visible when standalone pager scaffold first composed (ScreenStage.New).
+        // Verify page indicator is visible when first composed (ScreenStage.New)
         rule
             .onNodeWithTag(PAGER_SCAFFOLD_TAG)
             .captureToImage()
             .assertContainsColor(pageIndicatorColor)
 
-        // Indicator fades out once the standalone scaffold transitions to ScreenStage.Idle.
+        // Wait for timeout and verify indicator fades out at ScreenStage.Idle
         wait_for_page_indicator_timeout_and_assert_page_indicator_visibility(
             pageIndicatorColor = pageIndicatorColor,
             assertVisible = false,
         )
 
-        // Swiping after reaching Idle wakes the indicator back up and holds it visible through
-        // the cooldown before fading out again.
+        // Swipe after reaching Idle and verify indicator wakes up and stays visible
+        // through the cooldown
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag(PAGER_SCAFFOLD_TAG).performTouchInput { swipeLeft() }
         rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000L) { !pagerState.isScrollInProgress }
         rule.runOnUiThread { assertThat(pagerState.currentPage).isEqualTo(1) }
         rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
-
         rule
             .onNodeWithTag(PAGER_SCAFFOLD_TAG)
             .captureToImage()
             .assertContainsColor(pageIndicatorColor)
 
+        // Wait for timeout and verify indicator fades out again
         wait_for_page_indicator_timeout_and_assert_page_indicator_visibility(
             pageIndicatorColor = pageIndicatorColor,
             assertVisible = false,
@@ -216,7 +215,6 @@ class PagerScaffoldTest {
         val pageCount = 3
         val pagerState = PagerState(currentPage = 0, currentPageOffsetFraction = 0f) { pageCount }
         lateinit var scope: CoroutineScope
-
         rule.setContent {
             scope = rememberCoroutineScope()
             HorizontalPagerScaffold(
@@ -257,16 +255,13 @@ class PagerScaffoldTest {
             }
         }
 
+        // Scroll down and verify Edge Button is visible after scroll
         rule.onNodeWithTag(TLC_TAG + "0").performTouchInput { repeat(10) { swipeUp() } }
-
-        // Edge Button should be visible after scroll
         rule.onNodeWithTag(EHB_TAG + "0").captureToImage().assertContainsColor(EHB_COLOR)
 
-        // Go to the second page and back
+        // Go to the second page and back and verify Edge Button is visible again
         rule.runOnIdle { scope.launch { pagerState.scrollToPage(1) } }
         rule.runOnIdle { scope.launch { pagerState.scrollToPage(0) } }
-
-        // Edge Button should be visible again
         rule.onNodeWithTag(EHB_TAG + "0").captureToImage().assertContainsColor(EHB_COLOR)
     }
 
@@ -276,6 +271,7 @@ class PagerScaffoldTest {
         val indicatorColor = Color.Red
         val backgroundColor = Color.Green
         val horizontalPagerState = PagerState { 5 }
+
         rule.setContentWithTheme {
             Box(Modifier.size(150.dp).testTag(TEST_TAG)) {
                 HorizontalPagerScaffold(
@@ -326,19 +322,18 @@ class PagerScaffoldTest {
             }
         }
 
-        // Page indicator visible when pager scaffold first composed
+        // Verify page indicator is visible when pager scaffold is first composed
         rule
             .onNodeWithTag(PAGER_SCAFFOLD_TAG)
             .captureToImage()
             .assertContainsColor(pageIndicatorColor)
 
+        // Swipe one page and verify page indicator is still visible immediately after
         if (orientation == Orientation.Horizontal) {
             rule.onNodeWithTag(PAGER_SCAFFOLD_TAG).performTouchInput { swipeLeft() }
         } else {
             rule.onNodeWithTag(PAGER_SCAFFOLD_TAG).performTouchInput { swipeDown() }
         }
-
-        // Page indicator still visible immediately after swiping
         rule
             .onNodeWithTag(PAGER_SCAFFOLD_TAG)
             .captureToImage()

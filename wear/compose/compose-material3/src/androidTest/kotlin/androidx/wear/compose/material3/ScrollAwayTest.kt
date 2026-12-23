@@ -97,11 +97,11 @@ class ScrollAwayTest {
         }
 
         rule.onNodeWithTag(SCROLL_TAG).performTouchInput { swipeUp() }
-
         // Allow slight delay for TimeText to scroll off, but not long enough for it to come
         // back onto the screen after the idle timeout.
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(500)
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
     }
 
@@ -110,7 +110,6 @@ class ScrollAwayTest {
         var firstFrameY: Float? = null
         var showTimeText by mutableStateOf(false)
         lateinit var scrollState: TransformingLazyColumnState
-
         rule.setContentWithTheme {
             scrollState = rememberTransformingLazyColumnState()
             WithTouchSlop(0f) {
@@ -143,7 +142,6 @@ class ScrollAwayTest {
 
         // Scroll down so the header is completely scrolled away
         rule.onNodeWithTag(SCROLL_TAG).performTouchInput { swipeUp() }
-
         // Bring into composition while already scrolled down
         rule.runOnIdle { showTimeText = true }
         rule.waitForIdle()
@@ -220,11 +218,11 @@ class ScrollAwayTest {
         }
 
         rule.onNodeWithTag(SCROLL_TAG).performTouchInput { swipeUp() }
-
         // Allow slight delay for TimeText to scroll off, but not long enough for it to come
         // back onto the screen after the idle timeout.
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(500)
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
     }
 
@@ -235,16 +233,15 @@ class ScrollAwayTest {
         lateinit var scrollState: LazyListState
         rule.setContentWithTheme {
             scrollState = rememberLazyListState(initialFirstVisibleItemIndex = 1)
-
             LazyColumnTest(scrollState, timeTextColor = timeTextColor)
         }
 
         rule.onNodeWithTag(SCROLL_TAG).performTouchInput { swipeUp() }
-
         // Allow slight delay for TimeText to scroll off, but not long enough for it to come
         // back onto the screen after the idle timeout.
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(500)
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
     }
 
@@ -255,16 +252,15 @@ class ScrollAwayTest {
         lateinit var scrollState: ScrollState
         rule.setContentWithTheme {
             scrollState = rememberScrollState()
-
             ColumnTest(scrollState, timeTextColor = timeTextColor)
         }
 
         rule.onNodeWithTag(SCROLL_TAG).performTouchInput { swipeUp() }
-
         // Allow slight delay for TimeText to scroll off, but not long enough for it to come
         // back onto the screen after the idle timeout.
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(500)
+
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
     }
 

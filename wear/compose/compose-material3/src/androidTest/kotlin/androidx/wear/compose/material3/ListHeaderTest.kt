@@ -85,32 +85,32 @@ class ListHeaderTest {
     fun listHeader_has_adjustable_height() {
         val minHeight = ListHeaderTokens.Height + 1.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                ListHeader(modifier = Modifier.testTag(TEST_TAG)) {
-                    Text(
-                        "Header with multiple lines of text to exceed" +
-                            " the minimum height, should adjust"
-                    )
-                }
+        val node = rule.setContentWithThemeForSizeAssertions {
+            ListHeader(modifier = Modifier.testTag(TEST_TAG)) {
+                Text(
+                    "Header with multiple lines of text to exceed" +
+                        " the minimum height, should adjust"
+                )
             }
-            .assertHeightIsAtLeast(minHeight)
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
     fun listSubHeader_has_adjustable_height() {
         val minHeight = ListSubHeaderTokens.Height + 1.dp
 
-        rule
-            .setContentWithThemeForSizeAssertions {
-                ListSubHeader(modifier = Modifier.testTag(TEST_TAG)) {
-                    Text(
-                        "Header with multiple lines of text to exceed" +
-                            " the minimum height, should adjust"
-                    )
-                }
+        val node = rule.setContentWithThemeForSizeAssertions {
+            ListSubHeader(modifier = Modifier.testTag(TEST_TAG)) {
+                Text(
+                    "Header with multiple lines of text to exceed" +
+                        " the minimum height, should adjust"
+                )
             }
-            .assertHeightIsAtLeast(minHeight)
+        }
+
+        node.assertHeightIsAtLeast(minHeight)
     }
 
     @Test
