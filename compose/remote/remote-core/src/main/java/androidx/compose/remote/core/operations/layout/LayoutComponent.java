@@ -955,14 +955,18 @@ public class LayoutComponent extends Component {
                 WidthModifierOperation o = (WidthModifierOperation) c;
                 if (o.getType() == DimensionModifierOperation.Type.EXACT
                         || o.getType() == DimensionModifierOperation.Type.EXACT_DP) {
-                    w = o.getValue();
+                    float value = o.getValue();
+                    w = Float.isFinite(value) ? value : 0f;
                 } else if (o.getType() == DimensionModifierOperation.Type.FILL
                         || o.getType() == DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH) {
                     w = isMin ? 0f : Float.MAX_VALUE;
                 }
                 DimensionInModifierOperation widthIn = o.getWidthIn();
                 if (widthIn != null && !LayoutManager.isCompositionalMeasure(context)) {
-                    w = Math.max(w, widthIn.getMin());
+                    float min = widthIn.getMin();
+                    if (Float.isFinite(min)) {
+                        w = Math.max(w, min);
+                    }
                 }
                 break;
             }
@@ -1044,14 +1048,18 @@ public class LayoutComponent extends Component {
                 HeightModifierOperation o = (HeightModifierOperation) c;
                 if (o.getType() == DimensionModifierOperation.Type.EXACT
                         || o.getType() == DimensionModifierOperation.Type.EXACT_DP) {
-                    h = o.getValue();
+                    float value = o.getValue();
+                    h = Float.isFinite(value) ? value : 0f;
                 } else if (o.getType() == DimensionModifierOperation.Type.FILL
                         || o.getType() == DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT) {
                     h = isMin ? 0f : Float.MAX_VALUE;
                 }
                 DimensionInModifierOperation heightIn = o.getHeightIn();
                 if (heightIn != null && !LayoutManager.isCompositionalMeasure(context)) {
-                    h = Math.max(h, heightIn.getMin());
+                    float min = heightIn.getMin();
+                    if (Float.isFinite(min)) {
+                        h = Math.max(h, min);
+                    }
                 }
                 break;
             }
