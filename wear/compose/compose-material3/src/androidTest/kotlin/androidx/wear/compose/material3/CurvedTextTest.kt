@@ -122,7 +122,6 @@ class CurvedTextTest {
     fun fontScaleIncreased_increasesWidth() {
         val text = "SizeTest"
         val fontScale = mutableStateOf(1f)
-
         rule.setContent {
             val currentDensity = LocalDensity.current.density
             CompositionLocalProvider(
@@ -131,14 +130,12 @@ class CurvedTextTest {
                 CurvedLayout { curvedText(text = text, fontFamily = FontFamily.Default) }
             }
         }
-
         val width1 = rule.onNodeWithContentDescription(text).fetchSemanticsNode().size.width
 
         fontScale.value = 2f
         rule.waitForIdle()
 
         val width2 = rule.onNodeWithContentDescription(text).fetchSemanticsNode().size.width
-
         assertWithMessage("Expected width to increase with font scale")
             .that(width2)
             .isGreaterThan(width1)
@@ -149,7 +146,6 @@ class CurvedTextTest {
     fun boldTextSetting_increasesWidth() {
         val text = "WeightTest"
         val fontWeightAdjustment = mutableIntStateOf(0)
-
         rule.setContent {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.FontWeightAdjustment(fontWeightAdjustment.intValue)
@@ -157,7 +153,6 @@ class CurvedTextTest {
                 CurvedLayout { curvedText(text = text, fontFamily = FontFamily.Default) }
             }
         }
-
         val width1 = rule.onNodeWithContentDescription(text).fetchSemanticsNode().size.width
 
         // +300 corresponds to the system "Bold Text" accessibility setting weight adjustment
@@ -165,7 +160,6 @@ class CurvedTextTest {
         rule.waitForIdle()
 
         val width2 = rule.onNodeWithContentDescription(text).fetchSemanticsNode().size.width
-
         assertWithMessage("Expected curved text width to increase when system Bold Text is enabled")
             .that(width2)
             .isGreaterThan(width1)

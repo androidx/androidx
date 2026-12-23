@@ -32,6 +32,7 @@ class TypographyVariableFontsTokensTest {
     fun everyToken_listsAxesInTheSameOrder() {
         // Maps each ordered pair of axes to the first token that lists them in that order.
         val firstTokenByAxisPair = mutableMapOf<Pair<String, String>, String>()
+
         for ((name, settings) in allTokens) {
             val axes = settings.settings.map { it.axisName }
             for (i in axes.indices) {
