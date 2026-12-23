@@ -349,8 +349,8 @@ class SwipeToRevealTest {
             // Move the pointer by quarter of the screen width, don't move up the pointer
             moveBy(delta = Offset(x = -(centerX / 4), y = 0f))
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(PRIMARY_ACTION_TAG).assertExists()
     }
 
@@ -374,8 +374,8 @@ class SwipeToRevealTest {
             // Move the pointer by quarter of the screen width, don't move up the pointer
             moveBy(delta = Offset(x = -(centerX / 4), y = 0f))
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(PRIMARY_ACTION_TAG).assertExists()
         rule.onNodeWithTag(SECONDARY_ACTION_TAG).assertExists()
     }
@@ -398,8 +398,8 @@ class SwipeToRevealTest {
             // Move the pointer by quarter of the screen width, don't move up the pointer
             moveBy(delta = Offset(x = centerX / 4, y = 0f))
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(PRIMARY_ACTION_TAG).assertExists()
     }
 
@@ -424,8 +424,8 @@ class SwipeToRevealTest {
             // Move the pointer by quarter of the screen width, don't move up the pointer
             moveBy(delta = Offset(x = centerX / 4, y = 0f))
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(PRIMARY_ACTION_TAG).assertExists()
         rule.onNodeWithTag(SECONDARY_ACTION_TAG).assertExists()
     }
@@ -476,7 +476,6 @@ class SwipeToRevealTest {
     @Test
     fun onSwipeRight_twoActions_swipeBelow75Percent_doesNotTriggerAction() {
         var onSwipePrimaryAction = false
-
         verifyGestureTwoActions(
             onSwipePrimaryAction = { onSwipePrimaryAction = true },
             gesture = {
@@ -541,7 +540,6 @@ class SwipeToRevealTest {
     @Test
     fun onSwipeLeft_twoActions_swipeBelow75Percent_doesNotTriggerAction() {
         var onSwipePrimaryAction = false
-
         verifyGestureTwoActions(
             onSwipePrimaryAction = { onSwipePrimaryAction = true },
             gesture = {
@@ -573,8 +571,8 @@ class SwipeToRevealTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeLeft() }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(UNDO_PRIMARY_ACTION_TAG).assertExists()
     }
 
@@ -612,8 +610,8 @@ class SwipeToRevealTest {
         }
 
         rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeRight() }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(UNDO_PRIMARY_ACTION_TAG).assertExists()
     }
 
@@ -1034,7 +1032,9 @@ class SwipeToRevealTest {
                 },
             )
         }
+
         rule.onNodeWithTag(UNDO_PRIMARY_ACTION_TAG).performClick()
+
         rule.runOnIdle { assertEquals(Covered, revealState.currentValue) }
     }
 
@@ -1140,6 +1140,7 @@ class SwipeToRevealTest {
                 revealState = revealState,
             )
         }
+
         rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeLeft() }
 
         rule.runOnIdle {
@@ -1163,7 +1164,6 @@ class SwipeToRevealTest {
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
         val targetValue = RightRevealing
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             revealState = rememberRevealState()
@@ -1173,12 +1173,12 @@ class SwipeToRevealTest {
                 content = { Box(Modifier.fillMaxSize().testTag(SWIPE_TO_REVEAL_TAG)) },
             )
         }
-
         val targetOffset = rule.runOnIdle {
             revealState.anchoredDraggableState.anchors.positionOf(targetValue)
         }
         assertFalse(targetOffset.isNaN())
 
+        // Start drag animation and verify midpoint offset at 50ms
         rule.mainClock.autoAdvance = false
         rule.runOnIdle {
             coroutineScope.launch {
@@ -1193,12 +1193,12 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.mainClock.advanceTimeBy(50)
         val offsetAt50 = revealState.offset
         assertTrue(abs(offsetAt50) > 0)
         assertTrue(abs(offsetAt50) < abs(targetOffset))
 
+        // Complete animation and verify final offset and target value
         rule.mainClock.advanceTimeBy(50)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
@@ -1221,7 +1221,6 @@ class SwipeToRevealTest {
                 content = { Box(Modifier.fillMaxSize().testTag(SWIPE_TO_REVEAL_TAG)) },
             )
         }
-
         rule.waitForIdle()
 
         runTest {
@@ -1269,7 +1268,6 @@ class SwipeToRevealTest {
                 content = { Box(Modifier.fillMaxSize().testTag(SWIPE_TO_REVEAL_TAG)) },
             )
         }
-
         rule.waitForIdle()
 
         runTest {
@@ -1316,7 +1314,6 @@ class SwipeToRevealTest {
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
         lateinit var flingBehavior: TargetedFlingBehavior
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             revealState = rememberRevealState()
@@ -1337,7 +1334,6 @@ class SwipeToRevealTest {
         val scrollDistance =
             with(rule.density) { directionMultiplier * MinimalSwipeDistance.toPx() }
         val velocity = with(rule.density) { directionMultiplier * LowFlingVelocity.toPx() }
-
         rule.runOnIdle {
             coroutineScope.launch {
                 revealState.drag {
@@ -1359,8 +1355,8 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         assertEquals(RightRevealing, revealState.currentValue)
     }
 
@@ -1369,7 +1365,6 @@ class SwipeToRevealTest {
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
         lateinit var flingBehavior: TargetedFlingBehavior
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             revealState = rememberRevealState()
@@ -1390,7 +1385,6 @@ class SwipeToRevealTest {
         val scrollDistance =
             with(rule.density) { directionMultiplier * MinimalSwipeDistance.toPx() }
         val velocity = with(rule.density) { directionMultiplier * HighFlingVelocity.toPx() }
-
         rule.runOnIdle {
             coroutineScope.launch {
                 revealState.drag {
@@ -1412,8 +1406,8 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         assertEquals(RightRevealed, revealState.currentValue)
     }
 
@@ -1421,7 +1415,6 @@ class SwipeToRevealTest {
     fun anchoredDrag_dragTo_coercesToAnchors() {
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             revealState = rememberRevealState()
@@ -1431,10 +1424,10 @@ class SwipeToRevealTest {
                 content = { Box(Modifier.fillMaxSize().testTag(SWIPE_TO_REVEAL_TAG)) },
             )
         }
-
         val minOffset = rule.runOnIdle { revealState.anchoredDraggableState.anchors.minPosition() }
         val maxOffset = rule.runOnIdle { revealState.anchoredDraggableState.anchors.maxPosition() }
 
+        // Drag below min anchor and verify offset is coerced to minOffset
         rule.runOnIdle {
             coroutineScope.launch {
                 revealState.drag {
@@ -1446,6 +1439,7 @@ class SwipeToRevealTest {
         rule.waitForIdle()
         assertEquals(minOffset, revealState.offset, 0.1f)
 
+        // Drag above max anchor and verify offset is coerced to maxOffset
         rule.runOnIdle { coroutineScope.launch { revealState.drag { dragTo(maxOffset + 1000f) } } }
         rule.waitForIdle()
         assertEquals(maxOffset, revealState.offset, 0.1f)
@@ -1456,7 +1450,6 @@ class SwipeToRevealTest {
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
         val scrollableContentTag = "scrollable-content"
-
         val nestedScrollConnection =
             object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -1468,7 +1461,6 @@ class SwipeToRevealTest {
                     return available
                 }
             }
-
         rule.setContent {
             coroutineScope = rememberCoroutineScope()
             revealState = rememberRevealState()
@@ -1543,6 +1535,7 @@ class SwipeToRevealTest {
     @Test
     fun defaultActionContentSpacingSetCorrectly() {
         lateinit var revealState: RevealState
+
         rule.setContent {
             revealState = rememberRevealState(RightRevealing)
             SwipeToReveal(
@@ -1558,7 +1551,6 @@ class SwipeToRevealTest {
                 },
             )
         }
-
         rule.waitForIdle()
 
         val contentBound = rule.onNodeWithTag(SWIPE_TO_REVEAL_CONTENT_TAG).getBoundsInRoot()
@@ -1573,6 +1565,7 @@ class SwipeToRevealTest {
         actionContentSpacing: Dp,
     ) {
         lateinit var revealState: RevealState
+
         rule.setContent {
             revealState = rememberRevealState(if (isSwipeLeft) RightRevealing else LeftRevealing)
             SwipeToRevealWithDefaults(
@@ -1596,8 +1589,8 @@ class SwipeToRevealTest {
                 },
             )
         }
-
         rule.waitForIdle()
+
         val tagToCheck = if (hasSecondaryAction) SECONDARY_ACTION_TAG else PRIMARY_ACTION_TAG
         if (isSwipeLeft) {
             val contentBound = rule.onNodeWithTag(SWIPE_TO_REVEAL_CONTENT_TAG).getBoundsInRoot()
@@ -1635,8 +1628,8 @@ class SwipeToRevealTest {
                 DefaultContent(modifier = Modifier.height(100.dp))
             }
         }
-
         rule.waitForIdle()
+
         // get centerY of actions
         val primaryActionCenterY =
             with(rule.onNodeWithTag(PRIMARY_ACTION_TAG).getUnclippedBoundsInRoot()) {
@@ -1648,7 +1641,6 @@ class SwipeToRevealTest {
                     top + (bottom - top) / 2f
                 }
                 .value
-
         val halfPixelInDp = with(rule.density) { 0.5f.toDp().value }
         // actions are center vertical aligned when their centerY
         assertEquals(0f, abs(primaryActionCenterY - secondaryActionCenterY), halfPixelInDp)
@@ -1667,10 +1659,12 @@ class SwipeToRevealTest {
     @Test
     fun positionOfLeftRevealValue_inRtl_isNaN() {
         lateinit var revealState: RevealState
+
         rule.setContent {
             revealState = rememberRevealState()
             SwipeToRevealWithDefaults(revealState = revealState, revealDirection = RightToLeft)
         }
+
         assertTrue(revealState.positionOf(LeftRevealing).isNaN())
         assertTrue(revealState.positionOf(LeftRevealed).isNaN())
     }
@@ -1679,6 +1673,7 @@ class SwipeToRevealTest {
     fun positionOfRevealedValues_equalsToScreenWidth() {
         lateinit var revealState: RevealState
         val smallScreenWidthPx: Float = with(rule.density) { SMALL_SCREEN_WIDTH_DP.dp.toPx() }
+
         rule.setContent {
             revealState = rememberRevealState()
             ScreenConfiguration(SMALL_SCREEN_WIDTH_DP) {
@@ -1688,6 +1683,7 @@ class SwipeToRevealTest {
                 )
             }
         }
+
         assertEquals(revealState.positionOf(LeftRevealed), smallScreenWidthPx)
         assertEquals(revealState.positionOf(RightRevealed), -smallScreenWidthPx)
     }
@@ -1695,6 +1691,7 @@ class SwipeToRevealTest {
     @Test
     fun positionOfRevealingsValues_noPartiallyRevealedState_isNaN() {
         lateinit var revealState: RevealState
+
         rule.setContent {
             revealState = rememberRevealState()
             SwipeToRevealWithDefaults(
@@ -1703,6 +1700,7 @@ class SwipeToRevealTest {
                 hasPartiallyRevealedState = false,
             )
         }
+
         assertTrue(revealState.positionOf(LeftRevealing).isNaN())
         assertTrue(revealState.positionOf(RightRevealing).isNaN())
     }
@@ -1711,7 +1709,6 @@ class SwipeToRevealTest {
     @Suppress("UNCHECKED_CAST")
     fun onSwipeLeft_withSlcInSwipeToDismissLayout_ableToSwipeRightToCovered() {
         val swipeItemText = "SWIPE"
-
         val androidTestRule =
             rule as AndroidComposeTestRule<ActivityScenarioRule<Activity>, ComponentActivity>
         lateinit var revealState: RevealState
@@ -1740,14 +1737,14 @@ class SwipeToRevealTest {
         }
         rule.waitForIdle()
 
+        // Swipe left to revealing state and verify
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             swipeLeftToRevealing(density, DoubleActionAnchorWidth)
         }
-
         rule.waitForIdle()
-
         rule.runOnIdle { assertEquals(RightRevealing, revealState.currentValue) }
 
+        // Swipe right on view and verify state returns to Covered
         // Swipe on a view rather than node in order to simulate user behavior. Swiping on a node
         // skips a big part of touch logic, specifically global swipe to dismiss
         onView(withTagValue(equalTo(swipeItemText)))
@@ -1761,7 +1758,6 @@ class SwipeToRevealTest {
                     )
                 )
             )
-
         rule.runOnIdle { assertEquals(Covered, revealState.currentValue) }
     }
 
@@ -1891,7 +1887,6 @@ class SwipeToRevealTest {
         val haptics = hapticFeedback(collectResultsFromHapticFeedback(results))
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
-
         rule.setContent {
             revealState = rememberRevealState(initialValue = initialValue)
             coroutineScope = rememberCoroutineScope()
@@ -1904,7 +1899,6 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.runOnIdle { assertThat(results).isEmpty() }
 
         action(coroutineScope, revealState)
@@ -1981,11 +1975,13 @@ class SwipeToRevealTest {
             )
         }
         rule.waitForIdle()
+
         if (shouldFullySwipe) {
             rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeLeft() }
         } else {
             rule.onNodeWithTag(nodeTagToPerformClick).performClick()
         }
+
         rule.runOnIdle { assertEquals(expectedClickType, revealState.lastActionType) }
     }
 
@@ -2037,7 +2033,6 @@ class SwipeToRevealTest {
         var onSwipeToDismissBoxDismissed = false
         lateinit var revealState: RevealState
         var density = 0f
-
         rule.setContent {
             revealState = rememberRevealState(initialValue = initialRevealValue)
 
@@ -2081,7 +2076,6 @@ class SwipeToRevealTest {
         rule.onNodeWithTag(TEST_TAG).performTouchInput(block = { gesture(density) })
 
         rule.runOnIdle { assertEquals(expectedRevealValue, revealState.currentValue) }
-
         assertEquals(if (expectedFullSwipeTriggered) 1 else 0, onFullSwipeTriggerCounter)
         assertEquals(expectedSwipeToDismissBoxDismissed, onSwipeToDismissBoxDismissed)
     }
@@ -2110,8 +2104,8 @@ class SwipeToRevealTest {
         rule.onNodeWithTag(TEST_TAG).performTouchInput {
             if (swipeRight) swipeRight() else swipeLeft()
         }
-
         rule.waitForIdle()
+
         val contentBounds =
             rule.onNodeWithTag(SWIPE_TO_REVEAL_CONTENT_TAG).fetchSemanticsNode().boundsInRoot
         if (swipeRight) {
@@ -2197,8 +2191,8 @@ class SwipeToRevealTest {
                 DefaultContent()
             }
         }
-
         rule.waitForIdle()
+
         assertTrue(transformationCalled)
     }
 
@@ -2226,7 +2220,6 @@ class SwipeToRevealTest {
         lateinit var revealStateOne: RevealState
         lateinit var revealStateTwo: RevealState
         var onSwipePrimaryActionCalled = false
-
         rule.setContent {
             revealStateOne = rememberRevealState()
             revealStateTwo = rememberRevealState()
@@ -2247,27 +2240,25 @@ class SwipeToRevealTest {
             }
         }
 
+        // Swipe second item to RightRevealing and verify state
         rule.onNodeWithTag(SWIPE_TO_REVEAL_SECOND_TAG).performTouchInput {
             swipeLeftToRevealing(density)
         }
         rule.runOnIdle { assertEquals(RightRevealing, revealStateTwo.currentValue) }
 
+        // Full-swipe first item, interrupt second item reset, and verify final states
         rule.mainClock.autoAdvance = false
         try {
             rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeft() }
-
             rule.mainClock.advanceTimeUntil { revealStateOne.currentValue == RightRevealed }
-
             rule.mainClock.advanceTimeBy(50)
             rule.runOnIdle { assertTrue(revealStateTwo.isAnimationRunning) }
-
             rule.onNodeWithTag(SWIPE_TO_REVEAL_SECOND_TAG).performTouchInput {
                 swipeLeftToRevealing(density, durationMillis = 500L)
             }
         } finally {
             rule.mainClock.autoAdvance = true
         }
-
         rule.runOnIdle {
             assertEquals(RightRevealed, revealStateOne.currentValue)
             assertEquals(PrimaryAction, revealStateOne.lastActionType)
@@ -2281,7 +2272,6 @@ class SwipeToRevealTest {
     fun onPartialSwipe_whenResettingLastStateInterrupted_resetsFirstState() {
         lateinit var revealStateOne: RevealState
         lateinit var revealStateTwo: RevealState
-
         rule.setContent {
             revealStateOne = rememberRevealState()
             revealStateTwo = rememberRevealState()
@@ -2301,31 +2291,29 @@ class SwipeToRevealTest {
             }
         }
 
+        // Swipe second item to RightRevealing and verify state
         rule.onNodeWithTag(SWIPE_TO_REVEAL_SECOND_TAG).performTouchInput {
             swipeLeftToRevealing(density)
         }
         rule.runOnIdle { assertEquals(RightRevealing, revealStateTwo.currentValue) }
 
+        // Partial-swipe first item, interrupt second item reset, and verify states
         rule.mainClock.autoAdvance = false
         try {
             rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput {
                 swipeLeftToRevealing(density)
             }
-
             rule.mainClock.advanceTimeUntil {
                 revealStateOne.currentValue == RightRevealing && !revealStateOne.isAnimationRunning
             }
-
             rule.mainClock.advanceTimeBy(50)
             rule.runOnIdle { assertTrue(revealStateTwo.isAnimationRunning) }
-
             rule.onNodeWithTag(SWIPE_TO_REVEAL_SECOND_TAG).performTouchInput {
                 swipeLeftToRevealing(density, durationMillis = 500L)
             }
         } finally {
             rule.mainClock.autoAdvance = true
         }
-
         rule.runOnIdle {
             assertEquals(Covered, revealStateOne.currentValue)
             assertEquals(RightRevealing, revealStateTwo.currentValue)
@@ -2338,7 +2326,6 @@ class SwipeToRevealTest {
         lateinit var revealStateOne: RevealState
         lateinit var revealStateTwo: RevealState
         var showFirstItem by mutableStateOf(true)
-
         rule.setContent {
             revealStateOne = rememberRevealState()
             revealStateTwo = rememberRevealState()
@@ -2361,13 +2348,14 @@ class SwipeToRevealTest {
             }
         }
 
+        // Swipe second item to RightRevealing and verify state
         rule.onNodeWithTag(SWIPE_TO_REVEAL_SECOND_TAG).performTouchInput {
             swipeLeftToRevealing(density)
         }
         rule.runOnIdle { assertEquals(RightRevealing, revealStateTwo.currentValue) }
 
+        // Full-swipe first item to remove it and verify second item resets to Covered
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeft() }
-
         rule.runOnIdle {
             assertFalse(showFirstItem)
             assertEquals(Covered, revealStateTwo.currentValue)
@@ -2379,7 +2367,6 @@ class SwipeToRevealTest {
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
         var onSwipePrimaryActionCount = 0
-
         rule.setContent {
             revealState = rememberRevealState()
             coroutineScope = rememberCoroutineScope()
@@ -2394,6 +2381,7 @@ class SwipeToRevealTest {
             }
         }
 
+        // Full-swipe left, verify callback, and snap back to Covered
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeft() }
         rule.runOnIdle {
             assertEquals(RightRevealed, revealState.currentValue)
@@ -2406,6 +2394,7 @@ class SwipeToRevealTest {
             assertEquals(None, revealState.lastActionType)
         }
 
+        // Full-swipe left again and verify onSwipePrimaryAction triggers a second time
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeft() }
         rule.runOnIdle {
             assertEquals(RightRevealed, revealState.currentValue)
@@ -2419,7 +2408,6 @@ class SwipeToRevealTest {
         lateinit var revealState: RevealState
         lateinit var coroutineScope: CoroutineScope
         var onSwipePrimaryActionCount = 0
-
         rule.setContent {
             revealState = rememberRevealState()
             coroutineScope = rememberCoroutineScope()
@@ -2434,6 +2422,7 @@ class SwipeToRevealTest {
             }
         }
 
+        // Full-swipe left and verify RightRevealed state and callback count
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeft() }
         rule.runOnIdle {
             assertEquals(RightRevealed, revealState.currentValue)
@@ -2441,6 +2430,7 @@ class SwipeToRevealTest {
             assertEquals(1, onSwipePrimaryActionCount)
         }
 
+        // Start animateTo(Covered), cancel mid-animation, and verify no retrigger
         rule.mainClock.autoAdvance = false
         try {
             var resetJob: Job? = null
@@ -2453,7 +2443,6 @@ class SwipeToRevealTest {
         } finally {
             rule.mainClock.autoAdvance = true
         }
-
         rule.runOnIdle {
             assertEquals(RightRevealed, revealState.currentValue)
             assertEquals(PrimaryAction, revealState.lastActionType)
@@ -2607,6 +2596,7 @@ class SwipeToRevealTest {
 
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeUp() }
         rule.waitForIdle()
+
         rule.runOnIdle { assertTrue(listState.anchorItemIndex > 0) }
     }
 
@@ -2630,8 +2620,8 @@ class SwipeToRevealTest {
         }
 
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeftToRevealing(density) }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(PRIMARY_ACTION_TAG).assertExists()
         rule.runOnIdle {
             assertEquals(RightRevealing, revealState.currentValue)
@@ -2645,6 +2635,7 @@ class SwipeToRevealTest {
     @Test
     fun swipeToReveal_insideLookaheadScope_initialRightRevealing_placesContentAtRevealingOffset() {
         lateinit var revealState: RevealState
+
         rule.setContent {
             LookaheadScope {
                 revealState = rememberRevealState(initialValue = RightRevealing)
@@ -2658,8 +2649,8 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(PRIMARY_ACTION_TAG).assertExists()
         rule.runOnIdle {
             assertEquals(RightRevealing, revealState.currentValue)
@@ -2673,6 +2664,7 @@ class SwipeToRevealTest {
     @Test
     fun swipeToReveal_insideLookaheadScope_unsupportedInitialValue_fallsBackToCovered() {
         lateinit var revealState: RevealState
+
         rule.setContent {
             LookaheadScope {
                 revealState = rememberRevealState(initialValue = RightRevealing)
@@ -2687,8 +2679,8 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
         rule.onNodeWithTag(PRIMARY_ACTION_TAG).assertDoesNotExist()
         rule.runOnIdle {
             assertEquals(Covered, revealState.currentValue)
@@ -2718,8 +2710,9 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
+        // Verify initial offset and content bounds at 100.dp width
         var initialOffset = 0f
         rule.runOnIdle {
             assertEquals(RightRevealing, revealState.currentValue)
@@ -2730,9 +2723,9 @@ class SwipeToRevealTest {
             rule.onNodeWithTag(SWIPE_TO_REVEAL_CONTENT_TAG).getUnclippedBoundsInRoot().left
         assertTrue(initialContentLeft < 0.dp)
 
+        // Increase width to 300.dp and verify updated offset and bounds
         rule.runOnIdle { boxWidth.value = 300.dp }
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertEquals(RightRevealing, revealState.currentValue)
             val newOffset = revealState.requireOffset()
@@ -2771,7 +2764,6 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.waitForIdle()
         rule.runOnIdle {
             assertEquals(RightRevealing, revealState.currentValue)
@@ -2825,14 +2817,15 @@ class SwipeToRevealTest {
                 }
             }
         }
-
         rule.waitForIdle()
+
+        // Verify initial lookahead measure counts after composition
         assertEquals(1, rootLookaheadMeasureCount)
         assertEquals(1, contentLookaheadMeasureCount)
 
+        // Swipe to RightRevealing and verify single lookahead remeasurement
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeftToRevealing(density) }
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertEquals(RightRevealing, revealState.currentValue)
             // Remeasured only once when shouldDrawActions transitions false -> true and inserts
@@ -2841,12 +2834,12 @@ class SwipeToRevealTest {
             assertEquals(2, rootLookaheadMeasureCount)
         }
 
+        // Swipe further to RightRevealed and verify no additional remeasurement
         // Swiping further from RightRevealing to RightRevealed while shouldDrawActions remains
         // true should not trigger any lookahead remeasurement of the root Box or foreground
         // content.
         rule.onNodeWithTag(SWIPE_TO_REVEAL_TAG).performTouchInput { swipeLeft() }
         rule.waitForIdle()
-
         rule.runOnIdle {
             assertEquals(RightRevealed, revealState.currentValue)
             assertEquals(2, contentLookaheadMeasureCount)
@@ -2861,12 +2854,13 @@ class SwipeToRevealTest {
         val secondState =
             RevealState(initialValue = Covered).apply { coroutineScope = this@runBlocking }
 
+        // Snap first state to RightRevealing and verify it is tracked
         firstState.snapTo(RightRevealing)
         assertEquals(RightRevealing, firstState.currentValue)
         assertSame(firstState, SingleSwipeCoordinator.lastUpdatedState.get()?.get())
 
+        // Snap second state to RightRevealing and verify first state resets to Covered
         secondState.snapTo(RightRevealing)
-
         assertEquals(Covered, firstState.currentValue)
         assertEquals(RightRevealing, secondState.currentValue)
         assertSame(secondState, SingleSwipeCoordinator.lastUpdatedState.get()?.get())
@@ -2886,7 +2880,6 @@ class SwipeToRevealTest {
                 )
             }
         val secondState = RevealState(initialValue = Covered)
-
         firstState.snapTo(RightRevealing)
         firstScope.cancel()
 
@@ -2902,10 +2895,12 @@ class SwipeToRevealTest {
         val firstState = RevealState(initialValue = Covered)
         val secondState = RevealState(initialValue = Covered)
 
+        // Snap first state to RightRevealing, clear WeakReference, and verify null
         firstState.snapTo(RightRevealing)
         SingleSwipeCoordinator.lastUpdatedState.get()?.clear()
         assertNull(SingleSwipeCoordinator.lastUpdatedState.get()?.get())
 
+        // Snap second state to RightRevealing and verify first state is unaffected
         secondState.snapTo(RightRevealing)
         assertEquals(RightRevealing, firstState.currentValue)
         assertEquals(RightRevealing, secondState.currentValue)
@@ -2917,10 +2912,12 @@ class SwipeToRevealTest {
         runBlocking {
             val state = RevealState(initialValue = Covered)
 
+            // Snap state to RightRevealing and capture initial WeakReference
             state.snapTo(RightRevealing)
             val initialRef = SingleSwipeCoordinator.lastUpdatedState.get()
             assertSame(state, initialRef?.get())
 
+            // Snap same state to RightRevealed and verify WeakReference is reused
             state.snapTo(RightRevealed)
             assertEquals(RightRevealed, state.currentValue)
             assertSame(initialRef, SingleSwipeCoordinator.lastUpdatedState.get())

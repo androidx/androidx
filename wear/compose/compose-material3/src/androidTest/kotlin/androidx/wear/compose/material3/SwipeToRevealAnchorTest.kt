@@ -80,7 +80,6 @@ class SwipeToRevealAnchorTest(val testParams: TestParams) {
         lateinit var revealState: RevealState
         var density = 0f
         val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-
         rule.setContent {
             ScreenConfiguration(desiredScreenSizeDp = SCREEN_SIZE_LARGE) {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
