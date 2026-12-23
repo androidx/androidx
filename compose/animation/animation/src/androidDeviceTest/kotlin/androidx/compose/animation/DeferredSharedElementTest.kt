@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -3134,5 +3136,381 @@ class DeferredSharedElementTest {
         // Under child RTL + Density(2f), topStart is top-right with 60px radius (not 30px LTR).
         assertEquals(Color.Red, pixels[2, 2])
         assertEquals(Color.White, pixels[190, 10])
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testHandoffPreview_enteringInSubcomposeLayout_preservesPreviewBounds() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+        var previewOffset by mutableStateOf(IntOffset.Zero)
+
+        rule.setContent {
+            val px100 = with(LocalDensity.current) { 100.toDp() }
+            val px200 = with(LocalDensity.current) { 200.toDp() }
+            val px300 = with(LocalDensity.current) { 300.toDp() }
+
+            SharedTransitionLayout(Modifier.size(px300).testTag("scope").background(Color.White)) {
+                val transition = rememberDeferredTransition(state)
+                val mutableTransform = remember {
+                    MutableContentTransform {
+                        initialContentTransform {
+                            transformOrigin = TransformOrigin.Center
+                            scale = previewScale
+                            offset = previewOffset
+                        }
+                        targetContentTransform {
+                            scale = 1f
+                            offset = IntOffset.Zero
+                        }
+                    }
+                }
+                transition.DeferredAnimatedContent(
+                    mutableTransformSpec = { mutableTransform },
+                    transitionSpec = { fadeIn(tween(1000)) togetherWith fadeOut(tween(1000)) },
+                ) { target ->
+                    if (target == "A") {
+                        // Incoming entry inside a SubcomposeLayout (LazyColumn) recomposes its
+                        // child boundsTransition during Measure rather than Composition.
+                        LazyColumn(Modifier.fillMaxSize()) {
+                            item {
+                                Box(
+                                    Modifier.sharedBounds(
+                                            rememberSharedContentState("shared"),
+                                            animatedVisibilityScope = this@DeferredAnimatedContent,
+                                        )
+                                        .size(px100)
+                                        .background(Color.Red)
+                                )
+                            }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("shared"),
+                                        animatedVisibilityScope = this@DeferredAnimatedContent,
+                                    )
+                                    .size(px200)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(IntRect(0, 0, 200, 200), getBounds())
+
+        // Defer B -> A with 0.5x scale around center (150, 150) and offset (10, 20):
+        // (0, 0, 200, 200) -> scaled (75, 75, 175, 175) -> shifted (85, 95, 185, 195).
+        val expectedPreviewBounds = IntRect(85, 95, 185, 195)
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.runOnIdle {
+                state.defer("A")
+                previewScale = 0.5f
+                previewOffset = IntOffset(10, 20)
+            }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            assertEquals(expectedPreviewBounds, getBounds())
+
+            rule.runOnIdle { state.animateTo("A") }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+
+            // Commit handoff must start from the shrunken/offset preview bounds rather than
+            // snapping back to full untransformed bounds (0, 0, 200, 200).
+            val handoffBounds = getBounds()
+            assertEquals(expectedPreviewBounds, handoffBounds)
+
+            rule.mainClock.autoAdvance = true
+            rule.waitForIdle()
+            assertEquals(IntRect(0, 0, 100, 100), getBounds())
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testHandoffPreview_enteringInSubcomposeLayout_exitingOnlyTransform_preservesPreviewBounds() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+        var previewOffset by mutableStateOf(IntOffset.Zero)
+
+        rule.setContent {
+            val px100 = with(LocalDensity.current) { 100.toDp() }
+            val px200 = with(LocalDensity.current) { 200.toDp() }
+            val px300 = with(LocalDensity.current) { 300.toDp() }
+
+            SharedTransitionLayout(Modifier.size(px300).testTag("scope").background(Color.White)) {
+                val transition = rememberDeferredTransition(state)
+                val exitingTransform = remember {
+                    MutableTransform {
+                        transformOrigin = TransformOrigin.Center
+                        scale = previewScale
+                        offset = previewOffset
+                    }
+                }
+                Box(Modifier.fillMaxSize()) {
+                    transition.DeferredAnimatedVisibility(
+                        visible = { it == "B" },
+                        enter = fadeIn(tween(1000)),
+                        exit = fadeOut(tween(1000)),
+                        mutableTransform = exitingTransform,
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("shared"),
+                                        animatedVisibilityScope = this@DeferredAnimatedVisibility,
+                                    )
+                                    .size(px200)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                    transition.DeferredAnimatedVisibility(
+                        visible = { it == "A" },
+                        enter = fadeIn(tween(1000)),
+                        exit = fadeOut(tween(1000)),
+                        mutableTransform = null,
+                    ) {
+                        SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+                            val placeables =
+                                subcompose("content") {
+                                        Box(Modifier.fillMaxSize()) {
+                                            Box(
+                                                Modifier.sharedBounds(
+                                                        rememberSharedContentState("shared"),
+                                                        animatedVisibilityScope =
+                                                            this@DeferredAnimatedVisibility,
+                                                    )
+                                                    .size(px100)
+                                                    .background(Color.Red)
+                                            )
+                                        }
+                                    }
+                                    .map { it.measure(constraints) }
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                placeables.forEach { it.place(0, 0) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(IntRect(0, 0, 200, 200), getBounds())
+
+        val expectedPreviewBounds = IntRect(85, 95, 185, 195)
+        rule.runOnIdle {
+            state.defer("A")
+            previewScale = 0.5f
+            previewOffset = IntOffset(10, 20)
+        }
+        rule.waitForIdle()
+        assertEquals(expectedPreviewBounds, getBounds())
+
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.runOnIdle { state.animateTo("A") }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+
+            assertEquals(expectedPreviewBounds, getBounds())
+
+            rule.mainClock.autoAdvance = true
+            rule.waitForIdle()
+            assertEquals(IntRect(0, 0, 100, 100), getBounds())
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testHandoffPreview_subcomposeLayout_reDeferralMidHandoff_startsNewDeferredPhase() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+
+        rule.setContent {
+            val px100 = with(LocalDensity.current) { 100.toDp() }
+            val px200 = with(LocalDensity.current) { 200.toDp() }
+            val px300 = with(LocalDensity.current) { 300.toDp() }
+
+            SharedTransitionLayout(Modifier.size(px300).testTag("scope").background(Color.White)) {
+                val transition = rememberDeferredTransition(state)
+                val mutableTransform = remember {
+                    MutableContentTransform {
+                        initialContentTransform {
+                            transformOrigin = TransformOrigin.Center
+                            scale = previewScale
+                        }
+                        targetContentTransform {
+                            transformOrigin = TransformOrigin.Center
+                            scale = 1f
+                        }
+                    }
+                }
+                transition.DeferredAnimatedContent(
+                    mutableTransformSpec = { mutableTransform },
+                    transitionSpec = { fadeIn(tween(1000)) togetherWith fadeOut(tween(1000)) },
+                ) { target ->
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("shared"),
+                                        animatedVisibilityScope = this@DeferredAnimatedContent,
+                                    )
+                                    .size(if (target == "A") px100 else px200)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(IntRect(0, 0, 200, 200), getBounds())
+
+        rule.runOnIdle {
+            state.defer("A")
+            previewScale = 0.5f
+        }
+        rule.waitForIdle()
+        assertEquals(IntRect(75, 75, 175, 175), getBounds())
+
+        rule.mainClock.autoAdvance = false
+        try {
+            // Commit B -> A into handoff.
+            rule.runOnIdle { state.animateTo("A") }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            assertEquals(IntRect(75, 75, 175, 175), getBounds())
+
+            // Re-defer A -> B mid-handoff with a new scale and verify the new deferral takes over
+            // instead of remaining stuck on the prior handoff state. Once A's catch-up and bounds
+            // settle at (0, 0, 100, 100) under 0.6x scale around (150, 150), bounds are
+            // (60, 60, 120, 120).
+            rule.runOnIdle {
+                previewScale = 0.6f
+                state.defer("B")
+            }
+            rule.mainClock.autoAdvance = true
+            rule.waitForIdle()
+            val expectedReDeferBounds = IntRect(60, 60, 120, 120)
+            assertEquals(expectedReDeferBounds, getBounds())
+
+            // Commit the re-deferred transition to B and verify handoff starts from the new
+            // preview bounds and settles at B's final bounds.
+            rule.mainClock.autoAdvance = false
+            rule.runOnIdle { state.animateTo("B") }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            assertEquals(expectedReDeferBounds, getBounds())
+
+            rule.mainClock.autoAdvance = true
+            rule.waitForIdle()
+            assertEquals(IntRect(0, 0, 200, 200), getBounds())
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testHandoffPreview_deferredAnimatedContentInSubcomposeLayout_preservesPreviewBounds() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+        var previewOffset by mutableStateOf(IntOffset.Zero)
+
+        rule.setContent {
+            val px100 = with(LocalDensity.current) { 100.toDp() }
+            val px200 = with(LocalDensity.current) { 200.toDp() }
+            val px300 = with(LocalDensity.current) { 300.toDp() }
+
+            SharedTransitionLayout(Modifier.size(px300).testTag("scope").background(Color.White)) {
+                val transition = rememberDeferredTransition(state)
+                val mutableTransform = remember {
+                    MutableContentTransform {
+                        initialContentTransform {
+                            transformOrigin = TransformOrigin.Center
+                            scale = previewScale
+                            offset = previewOffset
+                        }
+                        targetContentTransform {
+                            scale = 1f
+                            offset = IntOffset.Zero
+                        }
+                    }
+                }
+                // Wrap DeferredAnimatedContent itself in a SubcomposeLayout while the root
+                // DeferredTransition is owned outside: on commit, snapshot observers fire before
+                // the subcomposition transitions mutationPhase from Mutating* to Handoff.
+                SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+                    val placeables =
+                        subcompose("content") {
+                                transition.DeferredAnimatedContent(
+                                    mutableTransformSpec = { mutableTransform },
+                                    transitionSpec = {
+                                        fadeIn(tween(1000)) togetherWith fadeOut(tween(1000))
+                                    },
+                                ) { target ->
+                                    Box(Modifier.fillMaxSize()) {
+                                        Box(
+                                            Modifier.sharedBounds(
+                                                    rememberSharedContentState("shared"),
+                                                    animatedVisibilityScope =
+                                                        this@DeferredAnimatedContent,
+                                                )
+                                                .size(if (target == "A") px100 else px200)
+                                                .background(Color.Red)
+                                        )
+                                    }
+                                }
+                            }
+                            .map { it.measure(constraints) }
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeables.forEach { it.place(0, 0) }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(IntRect(0, 0, 200, 200), getBounds())
+
+        val expectedPreviewBounds = IntRect(85, 95, 185, 195)
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.runOnIdle {
+                state.defer("A")
+                previewScale = 0.5f
+                previewOffset = IntOffset(10, 20)
+            }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            assertEquals(expectedPreviewBounds, getBounds())
+
+            rule.runOnIdle { state.animateTo("A") }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+
+            assertEquals(expectedPreviewBounds, getBounds())
+
+            rule.mainClock.autoAdvance = true
+            rule.waitForIdle()
+            assertEquals(IntRect(0, 0, 100, 100), getBounds())
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
     }
 }
