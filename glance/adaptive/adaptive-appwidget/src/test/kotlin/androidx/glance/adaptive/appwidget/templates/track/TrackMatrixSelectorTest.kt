@@ -16,7 +16,6 @@
 
 package androidx.glance.adaptive.appwidget.templates.track
 
-import androidx.collection.floatListOf
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
@@ -24,12 +23,20 @@ import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.Badge
-import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.ContainedRing
 import androidx.glance.adaptive.core.slots.Graph
+import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
+import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ChartLabel
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,18 +60,23 @@ class TrackMatrixSelectorTest {
     }
 
     @Test
-    fun narrowAndShort_withoutLeadingRing_stillRendersBulbWithEmptyRing() {
-        val chartOnly =
-            TrackTemplate(
-                primary = TemplateText("72 bpm"),
-                hero = Graph(values = floatListOf(0.4f, 0.8f), goal = 1.0f),
-            )
+    fun narrowAndShort_withLeadingIcon_preservesIconInBulbWithoutDroppingSlots() {
+        val iconTemplate = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(ICON_RES))
+            primary(AdaptiveText("4,000", redactedText = "--"))
+        }
 
-        val bulb = select(WidthTier.W1, HeightTier.H1, chartOnly) as MatrixBulbContent
-        val ring = bulb.component as ContainedRing
-        assertThat(ring.value).isEqualTo("72 bpm")
-        assertThat(ring.progress).isNull()
-        assertThat(ring.icon).isNull()
+        for (height in listOf(HeightTier.H0, HeightTier.H1)) {
+            val bulb = select(WidthTier.W1, height, iconTemplate) as MatrixBulbContent
+            val ring = bulb.component as ContainedRing
+            assertThat(ring.value).isEqualTo("4,000")
+            assertThat(ring.sensitiveReplacement).isEqualTo("--")
+            assertThat(ring.progress).isNull()
+            assertThat(ring.icon).isEqualTo(ICON_RES)
+            assertThat(bulb.hasDroppedSlots).isFalse()
+        }
+        assertThat(card(WidthTier.W2, HeightTier.H2, iconTemplate).leading)
+            .isEqualTo(Icon(ICON_RES, contained = true))
     }
 
     @Test
@@ -91,15 +103,17 @@ class TrackMatrixSelectorTest {
 
     @Test
     fun card_actionCountFollowsWidthFromH2AndPreservesComponentTypes() {
+        val expectedFirst = TemplateText(FIRST_SUPPORTING)
+        val expectedSecond = TemplateText(SECOND_SUPPORTING)
+        val expectedBadge = Badge(BADGE_LABEL, outlineColor = 0)
         assertThat(card(WidthTier.W4, HeightTier.H1).actions).isEmpty()
-        assertThat(card(WidthTier.W2, HeightTier.H2).actions)
-            .containsExactly(template.supporting[0])
+        assertThat(card(WidthTier.W2, HeightTier.H2).actions).containsExactly(expectedFirst)
         assertThat(card(WidthTier.W3, HeightTier.H2).actions)
-            .containsExactly(template.supporting[0], template.supporting[1])
+            .containsExactly(expectedFirst, expectedSecond)
             .inOrder()
         val w4Actions = card(WidthTier.W4, HeightTier.H2).actions
         assertThat(w4Actions)
-            .containsExactly(template.supporting[0], template.supporting[1], template.supporting[2])
+            .containsExactly(expectedFirst, expectedSecond, expectedBadge)
             .inOrder()
         assertThat((w4Actions[0] as TemplateText).value).isEqualTo(FIRST_SUPPORTING)
         assertThat((w4Actions[1] as TemplateText).value).isEqualTo(SECOND_SUPPORTING)
@@ -123,21 +137,21 @@ class TrackMatrixSelectorTest {
     }
 
     @Test
-    fun card_withoutHeroOrLeading_leavesOmittedSlotNull() {
-        val ringOnly = TrackTemplate(leading = Ring(0.4f), primary = TemplateText("4,000"))
-        val chartOnly =
-            TrackTemplate(
-                primary = TemplateText("72 bpm"),
-                hero = Graph(values = floatListOf(0.4f, 0.8f), goal = 1.0f),
-            )
+    fun card_withoutHero_leavesHeroNull() {
+        val ringOnly = trackTemplate {
+            smallVisual(ProgressRing(0.4f))
+            primary(AdaptiveText("4,000"))
+        }
 
         assertThat(card(WidthTier.W4, HeightTier.H4, ringOnly).hero).isNull()
-        assertThat(card(WidthTier.W4, HeightTier.H4, chartOnly).leading).isNull()
     }
 
     @Test
     fun hasDroppedSlots_whenOptionalSlotsAbsent_isAlwaysFalse() {
-        val absent = TrackTemplate(leading = Ring(0.8f), primary = TemplateText("7,922"))
+        val absent = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+        }
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
@@ -148,12 +162,11 @@ class TrackMatrixSelectorTest {
 
     @Test
     fun hasDroppedSlots_whenSecondaryPresent_isTrueWhereSecondaryIsHidden() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.8f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+        }
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
@@ -172,12 +185,11 @@ class TrackMatrixSelectorTest {
 
     @Test
     fun hasDroppedSlots_whenSupportingPresent_isTrueWhereSupportingIsHidden() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.8f),
-                primary = TemplateText("7,922"),
-                supporting = listOf(TemplateText("340 kcal")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+            supporting { add(AdaptiveText("340 kcal")) }
+        }
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
@@ -196,11 +208,11 @@ class TrackMatrixSelectorTest {
 
     @Test
     fun hasDroppedSlots_whenHeroPresent_isTrueWhereHeroIsHidden() {
-        val template =
-            TrackTemplate(
-                primary = TemplateText("7,922"),
-                hero = Graph(values = floatListOf(0.5f, 1.0f), goal = 1.0f),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+            heroVisual(BarChart(listOf(ChartBar(0.5f), ChartBar(1.0f, isEmphasized = true))))
+        }
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
@@ -213,13 +225,12 @@ class TrackMatrixSelectorTest {
 
     @Test
     fun hasDroppedSlots_whenBothOptionalSlotsPresent_isFalseOnlyWhereBothFit() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.8f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
@@ -247,26 +258,28 @@ class TrackMatrixSelectorTest {
             AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(nominalDimensions(width, height)),
         )
 
-    private fun fullTemplate(secondaryText: String? = SECONDARY): TrackTemplate =
-        TrackTemplate(
-            leading = Ring(progress = PROGRESS, icon = ICON_RES),
-            primary = TemplateText(value = PRIMARY, sensitiveReplacement = SENSITIVE_PRIMARY),
-            secondary = secondaryText?.let(::TemplateText),
-            hero =
-                Graph(
-                    values = floatListOf(0.65f, 1.0f, 0.80f),
-                    labels = listOf("M", "T", "W"),
-                    goal = 1.0f,
-                    startLabel = ChartLabel(START_LABEL),
-                    endLabel = ChartLabel(END_LABEL, icon = ICON_RES),
-                ),
-            supporting =
-                listOf(
-                    TemplateText(FIRST_SUPPORTING),
-                    TemplateText(SECOND_SUPPORTING),
-                    Badge(BADGE_LABEL, outlineColor = 0),
-                ),
+    private fun fullTemplate(secondaryText: String? = SECONDARY): TrackTemplate = trackTemplate {
+        smallVisual(ProgressRing(progress = PROGRESS, icon = AdaptiveIcon.fromResource(ICON_RES)))
+        primary(AdaptiveText(PRIMARY, redactedText = SENSITIVE_PRIMARY))
+        if (secondaryText != null) secondary(AdaptiveText(secondaryText))
+        heroVisual(
+            BarChart(
+                bars =
+                    listOf(
+                        ChartBar(0.65f, "M"),
+                        ChartBar(1.0f, "T", isEmphasized = true),
+                        ChartBar(0.80f, "W"),
+                    ),
+                startLabel = ChartLabel(AdaptiveText(START_LABEL)),
+                endLabel = ChartLabel(AdaptiveText(END_LABEL), AdaptiveIcon.fromResource(ICON_RES)),
+            )
         )
+        supporting {
+            add(AdaptiveText(FIRST_SUPPORTING))
+            add(AdaptiveText(SECOND_SUPPORTING))
+            add(AdaptiveStatusTag(BADGE_LABEL, outlineColor = 0))
+        }
+    }
 
     private companion object {
         const val PRIMARY = "11,056"

@@ -37,17 +37,16 @@ import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import androidx.glance.adaptive.core.slots.ActionComponent
-import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Icon
-import androidx.glance.adaptive.core.slots.IconButton
 import androidx.glance.adaptive.core.slots.LeadingComponent
 import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveBlock
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.toSlotLeading
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.wear.renderer.WearRemoteComposeTemplateRenderer
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
-import androidx.glance.adaptive.wear.templates.withStrikethrough
 import androidx.wear.compose.remote.material3.RemoteCircularProgressIndicator
 import androidx.wear.compose.remote.material3.RemoteIcon
 import androidx.wear.compose.remote.material3.RemoteMaterialTheme
@@ -134,7 +133,7 @@ private fun WearTrackPrimaryRow(
         modifier = RemoteModifier.fillMaxWidth(),
         verticalAlignment = RemoteAlignment.CenterVertically,
     ) {
-        val leading = template.leading
+        val leading = template.smallVisual.toSlotLeading()
         if (leading != null) {
             WearTrackLeading(leading = leading, slots = slots)
             RemoteBox(modifier = RemoteModifier.width(slots.leadingSpacing.rdp))
@@ -144,25 +143,22 @@ private fun WearTrackPrimaryRow(
             modifier = RemoteModifier.weight(1f.rf),
             horizontalAlignment = RemoteAlignment.Start,
         ) {
-            val primary = template.primary as? TemplateText
-            if (primary != null) {
-                RemoteText(
-                    text = primary.value.rs,
-                    modifier = RemoteModifier.fillMaxWidth(),
-                    color = colorScheme.primary,
-                    style = typography.displaySmall.withStrikethrough(primary.isStruckThrough),
-                    maxLines = 1,
-                    overflow = RemoteTextOverflow.Ellipsis,
-                )
-            }
+            RemoteText(
+                text = template.primary.text.rs,
+                modifier = RemoteModifier.fillMaxWidth(),
+                color = colorScheme.primary,
+                style = typography.displaySmall,
+                maxLines = 1,
+                overflow = RemoteTextOverflow.Ellipsis,
+            )
 
-            val secondary = template.secondary as? TemplateText
+            val secondary = template.secondary
             if (showCaption && secondary != null) {
                 RemoteText(
-                    text = secondary.value.rs,
+                    text = secondary.text.rs,
                     modifier = RemoteModifier.fillMaxWidth(),
                     color = colorScheme.onSurfaceVariant,
-                    style = typography.bodySmall.withStrikethrough(secondary.isStruckThrough),
+                    style = typography.bodySmall,
                     maxLines = 1,
                     overflow = RemoteTextOverflow.Ellipsis,
                 )
@@ -218,20 +214,20 @@ private fun WearTrackLeading(leading: LeadingComponent, slots: WearTrackSlots) {
 }
 
 /**
- * Formats up to [maxItems] displayable supporting items (`TemplateText` and `Badge`) joined with `"
- * · "`, returning `null` when none can be displayed.
+ * Formats up to [maxItems] displayable supporting items ([AdaptiveText] and [AdaptiveStatusTag])
+ * joined with `" · "`, returning `null` when none can be displayed.
  */
 @VisibleForTesting
-internal fun formatSupportingText(supporting: List<ActionComponent>, maxItems: Int): String? {
+internal fun formatSupportingText(supporting: List<AdaptiveBlock>, maxItems: Int): String? {
     if (maxItems <= 0 || supporting.isEmpty()) return null
     var builder: StringBuilder? = null
     var count = 0
     for (i in supporting.indices) {
         val text =
             when (val item = supporting[i]) {
-                is TemplateText -> item.value
-                is Badge -> item.label
-                is IconButton -> null
+                is AdaptiveText -> item.text
+                is AdaptiveStatusTag -> item.label
+                else -> null
             }
         if (text != null) {
             val sb = builder ?: StringBuilder().also { builder = it }

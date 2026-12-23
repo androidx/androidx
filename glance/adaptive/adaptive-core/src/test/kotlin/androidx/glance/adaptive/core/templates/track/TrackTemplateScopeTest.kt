@@ -16,14 +16,14 @@
 
 package androidx.glance.adaptive.core.templates.track
 
-import androidx.glance.adaptive.core.slots.Badge
-import androidx.glance.adaptive.core.slots.Graph
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
-import androidx.glance.adaptive.core.templates.BarChartScope
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
 import androidx.glance.adaptive.core.templates.ChartBar
-import androidx.glance.adaptive.core.templates.TemplateIcon
-import androidx.glance.adaptive.core.templates.TextScope
+import androidx.glance.adaptive.core.templates.ChartLabel
+import androidx.glance.adaptive.core.templates.ProgressRing
+import androidx.glance.adaptive.core.templates.SupportingScope
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Test
@@ -32,8 +32,8 @@ class TrackTemplateScopeTest {
 
     @Test
     fun trackTemplate_fullDsl_populatesAllSlotsAndComponents() {
-        val stepsIcon = TemplateIcon.fromResource(101)
-        val arrowUpIcon = TemplateIcon.fromResource(102)
+        val stepsIcon = AdaptiveIcon.fromResource(101)
+        val arrowUpIcon = AdaptiveIcon.fromResource(102)
         val weeklySteps =
             listOf(
                 ChartBar(0.65f, "M"),
@@ -46,136 +46,150 @@ class TrackTemplateScopeTest {
             )
 
         val template = trackTemplate {
-            leading { progressRing(progress = 0.55f, icon = stepsIcon) }
-
-            primary { text("11,056") { sensitive("--") } }
-
-            secondary { text("Steps") }
-
-            hero {
-                barChart(bars = weeklySteps) {
-                    startLabel("7 Day Avg")
-                    endLabel("13,843", icon = arrowUpIcon)
-                }
-            }
-
+            smallVisual(ProgressRing(progress = 0.55f, icon = stepsIcon))
+            primary(AdaptiveText("11,056", redactedText = "--"))
+            secondary(AdaptiveText("Steps"))
+            heroVisual(
+                BarChart(
+                    bars = weeklySteps,
+                    startLabel = ChartLabel(AdaptiveText("7 Day Avg", redactedText = "Avg")),
+                    endLabel =
+                        ChartLabel(AdaptiveText("13,843", redactedText = "--"), icon = arrowUpIcon),
+                )
+            )
             supporting {
-                text("55%")
-                text("3,118 to go") { sensitive("--") }
-                badge("Z2")
+                add(AdaptiveText("55%"))
+                add(AdaptiveText("3,118 to go", redactedText = "--"))
+                add(AdaptiveStatusTag("Z2"))
             }
         }
 
-        val leading = template.leading as Ring
-        assertThat(leading.progress).isEqualTo(0.55f)
-        assertThat(leading.icon).isEqualTo(101)
+        assertThat(template.smallVisual).isEqualTo(ProgressRing(progress = 0.55f, icon = stepsIcon))
+        assertThat(template.primary).isEqualTo(AdaptiveText("11,056", redactedText = "--"))
+        assertThat(template.secondary).isEqualTo(AdaptiveText("Steps"))
 
-        val primary = template.primary as TemplateText
-        assertThat(primary.value).isEqualTo("11,056")
-        assertThat(primary.sensitiveReplacement).isEqualTo("--")
+        val hero = template.heroVisual as BarChart
+        assertThat(hero.bars).isEqualTo(weeklySteps)
+        assertThat(hero.startLabel)
+            .isEqualTo(ChartLabel(AdaptiveText("7 Day Avg", redactedText = "Avg")))
+        assertThat(hero.endLabel)
+            .isEqualTo(ChartLabel(AdaptiveText("13,843", redactedText = "--"), icon = arrowUpIcon))
 
-        val secondary = template.secondary as TemplateText
-        assertThat(secondary.value).isEqualTo("Steps")
-        assertThat(secondary.sensitiveReplacement).isNull()
-
-        val hero = template.hero as Graph
-        assertThat(hero.values.size).isEqualTo(7)
-        assertThat(hero.fractionAt(0)).isWithin(1e-6f).of(0.65f)
-        assertThat(hero.fractionAt(1)).isWithin(1e-6f).of(1.0f)
-        assertThat(hero.isEmphasizedAt(0)).isFalse()
-        assertThat(hero.isEmphasizedAt(1)).isTrue()
-        // A full bar is emphasized only when the caller asks for it.
-        assertThat(hero.isEmphasizedAt(3)).isFalse()
-        assertThat(hero.labelAt(0)).isEqualTo("M")
-        assertThat(hero.startLabel?.text).isEqualTo("7 Day Avg")
-        assertThat(hero.startLabel?.icon).isNull()
-        assertThat(hero.endLabel?.text).isEqualTo("13,843")
-        assertThat(hero.endLabel?.icon).isEqualTo(102)
-
-        assertThat(template.supporting).hasSize(3)
-        val firstSupporting = template.supporting[0] as TemplateText
-        assertThat(firstSupporting.value).isEqualTo("55%")
-        assertThat(firstSupporting.sensitiveReplacement).isNull()
-        val secondSupporting = template.supporting[1] as TemplateText
-        assertThat(secondSupporting.value).isEqualTo("3,118 to go")
-        assertThat(secondSupporting.sensitiveReplacement).isEqualTo("--")
-        val badge = template.supporting[2] as Badge
-        assertThat(badge.label).isEqualTo("Z2")
-        assertThat(badge.outlineColor).isNull()
+        assertThat(template.supporting)
+            .containsExactly(
+                AdaptiveText("55%"),
+                AdaptiveText("3,118 to go", redactedText = "--"),
+                AdaptiveStatusTag("Z2"),
+            )
+            .inOrder()
     }
 
     @Test
-    fun trackTemplate_minimalWithLeadingRingOnly_succeeds() {
+    fun trackTemplate_requiredSlotsOnly_succeeds() {
         val template = trackTemplate {
-            leading { progressRing(progress = 0.25f) }
-            primary { text("2,500") }
+            smallVisual(ProgressRing(0.5f))
+            primary(AdaptiveText("11,056"))
         }
 
-        val leading = template.leading as Ring
-        assertThat(leading.progress).isEqualTo(0.25f)
-        assertThat(leading.icon).isNull()
-        val primary = template.primary as TemplateText
-        assertThat(primary.value).isEqualTo("2,500")
-        assertThat(primary.sensitiveReplacement).isNull()
+        assertThat(template.smallVisual).isEqualTo(ProgressRing(0.5f))
+        assertThat(template.primary).isEqualTo(AdaptiveText("11,056"))
         assertThat(template.secondary).isNull()
-        assertThat(template.hero).isNull()
+        assertThat(template.heroVisual).isNull()
         assertThat(template.supporting).isEmpty()
     }
 
     @Test
-    fun trackTemplate_minimalWithHeroBarChartOnly_succeeds() {
-        val template = trackTemplate {
-            primary { text("72 bpm") }
-            hero { barChart(bars = listOf(ChartBar(0.3f), ChartBar(0.6f, isEmphasized = true))) }
+    fun smallVisual_preservesOverflowProgressRingAndAdaptiveIcon() {
+        val ring = ProgressRing(1.25f, AdaptiveIcon.fromResource(7))
+        val withRing = trackTemplate {
+            primary(AdaptiveText("12,500"))
+            smallVisual(ring)
         }
+        assertThat(withRing.smallVisual).isEqualTo(ring)
+        assertThat((withRing.smallVisual as ProgressRing).progress).isEqualTo(1.25f)
 
-        assertThat(template.leading).isNull()
-        assertThat((template.primary as TemplateText).value).isEqualTo("72 bpm")
-        val hero = template.hero as Graph
-        // Values below 1.0f stay normalized against 1.0f rather than stretching to full height.
-        assertThat(hero.fractionAt(0)).isWithin(1e-6f).of(0.3f)
-        assertThat(hero.fractionAt(1)).isWithin(1e-6f).of(0.6f)
-        assertThat(hero.isEmphasizedAt(0)).isFalse()
-        assertThat(hero.isEmphasizedAt(1)).isTrue()
-        assertThat(hero.labels).isEmpty()
+        val icon = AdaptiveIcon.fromResource(9)
+        val withIcon = trackTemplate {
+            primary(AdaptiveText("12,500"))
+            smallVisual(icon)
+        }
+        assertThat(withIcon.smallVisual).isEqualTo(icon)
     }
 
     @Test
-    fun barChart_mixedBarLabels_preservesColumnAlignmentWithEmptyStrings() {
+    fun heroVisual_preservesBarChartAndSparseLabels() {
+        val bars = listOf(ChartBar(0.3f, "Mon"), ChartBar(0.6f, isEmphasized = true))
         val template = trackTemplate {
-            primary { text("42m") }
-            hero {
-                barChart(
-                    bars = listOf(ChartBar(0.4f, "Mon"), ChartBar(0.8f), ChartBar(1.0f, "Wed"))
-                )
+            primary(AdaptiveText("42m"))
+            smallVisual(ProgressRing(0.5f))
+            heroVisual(BarChart(bars = bars))
+        }
+
+        val hero = template.heroVisual as BarChart
+        assertThat(hero.bars).containsExactlyElementsIn(bars).inOrder()
+        assertThat(hero.startLabel).isNull()
+        assertThat(hero.endLabel).isNull()
+    }
+
+    @Test
+    fun supporting_allowsEmptyBlockAndInlineControlFlow() {
+        val empty = trackTemplate {
+            primary(AdaptiveText("100"))
+            smallVisual(ProgressRing(0.5f))
+            supporting {}
+        }
+        assertThat(empty.supporting).isEmpty()
+
+        val showHero = false
+        val showTag = true
+        val labels = listOf("55%", "3,118 to go")
+        val dynamic = trackTemplate {
+            primary(AdaptiveText("11,056"))
+            smallVisual(ProgressRing(0.5f))
+            if (showHero) heroVisual(BarChart(listOf(ChartBar(0.2f), ChartBar(0.8f))))
+            supporting {
+                for (label in labels) add(AdaptiveText(label))
+                if (showTag) add(AdaptiveStatusTag("Z2"))
             }
         }
-
-        val hero = template.hero as Graph
-        assertThat(hero.labels).containsExactly("Mon", "", "Wed").inOrder()
+        assertThat(dynamic.heroVisual).isNull()
+        assertThat(dynamic.supporting)
+            .containsExactly(
+                AdaptiveText("55%"),
+                AdaptiveText("3,118 to go"),
+                AdaptiveStatusTag("Z2"),
+            )
+            .inOrder()
     }
 
     @Test
-    fun trackTemplate_missingPrimaryAndTrackingVisual_reportsAllUnmetRequirements() {
-        val error = assertFailsWith<IllegalArgumentException> { trackTemplate {} }
+    fun trackTemplate_missingPrimary_throwsIllegalArgumentException() {
+        val emptyError = assertFailsWith<IllegalArgumentException> { trackTemplate {} }
+        assertThat(emptyError.message).contains("primary")
+        assertThat(emptyError.message).contains("smallVisual")
 
-        assertThat(error.message).contains("TrackTemplate needs")
-        assertThat(error.message).contains("a primary text")
-        assertThat(error.message).contains("a tracking visual")
+        val noPrimaryError =
+            assertFailsWith<IllegalArgumentException> {
+                trackTemplate {
+                    smallVisual(ProgressRing(0.5f))
+                    secondary(AdaptiveText("Steps"))
+                }
+            }
+        assertThat(noPrimaryError.message).contains("primary")
+        assertThat(noPrimaryError.message).doesNotContain("smallVisual")
     }
 
     @Test
-    fun trackTemplate_missingTrackingVisual_throwsIllegalArgumentException() {
+    fun trackTemplate_missingSmallVisual_throwsIllegalArgumentException() {
         val error =
             assertFailsWith<IllegalArgumentException> {
                 trackTemplate {
-                    primary { text("11,056") }
-                    secondary { text("Steps") }
+                    primary(AdaptiveText("11,056"))
+                    heroVisual(BarChart(listOf(ChartBar(0.2f), ChartBar(0.8f))))
                 }
             }
-
-        assertThat(error.message).contains("a tracking visual")
-        assertThat(error.message).doesNotContain("a primary text")
+        assertThat(error.message).contains("smallVisual")
+        assertThat(error.message).doesNotContain("primary")
     }
 
     @Test
@@ -183,13 +197,13 @@ class TrackTemplateScopeTest {
         val error =
             assertFailsWith<IllegalArgumentException> {
                 trackTemplate {
-                    leading { progressRing(0.5f) }
-                    primary { text("11,056") }
+                    primary(AdaptiveText("11,056"))
+                    smallVisual(ProgressRing(0.5f))
                     supporting {
-                        text("1")
-                        text("2")
-                        text("3")
-                        badge("4")
+                        add(AdaptiveText("1"))
+                        add(AdaptiveText("2"))
+                        add(AdaptiveText("3"))
+                        add(AdaptiveStatusTag("4"))
                     }
                 }
             }
@@ -198,419 +212,189 @@ class TrackTemplateScopeTest {
     }
 
     @Test
-    fun leading_whenEmpty_throwsIllegalStateException() {
+    fun duplicateSlots_throwIllegalStateException() {
         assertFailsWith<IllegalStateException> {
             trackTemplate {
-                leading {}
-                primary { text("100") }
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.5f))
+                primary(AdaptiveText("2"))
             }
         }
-    }
-
-    @Test
-    fun primary_whenEmpty_throwsIllegalStateException() {
         assertFailsWith<IllegalStateException> {
             trackTemplate {
-                leading { progressRing(0.5f) }
-                primary {}
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.5f))
+                secondary(AdaptiveText("A"))
+                secondary(AdaptiveText("B"))
             }
         }
-    }
-
-    @Test
-    fun secondary_whenEmpty_throwsIllegalStateException() {
         assertFailsWith<IllegalStateException> {
             trackTemplate {
-                leading { progressRing(0.5f) }
-                primary { text("100") }
-                secondary {}
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.4f))
+                smallVisual(AdaptiveIcon.fromResource(1))
             }
         }
-    }
-
-    @Test
-    fun hero_whenEmpty_throwsIllegalStateException() {
         assertFailsWith<IllegalStateException> {
             trackTemplate {
-                primary { text("100") }
-                hero {}
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.5f))
+                heroVisual(BarChart(listOf(ChartBar(0.2f), ChartBar(0.8f))))
+                heroVisual(BarChart(listOf(ChartBar(0.3f), ChartBar(0.7f))))
             }
         }
-    }
 
-    @Test
-    fun supporting_whenEmpty_throwsIllegalStateException() {
+        // An empty first block still counts as a call.
+        var secondRan = false
         assertFailsWith<IllegalStateException> {
             trackTemplate {
-                leading { progressRing(0.5f) }
-                primary { text("100") }
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.5f))
+                supporting {}
+                supporting {
+                    secondRan = true
+                    add(AdaptiveText("late"))
+                }
+            }
+        }
+        assertThat(secondRan).isFalse()
+
+        assertFailsWith<IllegalStateException> {
+            trackTemplate {
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.5f))
+                supporting {}
                 supporting {}
             }
         }
-    }
-
-    @Test
-    fun leading_whenConfiguredTwice_throwsIllegalStateException() {
         assertFailsWith<IllegalStateException> {
             trackTemplate {
-                leading { progressRing(0.4f) }
-                leading { progressRing(0.8f) }
-                primary { text("100") }
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.5f))
+                supporting { add(AdaptiveText("55%")) }
+                supporting {}
             }
         }
-    }
 
-    @Test
-    fun leading_whenSecondComponentAdded_throwsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            trackTemplate {
-                leading {
-                    progressRing(0.4f)
-                    progressRing(0.8f)
-                }
-                primary { text("100") }
-            }
-        }
-    }
-
-    @Test
-    fun primary_whenSecondComponentAdded_throwsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            trackTemplate {
-                leading { progressRing(0.4f) }
-                primary {
-                    text("100")
-                    text("200")
-                }
-            }
-        }
-    }
-
-    @Test
-    fun sensitive_whenConfiguredTwice_throwsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            trackTemplate {
-                leading { progressRing(0.4f) }
-                primary {
-                    text("100") {
-                        sensitive("--")
-                        sensitive("***")
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun startLabel_whenConfiguredTwice_throwsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            trackTemplate {
-                primary { text("100") }
-                hero {
-                    barChart(listOf(ChartBar(0.2f), ChartBar(0.8f))) {
-                        startLabel("A")
-                        startLabel("B")
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun endLabel_whenConfiguredTwice_throwsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            trackTemplate {
-                primary { text("100") }
-                hero {
-                    barChart(listOf(ChartBar(0.2f), ChartBar(0.8f))) {
-                        endLabel("A")
-                        endLabel("B")
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun progressRing_outOfRange_failsBeforeRestOfBlock() {
-        var reachedAfterInvalidCall = false
-        assertFailsWith<IllegalArgumentException> {
-            trackTemplate {
-                leading {
-                    progressRing(1.5f)
-                    reachedAfterInvalidCall = true
-                }
-                primary { text("100") }
-            }
-        }
-        assertThat(reachedAfterInvalidCall).isFalse()
-    }
-
-    @Test
-    fun text_blankValue_failsBeforeOptionsBlock() {
-        var reachedOptionsBlock = false
-        assertFailsWith<IllegalArgumentException> {
-            trackTemplate {
-                leading { progressRing(0.5f) }
-                primary {
-                    text(" ") {
-                        reachedOptionsBlock = true
-                        sensitive("--")
-                    }
-                }
-            }
-        }
-        assertThat(reachedOptionsBlock).isFalse()
-    }
-
-    @Test
-    fun sensitive_blankValue_throwsIllegalArgumentException() {
-        assertFailsWith<IllegalArgumentException> {
-            trackTemplate {
-                leading { progressRing(0.5f) }
-                primary { text("100") { sensitive(" ") } }
-            }
-        }
-    }
-
-    @Test
-    fun barChart_tooFewBars_failsBeforeOptionsBlock() {
-        var reachedOptionsBlock = false
-        assertFailsWith<IllegalArgumentException> {
-            trackTemplate {
-                primary { text("100") }
-                hero {
-                    barChart(listOf(ChartBar(0.5f))) {
-                        reachedOptionsBlock = true
-                        startLabel("Avg")
-                    }
-                }
-            }
-        }
-        assertThat(reachedOptionsBlock).isFalse()
-    }
-
-    @Test
-    fun badge_blankLabel_throwsIllegalArgumentException() {
-        assertFailsWith<IllegalArgumentException> {
-            trackTemplate {
-                leading { progressRing(0.5f) }
-                primary { text("100") }
-                supporting { badge(" ") }
-            }
-        }
-    }
-
-    @Test
-    fun trackTemplate_equalDslBlocks_haveValueEqualityAndReadableToString() {
-        val stepsIcon = TemplateIcon.fromResource(101)
-        val arrowUpIcon = TemplateIcon.fromResource(102)
-        val bars = listOf(ChartBar(0.65f, "M"), ChartBar(1.0f, "T", isEmphasized = true))
-
-        fun buildSample(primaryText: String = "11,056"): TrackTemplate = trackTemplate {
-            leading { progressRing(progress = 0.55f, icon = stepsIcon) }
-            primary { text(primaryText) { sensitive("--") } }
-            secondary { text("Steps") }
-            hero {
-                barChart(bars = bars) {
-                    startLabel("7 Day Avg")
-                    endLabel("13,843", icon = arrowUpIcon)
-                }
-            }
+        var reentrantRan = false
+        val reentrantCaught = trackTemplate {
+            primary(AdaptiveText("1"))
+            smallVisual(ProgressRing(0.5f))
             supporting {
-                text("55%")
-                badge("Z2")
-            }
-        }
-
-        val first = buildSample()
-        val second = buildSample()
-        val different = buildSample(primaryText = "12,000")
-
-        assertThat(first).isEqualTo(second)
-        assertThat(first.hashCode()).isEqualTo(second.hashCode())
-        assertThat(first).isNotEqualTo(different)
-        assertThat(first.toString()).startsWith("TrackTemplate(")
-    }
-
-    @Test
-    fun progressRing_acceptsBoundsAndRejectsNegativeOrNonFinite() {
-        val zero = trackTemplate {
-            leading { progressRing(0.0f) }
-            primary { text("0") }
-        }
-        val negativeZero = trackTemplate {
-            leading { progressRing(-0.0f) }
-            primary { text("0") }
-        }
-        val full = trackTemplate {
-            leading { progressRing(1.0f) }
-            primary { text("100") }
-        }
-
-        assertThat(negativeZero).isEqualTo(zero)
-        assertThat(negativeZero.hashCode()).isEqualTo(zero.hashCode())
-        assertThat((full.leading as Ring).progress).isEqualTo(1.0f)
-
-        for (invalid in listOf(-0.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY)) {
-            assertFailsWith<IllegalArgumentException> {
-                trackTemplate {
-                    leading { progressRing(invalid) }
-                    primary { text("100") }
+                add(AdaptiveText("outer"))
+                assertFailsWith<IllegalStateException> {
+                    this@trackTemplate.supporting {
+                        reentrantRan = true
+                        add(AdaptiveText("inner"))
+                    }
                 }
             }
         }
+        assertThat(reentrantRan).isFalse()
+        assertThat(reentrantCaught.supporting).containsExactly(AdaptiveText("outer"))
+    }
+
+    @Test
+    fun supporting_whenBlockThrows_closesScopeWithoutHalfCommitting() {
+        lateinit var leaked: SupportingScope
+        val template = trackTemplate {
+            primary(AdaptiveText("100"))
+            smallVisual(ProgressRing(0.5f))
+            assertFailsWith<IllegalArgumentException> {
+                supporting {
+                    leaked = this
+                    add(AdaptiveText("partial"))
+                    throw IllegalArgumentException("boom")
+                }
+            }
+            assertFailsWith<IllegalStateException> { leaked.add(AdaptiveText("after")) }
+            supporting { add(AdaptiveStatusTag("Z2")) }
+        }
+
+        assertThat(template.supporting).containsExactly(AdaptiveStatusTag("Z2"))
+    }
+
+    @Test
+    fun leakedScopes_throwIllegalStateExceptionAfterBlockCompletes() {
+        lateinit var leakedTemplateScope: TrackTemplateScope
+        lateinit var leakedSupportingScope: SupportingScope
+
+        val template = trackTemplate {
+            leakedTemplateScope = this
+            primary(AdaptiveText("100"))
+            smallVisual(ProgressRing(0.5f))
+            supporting {
+                leakedSupportingScope = this
+                add(AdaptiveText("50%"))
+            }
+            assertFailsWith<IllegalStateException> {
+                leakedSupportingScope.add(AdaptiveText("late"))
+            }
+            assertFailsWith<IllegalStateException> {
+                leakedSupportingScope.add(AdaptiveStatusTag("Z2"))
+            }
+        }
+
+        assertThat(template.supporting).hasSize(1)
+        assertThat(
+                assertFailsWith<IllegalStateException> {
+                        leakedTemplateScope.primary(AdaptiveText("late"))
+                    }
+                    .message
+            )
+            .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> {
+                        leakedTemplateScope.secondary(AdaptiveText("late"))
+                    }
+                    .message
+            )
+            .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> {
+                        leakedTemplateScope.smallVisual(ProgressRing(0.5f))
+                    }
+                    .message
+            )
+            .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> {
+                        leakedTemplateScope.heroVisual(
+                            BarChart(listOf(ChartBar(0.2f), ChartBar(0.8f)))
+                        )
+                    }
+                    .message
+            )
+            .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> { leakedTemplateScope.supporting {} }.message
+            )
+            .contains("after")
+
+        lateinit var leakedOnFailure: TrackTemplateScope
+        assertFailsWith<IllegalArgumentException> { trackTemplate { leakedOnFailure = this } }
+        assertThat(
+                assertFailsWith<IllegalStateException> {
+                        leakedOnFailure.primary(AdaptiveText("late"))
+                    }
+                    .message
+            )
+            .contains("after")
     }
 
     @Test
     fun barChart_mutatingInputListAfterBuild_doesNotAffectTemplate() {
         val mutableBars = mutableListOf(ChartBar(0.4f, "M"), ChartBar(0.8f, "T"))
         val template = trackTemplate {
-            primary { text("72 bpm") }
-            hero { barChart(bars = mutableBars) }
+            primary(AdaptiveText("72 bpm"))
+            smallVisual(ProgressRing(0.5f))
+            heroVisual(BarChart(bars = mutableBars))
         }
 
         mutableBars.add(ChartBar(1.0f, "W"))
         mutableBars[0] = ChartBar(0.1f, "X")
 
-        val hero = template.hero as Graph
-        assertThat(hero.values.size).isEqualTo(2)
-        assertThat(hero.fractionAt(0)).isWithin(1e-6f).of(0.4f)
-        assertThat(hero.labelAt(0)).isEqualTo("M")
-    }
-
-    @Test
-    fun leakedScopes_throwIllegalStateExceptionAfterBlockCompletes() {
-        lateinit var leakedTemplateScope: TrackTemplateScope
-        lateinit var leakedSupportingScope: TrackTemplateScope.SupportingScope
-        lateinit var leakedTextScope: TextScope
-        lateinit var leakedBarChartScope: BarChartScope
-
-        val template = trackTemplate {
-            leakedTemplateScope = this
-            leading { progressRing(0.5f) }
-            primary { text("100") { leakedTextScope = this } }
-            hero { barChart(listOf(ChartBar(0.3f), ChartBar(0.7f))) { leakedBarChartScope = this } }
-            supporting {
-                leakedSupportingScope = this
-                text("50%")
-            }
-            val supportingError =
-                assertFailsWith<IllegalStateException> { leakedSupportingScope.text("late") }
-            assertThat(supportingError.message).contains("after")
-        }
-
-        assertThat(template.supporting).hasSize(1)
-        // secondary was left unset, so calling it can only fail via the closed-scope guard.
-        val templateError =
-            assertFailsWith<IllegalStateException> {
-                leakedTemplateScope.secondary { text("late") }
-            }
-        assertThat(templateError.message).contains("after")
-        val badgeError =
-            assertFailsWith<IllegalStateException> { leakedSupportingScope.badge("Z2") }
-        assertThat(badgeError.message).contains("after")
-        val textError = assertFailsWith<IllegalStateException> { leakedTextScope.sensitive("--") }
-        assertThat(textError.message).contains("after")
-        val startLabelError =
-            assertFailsWith<IllegalStateException> { leakedBarChartScope.startLabel("late") }
-        assertThat(startLabelError.message).contains("after")
-        val endLabelError =
-            assertFailsWith<IllegalStateException> { leakedBarChartScope.endLabel("late") }
-        assertThat(endLabelError.message).contains("after")
-    }
-
-    @Test
-    fun leakedScopes_fromEmptyOrFailingBlocks_throwClosedScopeError() {
-        lateinit var leakedTemplateScope: TrackTemplateScope
-        assertFailsWith<IllegalArgumentException> { trackTemplate { leakedTemplateScope = this } }
-        assertThat(
-                assertFailsWith<IllegalStateException> {
-                        leakedTemplateScope.primary { text("100") }
-                    }
-                    .message
-            )
-            .contains("after")
-
-        lateinit var leakedLeadingScope: TrackTemplateScope.LeadingScope
-        assertFailsWith<IllegalStateException> {
-            trackTemplate { leading { leakedLeadingScope = this } }
-        }
-        assertThat(
-                assertFailsWith<IllegalStateException> { leakedLeadingScope.progressRing(0.2f) }
-                    .message
-            )
-            .contains("after")
-
-        lateinit var leakedPrimaryScope: TrackTemplateScope.PrimaryScope
-        assertFailsWith<IllegalStateException> {
-            trackTemplate { primary { leakedPrimaryScope = this } }
-        }
-        assertThat(
-                assertFailsWith<IllegalStateException> { leakedPrimaryScope.text("late") }.message
-            )
-            .contains("after")
-
-        lateinit var leakedSecondaryScope: TrackTemplateScope.SecondaryScope
-        assertFailsWith<IllegalStateException> {
-            trackTemplate { secondary { leakedSecondaryScope = this } }
-        }
-        assertThat(
-                assertFailsWith<IllegalStateException> { leakedSecondaryScope.text("late") }.message
-            )
-            .contains("after")
-
-        lateinit var leakedHeroScope: TrackTemplateScope.HeroScope
-        assertFailsWith<IllegalStateException> { trackTemplate { hero { leakedHeroScope = this } } }
-        assertThat(
-                assertFailsWith<IllegalStateException> {
-                        leakedHeroScope.barChart(listOf(ChartBar(0.1f), ChartBar(0.2f)))
-                    }
-                    .message
-            )
-            .contains("after")
-
-        lateinit var leakedSupportingScope: TrackTemplateScope.SupportingScope
-        assertFailsWith<IllegalStateException> {
-            trackTemplate { supporting { leakedSupportingScope = this } }
-        }
-        assertThat(
-                assertFailsWith<IllegalStateException> { leakedSupportingScope.text("late") }
-                    .message
-            )
-            .contains("after")
-
-        lateinit var leakedTextScope: TextScope
-        assertFailsWith<IllegalArgumentException> {
-            trackTemplate {
-                primary {
-                    text("100") {
-                        leakedTextScope = this
-                        sensitive(" ")
-                    }
-                }
-            }
-        }
-        assertThat(
-                assertFailsWith<IllegalStateException> { leakedTextScope.sensitive("--") }.message
-            )
-            .contains("after")
-
-        lateinit var leakedBarChartScope: BarChartScope
-        assertFailsWith<IllegalArgumentException> {
-            trackTemplate {
-                hero {
-                    barChart(listOf(ChartBar(0.3f), ChartBar(0.7f))) {
-                        leakedBarChartScope = this
-                        startLabel(" ")
-                    }
-                }
-            }
-        }
-        assertThat(
-                assertFailsWith<IllegalStateException> { leakedBarChartScope.startLabel("late") }
-                    .message
-            )
-            .contains("after")
+        val hero = template.heroVisual as BarChart
+        assertThat(hero.bars).containsExactly(ChartBar(0.4f, "M"), ChartBar(0.8f, "T")).inOrder()
     }
 }

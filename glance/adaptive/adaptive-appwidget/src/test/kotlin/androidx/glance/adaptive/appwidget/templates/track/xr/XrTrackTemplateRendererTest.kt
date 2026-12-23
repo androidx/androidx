@@ -20,26 +20,31 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.DisplayMetrics
-import androidx.collection.floatListOf
 import androidx.compose.remote.core.operations.DrawArc
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CoreText
+import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.semantics.AccessibleComponent
 import androidx.compose.remote.core.semantics.CoreSemantics
 import androidx.glance.adaptive.appwidget.components.TEST_VECTOR_GLYPH
 import androidx.glance.adaptive.appwidget.components.captureAndRender
 import androidx.glance.adaptive.appwidget.components.dpToPx
+import androidx.glance.adaptive.appwidget.components.layoutChildren
 import androidx.glance.adaptive.appwidget.components.withDensityDpi
 import androidx.glance.adaptive.appwidget.components.withFontScale
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
-import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
-import androidx.glance.adaptive.core.slots.IconButton
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
-import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
+import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ProgressRing
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -63,13 +68,12 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun selector_compactHeight_omitsSupportingAndReportsDroppedSlots() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.75f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.75f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
 
         val content =
             XrTrackSelector.select(
@@ -84,12 +88,11 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun selector_compactHeightWithoutSupportingOrHero_reportsNoDroppedSlots() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.75f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.75f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+        }
 
         val content =
             XrTrackSelector.select(
@@ -98,7 +101,7 @@ class XrTrackTemplateRendererTest {
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Compact)
-        assertThat(content.leading).isSameInstanceAs(template.leading)
+        assertThat(content.leading).isEqualTo(Ring(0.75f))
         assertThat(content.primary).isEqualTo(TemplateText("7,922"))
         assertThat(content.secondary).isEqualTo(TemplateText("steps"))
         assertThat(content.supporting).isEmpty()
@@ -107,12 +110,11 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun selector_unspecifiedDimensions_selectsCompact() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.5f),
-                primary = TemplateText("7,922"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.5f))
+            primary(AdaptiveText("7,922"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
 
         val content = XrTrackSelector.select(template, AppWidgetSurface.XR)
 
@@ -123,13 +125,12 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun selector_heightJustBelowExpandedThreshold_selectsCompactAndReportsDroppedSlots() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.75f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.75f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
 
         val content =
             XrTrackSelector.select(
@@ -146,13 +147,16 @@ class XrTrackTemplateRendererTest {
     fun selector_expandedHeightWithSupporting_keepsUpToThreeItems() {
         val supporting =
             listOf(TemplateText("Goal: 10k"), Badge("On track"), TemplateText("4.8 km"))
-        val template =
-            TrackTemplate(
-                leading = Ring(0.75f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = supporting,
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.75f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting {
+                add(AdaptiveText("Goal: 10k"))
+                add(AdaptiveStatusTag("On track"))
+                add(AdaptiveText("4.8 km"))
+            }
+        }
 
         val content =
             XrTrackSelector.select(
@@ -167,12 +171,11 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun selector_expandedHeightWithoutSupporting_fallsBackToCompact() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.75f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.75f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+        }
 
         val content =
             XrTrackSelector.select(
@@ -186,18 +189,13 @@ class XrTrackTemplateRendererTest {
     }
 
     @Test
-    fun selector_filtersUnsupportedSupportingItemsAndFlagsDroppedHero() {
-        val template =
-            TrackTemplate(
-                leading = Icon(TEST_VECTOR_GLYPH, contentDescription = "Steps"),
-                primary = TemplateText("7,922"),
-                hero = Graph(values = floatListOf(4f, 6f, 8f)),
-                supporting =
-                    listOf(
-                        TemplateText("Goal: 10k"),
-                        IconButton(icon = TEST_VECTOR_GLYPH, contentDescription = "Refresh"),
-                    ),
-            )
+    fun selector_leadingIconAndSupporting_flagsDroppedHero() {
+        val template = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH))
+            primary(AdaptiveText("7,922"))
+            heroVisual(BarChart(listOf(ChartBar(4f / 8f), ChartBar(6f / 8f), ChartBar(1f))))
+            supporting { add(AdaptiveText("Goal: 10k")) }
+        }
 
         val content =
             XrTrackSelector.select(
@@ -206,30 +204,26 @@ class XrTrackTemplateRendererTest {
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Expanded)
-        assertThat(content.leading).isSameInstanceAs(template.leading)
+        assertThat(content.leading).isEqualTo(Icon(TEST_VECTOR_GLYPH))
         assertThat(content.supporting).containsExactly(TemplateText("Goal: 10k"))
         assertThat(content.hasDroppedSlots).isTrue()
     }
 
     @Test
-    fun selector_onlyUnsupportedSupportingItems_fallsBackToCompact() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.4f),
-                primary = TemplateText("7,922"),
-                supporting =
-                    listOf(IconButton(icon = TEST_VECTOR_GLYPH, contentDescription = "Refresh")),
-            )
-
+    fun selector_emptySupporting_selectsCompactWithoutDroppedSlots() {
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.4f))
+            primary(AdaptiveText("7,922"))
+            supporting {}
+        }
         val content =
             XrTrackSelector.select(
                 template,
                 AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136)),
             )
-
         assertThat(content.layout).isEqualTo(XrTrackLayout.Compact)
         assertThat(content.supporting).isEmpty()
-        assertThat(content.hasDroppedSlots).isTrue()
+        assertThat(content.hasDroppedSlots).isFalse()
     }
 
     // endregion
@@ -238,13 +232,12 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun renderer_compact_capturesAndRendersPrimarySecondaryAndProgressRing() = runTest {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.75f, icon = TEST_VECTOR_GLYPH),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.75f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
         val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val archetype = XrTrackSelector.select(template, surface)
 
@@ -259,18 +252,16 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun renderer_expanded_capturesAndRendersSupportingTextsAndBadge() = runTest {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.6f, icon = TEST_VECTOR_GLYPH),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting =
-                    listOf(
-                        TemplateText("Goal: 10k"),
-                        Badge("On track"),
-                        TemplateText("4.8 km"),
-                    ),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.6f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting {
+                add(AdaptiveText("Goal: 10k"))
+                add(AdaptiveStatusTag("On track"))
+                add(AdaptiveText("4.8 km"))
+            }
+        }
         val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136))
         val archetype = XrTrackSelector.select(template, surface)
 
@@ -287,15 +278,20 @@ class XrTrackTemplateRendererTest {
 
     @Test
     fun renderer_leadingIcon_rendersIconSemanticsWithoutProgressRing() = runTest {
-        val template =
-            TrackTemplate(
+        val template = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH))
+            primary(AdaptiveText("42"))
+        }
+        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
+        val archetype =
+            XrTrackContent(
+                layout = XrTrackLayout.Compact,
                 leading = Icon(TEST_VECTOR_GLYPH, contentDescription = "Activity"),
                 primary = TemplateText("42"),
                 secondary = TemplateText("min"),
-                hero = Graph(values = floatListOf(20f, 42f)),
+                supporting = emptyList(),
+                hasDroppedSlots = false,
             )
-        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
-        val archetype = XrTrackSelector.select(template, surface)
 
         val rendered =
             captureAndRender(context, widthDp = 420, heightDp = 96) {
@@ -309,13 +305,40 @@ class XrTrackTemplateRendererTest {
     }
 
     @Test
+    fun renderer_leadingAdaptiveIcon_rendersDecorativeIconWithoutProgressRing() = runTest {
+        val template = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH))
+            primary(AdaptiveText("42"))
+            secondary(AdaptiveText("min"))
+            heroVisual(BarChart(listOf(ChartBar(20f / 42f), ChartBar(1f))))
+        }
+        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
+        val archetype = XrTrackSelector.select(template, surface)
+
+        val rendered =
+            captureAndRender(context, widthDp = 420, heightDp = 96) {
+                XrTrackTemplateRenderer.renderRemoteCompose(template, archetype, surface).invoke()
+            }
+
+        assertThat(archetype.leading).isEqualTo(Icon(TEST_VECTOR_GLYPH))
+        assertThat(rendered.texts()).containsExactly("42", "min").inOrder()
+        assertThat(rendered.operationsOfType<DrawArc>()).isEmpty()
+        val mainRowChildren = rendered.operationsOfType<RowLayout>().first().layoutChildren()
+        assertThat(mainRowChildren).hasSize(5)
+        val iconBox = mainRowChildren.first()
+        assertThat(iconBox.width).isGreaterThan(0f)
+        assertThat(iconBox.height).isEqualTo(iconBox.width)
+        val semantics = rendered.operationsOfType<CoreSemantics>()
+        assertThat(semantics.any { it.role == AccessibleComponent.Role.IMAGE }).isFalse()
+    }
+
+    @Test
     fun renderer_zeroProgressRing_drawsOnlyTrackArc() = runTest {
-        val template =
-            TrackTemplate(
-                leading = Ring(0f),
-                primary = TemplateText("0"),
-                secondary = TemplateText("steps"),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0f))
+            primary(AdaptiveText("0"))
+            secondary(AdaptiveText("steps"))
+        }
         val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val archetype = XrTrackSelector.select(template, surface)
 
@@ -331,12 +354,11 @@ class XrTrackTemplateRendererTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun renderer_compact_clipsOuterBorderStrokeAtPillCorners() = runTest {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.75f, icon = TEST_VECTOR_GLYPH),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.75f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+        }
         val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val archetype = XrTrackSelector.select(template, surface)
 
@@ -358,18 +380,16 @@ class XrTrackTemplateRendererTest {
         val glassesContext = context.withDensityDpi(DisplayMetrics.DENSITY_MEDIUM) // 1.0x
         val scaledGlassesContext = glassesContext.withFontScale(1.25f)
 
-        val expandedTemplate =
-            TrackTemplate(
-                leading = Ring(0.6f, icon = TEST_VECTOR_GLYPH),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting =
-                    listOf(
-                        TemplateText("Goal: 10k"),
-                        Badge("On track"),
-                        TemplateText("4.8 km"),
-                    ),
-            )
+        val expandedTemplate = trackTemplate {
+            smallVisual(ProgressRing(0.6f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting {
+                add(AdaptiveText("Goal: 10k"))
+                add(AdaptiveStatusTag("On track"))
+                add(AdaptiveText("4.8 km"))
+            }
+        }
         val expandedSurface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136))
         val expandedArchetype = XrTrackSelector.select(expandedTemplate, expandedSurface)
 
@@ -404,12 +424,11 @@ class XrTrackTemplateRendererTest {
             cornerRadiusPx = 36.dpToPx(scaledGlassesContext),
         )
 
-        val compactTemplate =
-            TrackTemplate(
-                leading = Ring(0.75f, icon = TEST_VECTOR_GLYPH),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-            )
+        val compactTemplate = trackTemplate {
+            smallVisual(ProgressRing(0.75f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+        }
         val compactSurface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val compactArchetype = XrTrackSelector.select(compactTemplate, compactSurface)
 

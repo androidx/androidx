@@ -114,8 +114,8 @@ class InformationMatrixTest {
         assertThat(lockScreen.leadingSize).isEqualTo(40.dp)
         assertThat(lockScreen.headerRowMinHeight).isEqualTo(40.dp)
 
-        // A standard row header with no leading component (e.g. bar-chart-only TrackTemplate on
-        // lock screen) also yields padding against the 56 dp row minHeight.
+        // A row header with no leading component also yields padding against the 56 dp row
+        // minHeight.
         val textOnly =
             resolve(
                 MatrixCardContent(primary = TemplateText("11,056")),

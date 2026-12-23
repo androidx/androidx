@@ -55,9 +55,16 @@ import androidx.glance.adaptive.core.slots.IconGrid
 import androidx.glance.adaptive.core.slots.IconTile
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
+import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ChartLabel as AdaptiveChartLabel
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
-import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -346,26 +353,34 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun trackTemplateSlots_renderEndToEndWithLockScreenPrivacyRedaction() {
-        val track =
-            TrackTemplate(
-                leading = Ring(progress = 0.55f, icon = android.R.drawable.ic_menu_compass),
-                primary = TemplateText(value = "11,056", sensitiveReplacement = "--"),
-                secondary = TemplateText("Steps"),
-                hero =
-                    Graph(
-                        values = floatListOf(0.65f, 1.0f, 0.80f),
-                        labels = listOf("M", "T", "W"),
-                        goal = 1.0f,
-                        startLabel = ChartLabel("7 Day Avg"),
-                        endLabel = ChartLabel("13,843", icon = android.R.drawable.ic_menu_compass),
-                    ),
-                supporting =
-                    listOf(
-                        TemplateText("55%"),
-                        TemplateText("3,118 to go"),
-                        Badge("Z2", outlineColor = 0xFFFFE347.toInt()),
-                    ),
+        val track = trackTemplate {
+            smallVisual(
+                ProgressRing(0.55f, AdaptiveIcon.fromResource(android.R.drawable.ic_menu_compass))
             )
+            primary(AdaptiveText("11,056", redactedText = "--"))
+            secondary(AdaptiveText("Steps"))
+            heroVisual(
+                BarChart(
+                    bars =
+                        listOf(
+                            ChartBar(0.65f, "M"),
+                            ChartBar(1.0f, "T", isEmphasized = true),
+                            ChartBar(0.80f, "W"),
+                        ),
+                    startLabel = AdaptiveChartLabel(AdaptiveText("7 Day Avg")),
+                    endLabel =
+                        AdaptiveChartLabel(
+                            AdaptiveText("13,843"),
+                            AdaptiveIcon.fromResource(android.R.drawable.ic_menu_compass),
+                        ),
+                )
+            )
+            supporting {
+                add(AdaptiveText("55%"))
+                add(AdaptiveText("3,118 to go"))
+                add(AdaptiveStatusTag("Z2", outlineColor = 0xFFFFE347.toInt()))
+            }
+        }
         val dimensions = GlanceSurfaceSize(348, 264)
         val homeSurface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dimensions)
         val homeRoot = render(TrackMatrixSelector.select(track, homeSurface), dimensions)
@@ -1374,11 +1389,10 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun lockScreenTrackCard_shrinksRingAndHeaderMinHeightAndResetsOnReapply() {
-        val track =
-            TrackTemplate(
-                leading = Ring(progress = 0.78f, icon = GLYPH),
-                primary = TemplateText("11,056", sensitiveReplacement = "--"),
-            )
+        val track = trackTemplate {
+            smallVisual(ProgressRing(0.78f, AdaptiveIcon.fromResource(GLYPH)))
+            primary(AdaptiveText("11,056", redactedText = "--"))
+        }
         val lockSurface =
             AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 56))
         val root =
@@ -1409,6 +1423,31 @@ class RemoteViewsMatrixRendererTest {
         val reappliedHeader =
             root.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_header_row)
         assertThat(reappliedHeader.minimumHeight).isEqualTo(56f.dpToPx(density))
+    }
+
+    @Test
+    fun trackCard_withAdaptiveIcon_rendersContainedCircle() {
+        val track = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(GLYPH))
+            primary(AdaptiveText("4,000"))
+        }
+        val dimensions = GlanceSurfaceSize(348, 132)
+        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dimensions)
+        val root = render(TrackMatrixSelector.select(track, surface), dimensions)
+
+        val density = context.density
+        val container =
+            root.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_icon_container)
+        val icon = root.findViewById<ImageView>(R.id.glance_adaptive_appwidget_remoteviews_icon)
+        assertThat(icon.maxWidth).isEqualTo(30f.dpToPx(density))
+        assertThat(icon.maxHeight).isEqualTo(30f.dpToPx(density))
+        assertThat(container.paddingLeft + container.paddingRight)
+            .isEqualTo(56f.dpToPx(density) - 30f.dpToPx(density))
+        assertThat(icon.contentDescription).isNull()
+        assertThat(
+                root.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary).text
+            )
+            .isEqualTo("4,000")
     }
 
     @Test
@@ -1481,7 +1520,10 @@ class RemoteViewsMatrixRendererTest {
                 .background as GradientDrawable
         assertThat(narrowBg.cornerRadius).isWithin(0.5f).of(expectedOuterRadius)
 
-        val track = TrackTemplate(leading = Ring(progress = 0.5f), primary = TemplateText("11,056"))
+        val track = trackTemplate {
+            smallVisual(ProgressRing(0.5f))
+            primary(AdaptiveText("11,056"))
+        }
         val trackRoot = render(TrackMatrixSelector.select(track, surface), dimensions)
         val trackBg =
             trackRoot.findViewById<View>(android.R.id.background).background as GradientDrawable

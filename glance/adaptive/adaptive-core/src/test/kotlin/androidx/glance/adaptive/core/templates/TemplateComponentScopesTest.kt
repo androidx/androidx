@@ -34,26 +34,19 @@ class TemplateComponentScopesTest {
 
         assertThrows(IllegalStateException::class.java) { scope.sensitive("***") }
         assertThrows(IllegalArgumentException::class.java) { TextScope().sensitive("   ") }
-    }
 
-    @Test
-    fun barChartScope_labels_recordTextAndIconAndRejectBlankOrDuplicate() {
-        val icon = TemplateIcon.fromResource(42)
-        val scope =
-            BarChartScope().apply {
-                startLabel("7 Day Avg")
-                endLabel("13,843", icon = icon)
+        lateinit var leaked: TextScope
+        buildTemplateText("100") { leaked = this }
+        assertThrows(IllegalStateException::class.java) { leaked.sensitive("--") }
+
+        lateinit var leakedOnFailure: TextScope
+        assertThrows(IllegalArgumentException::class.java) {
+            buildTemplateText("100") {
+                leakedOnFailure = this
+                sensitive(" ")
             }
-
-        assertThat(scope.startLabelText).isEqualTo("7 Day Avg")
-        assertThat(scope.startLabelIcon).isNull()
-        assertThat(scope.endLabelText).isEqualTo("13,843")
-        assertThat(scope.endLabelIcon).isEqualTo(icon)
-
-        assertThrows(IllegalStateException::class.java) { scope.startLabel("Other") }
-        assertThrows(IllegalStateException::class.java) { scope.endLabel("Other") }
-        assertThrows(IllegalArgumentException::class.java) { BarChartScope().startLabel(" ") }
-        assertThrows(IllegalArgumentException::class.java) { BarChartScope().endLabel("") }
+        }
+        assertThrows(IllegalStateException::class.java) { leakedOnFailure.sensitive("--") }
     }
 
     @Test

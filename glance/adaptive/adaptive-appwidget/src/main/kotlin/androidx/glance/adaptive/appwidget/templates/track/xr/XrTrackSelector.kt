@@ -27,6 +27,9 @@ import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.LeadingComponent
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.toSlotLeading
+import androidx.glance.adaptive.core.templates.toSlotSupporting
+import androidx.glance.adaptive.core.templates.toSlotText
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 
 /**
@@ -120,16 +123,12 @@ public object XrTrackSelector : ArchetypeSelector<TrackTemplate, AppWidgetSurfac
     private const val MAX_SUPPORTING_ITEMS = 3
 
     override fun select(template: TrackTemplate, surface: AppWidgetSurface): XrTrackContent {
-        val leading = template.leading.takeIf { it is Ring || it is Icon }
-        val primary = template.primary as? TemplateText
-        val secondary = template.secondary as? TemplateText
-
+        val leading = template.smallVisual.toSlotLeading()
+        val primary = template.primary.toSlotText()
+        val secondary = template.secondary?.toSlotText()
         val displayableSupporting = ArrayList<ActionComponent>(template.supporting.size)
         for (i in template.supporting.indices) {
-            val item = template.supporting[i]
-            if (item is TemplateText || item is Badge) {
-                displayableSupporting.add(item)
-            }
+            template.supporting[i].toSlotSupporting()?.let { displayableSupporting.add(it) }
         }
 
         val canShowSupporting =
@@ -147,10 +146,8 @@ public object XrTrackSelector : ArchetypeSelector<TrackTemplate, AppWidgetSurfac
             }
 
         val hasDroppedSlots =
-            (template.leading != null && leading == null) ||
-                (template.primary != null && primary == null) ||
-                (template.secondary != null && secondary == null) ||
-                template.hero != null ||
+            leading == null ||
+                template.heroVisual != null ||
                 shownSupporting.size < template.supporting.size
 
         return XrTrackContent(

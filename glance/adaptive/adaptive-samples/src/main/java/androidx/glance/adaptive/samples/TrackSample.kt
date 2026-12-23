@@ -16,8 +16,13 @@
 
 package androidx.glance.adaptive.samples
 
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
 import androidx.glance.adaptive.core.templates.ChartBar
-import androidx.glance.adaptive.core.templates.TemplateIcon
+import androidx.glance.adaptive.core.templates.ChartLabel
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 
 /**
@@ -38,28 +43,26 @@ internal object TrackSample {
         )
 
     val SampleData = trackTemplate {
-        leading {
-            progressRing(
-                progress = 0.78f,
-                icon = TemplateIcon.fromResource(R.drawable.ic_steps),
+        smallVisual(
+            ProgressRing(progress = 0.78f, icon = AdaptiveIcon.fromResource(R.drawable.ic_steps))
+        )
+        primary(AdaptiveText("11,056", redactedText = "--"))
+        secondary(AdaptiveText("Steps"))
+        heroVisual(
+            BarChart(
+                bars = WeeklySteps,
+                startLabel = ChartLabel(AdaptiveText("7 Day Avg")),
+                endLabel =
+                    ChartLabel(
+                        AdaptiveText("13,843", redactedText = "--"),
+                        icon = AdaptiveIcon.fromResource(R.drawable.ic_arrow_up),
+                    ),
             )
-        }
-
-        primary { text("11,056") { sensitive("--") } }
-
-        secondary { text("Steps") }
-
-        hero {
-            barChart(bars = WeeklySteps) {
-                startLabel("7 Day Avg")
-                endLabel("13,843", icon = TemplateIcon.fromResource(R.drawable.ic_arrow_up))
-            }
-        }
-
+        )
         supporting {
-            text("78%") { sensitive("--") }
-            text("3,118 to go") { sensitive("--") }
-            badge("Z2")
+            add(AdaptiveText("78%", redactedText = "--"))
+            add(AdaptiveText("3,118 to go", redactedText = "--"))
+            add(AdaptiveStatusTag("Z2"))
         }
     }
 }

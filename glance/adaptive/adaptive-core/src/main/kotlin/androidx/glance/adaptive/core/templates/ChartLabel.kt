@@ -22,7 +22,8 @@ import androidx.annotation.RestrictTo
  * Captions a chart summary row with [text] and an optional leading [icon].
  *
  * @property text [AdaptiveText] shown for the caption (for example, `"7 Day Avg"` or `"13,843"`)
- * @property icon optional [AdaptiveIcon] drawn before [text], or `null` when omitted
+ * @property icon optional [AdaptiveIcon] drawn before [text], or `null` when omitted. Hidden on the
+ *   lock screen when [text] is redacted.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class ChartLabel(public val text: AdaptiveText, public val icon: AdaptiveIcon? = null) {

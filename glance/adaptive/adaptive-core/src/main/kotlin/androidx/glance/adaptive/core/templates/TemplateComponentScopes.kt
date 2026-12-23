@@ -163,66 +163,6 @@ public class ActionScope internal constructor() {
     }
 }
 
-/** Configures optional leading and trailing summary captions beneath a template bar chart. */
-@GlanceAdaptiveTemplateDsl
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class BarChartScope internal constructor() {
-    internal var isClosed: Boolean = false
-
-    internal var startLabelText: String? = null
-        private set
-
-    internal var startLabelIcon: TemplateIcon? = null
-        private set
-
-    internal var endLabelText: String? = null
-        private set
-
-    internal var endLabelIcon: TemplateIcon? = null
-        private set
-
-    /**
-     * Sets the leading caption in the summary row beneath the bar chart.
-     *
-     * @param text non-blank caption text (for example, `"7 Day Avg"`)
-     * @param icon optional [TemplateIcon] drawn before [text]
-     * @throws IllegalArgumentException if [text] is blank
-     * @throws IllegalStateException if a start label was already set or this scope has already
-     *   completed
-     */
-    public fun startLabel(text: String, icon: TemplateIcon? = null) {
-        check(!isClosed) { "BarChartScope cannot be modified after its block completes." }
-        check(startLabelText == null) { "Chart startLabel was already set." }
-        require(text.isNotBlank()) { "Chart label must not be blank." }
-        startLabelText = text
-        startLabelIcon = icon
-    }
-
-    /**
-     * Sets the trailing caption in the summary row beneath the bar chart.
-     *
-     * ```kotlin
-     * barChart(bars = weeklySteps) {
-     *     startLabel("7 Day Avg")
-     *     endLabel("13,843", icon = TemplateIcon.fromResource(R.drawable.ic_arrow_up))
-     * }
-     * ```
-     *
-     * @param text non-blank caption text (for example, `"13,843"`)
-     * @param icon optional [TemplateIcon] drawn before [text]
-     * @throws IllegalArgumentException if [text] is blank
-     * @throws IllegalStateException if an end label was already set or this scope has already
-     *   completed
-     */
-    public fun endLabel(text: String, icon: TemplateIcon? = null) {
-        check(!isClosed) { "BarChartScope cannot be modified after its block completes." }
-        check(endLabelText == null) { "Chart endLabel was already set." }
-        require(text.isNotBlank()) { "Chart label must not be blank." }
-        endLabelText = text
-        endLabelIcon = icon
-    }
-}
-
 internal fun buildTemplateText(value: String, options: TextScope.() -> Unit): TemplateText {
     // Validate before running options so blank text fails prior to nested calls.
     require(value.isNotBlank()) { "Text must not be blank." }

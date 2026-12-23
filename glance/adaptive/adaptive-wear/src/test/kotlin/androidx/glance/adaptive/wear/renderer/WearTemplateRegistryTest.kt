@@ -22,7 +22,9 @@ import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
+import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.TemplateIcon
 import androidx.glance.adaptive.core.templates.list.listTemplate
 import androidx.glance.adaptive.core.templates.quickactions.quickActionsTemplate
@@ -85,9 +87,9 @@ class WearTemplateRegistryTest {
     @Test
     fun defaultTemplates_includeTrackTemplate() {
         val template = trackTemplate {
-            leading { progressRing(progress = 0.75f) }
-            primary { text("Morning Run") }
-            supporting { text("5.2 km") }
+            smallVisual(ProgressRing(progress = 0.75f))
+            primary(AdaptiveText("Morning Run"))
+            supporting { add(AdaptiveText("5.2 km")) }
         }
         for (targetSurface in WearWidgetSurface.ALL) {
             val output =

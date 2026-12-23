@@ -53,9 +53,16 @@ import androidx.glance.adaptive.core.slots.IconButton
 import androidx.glance.adaptive.core.slots.ItemList
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
+import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ChartLabel as AdaptiveChartLabel
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.list.ListItemStyle
-import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -331,26 +338,36 @@ class RemoteComposeMatrixRendererTest {
 
     @Test
     fun trackMatrixSelector_rendersAllTierShapesThroughRemoteComposeMatrixRenderer() = runTest {
-        val template =
-            TrackTemplate(
-                leading = Ring(progress = 0.55f, icon = TEST_VECTOR_GLYPH),
-                primary = TemplateText("11,056"),
-                secondary = TemplateText("Steps"),
-                hero =
-                    Graph(
-                        values = floatListOf(0.65f, 1.0f, 0.80f, 1.0f, 0.45f, 1.0f, 0.55f),
-                        labels = listOf("M", "T", "W", "T", "F", "S", "S"),
-                        emphasized = booleanArrayOf(false, true, false, true, false, true, false),
-                        startLabel = ChartLabel("7 Day Avg"),
-                        endLabel = ChartLabel("13,843", icon = TEST_VECTOR_GLYPH),
-                    ),
-                supporting =
-                    listOf(
-                        TemplateText("55%"),
-                        TemplateText("3,118 to go"),
-                        Badge("Z2"),
-                    ),
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.55f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("11,056"))
+            secondary(AdaptiveText("Steps"))
+            heroVisual(
+                BarChart(
+                    bars =
+                        listOf(
+                            ChartBar(0.65f, "M"),
+                            ChartBar(1.0f, "T", isEmphasized = true),
+                            ChartBar(0.80f, "W"),
+                            ChartBar(1.0f, "T", isEmphasized = true),
+                            ChartBar(0.45f, "F"),
+                            ChartBar(1.0f, "S", isEmphasized = true),
+                            ChartBar(0.55f, "S"),
+                        ),
+                    startLabel = AdaptiveChartLabel(AdaptiveText("7 Day Avg")),
+                    endLabel =
+                        AdaptiveChartLabel(
+                            AdaptiveText("13,843"),
+                            AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH),
+                        ),
+                )
             )
+            supporting {
+                add(AdaptiveText("55%"))
+                add(AdaptiveText("3,118 to go"))
+                add(AdaptiveStatusTag("Z2"))
+            }
+        }
 
         for (dimensions in
             listOf(
@@ -469,11 +486,10 @@ class RemoteComposeMatrixRendererTest {
 
     @Test
     fun lockScreenTrackCard_shrinksRingAndHeaderMinHeightToFitContainer() = runTest {
-        val template =
-            TrackTemplate(
-                leading = Ring(progress = 0.78f, icon = TEST_VECTOR_GLYPH),
-                primary = TemplateText("11,056", sensitiveReplacement = "--"),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.78f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("11,056", redactedText = "--"))
+        }
         val dimensions = GlanceSurfaceSize(176, 56)
         val sized = AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(dimensions)
         val matrix = TrackMatrixSelector.select(template, sized)
@@ -486,6 +502,27 @@ class RemoteComposeMatrixRendererTest {
         assertThat(ringBox.width).isWithin(1f).of(expectedRingPx)
         assertThat(ringBox.height).isWithin(1f).of(expectedRingPx)
         assertThat(rendered.texts()).containsExactly("--")
+    }
+
+    @Test
+    fun trackCard_withAdaptiveIcon_rendersContainedCircle() = runTest {
+        val template = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH))
+            primary(AdaptiveText("4,000"))
+        }
+        val dimensions = GlanceSurfaceSize(348, 132)
+        val sized = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dimensions)
+        val matrix = TrackMatrixSelector.select(template, sized)
+        val rendered = render(matrix, dimensions)
+
+        val headerRow = rendered.cardColumn().layoutChildren().single()
+        val circleBox = headerRow.layoutChildren().first()
+        assertThat(circleBox.width).isWithin(1f).of(56.dpToPx(context))
+        assertThat(circleBox.height).isWithin(1f).of(56.dpToPx(context))
+        val innerGlyph = circleBox.layoutChildren().single()
+        assertThat(innerGlyph.width).isWithin(2f).of(30.dpToPx(context))
+        assertThat(innerGlyph.height).isWithin(2f).of(30.dpToPx(context))
+        assertThat(rendered.texts()).containsExactly("4,000")
     }
 
     @Test
