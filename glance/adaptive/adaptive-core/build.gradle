@@ -32,6 +32,9 @@ dependencies {
     api("androidx.collection:collection:1.4.2")
     implementation(libs.kotlinCoroutinesCore)
 
+    lintPublish(project(":glance:adaptive:adaptive-lint"))
+    lintChecks(project(":glance:adaptive:adaptive-lint"))
+
     testImplementation(libs.testCore)
     testImplementation(libs.testRules)
     testImplementation(libs.testRunner)
