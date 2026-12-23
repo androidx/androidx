@@ -334,6 +334,42 @@ class ComponentsTest {
     }
 
     @Test
+    fun iconGrid_heroFirstTile_leavesTheFirstRowOneCellLess() {
+        val source = tiles(5)
+        val grid = IconGrid(tiles = source, columns = 3, rows = 2, heroFirstTile = true)
+
+        assertThat(grid.heroFirstTile).isTrue()
+        assertThat(grid.cellsInRow(0)).isEqualTo(2)
+        assertThat(grid.cellsInRow(1)).isEqualTo(3)
+        assertThat(grid.tileAt(row = 0, column = 0)).isSameInstanceAs(source[0])
+        assertThat(grid.tileAt(row = 0, column = 1)).isSameInstanceAs(source[1])
+        assertThat(grid.tileAt(row = 0, column = 2)).isNull()
+        assertThat(grid.tileAt(row = 1, column = 0)).isSameInstanceAs(source[2])
+        assertThat(grid.tileAt(row = 1, column = 2)).isSameInstanceAs(source[4])
+        // Without a hero, every row has all its columns.
+        assertThat(IconGrid(tiles(2), columns = 3, rows = 2).cellsInRow(0)).isEqualTo(3)
+    }
+
+    @Test
+    fun iconGrid_heroFirstTile_rejectsASingleColumnOrAFullGrid() {
+        val singleColumn =
+            assertThrows(IllegalArgumentException::class.java) {
+                IconGrid(tiles(1), columns = 1, rows = 2, heroFirstTile = true)
+            }
+        assertThat(singleColumn)
+            .hasMessageThat()
+            .isEqualTo("An icon grid with a hero tile needs at least two columns, had 1.")
+
+        val full =
+            assertThrows(IllegalArgumentException::class.java) {
+                IconGrid(tiles(6), columns = 3, rows = 2, heroFirstTile = true)
+            }
+        assertThat(full)
+            .hasMessageThat()
+            .isEqualTo("An icon grid of 3 x 2 needs 1 to 5 tiles, had 6.")
+    }
+
+    @Test
     fun iconGrid_isAnActionWhenAnyTileHasOne() {
         assertThat(IconGrid(tiles(2), columns = 2, rows = 1).capabilities).isEmpty()
         assertThat(

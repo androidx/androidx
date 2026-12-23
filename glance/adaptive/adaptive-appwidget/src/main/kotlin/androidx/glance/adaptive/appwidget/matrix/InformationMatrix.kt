@@ -814,7 +814,13 @@ private fun IconGrid.redactedIf(locked: Boolean): IconGrid =
                     tiles[i].subtitle?.sensitiveReplacement != null
             }
     ) {
-        IconGrid(List(tiles.size) { i -> tiles[i].redacted() }, columns, rows, showLabels)
+        IconGrid(
+            List(tiles.size) { i -> tiles[i].redacted() },
+            columns,
+            rows,
+            showLabels,
+            heroFirstTile,
+        )
     } else {
         this
     }
