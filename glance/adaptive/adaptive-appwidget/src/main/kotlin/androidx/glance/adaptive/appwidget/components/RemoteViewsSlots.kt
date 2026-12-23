@@ -22,6 +22,7 @@ import android.os.Build
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
+import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -50,6 +51,10 @@ internal fun Float.dpToPx(density: Float): Int {
     val px = (this * density).roundToInt()
     return if (this > 0f) px.coerceAtLeast(1) else 0
 }
+
+/** Converts a text size from SP to DP as the platform draws it at the user's font scale. */
+internal fun DisplayMetrics.spToDp(sp: Float): Float =
+    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, this) / density
 
 /** Converts this [Dp] to pixels against [density]. */
 internal fun Dp.toPx(density: Float): Int = value.dpToPx(density)

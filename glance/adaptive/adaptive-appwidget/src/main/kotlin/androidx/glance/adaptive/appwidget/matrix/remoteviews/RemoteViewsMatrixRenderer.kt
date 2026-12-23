@@ -41,6 +41,7 @@ import androidx.glance.adaptive.appwidget.components.setOptionalText
 import androidx.glance.adaptive.appwidget.components.setSlot
 import androidx.glance.adaptive.appwidget.components.setSpreadSlot
 import androidx.glance.adaptive.appwidget.components.setText
+import androidx.glance.adaptive.appwidget.components.spToDp
 import androidx.glance.adaptive.appwidget.components.styledText
 import androidx.glance.adaptive.appwidget.components.text.buildSupportingRemoteViews
 import androidx.glance.adaptive.appwidget.components.toPx
@@ -135,7 +136,12 @@ private fun renderMatrix(
         is MatrixCardContent ->
             matrixCard(
                 taps,
-                resolve(content, surface, taps.context.resources.configuration.fontScale),
+                resolve(
+                    content,
+                    surface,
+                    taps.context.resources.configuration.fontScale,
+                    taps.context.resources.displayMetrics::spToDp,
+                ),
             )
         is MatrixBulbContent -> matrixBulb(taps, resolve(content, surface))
     }
@@ -175,7 +181,8 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
 
     val padding = card.padding.toPx(density)
     val topPadding = card.topPadding.toPx(density)
-    views.setViewPadding(android.R.id.background, padding, topPadding, padding, padding)
+    val bottomPadding = card.bottomPadding.toPx(density)
+    views.setViewPadding(android.R.id.background, padding, topPadding, padding, bottomPadding)
 
     val hasHeader =
         !(rail != null && rail.hideHeader) &&

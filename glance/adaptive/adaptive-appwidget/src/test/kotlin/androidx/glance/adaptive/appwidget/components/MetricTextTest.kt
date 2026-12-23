@@ -16,7 +16,6 @@
 
 package androidx.glance.adaptive.appwidget.components
 
-import androidx.compose.ui.unit.sp
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,58 +26,58 @@ class MetricTextTest {
 
     @Test
     fun metric_isLeftAloneWhenItFits() {
-        assertThat(fitMetric("11,056", maxWidthDp = 200f, fontSize = 20.sp)).isEqualTo("11,056")
+        assertThat(fitMetric("11,056", maxWidthDp = 200f, fontSizeDp = 20f)).isEqualTo("11,056")
     }
 
     @Test
     fun metric_dropsItsGroupSeparatorFirst() {
-        // Wide enough for five glyphs at 20 sp (58 dp) but not six.
-        assertThat(fitMetric("11,056", maxWidthDp = 62f, fontSize = 20.sp)).isEqualTo("11056")
+        // Wide enough for five glyphs at 20 dp (58 dp) but not six.
+        assertThat(fitMetric("11,056", maxWidthDp = 62f, fontSizeDp = 20f)).isEqualTo("11056")
     }
 
     @Test
     fun metric_abbreviatesToWholeUnitsWhenTheBreakpointIsNarrow() {
-        // The W1 card's budget: 88 dp wide less 16 dp padding either side.
-        assertThat(fitMetric("11,056", maxWidthDp = 56f, fontSize = 20.sp)).isEqualTo("11K")
+        // The W1 card's budget: the width of the 56 dp leading component above it.
+        assertThat(fitMetric("11,056", maxWidthDp = 56f, fontSizeDp = 20f)).isEqualTo("11K")
     }
 
     @Test
     fun metric_keepsADecimalPlaceWhereThereIsRoomForOne() {
-        assertThat(fitMetric("1,150,000", maxWidthDp = 60f, fontSize = 20.sp)).isEqualTo("1.1M")
+        assertThat(fitMetric("1,150,000", maxWidthDp = 60f, fontSizeDp = 20f)).isEqualTo("1.1M")
     }
 
     @Test
     fun metric_dropsTheDecimalPlaceWhenEvenThatIsTooWide() {
-        assertThat(fitMetric("1,150,000", maxWidthDp = 30f, fontSize = 20.sp)).isEqualTo("1M")
+        assertThat(fitMetric("1,150,000", maxWidthDp = 30f, fontSizeDp = 20f)).isEqualTo("1M")
     }
 
     @Test
     fun metric_truncatesRatherThanRounds() {
         // 11,999 is not yet 12K, and a widget should never claim progress that has not happened.
-        assertThat(fitMetric("11,999", maxWidthDp = 40f, fontSize = 20.sp)).isEqualTo("11K")
+        assertThat(fitMetric("11,999", maxWidthDp = 40f, fontSizeDp = 20f)).isEqualTo("11K")
     }
 
     @Test
     fun metric_underAThousandHasNoAbbreviation() {
-        assertThat(fitMetric("956", maxWidthDp = 10f, fontSize = 20.sp)).isEqualTo("956")
+        assertThat(fitMetric("956", maxWidthDp = 10f, fontSizeDp = 20f)).isEqualTo("956")
     }
 
     @Test
     fun metric_thatIsNotANumberIsLeftToEllipsize() {
-        assertThat(fitMetric("Morning Run", maxWidthDp = 20f, fontSize = 20.sp))
+        assertThat(fitMetric("Morning Run", maxWidthDp = 20f, fontSizeDp = 20f))
             .isEqualTo("Morning Run")
-        assertThat(fitMetric("5.2 km", maxWidthDp = 20f, fontSize = 20.sp)).isEqualTo("5.2 km")
+        assertThat(fitMetric("5.2 km", maxWidthDp = 20f, fontSizeDp = 20f)).isEqualTo("5.2 km")
     }
 
     @Test
     fun metric_acceptsLocaleGroupSeparatorsOtherThanTheComma() {
-        assertThat(fitMetric("11.056", maxWidthDp = 56f, fontSize = 20.sp)).isEqualTo("11K")
-        assertThat(fitMetric("11\u00A0056", maxWidthDp = 56f, fontSize = 20.sp)).isEqualTo("11K")
+        assertThat(fitMetric("11.056", maxWidthDp = 56f, fontSizeDp = 20f)).isEqualTo("11K")
+        assertThat(fitMetric("11\u00A0056", maxWidthDp = 56f, fontSizeDp = 20f)).isEqualTo("11K")
     }
 
     @Test
     fun metric_fallsBackToTheShortestFormWhenNothingFits() {
-        assertThat(fitMetric("11,056", maxWidthDp = 1f, fontSize = 20.sp)).isEqualTo("11K")
+        assertThat(fitMetric("11,056", maxWidthDp = 1f, fontSizeDp = 20f)).isEqualTo("11K")
     }
 
     @Test

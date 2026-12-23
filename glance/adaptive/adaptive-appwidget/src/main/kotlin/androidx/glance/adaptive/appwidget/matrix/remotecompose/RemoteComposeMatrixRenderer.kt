@@ -67,6 +67,7 @@ import androidx.glance.adaptive.appwidget.components.iconbutton.IconButtonDefaul
 import androidx.glance.adaptive.appwidget.components.list.Content
 import androidx.glance.adaptive.appwidget.components.remoteTextDecoration
 import androidx.glance.adaptive.appwidget.components.ring.Content
+import androidx.glance.adaptive.appwidget.components.spToDp
 import androidx.glance.adaptive.appwidget.components.text.SupportingContent
 import androidx.glance.adaptive.appwidget.matrix.CardQuickActions
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
@@ -107,10 +108,10 @@ private const val ACTION_ROW_MIN_HEIGHT_DP = 24f
 private const val COLLAPSED_PILL_HEADER_GAP_DP = 4f
 
 /**
- * Fallback widget corner radius in DP when `android.R.dimen.system_app_widget_background_radius`
- * cannot be resolved.
+ * Fallback widget corner radius in DP when `android.R.dimen.system_app_widget_background_radius` is
+ * unavailable (below API 31) or not positive.
  */
-private const val DEFAULT_WIDGET_CORNER_RADIUS_DP = 28f
+private const val DEFAULT_WIDGET_CORNER_RADIUS_DP = 24f
 
 /**
  * Direct RemoteCompose renderer for the Information Matrix, shared by every template.
@@ -170,8 +171,10 @@ private fun renderMatrix(
     when (content) {
         is MatrixCardContent -> {
             return {
-                val fontScale = LocalResources.current.configuration.fontScale
-                MatrixCard(taps, resolve(content, surface, fontScale))
+                val resources = LocalResources.current
+                val fontScale = resources.configuration.fontScale
+                val card = resolve(content, surface, fontScale, resources.displayMetrics::spToDp)
+                MatrixCard(taps, card)
             }
         }
         is MatrixBulbContent -> {
@@ -245,12 +248,12 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
         }
     }
     val showTrailingForPadding =
-        if (card.topPadding != card.padding && collapseTrailingThreshold != null) {
+        if (card.topPadding != card.bottomPadding && collapseTrailingThreshold != null) {
             RemoteConfiguration.windowWidth.isGreaterThanOrEqualTo(collapseTrailingThreshold.rdp)
         } else {
             null
         }
-    val topPaddingDeltaDp = (card.padding.value - card.topPadding.value).coerceAtLeast(0f)
+    val topPaddingDeltaDp = (card.bottomPadding.value - card.topPadding.value).coerceAtLeast(0f)
     val restoreFullTopPadding: RemoteBoolean? =
         if (topPaddingDeltaDp > 0f && (showHeader != null || showTrailingForPadding != null)) {
             val pillVisible =
@@ -272,7 +275,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                 start = card.padding.rdp,
                 top = card.topPadding.rdp,
                 end = card.padding.rdp,
-                bottom = card.padding.rdp,
+                bottom = card.bottomPadding.rdp,
             )
 
     // Wrap in a container so widgetBackground's ColorTheme is emitted inside a LayoutComponent
@@ -620,7 +623,7 @@ private fun MatrixBulb(taps: RemoteComposeActions, bulb: ResolvedMatrixBulb) {
 
 /**
  * Resolves the card's corner radius from the platform's
- * `@android:dimen/system_app_widget_background_radius` (or `28.dp` fallback).
+ * `@android:dimen/system_app_widget_background_radius` (or `24.dp` fallback).
  */
 @SuppressLint("InlinedApi")
 @Composable

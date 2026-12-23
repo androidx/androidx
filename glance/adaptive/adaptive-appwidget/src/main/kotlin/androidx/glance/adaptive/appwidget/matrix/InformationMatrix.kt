@@ -98,11 +98,10 @@ internal object MatrixDefaults {
     val LeadingSize: Dp = 56.dp
 
     /**
-     * Padding between the widget bounds and the slots: 16 dp for W1 and W2 cards and for every card
-     * up to H1, 20 dp for the rest, as the design pads them.
+     * Padding between the widget bounds and the slots of a card that sets none of its own: 8 dp for
+     * W1 cards and 12 dp for wider ones, at any height.
      */
-    fun padding(tiers: SizeTiers): Dp =
-        if (tiers.width <= WidthTier.W2 || tiers.height <= HeightTier.H1) 16.dp else 20.dp
+    fun padding(tiers: SizeTiers): Dp = if (tiers.width == WidthTier.W1) 8.dp else 12.dp
 
     /** Vertical gap between the header, hero and action slots. */
     fun slotSpacing(tiers: SizeTiers): Dp =
@@ -307,8 +306,8 @@ internal class LiveResizeSpec(
  * @property padding Padding between the widget bounds and the slots, or `null` for
  *   [MatrixDefaults.padding].
  * @property topPadding Optional top padding overriding [padding] on the top edge (for example, to
- *   compensate for a compact trailing pill's vertical touch-target inset), or `null` to reuse
- *   [padding].
+ *   compensate for a compact trailing pill's vertical touch-target inset), or `null` for the same
+ *   as the bottom edge.
  * @property slotSpacing Vertical gap between the slots, or `null` for [MatrixDefaults.slotSpacing].
  * @property leadingSize Edge length of the leading component, or `null` for
  *   [MatrixDefaults.LeadingSize]. A stacked header still shrinks it to fit its column.
@@ -392,9 +391,11 @@ internal class MatrixBulbContent(
  *
  * @property tiers Size tiers the card was laid out at, for the components that adapt to them, such
  *   as a graph's bar spacing.
- * @property padding Padding between the widget bounds and the start, end, and bottom edges.
- * @property topPadding Padding between the top widget edge and the top slot (equals [padding] when
- *   [MatrixCardContent.topPadding] is `null`).
+ * @property padding Padding between the widget bounds and the start and end edges.
+ * @property topPadding Padding between the top widget edge and the top slot (equals [bottomPadding]
+ *   when [MatrixCardContent.topPadding] is `null`).
+ * @property bottomPadding Padding between the bottom slot and the bottom widget edge: [padding],
+ *   unless a container too short for its header gave some of it up.
  * @property slotSpacing Vertical gap between the slots.
  * @property stacked Whether the header slots run down rather than across.
  * @property leading Component in the leading slot, or `null`.
@@ -423,8 +424,8 @@ internal class MatrixBulbContent(
  * @property headerRowMinHeight Minimum height of a standard row header, clamped to the card's
  *   content height so short containers do not overflow.
  * @property contentHeight Inner content height of the card (`containerHeight - topPadding -
- *   padding`), or `null` when the container has no size, used by full-height side slots such as the
- *   action rail when no header is shown above it.
+ *   bottomPadding`), or `null` when the container has no size, used by full-height side slots such
+ *   as the action rail when no header is shown above it.
  * @property compactTrailingPill Whether a contained trailing [IconButton] renders as the compact
  *   primary pill (`52 × 32 dp` visual in `52 × 48 dp` target).
  * @property quickActions Trailing action rail with sensitive descriptions already replaced on the
@@ -454,7 +455,8 @@ internal class ResolvedMatrixCard(
     val compactTrailingPill: Boolean = false,
     val quickActions: CardQuickActions? = null,
     val liveResize: LiveResizeSpec? = null,
-    val topPadding: Dp = padding,
+    val bottomPadding: Dp = padding,
+    val topPadding: Dp = bottomPadding,
 )
 
 /**
@@ -470,14 +472,15 @@ internal class ResolvedMatrixBulb(val component: BulbComponent, val containerSiz
  *
  * The tiers decide the defaults; the container's size decides the header's budget: a stacked header
  * (when [MatrixCardContent.stackHeaderInNarrowWidth] is `true` at [WidthTier.W1]) places its
- * leading component alone across the content width, and a row header spans the content height, so a
- * container tighter than its header target along its binding axis gives up padding first (down to 8
- * dp) and only then shrinks the leading, contained trailing, and row min-height slots. A
- * [CardQuickActions.AdaptiveRail] sits beside the body below the header when `hideHeader = false`,
- * so the header keeps the full card width while the rail shares the remaining height with the body.
- * In a row, the primary text gets what the leading component, the secondary text and the gaps
- * leave, and is shortened to fit it; the secondary text takes at most 40% of the row, and is
- * ellipsized past it. A contained trailing component takes
+ * leading component alone across the content width, and a row header spans the content height. A
+ * container too short for its header gives up default padding above and below it first (down to 8
+ * dp), and keeps the padding at its sides; one still too small shrinks the leading, contained
+ * trailing, and row min-height slots. A [CardQuickActions.AdaptiveRail] sits beside the body below
+ * the header when `hideHeader = false`, so the header keeps the full card width while the rail
+ * shares the remaining height with the body. Under a leading component, the primary text is
+ * shortened to that component's width. In a row, it gets what the leading component, the secondary
+ * text and the gaps leave, and is shortened to fit it; the secondary text takes at most 40% of the
+ * row, and is ellipsized past it. A contained trailing component takes
  * [MatrixDefaults.CompactTrailingPillWidth] when [MatrixCardContent.compactTrailingPill] is `true`
  * or its resolved size plus [MatrixDefaults.TrailingExtraWidth] otherwise, while an uncontained
  * trailing button takes [MatrixDefaults.uncontainedTrailingWidth]; a stacked header drops it. On
@@ -487,12 +490,15 @@ internal class ResolvedMatrixBulb(val component: BulbComponent, val containerSiz
  * @param surface The target surface, carrying the container size as
  *   [androidx.glance.adaptive.core.selection.GlanceSurface.dimensions].
  * @param fontScale The user's font scale, by which text lines are taller in height estimates.
+ * @param spToDp Converts a text size from SP to DP, for width estimates. The platform does not
+ *   scale every size alike from API 34, so the renderers pass its own conversion.
  * @return The laid out card.
  */
 internal fun resolve(
     content: MatrixCardContent,
     surface: AppWidgetSurface,
     fontScale: Float = 1f,
+    spToDp: (Float) -> Float = { it * fontScale },
 ): ResolvedMatrixCard {
     val dimensions = surface.dimensions
     val tiers = SizeTiers.from(dimensions, surface)
@@ -519,14 +525,9 @@ internal fun resolve(
     val railHidesHeader =
         content.quickActions is CardQuickActions.AdaptiveRail && content.quickActions.hideHeader
 
-    var paddingDp = (content.padding ?: MatrixDefaults.padding(tiers)).value
+    val paddingDp = (content.padding ?: MatrixDefaults.padding(tiers)).value
+    var verticalPaddingDp = paddingDp
     if (content.padding == null) {
-        if (leading != null && stacked && widthDp > 0f) {
-            paddingDp =
-                paddingDp.coerceAtMost(
-                    ((widthDp - leadingDefaultDp) / 2f).coerceAtLeast(MIN_HEADER_PADDING_DP)
-                )
-        }
         val headerTargetHeightDp =
             maxOf(
                 if (leading != null) leadingDefaultDp else 0f,
@@ -540,15 +541,15 @@ internal fun resolve(
                 else 0f,
             )
         if (headerTargetHeightDp > 0f && heightDp > 0f) {
-            paddingDp =
-                paddingDp.coerceAtMost(
+            verticalPaddingDp =
+                verticalPaddingDp.coerceAtMost(
                     ((heightDp - headerTargetHeightDp) / 2f).coerceAtLeast(MIN_HEADER_PADDING_DP)
                 )
         }
     }
-    val topPaddingDp = content.topPadding?.value ?: paddingDp
+    val topPaddingDp = content.topPadding?.value ?: verticalPaddingDp
     val contentWidthDp = (widthDp - 2 * paddingDp).coerceAtLeast(0f)
-    val contentHeightDp = (heightDp - topPaddingDp - paddingDp).coerceAtLeast(0f)
+    val contentHeightDp = (heightDp - topPaddingDp - verticalPaddingDp).coerceAtLeast(0f)
     val leadingSizeDp =
         if (leading == null) {
             0f
@@ -593,7 +594,14 @@ internal fun resolve(
             heightDp > 0f -> MatrixDefaults.LeadingSize.value.coerceAtMost(contentHeightDp)
             else -> MatrixDefaults.LeadingSize.value
         }
-    var primaryMaxWidthDp = if (stacked) contentWidthDp else rowHeaderWidthDp
+    var primaryMaxWidthDp =
+        when {
+            !stacked -> rowHeaderWidthDp
+            // The design shortens the metric under a leading component to its width, such as "10K"
+            // under the ring.
+            leading != null -> contentWidthDp.coerceAtMost(leadingSizeDp)
+            else -> contentWidthDp
+        }
     if (!stacked) {
         if (leading != null) primaryMaxWidthDp -= leadingSizeDp + MatrixDefaults.HeaderSpacing.value
         if (trailing != null) {
@@ -614,7 +622,7 @@ internal fun resolve(
         secondary
             ?.takeIf { secondaryBeside }
             ?.let {
-                val secondaryWidthDp = it.estimatedWidthDp()
+                val secondaryWidthDp = it.estimatedWidthDp(spToDp)
                 primaryMaxWidthDp -=
                     MatrixDefaults.HeaderSpacing.value +
                         secondaryWidthDp.coerceAtMost(secondaryBesideMaxWidthDp ?: secondaryWidthDp)
@@ -666,7 +674,10 @@ internal fun resolve(
         leading = leading,
         leadingSize = leadingSizeDp.dp,
         compactHeader = compactHeader,
-        primary = content.primary?.shownOn(locked)?.fitTo(primaryMaxWidthDp, primaryTextSize),
+        primary =
+            content.primary
+                ?.shownOn(locked)
+                ?.fitTo(primaryMaxWidthDp, spToDp(primaryTextSize.value)),
         primaryTextSize = primaryTextSize,
         secondary = secondary,
         secondaryMaxWidth = secondaryMaxWidthDp?.dp,
@@ -681,18 +692,22 @@ internal fun resolve(
         compactTrailingPill = compactTrailingPill,
         quickActions = quickActions,
         liveResize = content.liveResize,
+        bottomPadding = verticalPaddingDp.dp,
         topPadding = topPaddingDp.dp,
     )
 }
 
-/** This component shortened to fit [maxWidthDp] at [textSize]. */
+/** This component shortened to fit [maxWidthDp] in text drawn [textSizeDp] large. */
 private fun PrimaryComponent.fitTo(
     maxWidthDp: Float,
-    textSize: TextUnit,
+    textSizeDp: Float,
 ): PrimaryComponent =
     when (this) {
         is TemplateText ->
-            TemplateText(fitMetric(value, maxWidthDp, textSize), isStruckThrough = isStruckThrough)
+            TemplateText(
+                fitMetric(value, maxWidthDp, textSizeDp),
+                isStruckThrough = isStruckThrough,
+            )
     }
 
 /** This component as the surface shows it: on the lock screen, sensitive text is replaced. */
@@ -948,7 +963,7 @@ private fun ListItem.redacted(): ListItem =
         else -> error("Unsupported ListItem type: ${this::class.java.name}")
     }
 
-/** Height of a line of text [sizeSp] large, in DP, at [fontScale]. */
+/** Conservative height of a line of text [sizeSp] large, in DP, scaled linearly by [fontScale]. */
 private fun lineHeightDp(sizeSp: Float, fontScale: Float): Float =
     sizeSp * fontScale * LINE_HEIGHT_RATIO
 
@@ -989,9 +1004,10 @@ private fun estimatedHeaderHeightDp(
 }
 
 /** Width this component takes beside the primary slot, in DP. */
-private fun SecondaryComponent.estimatedWidthDp(): Float =
+private fun SecondaryComponent.estimatedWidthDp(spToDp: (Float) -> Float): Float =
     when (this) {
-        is TemplateText -> estimateTextWidthDp(value, MatrixDefaults.SecondaryTextSize.value)
+        is TemplateText ->
+            estimateTextWidthDp(value, spToDp(MatrixDefaults.SecondaryTextSize.value))
     }
 
 /**

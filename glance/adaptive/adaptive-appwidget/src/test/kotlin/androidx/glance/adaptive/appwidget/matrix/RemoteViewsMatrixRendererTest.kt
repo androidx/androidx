@@ -292,11 +292,63 @@ class RemoteViewsMatrixRendererTest {
 
         val primary =
             root.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
-        // 348 dp wide less 2 x 20 dp padding leaves 308 dp, of which the secondary takes 40%.
-        val capPx = (308f * 0.4f).dpToPx(context.density)
+        // 348 dp wide less 2 x 12 dp padding leaves 324 dp, of which the secondary takes 40%.
+        val capPx = (324f * 0.4f).dpToPx(context.density)
         assertThat(secondary(root).maxWidth).isEqualTo(capPx)
         assertThat(secondary(root).width).isAtMost(capPx)
         assertThat(primary.width).isGreaterThan(0)
+    }
+
+    // The platform draws 30 sp text no larger at font scale 1.5, and 35 dp large at 1.8.
+
+    @Test
+    @Config(fontScale = 1.5f)
+    fun header_keepsThePrimaryDigitsThatStillFitAtTheFontScale() {
+        assertThat(primaryText(GlanceSurfaceSize(176, 88), secondary = null)).isEqualTo("11056")
+        // The secondary text does grow, and leaves less room.
+        assertThat(primaryText(GlanceSurfaceSize(220, 88), secondary = "Steps")).isEqualTo("11K")
+    }
+
+    @Test
+    @Config(fontScale = 1.8f)
+    fun header_shortensThePrimaryTextThatNoLongerFitsAtTheFontScale() {
+        assertThat(primaryText(GlanceSurfaceSize(176, 88), secondary = null)).isEqualTo("11K")
+    }
+
+    private fun primaryText(dimensions: GlanceSurfaceSize, secondary: String?): String {
+        val root =
+            render(
+                MatrixCardContent(
+                    leading = Ring(progress = 0.55f),
+                    primary = TemplateText("11,056"),
+                    secondary = secondary?.let { TemplateText(it) },
+                ),
+                dimensions,
+            )
+        return root
+            .findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
+            .text
+            .toString()
+    }
+
+    @Test
+    fun card_shortRowKeepsItsSidePaddingAndGivesUpTheRest() {
+        val root =
+            render(
+                MatrixCardContent(
+                    leading = Ring(progress = 0.55f),
+                    primary = TemplateText("11,056"),
+                    secondary = TemplateText("Steps"),
+                ),
+                GlanceSurfaceSize(344, 72),
+            )
+
+        val card = root.findViewById<View>(android.R.id.background)
+        val density = context.density
+        assertThat(card.paddingLeft).isEqualTo(12f.dpToPx(density))
+        assertThat(card.paddingRight).isEqualTo(12f.dpToPx(density))
+        assertThat(card.paddingTop).isEqualTo(8f.dpToPx(density))
+        assertThat(card.paddingBottom).isEqualTo(8f.dpToPx(density))
     }
 
     @Test

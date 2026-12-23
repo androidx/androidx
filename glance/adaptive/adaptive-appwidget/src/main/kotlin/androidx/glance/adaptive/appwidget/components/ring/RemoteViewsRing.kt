@@ -105,7 +105,7 @@ internal fun ContainedRing.buildRemoteViews(context: Context, containerSize: Dp)
     val valueId = R.id.glance_adaptive_appwidget_remoteviews_ring_value
     views.setTextViewText(
         valueId,
-        fitMetric(value, geometry.valueMaxWidth.value, geometry.fontSize),
+        fitMetric(value, geometry.valueMaxWidth.value, geometry.fontSize.value),
     )
     views.setTextSizeSp(valueId, geometry.fontSize.value)
     // The value sits over the ring and must not widen the circle past it.
