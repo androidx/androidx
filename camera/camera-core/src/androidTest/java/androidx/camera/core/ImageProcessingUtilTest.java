@@ -30,6 +30,7 @@ import static androidx.camera.testing.impl.ImageProxyUtil.getDefaultYuvFormatPla
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeFalse;
 
 import android.graphics.Bitmap;
@@ -594,6 +595,167 @@ public class ImageProcessingUtilTest {
 
         // Assert second bitmap now has the same color as first bitmap
         assertBitmapColor(bitmap2, Color.YELLOW, 0);
+    }
+
+    @Test
+    public void copyByteBufferToBitmapRegion_copiesStripsWithRemainderAndPadding() {
+        int width = 17;
+        int height = 10;
+        int stripHeight = 3;
+        int bufferStride = width * 4 + PADDING_BYTES;
+
+        Bitmap dstBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        dstBitmap.eraseColor(Color.BLACK);
+        ByteBuffer stripBuffer = ByteBuffer.allocateDirect(bufferStride * stripHeight);
+
+        try {
+            // Fill each row with a distinct color across 4 strips (3, 3, 3, 1 remainder).
+            for (int y = 0; y < height; y += stripHeight) {
+                int rows = Math.min(stripHeight, height - y);
+                for (int r = 0; r < rows; r++) {
+                    int rowIndex = y + r;
+                    int red = (rowIndex * 25) & 0xFF;
+                    int green = (255 - rowIndex * 20) & 0xFF;
+                    int blue = (50 + rowIndex * 15) & 0xFF;
+                    for (int x = 0; x < width; x++) {
+                        int offset = r * bufferStride + x * 4;
+                        stripBuffer.put(offset, (byte) red);
+                        stripBuffer.put(offset + 1, (byte) green);
+                        stripBuffer.put(offset + 2, (byte) blue);
+                        stripBuffer.put(offset + 3, (byte) 0xFF);
+                    }
+                }
+                ImageProcessingUtil.copyByteBufferToBitmap(
+                        dstBitmap, stripBuffer, bufferStride, y, rows);
+            }
+
+            for (int y = 0; y < height; y++) {
+                int expected = Color.rgb((y * 25) & 0xFF, (255 - y * 20) & 0xFF,
+                        (50 + y * 15) & 0xFF);
+                for (int x = 0; x < width; x++) {
+                    assertThat(dstBitmap.getPixel(x, y)).isEqualTo(expected);
+                }
+            }
+        } finally {
+            dstBitmap.recycle();
+        }
+    }
+
+    @Test
+    public void copyByteBufferToBitmapRegion_leavesNeighboringRowsUntouchedAndValidatesBounds() {
+        int width = 8;
+        int height = 6;
+        int rowStride = width * 4;
+        Bitmap dstBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        dstBitmap.eraseColor(Color.BLUE);
+        ByteBuffer stripBuffer = ByteBuffer.allocateDirect(rowStride * 2);
+        for (int i = 0; i < width * 2; i++) {
+            stripBuffer.put(i * 4, (byte) 0xFF);
+            stripBuffer.put(i * 4 + 1, (byte) 0x00);
+            stripBuffer.put(i * 4 + 2, (byte) 0x00);
+            stripBuffer.put(i * 4 + 3, (byte) 0xFF);
+        }
+
+        try {
+            ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer, rowStride, 2, 2);
+
+            for (int y = 0; y < height; y++) {
+                int expected = (y == 2 || y == 3) ? Color.RED : Color.BLUE;
+                assertThat(dstBitmap.getPixel(0, y)).isEqualTo(expected);
+            }
+
+            // Out-of-bounds range must throw IllegalArgumentException.
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer, rowStride,
+                            5, 2));
+
+            // Undersized ByteBuffer capacity must throw IllegalArgumentException.
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer, rowStride,
+                            0, 3));
+
+            // Non-direct buffer, negative offset, non-positive height, and small stride.
+            ByteBuffer heapBuffer = ByteBuffer.allocate(rowStride * 2);
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, heapBuffer, rowStride,
+                            0, 2));
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer, rowStride,
+                            -1, 1));
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer, rowStride,
+                            0, 0));
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer,
+                            rowStride - 4, 0, 1));
+
+            // Integer overflow in offset + height and stride * (copyHeight - 1) must throw.
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer, rowStride,
+                            Integer.MAX_VALUE, 1));
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer,
+                            Integer.MAX_VALUE, 0, 2));
+
+            // Non-zero ByteBuffer position and reduced limit must be ignored (reads from index 0).
+            dstBitmap.eraseColor(Color.BLUE);
+            stripBuffer.put(0, (byte) 0x00);
+            stripBuffer.put(1, (byte) 0xFF);
+            stripBuffer.put(2, (byte) 0x00);
+            stripBuffer.put(3, (byte) 0xFF);
+            stripBuffer.position(8).limit(12);
+            ImageProcessingUtil.copyByteBufferToBitmap(dstBitmap, stripBuffer, rowStride, 1, 1);
+            assertThat(dstBitmap.getPixel(0, 1)).isEqualTo(Color.GREEN);
+            assertThat(dstBitmap.getPixel(1, 1)).isEqualTo(Color.RED);
+            assertThat(dstBitmap.getPixel(0, 0)).isEqualTo(Color.BLUE);
+        } finally {
+            dstBitmap.recycle();
+        }
+    }
+
+    @Test
+    public void copyByteBufferToBitmapRegion_rejectsInvalidBitmapsAndAcceptsExactLastRowCapacity() {
+        int width = 8;
+        int height = 4;
+        int paddedStride = width * 4 + PADDING_BYTES;
+        // Exact minimum capacity for 2 rows: 1 full padded stride + 1 unpadded final row.
+        ByteBuffer exactBuffer = ByteBuffer.allocateDirect(paddedStride + width * 4);
+        for (int r = 0; r < 2; r++) {
+            for (int x = 0; x < width; x++) {
+                int offset = r * paddedStride + x * 4;
+                exactBuffer.put(offset, (byte) 0x00);
+                exactBuffer.put(offset + 1, (byte) 0xFF);
+                exactBuffer.put(offset + 2, (byte) 0x00);
+                exactBuffer.put(offset + 3, (byte) 0xFF);
+            }
+        }
+
+        Bitmap validBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Bitmap rgb565Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565);
+        Bitmap immutableBitmap = validBitmap.copy(Bitmap.Config.ARGB_8888, /* isMutable= */ false);
+        Bitmap recycledBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        recycledBitmap.recycle();
+        try {
+            validBitmap.eraseColor(Color.BLACK);
+            ImageProcessingUtil.copyByteBufferToBitmap(validBitmap, exactBuffer, paddedStride,
+                    1, 2);
+            assertThat(validBitmap.getPixel(width - 1, 1)).isEqualTo(Color.GREEN);
+            assertThat(validBitmap.getPixel(width - 1, 2)).isEqualTo(Color.GREEN);
+
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(rgb565Bitmap, exactBuffer,
+                            paddedStride, 0, 1));
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(immutableBitmap, exactBuffer,
+                            paddedStride, 0, 1));
+            assertThrows(IllegalArgumentException.class, () ->
+                    ImageProcessingUtil.copyByteBufferToBitmap(recycledBitmap, exactBuffer,
+                            paddedStride, 0, 1));
+        } finally {
+            validBitmap.recycle();
+            rgb565Bitmap.recycle();
+            immutableBitmap.recycle();
+        }
     }
 
     @Test

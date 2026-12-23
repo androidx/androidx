@@ -22,6 +22,7 @@
 
 #include <cinttypes>
 #include <cstdlib>
+#include <limits>
 
 #include <android/bitmap.h>
 
@@ -152,6 +153,79 @@ JNIEXPORT jint Java_androidx_camera_core_ImageProcessingUtil_nativeCopyBetweenBy
     // balance call to AndroidBitmap_lockPixels
     int unlockResult = AndroidBitmap_unlockPixels(env,bitmap);
     if (unlockResult != 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+JNIEXPORT jint Java_androidx_camera_core_ImageProcessingUtil_nativeCopyByteBufferToBitmapRegion(
+        JNIEnv* env,
+        jclass,
+        jobject bitmap,
+        jobject src_buffer,
+        jint src_stride_argb,
+        jint dst_row_offset,
+        jint copy_height
+) {
+    if (bitmap == nullptr || src_buffer == nullptr ||
+            src_stride_argb <= 0 || dst_row_offset < 0 || copy_height <= 0) {
+        return -1;
+    }
+
+    AndroidBitmapInfo info;
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return -1;
+    }
+    if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 || info.width == 0 || info.height == 0) {
+        return -1;
+    }
+    if (info.width > static_cast<uint32_t>(std::numeric_limits<int>::max()) ||
+            info.stride < static_cast<uint64_t>(info.width) * 4u ||
+            info.stride > static_cast<uint32_t>(std::numeric_limits<int>::max())) {
+        return -1;
+    }
+    if (static_cast<uint64_t>(dst_row_offset) + static_cast<uint64_t>(copy_height) >
+            static_cast<uint64_t>(info.height)) {
+        return -1;
+    }
+    if (static_cast<uint64_t>(src_stride_argb) < static_cast<uint64_t>(info.width) * 4u) {
+        return -1;
+    }
+
+    uint8_t* bufferAddress = static_cast<uint8_t*>(env->GetDirectBufferAddress(src_buffer));
+    jlong bufferCapacity = env->GetDirectBufferCapacity(src_buffer);
+    if (bufferAddress == nullptr || bufferCapacity < 0) {
+        return -1;
+    }
+    uint64_t requiredBytes =
+            static_cast<uint64_t>(src_stride_argb) * static_cast<uint64_t>(copy_height - 1) +
+            static_cast<uint64_t>(info.width) * 4u;
+    if (static_cast<uint64_t>(bufferCapacity) < requiredBytes) {
+        return -1;
+    }
+
+    void* bitmapAddress = nullptr;
+    if (AndroidBitmap_lockPixels(env, bitmap, &bitmapAddress) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return -1;
+    }
+    if (bitmapAddress == nullptr) {
+        AndroidBitmap_unlockPixels(env, bitmap);
+        return -1;
+    }
+
+    uint8_t* dstAddress = reinterpret_cast<uint8_t*>(bitmapAddress) +
+            static_cast<size_t>(dst_row_offset) * static_cast<size_t>(info.stride);
+    int copyResult = libyuv::ARGBCopy(
+            bufferAddress,
+            src_stride_argb,
+            dstAddress,
+            static_cast<int>(info.stride),
+            static_cast<int>(info.width),
+            copy_height);
+
+    int unlockResult = AndroidBitmap_unlockPixels(env, bitmap);
+    if (copyResult != 0 || unlockResult != ANDROID_BITMAP_RESULT_SUCCESS) {
         return -1;
     }
 

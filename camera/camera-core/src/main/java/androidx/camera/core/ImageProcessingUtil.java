@@ -134,6 +134,43 @@ public final class ImageProcessingUtil {
     }
 
     /**
+     * Copies a horizontal strip of RGBA_8888 pixels from a direct {@link ByteBuffer} into a
+     * mutable, non-recycled {@link Bitmap} starting at {@code dstRowOffset}.
+     *
+     * <p>Reads directly from byte index 0 of {@code byteBuffer} (ignoring buffer position and
+     * limit), matching {@link #copyByteBufferToBitmap(Bitmap, ByteBuffer, int)}.
+     *
+     * @param bitmap       destination mutable, non-recycled {@link Bitmap}
+     *                     (must be {@link Bitmap.Config#ARGB_8888})
+     * @param byteBuffer   source direct {@link ByteBuffer}
+     * @param bufferStride the row stride in bytes of {@code byteBuffer}
+     * @param dstRowOffset the starting row index in {@code bitmap}
+     * @param copyHeight   the number of rows to copy
+     */
+    public static void copyByteBufferToBitmap(@NonNull Bitmap bitmap,
+            @NonNull ByteBuffer byteBuffer, int bufferStride, int dstRowOffset, int copyHeight) {
+        Preconditions.checkArgument(byteBuffer.isDirect(), "ByteBuffer is not direct.");
+        Preconditions.checkArgument(!bitmap.isRecycled(), "Bitmap is recycled.");
+        Preconditions.checkArgument(bitmap.isMutable(), "Bitmap is not mutable.");
+        Preconditions.checkArgument(bitmap.getConfig() == Bitmap.Config.ARGB_8888,
+                "Bitmap config must be ARGB_8888.");
+        Preconditions.checkArgument(dstRowOffset >= 0 && copyHeight > 0
+                        && (long) dstRowOffset + copyHeight <= bitmap.getHeight(),
+                "Copy range out of bitmap bounds.");
+        long minRowBytes = (long) bitmap.getWidth() * 4L;
+        Preconditions.checkArgument(bufferStride >= minRowBytes,
+                "Buffer stride is smaller than bitmap width * 4.");
+        long requiredBytes = (long) bufferStride * (copyHeight - 1) + minRowBytes;
+        Preconditions.checkArgument(byteBuffer.capacity() >= requiredBytes,
+                "ByteBuffer capacity is too small for copyHeight.");
+        int result = nativeCopyByteBufferToBitmapRegion(
+                bitmap, byteBuffer, bufferStride, dstRowOffset, copyHeight);
+        if (result != 0) {
+            throw new UnsupportedOperationException("Failed to copy ByteBuffer strip to Bitmap.");
+        }
+    }
+
+    /**
      * Writes a JPEG bytes data as an Image into the Surface. Returns true if it succeeds and false
      * otherwise.
      */
@@ -766,6 +803,9 @@ public final class ImageProcessingUtil {
             int sourceStride, int destinationStride, int width, int height,
             boolean isCopyBufferToBitmap);
 
+    private static native int nativeCopyByteBufferToBitmapRegion(@NonNull Bitmap bitmap,
+            @NonNull ByteBuffer srcBuffer,
+            int srcStride, int dstRowOffset, int copyHeight);
 
     private static native int nativeWriteJpegToSurface(byte @NonNull [] jpegArray,
             @NonNull Surface surface);
