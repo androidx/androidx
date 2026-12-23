@@ -19,7 +19,6 @@ package androidx.glance.adaptive.lint
 import com.android.tools.lint.client.api.IssueRegistry
 import com.android.tools.lint.client.api.Vendor
 import com.android.tools.lint.detector.api.CURRENT_API
-import com.android.tools.lint.detector.api.Issue
 
 /** [IssueRegistry] for Glance Adaptive lint checks. */
 class GlanceAdaptiveIssueRegistry : IssueRegistry() {
@@ -27,7 +26,12 @@ class GlanceAdaptiveIssueRegistry : IssueRegistry() {
     override val api = 16
     override val minApi = CURRENT_API
 
-    override val issues = emptyList<Issue>()
+    override val issues =
+        listOf(
+            TrackTemplateDslDetector.MISSING_SLOT,
+            TrackTemplateDslDetector.DUPLICATE_SLOT,
+            TrackTemplateDslDetector.TOO_MANY_SUPPORTING_ITEMS,
+        )
 
     override val vendor =
         Vendor(

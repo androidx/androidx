@@ -27,6 +27,7 @@ dependencies {
 
     testImplementation(libs.kotlinStdlib)
     testImplementation(libs.androidLint)
+    testImplementation(libs.androidLintTests)
     testImplementation(libs.junit)
     testImplementation(libs.truth)
 }
