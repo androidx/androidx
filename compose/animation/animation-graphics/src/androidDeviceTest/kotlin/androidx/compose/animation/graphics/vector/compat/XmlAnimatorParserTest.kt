@@ -16,6 +16,7 @@
 
 package androidx.compose.animation.graphics.vector.compat
 
+import android.view.InflateException
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.graphics.res.AccelerateEasing
@@ -36,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -79,6 +81,32 @@ class XmlAnimatorParserTest {
         assertThat(holder.yPropertyName).isEqualTo("translateY")
         assertThat(holder.pathData).hasSize(3)
         assertThat(holder.interpolator).isEqualTo(LinearEasing)
+    }
+
+    @Test
+    fun objectAnimator2D_singleAxis() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val a =
+            loadAnimatorResource(
+                context.theme,
+                context.resources,
+                R.animator.object_animator_2d_x_only,
+            )
+        val holder = (a as ObjectAnimator).holders.single() as PropertyValuesHolder2D
+        assertThat(holder.xPropertyName).isEqualTo("translateX")
+        assertThat(holder.yPropertyName).isNull()
+    }
+
+    @Test
+    fun objectAnimator2D_withoutPropertyNames_throws() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertThrows(InflateException::class.java) {
+            loadAnimatorResource(
+                context.theme,
+                context.resources,
+                R.animator.object_animator_2d_no_names,
+            )
+        }
     }
 
     @Test

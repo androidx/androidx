@@ -19,13 +19,16 @@ package androidx.compose.animation.graphics.vector
 import androidx.collection.MutableScatterMap
 import androidx.collection.mutableScatterMapOf
 import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.DurationBasedAnimationSpec
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.KeyframesSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateValue
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.tween
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.PathNode
@@ -41,6 +45,7 @@ import androidx.compose.ui.graphics.vector.VectorProperty
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
+import androidx.compose.ui.util.fastMapIndexed
 import androidx.compose.ui.util.fastMaxBy
 import androidx.compose.ui.util.fastSumBy
 import androidx.compose.ui.util.fastZip
@@ -70,30 +75,34 @@ internal sealed class Animator {
             remember(overallDuration) {
                 mutableScatterMapOf<String, PropertyValues<*>>().also {
                     collectPropertyValues(it, overallDuration, 0)
+                    it.forEachValue { values -> values.timestamps.sortBy { t -> t.timeMillis } }
                 }
             }
         propertyValuesMap.forEach { propertyName, values ->
-            values.timestamps.sortBy { it.timeMillis }
-            val state = values.createState(transition, propertyName, overallDuration)
             @Suppress("UNCHECKED_CAST")
-            when (propertyName) {
-                "rotation" -> config.rotationState = state as State<Float>
-                "pivotX" -> config.pivotXState = state as State<Float>
-                "pivotY" -> config.pivotYState = state as State<Float>
-                "scaleX" -> config.scaleXState = state as State<Float>
-                "scaleY" -> config.scaleYState = state as State<Float>
-                "translateX" -> config.translateXState = state as State<Float>
-                "translateY" -> config.translateYState = state as State<Float>
-                "fillAlpha" -> config.fillAlphaState = state as State<Float>
-                "strokeWidth" -> config.strokeWidthState = state as State<Float>
-                "strokeAlpha" -> config.strokeAlphaState = state as State<Float>
-                "trimPathStart" -> config.trimPathStartState = state as State<Float>
-                "trimPathEnd" -> config.trimPathEndState = state as State<Float>
-                "trimPathOffset" -> config.trimPathOffsetState = state as State<Float>
-                "fillColor" -> config.fillColorState = state as State<Color>
-                "strokeColor" -> config.strokeColorState = state as State<Color>
-                "pathData" -> config.pathDataState = state as State<List<PathNode>>
-                else -> throw IllegalStateException("Unknown propertyName: $propertyName")
+            if (values is PropertyValues2D) {
+                // Let 1D animators take precedence on shared properties.
+                // TODO(b/599670878): Merge 1D and 2D animators on the same property into one
+                // timeline.
+                val xName = values.xPropertyName?.takeIf { it !in propertyValuesMap }
+                val yName = values.yPropertyName?.takeIf { it !in propertyValuesMap }
+                if (xName != null || yName != null) {
+                    val state = values.createState(transition, propertyName, overallDuration)
+                    if (xName != null) {
+                        config.setFloatState(xName, remember(state) { OffsetX(state) })
+                    }
+                    if (yName != null) {
+                        config.setFloatState(yName, remember(state) { OffsetY(state) })
+                    }
+                }
+            } else {
+                val state = values.createState(transition, propertyName, overallDuration)
+                when (propertyName) {
+                    "fillColor" -> config.fillColorState = state as State<Color>
+                    "strokeColor" -> config.strokeColorState = state as State<Color>
+                    "pathData" -> config.pathDataState = state as State<List<PathNode>>
+                    else -> config.setFloatState(propertyName, state as State<Float>)
+                }
             }
         }
     }
@@ -121,6 +130,10 @@ internal class Timestamp<T>(
                 else -> throw RuntimeException("Unexpected value type: $holder")
             }
                 as KeyframesSpec<T>
+        return withRepeat(spec)
+    }
+
+    fun withRepeat(spec: DurationBasedAnimationSpec<T>): FiniteAnimationSpec<T> {
         return if (repeatCount == 0) {
             spec
         } else {
@@ -219,6 +232,58 @@ private class ColorPropertyValues : PropertyValues<Color>() {
     }
 }
 
+// Runs as one Offset animation so x and y always come from the same point on the path.
+private class PropertyValues2D(val xPropertyName: String?, val yPropertyName: String?) :
+    PropertyValues<Offset>() {
+
+    @Composable
+    override fun createState(
+        transition: Transition<Boolean>,
+        propertyName: String,
+        overallDuration: Int,
+    ): State<Offset> {
+        // Scope PathPositions to composition so AnimatedImageVector retains no PathMeasure peers.
+        val positions =
+            remember(timestamps) {
+                timestamps.fastMap { PathPositions((it.holder as PropertyValuesHolder2D).pathData) }
+            }
+        return transition.animateValue(
+            typeConverter = Offset.VectorConverter,
+            transitionSpec = {
+                val spec =
+                    combined(
+                        timestamps.fastMapIndexed { index, timestamp ->
+                            val holder = timestamp.holder as PropertyValuesHolder2D
+                            timestamp.timeMillis to
+                                timestamp.withRepeat(
+                                    pathAnimation(
+                                        positions[index],
+                                        timestamp.durationMillis,
+                                        holder.interpolator,
+                                    )
+                                )
+                        }
+                    )
+                if (targetState) spec else spec.reversed(overallDuration)
+            },
+            label = propertyName,
+            targetValueByState = { atEnd ->
+                if (atEnd) positions.last().end else positions.first().start
+            },
+        )
+    }
+}
+
+private class OffsetX(private val source: State<Offset>) : State<Float> {
+    override val value: Float
+        get() = source.value.x
+}
+
+private class OffsetY(private val source: State<Offset>) : State<Float> {
+    override val value: Float
+        get() = source.value.y
+}
+
 private class PathPropertyValues : PropertyValues<List<PathNode>>() {
 
     @Composable
@@ -281,7 +346,22 @@ internal data class ObjectAnimator(
         holders.fastForEach { holder ->
             when (holder) {
                 is PropertyValuesHolder2D -> {
-                    // TODO(b/178978971): Implement path animation
+                    // Key by both names so consecutive path animators on the same pair share one
+                    // timeline.
+                    val key = "${holder.xPropertyName}/${holder.yPropertyName}"
+                    val values =
+                        propertyValuesMap[key] as PropertyValues2D?
+                            ?: PropertyValues2D(holder.xPropertyName, holder.yPropertyName)
+                    values.timestamps.add(
+                        Timestamp(
+                            parentDelay + startDelay,
+                            duration,
+                            repeatCount,
+                            repeatMode,
+                            holder,
+                        )
+                    )
+                    propertyValuesMap[key] = values
                 }
                 is PropertyValuesHolderFloat -> {
                     val values =
@@ -373,12 +453,13 @@ internal data class AnimatorSet(val animators: List<Animator>, val ordering: Ord
 
 internal sealed class PropertyValuesHolder<T>
 
+/** Path-based animator holder. At least one of [xPropertyName] or [yPropertyName] is non-null. */
 internal data class PropertyValuesHolder2D(
-    val xPropertyName: String,
-    val yPropertyName: String,
+    val xPropertyName: String?,
+    val yPropertyName: String?,
     val pathData: List<PathNode>,
     val interpolator: Easing,
-) : PropertyValuesHolder<Pair<Float, Float>>()
+) : PropertyValuesHolder<Offset>()
 
 internal sealed class PropertyValuesHolder1D<T>(val propertyName: String) :
     PropertyValuesHolder<T>() {
@@ -493,6 +574,25 @@ internal class StateVectorConfig : VectorConfig {
             is VectorProperty.TrimPathOffset -> trimPathOffsetState?.value ?: defaultValue
         }
             as T
+    }
+
+    fun setFloatState(propertyName: String, state: State<Float>) {
+        when (propertyName) {
+            "rotation" -> rotationState = state
+            "pivotX" -> pivotXState = state
+            "pivotY" -> pivotYState = state
+            "scaleX" -> scaleXState = state
+            "scaleY" -> scaleYState = state
+            "translateX" -> translateXState = state
+            "translateY" -> translateYState = state
+            "fillAlpha" -> fillAlphaState = state
+            "strokeWidth" -> strokeWidthState = state
+            "strokeAlpha" -> strokeAlphaState = state
+            "trimPathStart" -> trimPathStartState = state
+            "trimPathEnd" -> trimPathEndState = state
+            "trimPathOffset" -> trimPathOffsetState = state
+            else -> throw IllegalStateException("Unknown propertyName: $propertyName")
+        }
     }
 
     fun merge(config: StateVectorConfig) {
