@@ -530,9 +530,10 @@ CameraX involves complex hardware interactions, making robust testing essential.
   - **Broad Multi-OEM Pools, Changed-Path Proof & Temporary Probes**:
     When a non-test CameraX library change exercises camera or HAL execution
     paths without a provably narrow single-device, quirk, or chart-only blast
-    radius, do **not** rely on 1–2 smoke-test classes, narrow flagship-only
-    sampling, or existing happy-path suites that never reach the changed branch
-    as the sole pre-submit gate. Run **comprehensive related module +
+    radius (evaluated on the *changed path*, not the narrow bug report), do
+    **not** rely on 1–2 smoke-test classes, narrow flagship-only sampling, or
+    existing happy-path suites that never reach the changed branch as the sole
+    pre-submit gate. Run **comprehensive related module +
     `integration-tests` `androidTest` suites** across a **broad multi-OEM
     physical device pool** (`>= 3` OEMs, `>= 2` API levels incl. boundaries,
     vs. fleet baselines, scaling parallel execution with available host memory
@@ -623,12 +624,14 @@ for:
   refactoring, two-tier host migration with the **Single Smoke Test Guardrail**
   on real devices (`CamcorderProfile`, `MediaCodecList`), and cross-repo
   downstream CI synchronization (`AGENTS_INTERNAL.md` Section 4.5).
-- **Section 10 — Android Framework & CTS Skepticism, Changed-Path Proof &
-  Reviewer Probes**: multi-OEM verification beyond Javadoc/CTS (`>= 3` OEMs,
-  `>= 2` API levels incl. boundaries), branch-to-test reachability beyond
-  existing happy-path suites, temporary reviewer Before/After host repros and
-  device probes (reverted before upload), and high-blast-radius / stack-tip
-  checks (`AndroidManifest.xml`, startup hooks, shared executors, `api/*.txt`).
+- **Section 10 — Framework & CTS Skepticism, Condition Scoping & Probes**:
+  multi-OEM verification beyond Javadoc/CTS (`>= 3` OEMs, `>= 2` API levels
+  incl. boundaries), branch-to-test reachability beyond happy-path suites,
+  temporary reviewer Before/After host repros and device probes,
+  high-blast-radius / stack-tip checks, condition-based test scoping by changed
+  path (incl. real `Build.DEVICE`/`Build.MODEL` SKU tuples), pre-design census
+  probes, and cheapest-disproof-first run order with load-triggered `Before`
+  runs.
 
 
 

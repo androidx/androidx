@@ -21,8 +21,8 @@ description: >-
 >    Audit, Plan/Report Audit, or Multi-Model Verification** *(Steps 1-7 & Modes
 >    1-5)* -> Read `camera/.agents/skills/camerax-code-review/SKILL.md`
 >    ([`camerax-code-review`][skill-review]; plus `MULTI_MODEL_HARNESS.md` for
->    orchestrators and [`VERIFICATION_AND_PROBES.md`][probes-ref] for Mode 1
->    probes).
+>    orchestrators and [`VERIFICATION_AND_PROBES.md`][probes-ref] for
+>    probes/scope).
 > 2. **Writing/Modifying Code, API/Design Questions, Refactoring, Preparing
 >    Commits / CLs, or Updating Docs** *(Standards Hierarchy, 4-Layer
 >    Package/Object-Job Map, Pre-Placement, Workflow, Commit Rules, &
@@ -31,7 +31,8 @@ description: >-
 >    ([`camerax-guidelines-governance`][skill-gov]; plus
 >    [`COMMIT_AND_AMEND.md`][commit-ref] when branching/committing,
 >    [`PROMPT_GOVERNANCE.md`][prompt-gov-ref] when updating docs, and
->    `camerax-testing/SKILL.md` Section 1 when modifying code or fixing bugs).
+>    `camerax-testing/SKILL.md` Sec 1 + `VERIFICATION_AND_PROBES.md` for
+>    code or bug fixes).
 > 3. **Writing/Running Unit (Robolectric) or Device (`androidTest`) Tests, Test
 >    Strategy, Debugging Leaks, or Test Pyramid / Probes** *(Sections 1-4 &
 >    9-10)* -> Read `camera/.agents/skills/camerax-testing/SKILL.md`
@@ -274,7 +275,7 @@ invariants:
     (lightweight) or **2 parallel cross-family verifiers** in 1 turn
     (architectural/`DeviceQuirk`/HAL); **Code Edits** exit at R2 once
     cross-family + `0` `OPEN`/`REGRESSED`/`PATCHED_PENDING_REAUDIT` hold (**1**
-    opposite-family pass for post-review fixes), scaling up to 5 rounds.
+    opposite-family pass for localized post-review fixes), up to 5 rounds.
 
 ## Prompt & Skill Update Governance Rule (Cross-File Refresh & Size Caps)
 

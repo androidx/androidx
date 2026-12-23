@@ -103,10 +103,10 @@ applicable. Prioritize clarity and conciseness.
       `camera2.adapter.CameraUseCaseAdapter`, and verifying `@CameraScope` vs.
       `@UseCaseCameraScope` lifetime retention) and whether new logic, state, or
       helpers are placed in the right object for an elegant, cohesive design.
-    - **Intentional Code & Workarounds:** Check comments, KDoc, git history
-      (e.g., `git --no-lazy-fetch blame -L <start>,<end> <file>`), and sibling
-      implementations to verify whether existing ordering, defensive checks, or
-      workarounds are intentional before modifying or flagging them.
+    - **Intentional Code & Workarounds:** Check linked issues, comments, KDoc,
+      git history (e.g., `git --no-lazy-fetch blame -L <start>,<end> <file>`),
+      and sibling implementations to verify whether existing ordering, defensive
+      checks, or workarounds are intentional before modifying or flagging them.
     - Also read `camera/AGENTS.md`, `camerax-guidelines-governance/SKILL.md`,
       and, when internal tooling is configured, `AGENTS_INTERNAL.md` (located at
       `$CAMERAX_INTERNAL_TOOLS_DIR/AGENTS_INTERNAL.md`).
@@ -482,7 +482,7 @@ applicable. Prioritize clarity and conciseness.
                  code from deleted files); unchanged pre-existing behavior is
                  `P3` unless blast radius or a contract materially worsens, or
                  it is an incomplete fix of the CL's target defect along the
-                 modified boundary.
+                 modified boundary (incl. unguarded sibling paths).
               2. *Reachable (Runtime & Classpath)*: for internal prod defects
                  confirm `>= 1` live prod caller at stack tip (for public APIs
                  or test CLs verify the API/test entrypoint; `N/A` for Bucket
@@ -588,19 +588,20 @@ applicable. Prioritize clarity and conciseness.
              CL review drafts `>= 3` blockers or spans a stack (`1–2` direct;
              `0` cost on clean CLs; never multi-round comment loops; full rules
              in `MULTI_MODEL_HARNESS.md`).
-           - *Post-Review Fix Sign-Off Fast-Path:* `1` opposite-vendor cold
-             full-diff pass + inline Turn 2 adjudication (`100%
-             VERIFIED_RESOLVED`, `0` `OPEN` `P0-P2`, `0` `REGRESSED`, `0`
-             unadjudicated dismissals).
+           - *Post-Review Fix Sign-Off Fast-Path (localized fixes):* `1`
+             opposite-vendor cold full-diff pass + inline Turn 2 adjudication
+             (`100% VERIFIED_RESOLVED`, `0` `OPEN` `P0-P2`, `0` `REGRESSED`,
+             `0` unadjudicated dismissals; other fixes: `2` parallel).
            - *Cold New Changes:* Cross-family R2 gate + Hard Convergence Exit
              Gate (auto-scaling R3–R5 while converging).
     *   **Read-Only Verifier, Search Discipline & Watchdog Recovery
         (`MULTI_MODEL_HARNESS.md`):** Verifiers stay strictly read-only (never
         edit repo files or run build/Gradle tasks), avoid unbounded
         `find`/`grep` across virtual/network filesystems or the repository root
-        (prefer indexed search, direct reads, or `-- camera/` diffs), and kill
-        lingering background tasks before exiting (full orchestrator watchdog
-        rules in `MULTI_MODEL_HARNESS.md`).
+        (prefer indexed search, direct reads, or `-- camera/` diffs), kill
+        lingering background tasks before exiting, and flag missing or truncated
+        evidence `UNVERIFIED` (never approving on incomplete data; full
+        orchestrator watchdog rules in `MULTI_MODEL_HARNESS.md`).
 7.  **Finalize / Present Deliverable:** Present the verified deliverable (noting
     the verification mode and rounds completed) or proceed to the pre-upload
     quality gate before committing or uploading.
