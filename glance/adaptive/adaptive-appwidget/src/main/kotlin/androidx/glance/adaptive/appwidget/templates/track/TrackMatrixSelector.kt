@@ -26,10 +26,15 @@ import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
+import androidx.glance.adaptive.core.slots.ActionComponent
 import androidx.glance.adaptive.core.slots.ContainedRing
 import androidx.glance.adaptive.core.slots.Graph
+import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.toSlotHero
+import androidx.glance.adaptive.core.templates.toSlotLeading
+import androidx.glance.adaptive.core.templates.toSlotSupporting
+import androidx.glance.adaptive.core.templates.toSlotText
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 
 /**
@@ -54,23 +59,31 @@ public object TrackMatrixSelector :
     override fun select(template: TrackTemplate, surface: AppWidgetSurface): MatrixContent {
         val tiers = SizeTiers.from(surface.dimensions, surface)
         val isNarrow = tiers.width == WidthTier.W1
-        val ring = template.leading as? Ring
-        val primaryText = template.primary as? TemplateText
+        val leading = template.smallVisual.toSlotLeading()
+        val ring = leading as? Ring
+        val bulbIcon =
+            when (leading) {
+                is Ring -> leading.icon
+                is Icon -> leading.icon
+                null -> null
+            }
+        val primaryText = template.primary.toSlotText()
 
         // The bulb draws the headline inside the ring on narrow, short placements.
         // TODO(b/584617288): Double-check bulb vs. card fallback when ring == null.
-        if (isNarrow && tiers.height <= HeightTier.H1 && primaryText != null) {
+        if (isNarrow && tiers.height <= HeightTier.H1) {
             return MatrixBulbContent(
                 component =
                     ContainedRing(
                         progress = ring?.progress,
                         value = primaryText.value,
-                        icon = ring?.icon,
+                        icon = bulbIcon,
                         sensitiveReplacement = primaryText.sensitiveReplacement,
                     ),
                 hasDroppedSlots =
-                    template.secondary != null ||
-                        template.hero != null ||
+                    leading == null ||
+                        template.secondary != null ||
+                        template.heroVisual != null ||
                         template.supporting.isNotEmpty(),
             )
         }
@@ -90,20 +103,34 @@ public object TrackMatrixSelector :
         val hero =
             when {
                 isNarrow || tiers.height < HeightTier.H3 -> null
-                tiers.height == HeightTier.H4 -> template.hero
-                else -> (template.hero as? Graph)?.withoutDescription() ?: template.hero
+                tiers.height == HeightTier.H4 -> template.heroVisual?.toSlotHero()
+                else ->
+                    template.heroVisual?.toSlotHero()?.let {
+                        (it as? Graph)?.withoutDescription() ?: it
+                    }
             }
+        val maxActions = minOf(actionCount, template.supporting.size)
+        val actions = ArrayList<ActionComponent>(maxActions)
+        for (i in template.supporting.indices) {
+            if (actions.size == maxActions) break
+            template.supporting[i].toSlotSupporting()?.let { actions.add(it) }
+        }
+        // TODO(b/584617288): Confirm with UX whether a card icon should be contained or bare.
+        val cardLeading =
+            (leading as? Icon)?.let { Icon(it.icon, it.contentDescription, contained = true) }
+                ?: leading
 
         return MatrixCardContent(
-            leading = template.leading,
-            primary = template.primary,
-            secondary = template.secondary?.takeIf { showSecondary },
+            leading = cardLeading,
+            primary = primaryText,
+            secondary = template.secondary?.takeIf { showSecondary }?.toSlotText(),
             hero = hero,
-            actions = template.supporting.subList(0, minOf(actionCount, template.supporting.size)),
+            actions = actions,
             hasDroppedSlots =
-                (template.secondary != null && !showSecondary) ||
-                    (template.hero != null && hero == null) ||
-                    template.supporting.size > actionCount,
+                leading == null ||
+                    (template.secondary != null && !showSecondary) ||
+                    (template.heroVisual != null && hero == null) ||
+                    actions.size < template.supporting.size,
         )
     }
 }

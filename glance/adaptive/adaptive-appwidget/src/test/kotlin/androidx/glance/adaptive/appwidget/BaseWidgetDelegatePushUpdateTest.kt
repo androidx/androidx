@@ -34,10 +34,11 @@ import androidx.glance.adaptive.core.renderer.TemplateRenderResult
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -658,13 +659,12 @@ class BaseWidgetDelegatePushUpdateTest {
             TestReceiver::class.java.name,
             widgetCategory = AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD,
         )
-        val template =
-            TrackTemplate(
-                leading = Ring(0.8f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
         AppWidgetTemplateRegistry.register(
             widgetName = "test_widget",
             templateClass = TrackTemplate::class.java,

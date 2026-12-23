@@ -25,10 +25,11 @@ import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -233,13 +234,12 @@ class WidgetTelemetryHandlerTest {
             RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(168, 28))
         val fullTarget =
             RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 264))
-        val template =
-            TrackTemplate(
-                leading = Ring(0.8f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
 
         handler.ensureTelemetryOptions(
             mapOf(compactTarget to listOf(710), fullTarget to listOf(711)),
@@ -283,11 +283,11 @@ class WidgetTelemetryHandlerTest {
 
         handler.ensureTelemetryOptions(
             mapOf(compactTarget to listOf(712)),
-            TrackTemplate(
-                leading = Ring(0.8f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-            ),
+            trackTemplate {
+                smallVisual(ProgressRing(0.8f))
+                primary(AdaptiveText("7,922"))
+                secondary(AdaptiveText("steps"))
+            },
         )
 
         assertThat(
@@ -304,13 +304,12 @@ class WidgetTelemetryHandlerTest {
         bindWidget(714)
         val compactTarget =
             RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(168, 28))
-        val template =
-            TrackTemplate(
-                leading = Ring(0.8f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.8f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
         AppWidgetTemplateRegistry.register(
             widgetName = "custom_widget",
             templateClass = TrackTemplate::class.java,
@@ -553,13 +552,12 @@ class WidgetTelemetryHandlerTest {
     }
 
     /** A [TrackTemplate] whose built-in layout drops slots at the compact test targets. */
-    private fun droppingTrackTemplate() =
-        TrackTemplate(
-            leading = Ring(0.8f),
-            primary = TemplateText("7,922"),
-            secondary = TemplateText("steps"),
-            supporting = listOf(TemplateText("Goal: 10,000")),
-        )
+    private fun droppingTrackTemplate() = trackTemplate {
+        smallVisual(ProgressRing(0.8f))
+        primary(AdaptiveText("7,922"))
+        secondary(AdaptiveText("steps"))
+        supporting { add(AdaptiveText("Goal: 10,000")) }
+    }
 
     private fun registerCustomTrackRenderer(surface: AppWidgetSurface) {
         AppWidgetTemplateRegistry.register(

@@ -17,7 +17,6 @@
 package androidx.glance.adaptive.wear.templates.track
 
 import android.content.Context
-import androidx.collection.floatListOf
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.RemoteComposeBuffer
@@ -29,13 +28,12 @@ import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocum
 import androidx.compose.remote.creation.compose.capture.toCoreProfile
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
-import androidx.glance.adaptive.core.slots.Badge
-import androidx.glance.adaptive.core.slots.Graph
-import androidx.glance.adaptive.core.slots.Icon
-import androidx.glance.adaptive.core.slots.IconButton
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
 import androidx.glance.adaptive.core.templates.ChartBar
-import androidx.glance.adaptive.core.templates.TemplateIcon
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.glance.adaptive.wear.renderer.WearWidgetRenderOutput
@@ -58,15 +56,15 @@ class WearTrackTemplateRendererTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private val template = trackTemplate {
-        leading {
-            progressRing(progress = 0.78f, icon = TemplateIcon.fromResource(TEST_VECTOR_GLYPH))
-        }
-        primary { text("11,056") }
-        secondary { text("Steps") }
+        smallVisual(
+            ProgressRing(progress = 0.78f, icon = AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH))
+        )
+        primary(AdaptiveText("11,056"))
+        secondary(AdaptiveText("Steps"))
         supporting {
-            text("55%")
-            text("10K goal")
-            badge("Z2")
+            add(AdaptiveText("55%"))
+            add(AdaptiveText("10K goal"))
+            add(AdaptiveStatusTag("Z2"))
         }
     }
 
@@ -113,9 +111,9 @@ class WearTrackTemplateRendererTest {
     @Test
     fun render_largeSurfaceWithoutSupporting_fallsBackToCaption() = runTest {
         val noSupportingTemplate = trackTemplate {
-            leading { progressRing(progress = 0.5f) }
-            primary { text("11,056") }
-            secondary { text("Steps") }
+            smallVisual(ProgressRing(progress = 0.5f))
+            primary(AdaptiveText("11,056"))
+            secondary(AdaptiveText("Steps"))
         }
         val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(212, 124))
         val document = captureWearDocument(noSupportingTemplate, surface)
@@ -126,13 +124,14 @@ class WearTrackTemplateRendererTest {
     }
 
     @Test
-    fun render_withoutOptionalFieldsOrLeadingRing_capturesCleanly() = runTest {
-        val barChartOnlyTemplate = trackTemplate {
-            primary { text("11,056") }
-            hero { barChart(listOf(ChartBar(0.6f), ChartBar(0.9f))) }
+    fun render_iconWithoutSecondaryOrSupporting_capturesWithoutProgressArc() = runTest {
+        val iconTemplate = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH))
+            primary(AdaptiveText("11,056"))
+            heroVisual(BarChart(listOf(ChartBar(0.6f), ChartBar(0.9f))))
         }
         val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(166, 96))
-        val document = captureWearDocument(barChartOnlyTemplate, surface)
+        val document = captureWearDocument(iconTemplate, surface)
 
         assertThat(document.mTextData.values).contains("11,056")
         assertThat(document.collectOperations().filterIsInstance<DrawArc>()).isEmpty()
@@ -140,12 +139,11 @@ class WearTrackTemplateRendererTest {
 
     @Test
     fun render_withLeadingIcon_capturesWithoutProgressArc() = runTest {
-        val iconTemplate =
-            TrackTemplate(
-                leading = Icon(icon = TEST_VECTOR_GLYPH, contentDescription = "Steps"),
-                primary = TemplateText("11,056"),
-                hero = Graph(values = floatListOf(0.5f, 0.8f)),
-            )
+        val iconTemplate = trackTemplate {
+            smallVisual(AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH))
+            primary(AdaptiveText("11,056"))
+            heroVisual(BarChart(listOf(ChartBar(0.5f / 0.8f), ChartBar(1f))))
+        }
         val surface = WearWidgetSurface.SMALL.withDimensions(GlanceSurfaceSize(195, 64))
         val document = captureWearDocument(iconTemplate, surface)
 
@@ -154,13 +152,13 @@ class WearTrackTemplateRendererTest {
     }
 
     @Test
-    fun formatSupportingText_joinsUpToMaxItemsAndSkipsButtons() {
+    fun formatSupportingText_joinsUpToMaxItemsAndSkipsUnsupportedBlocks() {
         val items =
             listOf(
-                IconButton(icon = TEST_VECTOR_GLYPH, contentDescription = "Log"),
-                TemplateText("55%"),
-                Badge("Z2"),
-                TemplateText("3,118 to go"),
+                AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH),
+                AdaptiveText("55%"),
+                AdaptiveStatusTag("Z2"),
+                AdaptiveText("3,118 to go"),
             )
 
         assertThat(formatSupportingText(items, maxItems = 2)).isEqualTo("55% \u00B7 Z2")
@@ -169,7 +167,7 @@ class WearTrackTemplateRendererTest {
         assertThat(formatSupportingText(emptyList(), maxItems = 2)).isNull()
         assertThat(
                 formatSupportingText(
-                    listOf(IconButton(icon = TEST_VECTOR_GLYPH, contentDescription = "Log")),
+                    listOf(AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)),
                     maxItems = 2,
                 )
             )

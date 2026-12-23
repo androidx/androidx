@@ -16,6 +16,8 @@
 
 package androidx.glance.adaptive.wear
 
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.glance.wear.core.WidgetInstanceId
@@ -33,8 +35,8 @@ import org.robolectric.annotation.Config
 class WearAdaptiveStoreTest {
 
     private fun testTrackTemplate(title: String): TrackTemplate = trackTemplate {
-        leading { progressRing(progress = 0.5f) }
-        primary { text(title) }
+        smallVisual(ProgressRing(progress = 0.5f))
+        primary(AdaptiveText(title))
     }
 
     @Before

@@ -37,13 +37,15 @@ import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
-import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.TemplateIcon
 import androidx.glance.adaptive.core.templates.list.listTemplate
 import androidx.glance.adaptive.core.templates.quickactions.quickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.reflect.ClassPath
 import com.google.common.truth.Truth.assertThat
@@ -102,12 +104,11 @@ class AppWidgetTemplateRegistryTest {
     @Test
     @Config(sdk = [36])
     fun defaultTemplates_includeTrackTemplate_belowApi37_usesRemoteViews() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.55f),
-                primary = TemplateText("Morning Run"),
-                supporting = listOf(TemplateText("5.2 km")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.55f))
+            primary(AdaptiveText("Morning Run"))
+            supporting { add(AdaptiveText("5.2 km")) }
+        }
         for (targetSurface in AppWidgetSurface.ALL) {
             val output =
                 AppWidgetTemplateRegistry.render(
@@ -127,12 +128,11 @@ class AppWidgetTemplateRegistryTest {
     @Test
     @Config(sdk = [37])
     fun defaultTemplates_includeTrackTemplate_api37_usesRemoteCompose() {
-        val template =
-            TrackTemplate(
-                leading = Ring(0.55f),
-                primary = TemplateText("Morning Run"),
-                supporting = listOf(TemplateText("5.2 km")),
-            )
+        val template = trackTemplate {
+            smallVisual(ProgressRing(0.55f))
+            primary(AdaptiveText("Morning Run"))
+            supporting { add(AdaptiveText("5.2 km")) }
+        }
         for (targetSurface in AppWidgetSurface.ALL) {
             val output =
                 AppWidgetTemplateRegistry.render(
@@ -578,13 +578,12 @@ class AppWidgetTemplateRegistryTest {
 
     @Test
     fun hasDroppedSlots_evaluatesBuiltInSelectorAndReturnsFalseForUnregisteredTemplates() {
-        val track =
-            TrackTemplate(
-                leading = Ring(0.55f),
-                primary = TemplateText("7,922"),
-                secondary = TemplateText("steps"),
-                supporting = listOf(TemplateText("Goal: 10,000")),
-            )
+        val track = trackTemplate {
+            smallVisual(ProgressRing(0.55f))
+            primary(AdaptiveText("7,922"))
+            secondary(AdaptiveText("steps"))
+            supporting { add(AdaptiveText("Goal: 10,000")) }
+        }
 
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(

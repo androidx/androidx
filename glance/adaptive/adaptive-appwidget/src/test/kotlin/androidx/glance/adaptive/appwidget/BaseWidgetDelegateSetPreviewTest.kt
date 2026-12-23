@@ -24,9 +24,9 @@ import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestReceive
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestTemplate
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurfaceDetector
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
-import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.ProgressRing
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
@@ -93,7 +93,10 @@ class BaseWidgetDelegateSetPreviewTest {
             TestReceiver::class.java.name,
             widgetCategory = allKnownCategories,
         )
-        val trackData = TrackTemplate(leading = Ring(0.5f), primary = TemplateText("7,922"))
+        val trackData = trackTemplate {
+            smallVisual(ProgressRing(0.5f))
+            primary(AdaptiveText("7,922"))
+        }
 
         rule.delegate().setPreview(widgetName = "test_widget", previewData = trackData)
 

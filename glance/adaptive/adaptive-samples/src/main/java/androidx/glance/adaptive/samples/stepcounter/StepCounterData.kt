@@ -20,8 +20,13 @@ import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
 import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ChartLabel
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.TemplateIcon
 import androidx.glance.adaptive.core.templates.quickactions.quickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
@@ -139,25 +144,30 @@ internal object StepCounterData {
         }
 
         return trackTemplate {
-            leading {
-                progressRing(
+            smallVisual(
+                ProgressRing(
                     progress = progress,
-                    icon = TemplateIcon.fromResource(R.drawable.ic_steps),
+                    icon = AdaptiveIcon.fromResource(R.drawable.ic_steps),
                 )
-            }
-            primary { text(formatter.format(todaySteps)) { sensitive("--") } }
-            secondary { text("Steps") }
-            hero {
-                barChart(bars = bars) {
-                    startLabel("7 Day Avg")
-                    endLabel(formatter.format(avgSteps))
-                }
-            }
+            )
+            primary(AdaptiveText(formatter.format(todaySteps), redactedText = "--"))
+            secondary(AdaptiveText("Steps"))
+            heroVisual(
+                BarChart(
+                    bars = bars,
+                    startLabel = ChartLabel(AdaptiveText("7 Day Avg")),
+                    endLabel =
+                        ChartLabel(AdaptiveText(formatter.format(avgSteps), redactedText = "--")),
+                )
+            )
             supporting {
-                text("$percent%") { sensitive("--") }
-                text(if (remaining > 0) "${formatter.format(remaining)} to go" else "Goal met") {
-                    sensitive("--")
-                }
+                add(AdaptiveText("$percent%", redactedText = "--"))
+                add(
+                    AdaptiveText(
+                        if (remaining > 0) "${formatter.format(remaining)} to go" else "Goal met",
+                        redactedText = "--",
+                    )
+                )
             }
         }
     }
@@ -180,10 +190,10 @@ internal object StepCounterData {
     }
 
     private fun unavailableTemplate(message: String): TrackTemplate = trackTemplate {
-        leading {
-            progressRing(progress = 0f, icon = TemplateIcon.fromResource(R.drawable.ic_steps))
-        }
-        primary { text("--") }
-        secondary { text(message) }
+        smallVisual(
+            ProgressRing(progress = 0f, icon = AdaptiveIcon.fromResource(R.drawable.ic_steps))
+        )
+        primary(AdaptiveText("--"))
+        secondary(AdaptiveText(message))
     }
 }

@@ -16,13 +16,15 @@
 
 package androidx.glance.adaptive.core.templates.track
 
-import androidx.collection.floatListOf
-import androidx.glance.adaptive.core.slots.Badge
-import androidx.glance.adaptive.core.slots.ChartLabel
-import androidx.glance.adaptive.core.slots.Graph
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveBlock
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
+import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ChartLabel
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.ProgressRing
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Test
@@ -30,64 +32,66 @@ import org.junit.Test
 class TrackTemplateTest {
 
     @Test
-    fun slotConstructor_populatesSemanticSlots() {
-        val template = sampleSlotTemplate("11,056")
+    fun constructor_populatesTypedBlocksAndPreservesRawValues() {
+        val template = sampleTemplate("11,056")
 
         assertThat(template).isInstanceOf(GlanceAdaptiveTemplate::class.java)
         assertThat(template.templateId).isEqualTo(TrackTemplate.TEMPLATE_ID)
         assertThat(TrackTemplate.TEMPLATE_ID).isEqualTo(1)
 
-        val leading = template.leading as Ring
-        assertThat(leading.progress).isEqualTo(0.55f)
-        assertThat(leading.icon).isEqualTo(1)
-
-        val primary = template.primary as TemplateText
-        assertThat(primary.value).isEqualTo("11,056")
-        assertThat(primary.sensitiveReplacement).isEqualTo("--")
-
-        assertThat((template.secondary as TemplateText).value).isEqualTo("Steps")
-        val hero = template.hero as Graph
-        assertThat(hero.startLabel?.text).isEqualTo("7 Day Avg")
-        assertThat(hero.endLabel?.text).isEqualTo("13,843")
-        assertThat(template.supporting).hasSize(2)
-        assertThat((template.supporting[0] as TemplateText).value).isEqualTo("55%")
-        assertThat((template.supporting[1] as Badge).label).isEqualTo("Z2")
+        assertThat(template.primary).isEqualTo(AdaptiveText("11,056", redactedText = "--"))
+        assertThat(template.secondary).isEqualTo(AdaptiveText("Steps"))
+        assertThat(template.smallVisual)
+            .isEqualTo(ProgressRing(1.25f, AdaptiveIcon.fromResource(1)))
+        assertThat((template.smallVisual as ProgressRing).progress).isEqualTo(1.25f)
+        val hero = template.heroVisual as BarChart
+        assertThat(hero.startLabel)
+            .isEqualTo(ChartLabel(AdaptiveText("7 Day Avg", redactedText = "--")))
+        assertThat(hero.endLabel).isEqualTo(ChartLabel(AdaptiveText("13,843")))
+        assertThat(template.supporting)
+            .containsExactly(AdaptiveText("55%"), AdaptiveStatusTag("Z2", outlineColor = 0))
+            .inOrder()
     }
 
     @Test
-    fun slotConstructor_acceptsLeadingRingOrHeroGraphAsTrackingVisual() {
-        val withRing =
-            TrackTemplate(leading = Ring(progress = 0.25f), primary = TemplateText("2,500"))
-        assertThat((withRing.leading as Ring).progress).isEqualTo(0.25f)
-        assertThat((withRing.primary as TemplateText).value).isEqualTo("2,500")
-        assertThat(withRing.hero).isNull()
-
-        val withHero =
+    fun constructor_acceptsRequiredSlotsOnly() {
+        val template =
             TrackTemplate(
-                primary = TemplateText("72 bpm"),
-                hero = Graph(values = floatListOf(0.3f, 0.6f), goal = 1.0f),
+                primary = AdaptiveText("2,500"),
+                smallVisual = AdaptiveIcon.fromResource(1),
             )
-        assertThat(withHero.leading).isNull()
-        assertThat(withHero.hero).isNotNull()
+        assertThat(template.primary).isEqualTo(AdaptiveText("2,500"))
+        assertThat(template.smallVisual).isEqualTo(AdaptiveIcon.fromResource(1))
+        assertThat(template.secondary).isNull()
+        assertThat(template.heroVisual).isNull()
+        assertThat(template.supporting).isEmpty()
     }
 
     @Test
-    fun rule_reportsMissingPrimaryTrackingVisualAndSupportingOverflow() {
-        val missingAll = assertFailsWith<IllegalArgumentException> { TrackTemplate() }
-        assertThat(missingAll.message).contains("a primary text")
-        assertThat(missingAll.message).contains("a tracking visual")
+    fun constructor_defensivelyCopiesSupportingAndRejectsMoreThanThree() {
+        val source = mutableListOf<AdaptiveBlock>(AdaptiveText("1"), AdaptiveStatusTag("Z2"))
+        val template =
+            TrackTemplate(
+                primary = AdaptiveText("11,056"),
+                smallVisual = ProgressRing(0.5f),
+                supporting = source,
+            )
+        source.add(AdaptiveText("3"))
+        assertThat(template.supporting)
+            .containsExactly(AdaptiveText("1"), AdaptiveStatusTag("Z2"))
+            .inOrder()
 
         val tooManySupporting =
             assertFailsWith<IllegalArgumentException> {
                 TrackTemplate(
-                    leading = Ring(0.5f),
-                    primary = TemplateText("11,056"),
+                    primary = AdaptiveText("11,056"),
+                    smallVisual = ProgressRing(0.5f),
                     supporting =
                         listOf(
-                            TemplateText("1"),
-                            TemplateText("2"),
-                            TemplateText("3"),
-                            Badge("4", outlineColor = 0),
+                            AdaptiveText("1"),
+                            AdaptiveText("2"),
+                            AdaptiveText("3"),
+                            AdaptiveStatusTag("4"),
                         ),
                 )
             }
@@ -96,64 +100,68 @@ class TrackTemplateTest {
 
     @Test
     fun equalsHashCodeAndToString_compareAllSlots() {
-        val base = sampleSlotTemplate("11,056")
-        val same = sampleSlotTemplate("11,056")
-        val diffPrimary = sampleSlotTemplate("12,000")
-        val diffLeading =
+        val base = sampleTemplate("11,056")
+        val same = sampleTemplate("11,056")
+        val diffPrimary = sampleTemplate("12,000")
+        val diffSecondary =
             TrackTemplate(
-                leading = Ring(progress = 0.75f, icon = 1),
                 primary = base.primary,
-                secondary = base.secondary,
-                hero = base.hero,
+                secondary = AdaptiveText("Min"),
+                smallVisual = base.smallVisual,
+                heroVisual = base.heroVisual,
                 supporting = base.supporting,
             )
-        val diffHero =
+        val diffSmallVisual =
             TrackTemplate(
-                leading = base.leading,
                 primary = base.primary,
                 secondary = base.secondary,
-                hero =
-                    Graph(
-                        values = floatListOf(0.2f, 0.9f),
-                        labels = listOf("M", "T"),
-                        goal = 1.0f,
-                        startLabel = ChartLabel("7 Day Avg"),
-                        endLabel = ChartLabel("13,843"),
-                    ),
+                smallVisual = ProgressRing(0.75f, AdaptiveIcon.fromResource(1)),
+                heroVisual = base.heroVisual,
+                supporting = base.supporting,
+            )
+        val diffHeroVisual =
+            TrackTemplate(
+                primary = base.primary,
+                secondary = base.secondary,
+                smallVisual = base.smallVisual,
+                heroVisual = BarChart(listOf(ChartBar(0.2f, "M"), ChartBar(0.9f, "T"))),
                 supporting = base.supporting,
             )
         val diffSupporting =
             TrackTemplate(
-                leading = base.leading,
                 primary = base.primary,
                 secondary = base.secondary,
-                hero = base.hero,
-                supporting = listOf(TemplateText("55%"), Badge("Z3", outlineColor = 0)),
+                smallVisual = base.smallVisual,
+                heroVisual = base.heroVisual,
+                supporting = listOf(AdaptiveText("55%"), AdaptiveStatusTag("Z3")),
             )
 
         assertThat(base).isEqualTo(same)
         assertThat(base.hashCode()).isEqualTo(same.hashCode())
         assertThat(base).isNotEqualTo(diffPrimary)
-        assertThat(base).isNotEqualTo(diffLeading)
-        assertThat(base).isNotEqualTo(diffHero)
+        assertThat(base).isNotEqualTo(diffSecondary)
+        assertThat(base).isNotEqualTo(diffSmallVisual)
+        assertThat(base).isNotEqualTo(diffHeroVisual)
         assertThat(base).isNotEqualTo(diffSupporting)
-        assertThat(base.toString()).contains("TrackTemplate(")
-        assertThat(base.toString()).contains("11,056")
+        assertThat(base.toString())
+            .isEqualTo(
+                "TrackTemplate(primary=${base.primary}, secondary=${base.secondary}, " +
+                    "smallVisual=${base.smallVisual}, heroVisual=${base.heroVisual}, " +
+                    "supporting=${base.supporting})"
+            )
     }
 
-    private fun sampleSlotTemplate(primaryValue: String): TrackTemplate =
+    private fun sampleTemplate(primaryValue: String): TrackTemplate =
         TrackTemplate(
-            leading = Ring(progress = 0.55f, icon = 1),
-            primary = TemplateText(value = primaryValue, sensitiveReplacement = "--"),
-            secondary = TemplateText("Steps"),
-            hero =
-                Graph(
-                    values = floatListOf(0.5f, 1.0f),
-                    labels = listOf("M", "T"),
-                    goal = 1.0f,
-                    startLabel = ChartLabel("7 Day Avg"),
-                    endLabel = ChartLabel("13,843"),
+            primary = AdaptiveText(primaryValue, redactedText = "--"),
+            secondary = AdaptiveText("Steps"),
+            smallVisual = ProgressRing(1.25f, AdaptiveIcon.fromResource(1)),
+            heroVisual =
+                BarChart(
+                    bars = listOf(ChartBar(0.5f, "M"), ChartBar(1.0f, "T")),
+                    startLabel = ChartLabel(AdaptiveText("7 Day Avg", redactedText = "--")),
+                    endLabel = ChartLabel(AdaptiveText("13,843")),
                 ),
-            supporting = listOf(TemplateText("55%"), Badge("Z2", outlineColor = 0)),
+            supporting = listOf(AdaptiveText("55%"), AdaptiveStatusTag("Z2", outlineColor = 0)),
         )
 }

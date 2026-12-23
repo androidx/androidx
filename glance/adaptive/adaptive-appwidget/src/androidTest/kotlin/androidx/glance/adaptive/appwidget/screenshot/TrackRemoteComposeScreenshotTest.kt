@@ -16,19 +16,21 @@
 
 package androidx.glance.adaptive.appwidget.screenshot
 
-import androidx.collection.floatListOf
 import androidx.collection.intListOf
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.appwidget.test.R as TestR
 import androidx.glance.adaptive.core.renderer.templateRenderer
-import androidx.glance.adaptive.core.slots.Badge
-import androidx.glance.adaptive.core.slots.ChartLabel
-import androidx.glance.adaptive.core.slots.Graph
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
+import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ChartLabel
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import org.junit.Rule
@@ -83,37 +85,53 @@ class TrackRemoteComposeScreenshotTest(private val case: Case) {
         private val RedactedActiveMinutes = activeMinutes(sensitiveReplacement = "--")
 
         private fun activeMinutes(sensitiveReplacement: String? = null): TrackTemplate =
-            TrackTemplate(
-                leading =
-                    Ring(
+            trackTemplate {
+                smallVisual(
+                    ProgressRing(
                         progress = 0.80f,
-                        icon = TestR.drawable.glance_adaptive_appwidget_test_glyph_run,
-                    ),
-                primary = TemplateText("48", sensitiveReplacement = sensitiveReplacement),
-                secondary = TemplateText("Active min"),
-                hero =
-                    Graph(
-                        values = floatListOf(0f, 38f, 65f, 45f, 72f, 54f, 60f),
-                        labels = listOf("M", "T", "W", "T", "F", "S", "S"),
-                        goal = 60f,
-                        startLabel = ChartLabel("Weekly avg"),
+                        icon =
+                            AdaptiveIcon.fromResource(
+                                TestR.drawable.glance_adaptive_appwidget_test_glyph_run
+                            ),
+                    )
+                )
+                primary(AdaptiveText("48", redactedText = sensitiveReplacement))
+                secondary(AdaptiveText("Active min"))
+                heroVisual(
+                    BarChart(
+                        bars =
+                            listOf(
+                                ChartBar(0f / 72f, "M", isEmphasized = false),
+                                ChartBar(38f / 72f, "T", isEmphasized = false),
+                                ChartBar(65f / 72f, "W", isEmphasized = true),
+                                ChartBar(45f / 72f, "T", isEmphasized = false),
+                                ChartBar(72f / 72f, "F", isEmphasized = true),
+                                ChartBar(54f / 72f, "S", isEmphasized = false),
+                                ChartBar(60f / 72f, "S", isEmphasized = true),
+                            ),
+                        startLabel = ChartLabel(AdaptiveText("Weekly avg")),
                         endLabel =
                             ChartLabel(
-                                "48 min",
-                                icon = TestR.drawable.glance_adaptive_appwidget_test_glyph_timer,
+                                AdaptiveText("48 min"),
+                                icon =
+                                    AdaptiveIcon.fromResource(
+                                        TestR.drawable.glance_adaptive_appwidget_test_glyph_timer
+                                    ),
                             ),
-                    ),
-                supporting =
-                    listOf(
-                        TemplateText("80%", sensitiveReplacement = sensitiveReplacement),
-                        TemplateText("12 min left", sensitiveReplacement = sensitiveReplacement),
-                        Badge(
+                    )
+                )
+                supporting {
+                    add(AdaptiveText("80%", redactedText = sensitiveReplacement))
+                    add(AdaptiveText("12 min left", redactedText = sensitiveReplacement))
+                    add(
+                        AdaptiveStatusTag(
                             label = "Z4",
                             outlineColor = 0xFF47A6FF.toInt(),
                             dotColors = intListOf(0xFF47A6FF.toInt(), 0xFFFFE347.toInt()),
-                        ),
-                    ),
-            )
+                        )
+                    )
+                }
+            }
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")

@@ -18,17 +18,10 @@ package androidx.glance.adaptive.core.templates.track
 
 import androidx.annotation.CheckResult
 import androidx.annotation.RestrictTo
-import androidx.glance.adaptive.core.slots.ActionComponent
-import androidx.glance.adaptive.core.slots.Capability
-import androidx.glance.adaptive.core.slots.Graph
-import androidx.glance.adaptive.core.slots.HeroComponent
-import androidx.glance.adaptive.core.slots.LeadingComponent
-import androidx.glance.adaptive.core.slots.PrimaryComponent
-import androidx.glance.adaptive.core.slots.Requirement
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.SecondaryComponent
-import androidx.glance.adaptive.core.slots.TemplateRule
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveBlock
+import androidx.glance.adaptive.core.templates.AdaptiveChart
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.AdaptiveVisual
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 private const val MAX_SUPPORTING_ITEMS = 3
@@ -42,44 +35,41 @@ private const val MAX_SUPPORTING_ITEMS = 3
  * )
  *
  * val template = trackTemplate {
- *     leading {
- *         progressRing(
- *             progress = 0.55f,
- *             icon = TemplateIcon.fromResource(R.drawable.ic_steps),
+ *     smallVisual(ProgressRing(0.55f, AdaptiveIcon.fromResource(R.drawable.ic_steps)))
+ *     primary(AdaptiveText("11,056", redactedText = "--"))
+ *     secondary(AdaptiveText("Steps"))
+ *     heroVisual(
+ *         BarChart(
+ *             bars = weeklySteps,
+ *             startLabel = ChartLabel(AdaptiveText("7 Day Avg")),
+ *             endLabel =
+ *                 ChartLabel(
+ *                     AdaptiveText("13,843"),
+ *                     icon = AdaptiveIcon.fromResource(R.drawable.ic_arrow_up),
+ *                 ),
  *         )
- *     }
- *     primary {
- *         text("11,056") { sensitive("--") }
- *     }
- *     secondary {
- *         text("Steps")
- *     }
- *     hero {
- *         barChart(bars = weeklySteps) {
- *             startLabel("7 Day Avg")
- *             endLabel("13,843", icon = TemplateIcon.fromResource(R.drawable.ic_arrow_up))
- *         }
- *     }
+ *     )
  *     supporting {
- *         text("55%")
- *         text("3,118 to go")
- *         badge("Z2")
+ *         add(AdaptiveText("55%"))
+ *         add(AdaptiveText("3,118 to go"))
+ *         add(AdaptiveStatusTag("Z2"))
  *     }
  * }
  * ```
  *
- * @param content DSL block configuring the slots of the [TrackTemplate]
+ * @param block DSL block configuring the slots of the [TrackTemplate]
  * @return validated [TrackTemplate] instance
- * @throws IllegalArgumentException if arguments are invalid or required slots are missing
- * @throws IllegalStateException if a slot block is empty, configured more than once, or modified
- *   after its block completes
+ * @throws IllegalArgumentException if [TrackTemplateScope.primary] or
+ *   [TrackTemplateScope.smallVisual] is missing, or if there are more than 3 supporting items
+ * @throws IllegalStateException if a slot is set more than once, or a scope is used after its block
+ *   completes
  */
 @CheckResult
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun trackTemplate(content: TrackTemplateScope.() -> Unit): TrackTemplate {
+public fun trackTemplate(block: TrackTemplateScope.() -> Unit): TrackTemplate {
     val scope = TrackTemplateScope()
     try {
-        scope.apply(content)
+        scope.apply(block)
     } finally {
         scope.isClosed = true
     }
@@ -87,83 +77,66 @@ public fun trackTemplate(content: TrackTemplateScope.() -> Unit): TrackTemplate 
 }
 
 /**
- * Adaptive [GlanceAdaptiveTemplate] for tracking progress, metrics, and historical bar charts.
+ * Holds typed blocks for tracking progress, metrics, and historical charts.
  *
  * Build an instance with [trackTemplate]. Host renderers adapt the populated slots across
  * [androidx.glance.adaptive.core.selection.GlanceSurface] breakpoints.
+ *
+ * @property primary required headline metric [AdaptiveText]
+ * @property smallVisual required compact [AdaptiveVisual] such as a
+ *   [androidx.glance.adaptive.core.templates.ProgressRing] or
+ *   [androidx.glance.adaptive.core.templates.AdaptiveIcon]
+ * @property secondary optional unit label or subtitle [AdaptiveText] paired with [primary]
+ * @property heroVisual optional [AdaptiveChart] such as a
+ *   [androidx.glance.adaptive.core.templates.BarChart]
+ * @throws IllegalArgumentException if `supporting` contains more than 3 items
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class TrackTemplate
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-constructor(
-    /** Optional leading visual component, such as a [Ring]. */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val leading: LeadingComponent? = null,
-    /** Required headline metric component, such as [TemplateText]. */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val primary: PrimaryComponent? = null,
-    /** Optional secondary unit or subtitle component paired with [primary]. */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val secondary: SecondaryComponent? = null,
-    /** Optional hero chart component, such as a [Graph]. */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val hero: HeroComponent? = null,
-    supporting: List<ActionComponent> = emptyList(),
+internal constructor(
+    public val primary: AdaptiveText,
+    public val smallVisual: AdaptiveVisual,
+    public val secondary: AdaptiveText? = null,
+    public val heroVisual: AdaptiveChart? = null,
+    supporting: List<AdaptiveBlock> = emptyList(),
 ) : GlanceAdaptiveTemplate(templateId = TEMPLATE_ID) {
 
-    /** Optional supporting action row items (at most 3). */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val supporting: List<ActionComponent> = supporting.toList()
+    /** Optional supporting blocks (at most 3), ordered by priority and defensively copied. */
+    public val supporting: List<AdaptiveBlock> = supporting.toList()
 
     init {
-        Rule.check(this)
-    }
-
-    internal fun hasCapability(capability: Capability): Boolean {
-        if (leading != null && capability in leading.capabilities) return true
-        if (primary != null && capability in primary.capabilities) return true
-        if (secondary != null && capability in secondary.capabilities) return true
-        if (hero != null && capability in hero.capabilities) return true
-        return supporting.any { capability in it.capabilities }
+        require(this.supporting.size <= MAX_SUPPORTING_ITEMS) {
+            "TrackTemplate needs at most $MAX_SUPPORTING_ITEMS supporting items, " +
+                "had ${this.supporting.size}."
+        }
     }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is TrackTemplate) return false
-        return leading == other.leading &&
-            primary == other.primary &&
+        return primary == other.primary &&
             secondary == other.secondary &&
-            hero == other.hero &&
+            smallVisual == other.smallVisual &&
+            heroVisual == other.heroVisual &&
             supporting == other.supporting
     }
 
     override fun hashCode(): Int {
-        var result = leading?.hashCode() ?: 0
-        result = 31 * result + (primary?.hashCode() ?: 0)
+        var result = primary.hashCode()
         result = 31 * result + (secondary?.hashCode() ?: 0)
-        result = 31 * result + (hero?.hashCode() ?: 0)
+        result = 31 * result + smallVisual.hashCode()
+        result = 31 * result + (heroVisual?.hashCode() ?: 0)
         result = 31 * result + supporting.hashCode()
         return result
     }
 
     override fun toString(): String =
-        "TrackTemplate(leading=$leading, primary=$primary, secondary=$secondary, " +
-            "hero=$hero, supporting=$supporting)"
+        "TrackTemplate(primary=$primary, secondary=$secondary, smallVisual=$smallVisual, " +
+            "heroVisual=$heroVisual, supporting=$supporting)"
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {
         /** Stable integer telemetry identifier for TrackTemplate. */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val TEMPLATE_ID: Int = 1
-
-        internal val Rule: TemplateRule<TrackTemplate> =
-            TemplateRule(
-                templateName = "TrackTemplate",
-                Requirement("a primary text (call primary { text(...) })") { it.primary != null },
-                Requirement(
-                    "a tracking visual (call leading { progressRing(...) } or hero { barChart(...) })"
-                ) {
-                    it.hasCapability(Capability.Tracking)
-                },
-                Requirement("at most $MAX_SUPPORTING_ITEMS supporting items") {
-                    it.supporting.size <= MAX_SUPPORTING_ITEMS
-                },
-            )
     }
 }

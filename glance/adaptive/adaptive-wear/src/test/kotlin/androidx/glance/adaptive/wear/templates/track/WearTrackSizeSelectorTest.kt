@@ -18,6 +18,8 @@ package androidx.glance.adaptive.wear.templates.track
 
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import com.google.common.truth.Truth.assertThat
@@ -30,12 +32,12 @@ import org.junit.runners.JUnit4
 class WearTrackSizeSelectorTest {
 
     private val template = trackTemplate {
-        leading { progressRing(progress = 0.78f) }
-        primary { text("11,056") }
-        secondary { text("Steps") }
+        smallVisual(ProgressRing(progress = 0.78f))
+        primary(AdaptiveText("11,056"))
+        secondary(AdaptiveText("Steps"))
         supporting {
-            text("55%")
-            text("10K goal")
+            add(AdaptiveText("55%"))
+            add(AdaptiveText("10K goal"))
         }
     }
 
@@ -99,8 +101,8 @@ class WearTrackSizeSelectorTest {
     @Test
     fun select_isIndependentOfOptionalData() {
         val sparseTemplate = trackTemplate {
-            leading { progressRing(progress = 0.5f) }
-            primary { text("11,056") }
+            smallVisual(ProgressRing(progress = 0.5f))
+            primary(AdaptiveText("11,056"))
         }
         val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(212, 124))
 

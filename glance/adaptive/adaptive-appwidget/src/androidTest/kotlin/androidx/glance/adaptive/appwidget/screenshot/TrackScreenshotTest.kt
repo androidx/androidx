@@ -16,18 +16,20 @@
 
 package androidx.glance.adaptive.appwidget.screenshot
 
-import androidx.collection.floatListOf
 import androidx.collection.intListOf
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.appwidget.test.R as TestR
 import androidx.glance.adaptive.core.renderer.templateRenderer
-import androidx.glance.adaptive.core.slots.Badge
-import androidx.glance.adaptive.core.slots.ChartLabel
-import androidx.glance.adaptive.core.slots.Graph
-import androidx.glance.adaptive.core.slots.Ring
-import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.BarChart
+import androidx.glance.adaptive.core.templates.ChartBar
+import androidx.glance.adaptive.core.templates.ChartLabel
+import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
+import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import org.junit.Rule
@@ -102,41 +104,51 @@ class TrackScreenshotTest(private val case: Case) {
             secondary: String,
             progress: Float,
             supporting: String,
-        ): TrackTemplate =
-            TrackTemplate(
-                leading =
-                    Ring(
-                        progress = progress,
-                        icon =
-                            TestR.drawable.glance_adaptive_appwidget_track_screenshot_steps_glyph,
-                    ),
-                primary = TemplateText(primary),
-                secondary = TemplateText(secondary),
-                hero =
-                    Graph(
-                        values =
-                            floatListOf(1_700f, 3_000f, 4_600f, 10_000f, 3_400f, 9_100f, 10_000f),
-                        labels = listOf("T", "F", "S", "S", "M", "T", "W"),
-                        goal = 10_000f,
-                        startLabel = ChartLabel("7 Day Avg"),
-                        endLabel = ChartLabel("13,843 steps"),
-                    ),
-                supporting =
-                    listOf(
-                        TemplateText(supporting),
-                        TemplateText("3,118 to go"),
-                        Badge(
-                            label = "Z2",
-                            outlineColor = 0xFFFFE347.toInt(),
-                            dotColors =
-                                intListOf(
-                                    0xFFFFA4A4.toInt(),
-                                    0xFFA0FF47.toInt(),
-                                    0xFF47A6FF.toInt(),
-                                ),
+        ): TrackTemplate = trackTemplate {
+            smallVisual(
+                ProgressRing(
+                    progress = progress,
+                    icon =
+                        AdaptiveIcon.fromResource(
+                            TestR.drawable.glance_adaptive_appwidget_track_screenshot_steps_glyph
                         ),
-                    ),
+                )
             )
+            primary(AdaptiveText(primary))
+            secondary(AdaptiveText(secondary))
+            heroVisual(
+                BarChart(
+                    bars =
+                        listOf(
+                            ChartBar(1_700f / 10_000f, "T", isEmphasized = 1_700f >= 10_000f),
+                            ChartBar(3_000f / 10_000f, "F", isEmphasized = 3_000f >= 10_000f),
+                            ChartBar(4_600f / 10_000f, "S", isEmphasized = 4_600f >= 10_000f),
+                            ChartBar(10_000f / 10_000f, "S", isEmphasized = 10_000f >= 10_000f),
+                            ChartBar(3_400f / 10_000f, "M", isEmphasized = 3_400f >= 10_000f),
+                            ChartBar(9_100f / 10_000f, "T", isEmphasized = 9_100f >= 10_000f),
+                            ChartBar(10_000f / 10_000f, "W", isEmphasized = 10_000f >= 10_000f),
+                        ),
+                    startLabel = ChartLabel(AdaptiveText("7 Day Avg")),
+                    endLabel = ChartLabel(AdaptiveText("13,843 steps")),
+                )
+            )
+            supporting {
+                add(AdaptiveText(supporting))
+                add(AdaptiveText("3,118 to go"))
+                add(
+                    AdaptiveStatusTag(
+                        label = "Z2",
+                        outlineColor = 0xFFFFE347.toInt(),
+                        dotColors =
+                            intListOf(
+                                0xFFFFA4A4.toInt(),
+                                0xFFA0FF47.toInt(),
+                                0xFF47A6FF.toInt(),
+                            ),
+                    )
+                )
+            }
+        }
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
