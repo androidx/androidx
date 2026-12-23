@@ -409,34 +409,50 @@ internal class LowLightBoostRenderPipeline(
                 var jpegBytes: ByteArray? = null
                 var lastJpegQuality = -1
                 var lastRotationDegrees = -1
-                for (snapshot in batch) {
-                    if (bitmap == null || lastRotationDegrees != snapshot.rotationDegrees) {
+                for ((index, snapshot) in batch.withIndex()) {
+                    if (lastRotationDegrees != snapshot.rotationDegrees) {
                         bitmap?.recycle()
                         // Clear before re-capturing so finally won't recycle an already-recycled
                         // bitmap on failure.
                         bitmap = null
                         lastRotationDegrees = snapshot.rotationDegrees
-                        bitmap =
-                            captureSnapshotBitmap(
-                                bridge = bridge,
-                                size = jpegSurfaceOutput.size,
-                                baseTransform = outputMatrix,
-                                rotationDegrees = lastRotationDegrees,
-                            )
                         lastJpegQuality = -1
+                        jpegBytes = null
                     }
                     if (lastJpegQuality != snapshot.jpegQuality) {
+                        val activeBitmap =
+                            bitmap
+                                ?: captureSnapshotBitmap(
+                                        bridge = bridge,
+                                        size = jpegSurfaceOutput.size,
+                                        baseTransform = outputMatrix,
+                                        rotationDegrees = lastRotationDegrees,
+                                    )
+                                    .also { bitmap = it }
                         outputStream.reset()
                         lastJpegQuality = snapshot.jpegQuality
                         if (
-                            !checkNotNull(bitmap)
-                                .compress(
-                                    Bitmap.CompressFormat.JPEG,
-                                    lastJpegQuality,
-                                    outputStream,
-                                )
+                            !activeBitmap.compress(
+                                Bitmap.CompressFormat.JPEG,
+                                lastJpegQuality,
+                                outputStream,
+                            )
                         ) {
                             throw IOException("Failed to compress snapshot bitmap to JPEG.")
+                        }
+                        if (
+                            !needsBitmapForLaterSnapshot(
+                                batch,
+                                index,
+                                lastRotationDegrees,
+                                lastJpegQuality,
+                            )
+                        ) {
+                            // Recycle immediately when no remaining snapshot in this rotation run
+                            // needs re-encoding, freeing it before copying JPEG bytes and writing
+                            // to the surface.
+                            activeBitmap.recycle()
+                            bitmap = null
                         }
                         jpegBytes = outputStream.toByteArray()
                     }
@@ -475,6 +491,28 @@ internal class LowLightBoostRenderPipeline(
         MatrixExt.preVerticalFlip(snapshotMatrix, 0.5f)
         val rotatedSize = TransformUtils.rotateSize(size, rotationDegrees)
         return bridge.snapshot(rotatedSize, snapshotMatrix)
+    }
+
+    /**
+     * Returns true if a later snapshot in the same contiguous [rotationDegrees] run requires
+     * re-encoding from the current bitmap at a different JPEG quality.
+     */
+    private fun needsBitmapForLaterSnapshot(
+        batch: List<PendingSnapshot>,
+        currentIndex: Int,
+        rotationDegrees: Int,
+        jpegQuality: Int,
+    ): Boolean {
+        for (nextIndex in currentIndex + 1 until batch.size) {
+            val next = batch[nextIndex]
+            if (next.rotationDegrees != rotationDegrees) {
+                return false
+            }
+            if (next.jpegQuality != jpegQuality) {
+                return true
+            }
+        }
+        return false
     }
 
     /** Fails and clears all queued snapshot requests with [error]. */
