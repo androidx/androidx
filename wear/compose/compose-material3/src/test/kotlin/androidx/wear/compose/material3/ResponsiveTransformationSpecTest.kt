@@ -123,7 +123,6 @@ class ResponsiveTransformationSpecTest {
         assertEquals(0.11f, spec.maxElementHeightFraction, EPSILON)
         assertEquals(0.165f, spec.minTransitionAreaHeightFraction, EPSILON)
         assertEquals(0.22f, spec.maxTransitionAreaHeightFraction, EPSILON)
-
         assertEquals(0.066f, spec.contentAlpha.topValue, EPSILON)
         assertEquals(0.121f, spec.contentAlpha.bottomValue, EPSILON)
         assertEquals(0.176f, spec.contentAlpha.transformationZoneEnterFraction, EPSILON)
@@ -444,6 +443,7 @@ class ResponsiveTransformationSpecTest {
     fun transformationVariableSpec_copyEqualsAndHashCode() {
         val base = TransformationVariableSpec(0.2f, 0.8f, 0.4f, 0.1f, 0.9f)
         val copy = base.copy(bottomValue = 0.5f)
+
         assertEquals(base, base.copy())
         assertEquals(base.hashCode(), base.copy().hashCode())
         assertFalse(base.equals(null))
@@ -460,6 +460,7 @@ class ResponsiveTransformationSpecTest {
     fun transformationVariableSpec_lerp() {
         val base = TransformationVariableSpec(0.2f, 0.8f, 0.4f, 0.1f, 0.9f)
         val end = TransformationVariableSpec(0.6f, 1.0f, 0.8f, 0.3f, 0.5f)
+
         assertEquals(base, lerp(base, end, 0f))
         assertEquals(end, lerp(base, end, 1f))
         val mid = lerp(base, end, 0.5f)
@@ -504,8 +505,11 @@ class ResponsiveTransformationSpecTest {
     fun noOpTransformationSpec_preservesHeightAndLeavesGraphicsLayerNeutral() {
         val noOp: TransformationSpec = ResponsiveTransformationSpec.NoOpTransformationSpec
         val edgeProgress = TransformingLazyColumnItemScrollProgress(0.0f, 0.2f)
+
+        // Verify transformed height is unchanged
         assertEquals(120, noOp.getTransformedHeight(120, edgeProgress))
 
+        // Verify content and container graphics layers remain neutral
         val contentLayer =
             GraphicsLayerScope().apply { with(noOp) { applyContentTransformation(edgeProgress) } }
         val containerLayer =
@@ -520,6 +524,7 @@ class ResponsiveTransformationSpecTest {
         assertEquals(1f, containerLayer.scaleY, EPSILON)
         assertEquals(0f, containerLayer.translationY, EPSILON)
 
+        // Verify container painter is returned unchanged
         val originalPainter = ColorPainter(Color.Red)
         val painterScope =
             object : TransformedContainerPainterScope {
@@ -544,10 +549,13 @@ class ResponsiveTransformationSpecTest {
     fun responsiveTransformationSpec_unspecifiedScrollProgress_returnsUnscaledHeightAndNeutralLayer() {
         val defaultSpec = ResponsiveTransformationSpec.smallScreen()
         val unspecified = TransformingLazyColumnItemScrollProgress.Unspecified
+
+        // Verify height is preserved with unspecified scroll progress
         assertEquals(140, defaultSpec.getTransformedHeight(140, unspecified))
 
-        // Use non-identity targetValues so removing the `if (scrollProgress.isUnspecified) return`
-        // guard would mutate alpha/scale/translationY as well as compositingStrategy.
+        // Verify graphics layers remain neutral with non-identity targetValues (so
+        // removing the `if (scrollProgress.isUnspecified) return` guard would mutate
+        // alpha/scale/translationY as well as compositingStrategy)
         val customTargetSpec =
             ResponsiveTransformationSpec.smallScreen(
                 containerAlpha = TransformationVariableSpec(topValue = 0.5f, targetValue = 0.7f),
@@ -588,6 +596,7 @@ class ResponsiveTransformationSpecTest {
         expectedSpec: ResponsiveTransformationSpecImpl,
     ) {
         val spec = responsiveTransformationSpec(screenSize, SPECS)
+
         assertEquals(expectedSpec, spec)
     }
 }

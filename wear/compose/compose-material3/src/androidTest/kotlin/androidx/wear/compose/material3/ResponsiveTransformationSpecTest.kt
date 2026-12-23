@@ -62,13 +62,16 @@ class ResponsiveTransformationSpecTest {
     @Test
     fun remember_responsive_with_default_specs() {
         lateinit var spec: TransformationSpec
+
         rule.setContent { spec = rememberTransformationSpec() }
+
         @Suppress("UNUSED_VARIABLE") val readBack = spec
     }
 
     @Test
     fun responsive_transformation_spec_has_correct_values() {
         lateinit var spec: TransformationSpec
+
         rule.setContent { spec = rememberTransformationSpec() }
 
         // Anchor item should have original height.
@@ -111,11 +114,13 @@ class ResponsiveTransformationSpecTest {
     @Test
     fun remember_responsive_with_reduced_motion() {
         lateinit var spec: TransformationSpec
+
         rule.setContent {
             CompositionLocalProvider(LocalReduceMotion provides true) {
                 spec = rememberTransformationSpec()
             }
         }
+
         assertThat(spec).isEqualTo(NoOpTransformationSpec)
     }
 
@@ -124,6 +129,7 @@ class ResponsiveTransformationSpecTest {
         val tlcSpec =
             ResponsiveTransformationSpec.smallScreen(scale = TransformationVariableSpec(0.4f))
         var state: TransformingLazyColumnState? = null
+
         rule.setContent {
             state = rememberTransformingLazyColumnState(initialAnchorItemIndex = 50_000)
             TransformingLazyColumn(
@@ -145,7 +151,6 @@ class ResponsiveTransformationSpecTest {
         var smallScreenSize by mutableStateOf(192.dp)
         var compositionCount = 0
         lateinit var spec: TransformationSpec
-
         rule.setContent {
             val baseConfig = LocalConfiguration.current
             val config =
@@ -160,20 +165,21 @@ class ResponsiveTransformationSpecTest {
             }
         }
 
+        // Verify initial composition and capture initial spec instance
         val firstSpec = rule.runOnIdle {
             assertThat(compositionCount).isEqualTo(1)
             spec
         }
 
+        // Trigger recomposition with unchanged inputs and verify spec instance is reused
         rule.runOnIdle { recomposeTrigger++ }
-
         rule.runOnIdle {
             assertThat(compositionCount).isEqualTo(2)
             assertThat(spec).isSameInstanceAs(firstSpec)
         }
 
+        // Update smallScreenSize and verify a new spec instance is created
         rule.runOnIdle { smallScreenSize = 200.dp }
-
         rule.runOnIdle {
             assertThat(compositionCount).isEqualTo(3)
             assertThat(spec).isNotSameInstanceAs(firstSpec)
@@ -209,7 +215,6 @@ class ResponsiveTransformationSpecTest {
                 item { Box(Modifier.fillMaxWidth().height(80.dp)) }
             }
         }
-
         var initialCompositions = 0
         rule.runOnIdle {
             assertThat(itemCompositions).isGreaterThan(0)
@@ -255,7 +260,6 @@ class ResponsiveTransformationSpecTest {
                 }
             }
         }
-
         var initialCompositions = 0
         rule.runOnIdle {
             assertThat(itemCompositions).isGreaterThan(0)
@@ -274,6 +278,7 @@ class ResponsiveTransformationSpecTest {
     @Test
     fun transformedHeight_noOpSpecOuterModifier_overridesInnerTransformedHeight() {
         lateinit var state: TransformingLazyColumnState
+
         rule.setContent {
             state = rememberTransformingLazyColumnState()
             CompositionLocalProvider(LocalReduceMotion provides false) {
@@ -345,7 +350,6 @@ class ResponsiveTransformationSpecTest {
         var seenNoOp = -1
         val responsiveCompositions = IntArray(1)
         val noOpCompositions = IntArray(1)
-
         rule.setContent {
             CompositionLocalProvider(LocalReduceMotion provides false) {
                 val spec = rememberTransformationSpec()
@@ -370,6 +374,7 @@ class ResponsiveTransformationSpecTest {
             }
         }
 
+        // Verify initial compositions, record counts, and trigger parent recomposition
         var initialResponsive = 0
         var initialNoOp = 0
         rule.runOnIdle {
@@ -377,9 +382,11 @@ class ResponsiveTransformationSpecTest {
             assertThat(noOpCompositions[0]).isGreaterThan(0)
             initialResponsive = responsiveCompositions[0]
             initialNoOp = noOpCompositions[0]
+
             trigger++
         }
 
+        // Verify updated trigger is observed while skipping CountingBox recomposition
         rule.runOnIdle {
             assertThat(seenResponsive).isEqualTo(1)
             assertThat(seenNoOp).isEqualTo(1)
@@ -393,7 +400,6 @@ class ResponsiveTransformationSpecTest {
         var screenWidthDp by mutableIntStateOf(192)
         var screenHeightDp by mutableIntStateOf(240)
         lateinit var spec: TransformationSpec
-
         rule.setContent {
             val baseConfig = LocalConfiguration.current
             val config =
@@ -411,6 +417,8 @@ class ResponsiveTransformationSpecTest {
             }
         }
 
+        // Verify initial small-screen spec for screenWidthDp = 192 and change only
+        // screenHeightDp
         lateinit var initialSpec: TransformationSpec
         rule.runOnIdle {
             initialSpec = spec
@@ -420,18 +428,22 @@ class ResponsiveTransformationSpecTest {
                     (ResponsiveTransformationSpec.smallScreen() as ResponsiveTransformationSpecImpl)
                         .minElementHeightFraction
                 )
+
             // Changing only screenHeightDp must not change the resolved spec.
             screenHeightDp = 280
         }
 
+        // Verify spec is unchanged after height change, then swap width and height
         rule.runOnIdle {
             assertThat(spec).isSameInstanceAs(initialSpec)
             assertThat((spec as ResponsiveTransformationSpecImpl).screenSize).isEqualTo(192.dp)
+
             // Swapping width & height (240 x 192) must follow screenWidthDp = 240.dp.
             screenWidthDp = 240
             screenHeightDp = 192
         }
 
+        // Verify spec updates to large-screen spec matching screenWidthDp = 240.dp
         rule.runOnIdle {
             assertThat((spec as ResponsiveTransformationSpecImpl).screenSize).isEqualTo(240.dp)
             assertThat((spec as ResponsiveTransformationSpecImpl).minElementHeightFraction)

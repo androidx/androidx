@@ -70,6 +70,7 @@ class SurfaceTransformationSpecTest {
     @Test
     fun surface_transformation_spec_defaults() {
         var transformation: SurfaceTransformation? = null
+
         rule.setContent {
             val spec = rememberTransformationSpec()
             TransformingLazyColumn {
@@ -91,6 +92,7 @@ class SurfaceTransformationSpecTest {
     @Test
     fun surface_transformation_spec_reduced_motion() {
         var transformation: SurfaceTransformation? = null
+
         rule.setContent {
             CompositionLocalProvider(LocalReduceMotion provides true) {
                 val spec = rememberTransformationSpec()
@@ -121,6 +123,7 @@ class SurfaceTransformationSpecTest {
                 contentAlpha = TransformationVariableSpec(topValue = 1f, targetValue = 1f),
             )
         lateinit var state: TransformingLazyColumnState
+
         rule.setContent {
             CompositionLocalProvider(LocalReduceMotion provides false) {
                 state = rememberTransformingLazyColumnState()
@@ -152,17 +155,14 @@ class SurfaceTransformationSpecTest {
         val item = rule.runOnIdle { state.layoutInfo.visibleItems.first() }
         assertThat(item.offset).isEqualTo(0)
         assertThat(item.transformedHeight).isLessThan(item.measuredHeight)
-
         val pixelMap = rule.onNodeWithTag("container").captureToImage().toPixelMap()
         val centerX = pixelMap.width / 2
         val borderTopPixel = pixelMap[centerX, 1]
         assertThat(borderTopPixel.red).isGreaterThan(0.8f)
         assertThat(borderTopPixel.blue).isLessThan(0.2f)
-
         val interiorPixel = pixelMap[centerX, item.transformedHeight / 2]
         assertThat(interiorPixel.blue).isGreaterThan(0.8f)
         assertThat(interiorPixel.red).isLessThan(0.2f)
-
         val bottomEdgeWindow =
             ((item.transformedHeight - 4).coerceAtLeast(0)..item.transformedHeight.coerceAtMost(
                     pixelMap.height - 1
@@ -177,7 +177,6 @@ class SurfaceTransformationSpecTest {
             )
             .that(hasRedBottomBorder)
             .isTrue()
-
         val clippedBelowPixel =
             pixelMap[centerX, (item.transformedHeight + item.measuredHeight) / 2]
         assertThat(clippedBelowPixel.red).isLessThan(0.1f)
@@ -194,7 +193,6 @@ class SurfaceTransformationSpecTest {
         val initialHeightPx = with(rule.density) { 40.dp.toPx() }
         val expandedHeightPx = with(rule.density) { 60.dp.toPx() }
         var customHeightPx by mutableFloatStateOf(initialHeightPx)
-
         rule.setContent {
             val painterScope = remember {
                 object : TransformedContainerPainterScope {
@@ -223,7 +221,6 @@ class SurfaceTransformationSpecTest {
                 }
             )
         }
-
         val y20Px = with(rule.density) { 20.dp.roundToPx() }
         val y40Px = with(rule.density) { 40.dp.roundToPx() }
         val y50Px = with(rule.density) { 50.dp.roundToPx() }
@@ -232,6 +229,7 @@ class SurfaceTransformationSpecTest {
         val y70Px = with(rule.density) { 70.dp.roundToPx() }
         val borderPx = with(rule.density) { borderWidthDp.roundToPx() }.coerceAtLeast(2)
 
+        // Verify initial 40dp clip height, red borders, blue fill, and clipped black area
         val initialPixels = rule.onNodeWithTag("box").captureToImage().toPixelMap()
         val centerX = initialPixels.width / 2
         val topBorderWindow = 0 until (borderPx / 2).coerceAtLeast(1)
@@ -246,11 +244,9 @@ class SurfaceTransformationSpecTest {
                 }
             )
             .isTrue()
-
         val insideInitialPixel = initialPixels[centerX, y20Px]
         assertThat(insideInitialPixel.blue).isGreaterThan(0.8f)
         assertThat(insideInitialPixel.red).isLessThan(0.2f)
-
         val initialBottomWindow = ((y40Px - borderPx).coerceAtLeast(0)..y40Px)
         assertWithMessage(
                 "Expected red initial bottom border in y=$initialBottomWindow, sampled=" +
@@ -263,7 +259,6 @@ class SurfaceTransformationSpecTest {
                 }
             )
             .isTrue()
-
         for (yBelow in listOf(y50Px, y65Px)) {
             val belowPixel = initialPixels[centerX, yBelow]
             assertWithMessage("y=$yBelow red").that(belowPixel.red).isLessThan(0.1f)
@@ -271,13 +266,12 @@ class SurfaceTransformationSpecTest {
             assertWithMessage("y=$yBelow blue").that(belowPixel.blue).isLessThan(0.1f)
         }
 
+        // Expand custom height to 60dp and verify updated fill, bottom border, and clip
         rule.runOnIdle { customHeightPx = expandedHeightPx }
-
         val updatedPixels = rule.onNodeWithTag("box").captureToImage().toPixelMap()
         val insideUpdatedPixel = updatedPixels[centerX, y50Px]
         assertThat(insideUpdatedPixel.blue).isGreaterThan(0.8f)
         assertThat(insideUpdatedPixel.red).isLessThan(0.2f)
-
         val updatedBottomWindow = ((y60Px - borderPx).coerceAtLeast(0)..y60Px)
         assertWithMessage(
                 "Expected red updated bottom border in y=$updatedBottomWindow, sampled=" +
@@ -290,7 +284,6 @@ class SurfaceTransformationSpecTest {
                 }
             )
             .isTrue()
-
         val stillClippedPixel = updatedPixels[centerX, y70Px]
         assertThat(stillClippedPixel.red).isLessThan(0.1f)
         assertThat(stillClippedPixel.green).isLessThan(0.1f)
