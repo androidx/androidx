@@ -29,6 +29,7 @@ import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamGraph
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.config.CameraGraphScope
+import androidx.camera.camera2.pipe.config.ForCameraGraph
 import androidx.camera.camera2.pipe.framegraph.FrameBufferImpl
 import androidx.camera.camera2.pipe.media.ImageReaderImageSource
 import androidx.camera.common.CameraFrameNumber
@@ -36,6 +37,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import kotlinx.atomicfu.AtomicInt
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 
 /**
  * A [CameraGraphScope] resource trimmer that can trim evictable resources from a CameraGraph in
@@ -168,6 +173,7 @@ constructor(
     private val memoryEstimator: MemoryEstimator,
     private val cameraPipeResourceTrimmer: CameraPipeResourceTrimmer,
     private val cameraMetadata: CameraMetadata,
+    @ForCameraGraph private val graphScope: CoroutineScope,
 ) : FrameGraphResourceTrimmer {
 
     private data class SizesPerFrame(val totalBytesPerFrame: Long, val reservedBytesPerFrame: Long)
@@ -195,7 +201,7 @@ constructor(
 
     private val activeBuffers = CopyOnWriteArrayList<FrameBufferImpl>()
 
-    private val _repeatingFrameSizes = atomic(SizesPerFrame(0L, 0L))
+    private val _currentRepeatingRequest = atomic<Request?>(null)
 
     /**
      * Persistent counter used to ensure fair, round-robin eviction across all active
@@ -215,13 +221,33 @@ constructor(
         cameraMetadata[CameraCharacteristics.REQUEST_PIPELINE_MAX_DEPTH]?.toInt()?.coerceIn(2, 8)
             ?: 2
 
+    init {
+        val multiOutputFlows = imageReaderSources.mapNotNull { (streamId, imageSource) ->
+            val stream = streamGraph[streamId]
+            if (stream != null && stream.outputs.size > 1) {
+                imageSource.primaryOutputIdFlow
+            } else {
+                null
+            }
+        }
+        if (multiOutputFlows.isNotEmpty()) {
+            graphScope.launch(CoroutineName("CXCP-ResourceTrimmer-PrimaryOutput")) {
+                multiOutputFlows.merge().collect { invalidate() }
+            }
+        }
+    }
+
     override val repeatingFrameSizeBytes: Long
-        get() = _repeatingFrameSizes.value.totalBytesPerFrame
+        get() =
+            _currentRepeatingRequest.value?.let(::calculateRepeatingFrameSizes)?.totalBytesPerFrame
+                ?: 0L
 
     override val currentMemoryRequirement: Long
         get() {
             val burstMemoryNeeded = calculateByteSize(frameCaptureQueue.pendingRequests)
-            val sizes = _repeatingFrameSizes.value
+            val sizes =
+                _currentRepeatingRequest.value?.let(::calculateRepeatingFrameSizes)
+                    ?: SizesPerFrame(0L, 0L)
             if (sizes.totalBytesPerFrame <= 0L) {
                 return burstMemoryNeeded
             }
@@ -261,15 +287,16 @@ constructor(
     }
 
     override fun onRepeatingRequestUpdated(request: Request?) {
-        val newSizes =
-            if (request != null) {
-                calculateRepeatingFrameSizes(request)
-            } else {
-                SizesPerFrame(0L, 0L)
+        val shouldInvalidate =
+            synchronized(lock) {
+                if (isGraphClosed) {
+                    return
+                }
+                val previousRequest = _currentRepeatingRequest.getAndSet(request)
+                previousRequest?.streams != request?.streams
             }
 
-        val previousSizes = _repeatingFrameSizes.getAndSet(newSizes)
-        if (previousSizes != newSizes) {
+        if (shouldInvalidate) {
             invalidate()
         }
     }
@@ -424,7 +451,7 @@ constructor(
     override fun onGraphClosed() {
         synchronized(lock) {
             isGraphClosed = true
-            _repeatingFrameSizes.value = SizesPerFrame(0L, 0L)
+            _currentRepeatingRequest.value = null
             for (imageSource in imageReaderSources.values) {
                 imageSource.onOverCapacity = null
             }

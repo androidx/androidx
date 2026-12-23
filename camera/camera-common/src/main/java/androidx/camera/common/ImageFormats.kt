@@ -182,6 +182,7 @@ public object ImageFormats {
             android.graphics.ImageFormat.RAW12 -> return 12
             IMAGE_FORMAT_RAW14 -> return 14
             IMAGE_FORMAT_RAW_DEPTH -> return 16
+            IMAGE_FORMAT_RAW_DEPTH10 -> return 10
             android.graphics.ImageFormat.RAW_SENSOR -> return 16
             android.graphics.ImageFormat.RGB_565 -> return 16
             android.graphics.ImageFormat.YV12 -> return 12

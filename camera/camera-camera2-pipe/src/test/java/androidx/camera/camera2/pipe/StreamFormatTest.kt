@@ -50,6 +50,8 @@ internal class StreamFormatTest {
         assertThat(StreamFormat(0x23).bitsPerPixel).isEqualTo(12)
         assertThat(StreamFormat.RAW10.bitsPerPixel).isEqualTo(10)
         assertThat(StreamFormat.RAW14.bitsPerPixel).isEqualTo(14)
+        assertThat(StreamFormat.RAW_DEPTH.bitsPerPixel).isEqualTo(16)
+        assertThat(StreamFormat.RAW_DEPTH10.bitsPerPixel).isEqualTo(10)
     }
 
     @Test
@@ -92,6 +94,11 @@ internal class StreamFormatTest {
         // RAW14 has 14 bpp.
         // Formula: (100 * 14 * 100) / 8 = 17500
         assertThat(StreamFormat.bytesPerImage(StreamFormat.RAW14, width, height)).isEqualTo(17500L)
+
+        // RAW_DEPTH10 has 10 bpp.
+        // Formula: (100 * 10 * 100) / 8 = 12500
+        assertThat(StreamFormat.bytesPerImage(StreamFormat.RAW_DEPTH10, width, height))
+            .isEqualTo(12500L)
     }
 
     @Test

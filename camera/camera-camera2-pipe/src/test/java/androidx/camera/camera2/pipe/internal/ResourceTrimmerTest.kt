@@ -25,6 +25,7 @@ import androidx.camera.camera2.pipe.FrameGraph
 import androidx.camera.camera2.pipe.ImageSourceConfig
 import androidx.camera.camera2.pipe.MemoryEstimator
 import androidx.camera.camera2.pipe.OutputStatus
+import androidx.camera.camera2.pipe.OutputStream
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
@@ -1532,6 +1533,185 @@ class ResourceTrimmerTest {
             largeBuffer.close()
             unlimitedBuffer.close()
         }
+
+    @Test
+    fun multiResolutionStream_activeOutputChangesUpdateRepeatingMarginAndTriggerTrim() =
+        testScope.runTest {
+            val outputSmall = OutputStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888)
+            val outputLarge = OutputStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888)
+            val smallImageSize = StreamFormat.bytesPerImage(StreamFormat.YUV_420_888, 640, 480)
+            val streamConfigMulti =
+                CameraStream.Config.create(
+                    outputs = listOf(outputSmall, outputLarge),
+                    imageSourceConfig = ImageSourceConfig(capacity = 10),
+                )
+            val customGraphConfig =
+                CameraGraph.Config(camera = metadata.camera, streams = listOf(streamConfigMulti))
+
+            val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+            // Budget holds the large repeating margin (3 * largeImageSize = 9 * smallImageSize)
+            // plus 2 small buffered frames (total = 11 * smallImageSize).
+            estimator = MemoryEstimator.create(largeImageSize * margin + smallImageSize * 2)
+            simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+            frameGraph = simulator.createFrameGraph(FrameGraph.Config(customGraphConfig))
+            frameGraph.start()
+            frameGraph.initializeSurfaces()
+            frameGraph.simulateCameraStarted()
+            advanceUntilIdle()
+
+            val stream = frameGraph.streams[streamConfigMulti]!!
+            val streamId = stream.id
+            val outputIdSmall = stream.outputs[0].id
+            val outputIdLarge = stream.outputs[1].id
+
+            // Repeating starts with primaryOutputIdFlow == null, falling back to outputSmall.
+            val frameBuffer = frameGraph.captureWith(setOf(streamId), capacity = 10)
+            repeat(4) {
+                val frame = frameGraph.simulateNextFrame()
+                frame.simulateImage(streamId, outputId = outputIdSmall)
+            }
+            advanceUntilIdle()
+            assertThat(frameBuffer.size.value).isEqualTo(4)
+            assertThat(estimator.memoryUsage.value).isEqualTo(smallImageSize * 4)
+
+            // Switching active output to outputLarge without changing the repeating request must
+            // recompute the repeating margin and proactively evict 2 oldest frames.
+            frameGraph.simulateExpectedOutputs(streamId, 1000L, setOf(outputIdLarge))
+            advanceUntilIdle()
+            assertThat(frameBuffer.size.value).isEqualTo(2)
+            assertThat(estimator.memoryUsage.value).isEqualTo(smallImageSize * 2)
+
+            // Switching back to outputSmall reduces the repeating margin so 4 small frames fit.
+            frameGraph.simulateExpectedOutputs(streamId, 2000L, setOf(outputIdSmall))
+            advanceUntilIdle()
+            repeat(2) {
+                val frame = frameGraph.simulateNextFrame()
+                frame.simulateImage(streamId, outputId = outputIdSmall)
+            }
+            advanceUntilIdle()
+            assertThat(frameBuffer.size.value).isEqualTo(4)
+            assertThat(estimator.memoryUsage.value).isEqualTo(smallImageSize * 4)
+
+            // Switching back to outputLarge again re-triggers eviction.
+            frameGraph.simulateExpectedOutputs(streamId, 3000L, setOf(outputIdLarge))
+            advanceUntilIdle()
+            assertThat(frameBuffer.size.value).isEqualTo(2)
+            assertThat(estimator.memoryUsage.value).isEqualTo(smallImageSize * 2)
+
+            frameBuffer.close()
+        }
+
+    @Test
+    fun multiResolutionStream_switchingFromLargeFirstOutputToSmallerOutputRetainsFrames() =
+        testScope.runTest {
+            val outputLarge = OutputStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888)
+            val outputSmall = OutputStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888)
+            val smallImageSize = StreamFormat.bytesPerImage(StreamFormat.YUV_420_888, 640, 480)
+            val streamConfigMulti =
+                CameraStream.Config.create(
+                    outputs = listOf(outputLarge, outputSmall),
+                    imageSourceConfig = ImageSourceConfig(capacity = 10),
+                )
+            val customGraphConfig =
+                CameraGraph.Config(camera = metadata.camera, streams = listOf(streamConfigMulti))
+
+            val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+            // Budget holds only (margin + 3) small frames (6 * smallImageSize), which is smaller
+            // than the large output margin alone (9 * smallImageSize). If the trimmer stayed frozen
+            // at outputs.first() (outputLarge), every buffered small frame would be evicted.
+            estimator = MemoryEstimator.create(smallImageSize * (margin + 3))
+            simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+            frameGraph = simulator.createFrameGraph(FrameGraph.Config(customGraphConfig))
+            frameGraph.start()
+            frameGraph.initializeSurfaces()
+            frameGraph.simulateCameraStarted()
+            advanceUntilIdle()
+
+            val stream = frameGraph.streams[streamConfigMulti]!!
+            val streamId = stream.id
+            val outputIdSmall = stream.outputs[1].id
+
+            val frameBuffer = frameGraph.captureWith(setOf(streamId), capacity = 10)
+            frameGraph.simulateExpectedOutputs(streamId, 1000L, setOf(outputIdSmall))
+            advanceUntilIdle()
+
+            repeat(3) {
+                val frame = frameGraph.simulateNextFrame()
+                frame.simulateImage(streamId, outputId = outputIdSmall)
+            }
+            // Start an additional frame to invoke the trimmer and verify no frames are
+            // over-evicted.
+            frameGraph.simulateNextFrame()
+            advanceUntilIdle()
+
+            assertThat(frameBuffer.size.value).isEqualTo(4)
+            assertThat(estimator.memoryUsage.value).isEqualTo(smallImageSize * 3)
+
+            frameBuffer.close()
+        }
+
+    @Test
+    fun multiResolutionStream_pendingCaptureReevaluatesOnActiveOutputChange() = testScope.runTest {
+        val streamConfigSmall =
+            CameraStream.Config.create(
+                Size(640, 480),
+                StreamFormat.YUV_420_888,
+                imageSourceConfig = ImageSourceConfig(capacity = 5),
+            )
+        val outputSmall = OutputStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888)
+        val outputLarge = OutputStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888)
+        val streamConfigMulti =
+            CameraStream.Config.create(
+                outputs = listOf(outputSmall, outputLarge),
+                imageSourceConfig = ImageSourceConfig(capacity = 5),
+            )
+        val smallImageSize = StreamFormat.bytesPerImage(StreamFormat.YUV_420_888, 640, 480)
+        val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+
+        // Budget = repeating margin (3S) + 1 large capture (3S) + 1 retained small frame (1S) = 7S.
+        estimator =
+            MemoryEstimator.create(smallImageSize * margin + largeImageSize + smallImageSize)
+        val mixedGraphConfig =
+            CameraGraph.Config(
+                camera = metadata.camera,
+                streams = listOf(streamConfigSmall, streamConfigMulti),
+            )
+        simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+        frameGraph = simulator.createFrameGraph(FrameGraph.Config(mixedGraphConfig))
+        frameGraph.start()
+        frameGraph.initializeSurfaces()
+        frameGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val smallStreamId = frameGraph.streams[streamConfigSmall]!!.id
+        val multiStream = frameGraph.streams[streamConfigMulti]!!
+        val multiStreamId = multiStream.id
+        val outputIdLarge = multiStream.outputs[1].id
+
+        val smallBuffer = frameGraph.captureWith(setOf(smallStreamId), capacity = 5)
+        repeat(3) {
+            val frame = frameGraph.simulateNextFrame()
+            frame.simulateImage(smallStreamId)
+        }
+        advanceUntilIdle()
+        assertThat(smallBuffer.size.value).isEqualTo(3)
+
+        // Queue a pending capture on the multi-resolution stream (not in the repeating request).
+        // With fallback outputSmall (1S), required = 3S + 1S = 4S <= free (4S), so nothing trims.
+        val capture = frameGraph.capture(Request(streams = listOf(multiStreamId)))
+        advanceUntilIdle()
+        assertThat(smallBuffer.size.value).isEqualTo(3)
+
+        // Switching the multi-resolution stream to outputLarge increases pending demand to
+        // 3S + 3S = 6S > free (4S), triggering eviction of 2 frames from smallBuffer.
+        frameGraph.simulateExpectedOutputs(multiStreamId, 1000L, setOf(outputIdLarge))
+        advanceUntilIdle()
+        assertThat(smallBuffer.size.value).isEqualTo(1)
+        assertThat(estimator.memoryUsage.value).isEqualTo(smallImageSize)
+
+        capture.close()
+        smallBuffer.close()
+    }
 
     private fun setupSimulators(capacity: Long) {
         estimator = MemoryEstimator.create(capacity)
