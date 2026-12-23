@@ -37,14 +37,14 @@ import androidx.appfunctions.metadata.AppFunctionMetadata
 internal class FakeAppFunctionManagerApi(
     private val context: Context,
     private val appFunctionReader: FakeAppFunctionReader,
-    private val inventory: FakeAppFunctionInventory,
+    private val metadataProvider: XmlAppFunctionMetadataProvider,
 ) : AppFunctionManagerApi {
     override suspend fun executeAppFunction(
         request: ExecuteAppFunctionRequest,
         functionMetadata: AppFunctionMetadata,
     ): ExecuteAppFunctionResponse {
         val serviceClassContainingFunction =
-            inventory.getServiceClassForFunction(request.functionIdentifier)
+            metadataProvider.getServiceClassForFunction(request.functionIdentifier)
                 ?: throw AppFunctionFunctionNotFoundException(
                     "No function found with identifier: ${request.functionIdentifier} in package ${request.targetPackageName}"
                 )

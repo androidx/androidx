@@ -23,9 +23,9 @@ import androidx.appfunctions.AppFunctionManager
 import androidx.appfunctions.ExperimentalAppFunctionsApi
 import androidx.appfunctions.internal.Dependencies
 import androidx.appfunctions.internal.RequestStateKeyProvider
-import androidx.appfunctions.testing.internal.FakeAppFunctionInventory
 import androidx.appfunctions.testing.internal.FakeAppFunctionManagerApi
 import androidx.appfunctions.testing.internal.FakeAppFunctionReader
+import androidx.appfunctions.testing.internal.XmlAppFunctionMetadataProvider
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import kotlin.OptIn
@@ -101,12 +101,12 @@ public class AppFunctionTestRule(private val context: Context) : TestRule {
     // TODO: b/426219836 - Dynamic registration and changing app function enabled state API(s).
     // TODO: b/425327400 - Move to use Robolectric shadows
 
-    private val inventory = FakeAppFunctionInventory(context)
+    private val metadataProvider = XmlAppFunctionMetadataProvider(context)
     // TODO(b/426219836): appFunctionReader is internal to set dynamic AppFunctionMetadata manually
     //  in tests. Make it private once dynamic app functions are supported in test rule API.
-    internal val appFunctionReader = FakeAppFunctionReader(context, inventory)
+    internal val appFunctionReader = FakeAppFunctionReader(context, metadataProvider)
     private val appFunctionManagerApi =
-        FakeAppFunctionManagerApi(context, appFunctionReader, inventory)
+        FakeAppFunctionManagerApi(context, appFunctionReader, metadataProvider)
 
     override fun apply(base: Statement?, description: Description?): Statement =
         object : Statement() {

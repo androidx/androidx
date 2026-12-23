@@ -26,20 +26,19 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// TODO(b/570443019): Add tests for concurrent access
 @RunWith(RobolectricTestRunner::class)
 @Config(minSdk = Build.VERSION_CODES.BAKLAVA)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
-class FakeAppFunctionInventoryTest {
+class XmlAppFunctionMetadataProviderTest {
     private val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
     fun getServiceClassForFunction_returnsAppFunctionServiceClass_whenValidFunctionIdentifier() {
-        val inventory = FakeAppFunctionInventory(targetContext)
-        inventory.reloadInventories()
+        val provider = XmlAppFunctionMetadataProvider(targetContext)
+        provider.reload()
 
         val serviceClass =
-            inventory.getServiceClassForFunction(
+            provider.getServiceClassForFunction(
                 "androidx.appfunctions.testing.BaseTestAppFunctionService#createNote"
             )
 
@@ -51,11 +50,43 @@ class FakeAppFunctionInventoryTest {
 
     @Test
     fun getServiceClassForFunction_returnsNull_whenFunctionIdentifierNotFound() {
-        val inventory = FakeAppFunctionInventory(targetContext)
-        inventory.reloadInventories()
+        val provider = XmlAppFunctionMetadataProvider(targetContext)
+        provider.reload()
 
-        val serviceClass = inventory.getServiceClassForFunction("invalid#function")
+        val serviceClass = provider.getServiceClassForFunction("invalid#function")
 
         assertThat(serviceClass).isNull()
+    }
+
+    @Test
+    fun reload_populatesDescriptionsFromXml() {
+        val provider = XmlAppFunctionMetadataProvider(targetContext)
+        provider.reload()
+
+        val addMetadata =
+            provider.snapshot.functionIdToMetadataMap[
+                    "androidx.appfunctions.testing.BaseTestAppFunctionService#add"]
+
+        assertThat(addMetadata).isNotNull()
+        assertThat(addMetadata!!.description).isEqualTo("Adds two numbers together.")
+        assertThat(addMetadata.parameters.single { it.name == "num1" }.description)
+            .isEqualTo("The first number.")
+        assertThat(addMetadata.parameters.single { it.name == "num2" }.description)
+            .isEqualTo("The second number.")
+        assertThat(addMetadata.response.description).isEqualTo("The sum of the two numbers.")
+    }
+
+    @Test
+    fun reload_populatesComponentsMetadataFromXml() {
+        val provider = XmlAppFunctionMetadataProvider(targetContext)
+        provider.reload()
+
+        assertThat(provider.snapshot.componentsMetadata.dataTypes.keys)
+            .containsAtLeast(
+                "androidx.appfunctions.testing.DateTime",
+                "androidx.appfunctions.testing.MyNote",
+                "androidx.appfunctions.testing.CreateNoteParameters",
+                "androidx.appfunctions.testing.CreateNoteResponse",
+            )
     }
 }
