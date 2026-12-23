@@ -56,6 +56,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
@@ -69,6 +70,7 @@ import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.compose.foundation.ScrollInfoProvider
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
@@ -813,8 +815,14 @@ class ScaffoldTest {
         rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
         assertScreenStage(scaffoldState, ScreenStage.Idle)
 
-        // Instant scrollTo must also never leave screenStage stuck in Scrolling.
+        // Instant scrollTo must also never leave screenStage stuck in Scrolling (even before
+        // IDLE_DELAY elapses).
         rule.runOnUiThread { scope.launch { scrollState.scrollTo(jumpTarget) } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(scrollState.value).isEqualTo(jumpTarget)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
         rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
         rule.runOnUiThread {
             assertThat(scrollState.value).isEqualTo(jumpTarget)
@@ -2554,6 +2562,77 @@ class ScaffoldTest {
             assertThat(recorder.eventsInMaterial3File("ScreenScaffold.kt")).isEmpty()
             assertThat(recorder.eventsInMaterial3File("EdgeButton.kt")).isEmpty()
         }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun idlingDetector_swipeThenScrollToIndexAfterIdle_keepsTimeTextVisibleAtOneFrame() {
+        val timeTextColor = Color.Blue
+        val scrollIndicatorColor = Color.Red
+        var scaffoldState: ScaffoldState? = null
+        lateinit var listState: TransformingLazyColumnState
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            listState = rememberTransformingLazyColumnState()
+            CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
+                AppScaffold(
+                    modifier = Modifier.testTag(TEST_TAG),
+                    timeText = { Box(Modifier.size(40.dp).background(timeTextColor)) },
+                ) {
+                    scaffoldState = LocalScaffoldState.current
+                    ScreenScaffold(
+                        scrollState = listState,
+                        scrollIndicator = {
+                            Box(
+                                modifier =
+                                    Modifier.size(20.dp)
+                                        .align(Alignment.CenterEnd)
+                                        .background(scrollIndicatorColor)
+                            )
+                        },
+                    ) {
+                        TransformingLazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize().testTag(SCROLL_TAG),
+                        ) {
+                            items(30) { index ->
+                                Box(Modifier.size(60.dp)) { Text("Item $index") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Real swipe settles to Scrolling, then Idle so ScrollAway resets hasConfirmedScroll and
+        // scrolls past item 0.
+        rule.onNodeWithTag(SCROLL_TAG).performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000L) { !listState.isScrollInProgress }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        rule.runOnUiThread {
+            assertThat(listState.anchorItemIndex).isGreaterThan(0)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+
+        // Synchronous jump while already scrolled down must not snap TimeText alpha to 0f even on
+        // the very next frame (before any fade-in animation could run).
+        rule.onNodeWithTag(SCROLL_TAG).performScrollToIndex(20)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(listState.anchorItemIndex).isAtLeast(15)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        // Advance past the indicator fade-in spring (~332ms) while still within IDLE_DELAY to
+        // ensure
+        // ScrollIndicator never appeared either.
+        rule.mainClock.advanceTimeBy(500)
+        rule
+            .onNodeWithTag(TEST_TAG)
+            .captureToImage()
+            .assertDoesNotContainColor(scrollIndicatorColor)
     }
 
     private fun assertScreenStage(scaffoldState: ScaffoldState?, expected: ScreenStage) {

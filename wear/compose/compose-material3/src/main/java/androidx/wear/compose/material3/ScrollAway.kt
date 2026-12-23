@@ -20,6 +20,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.Measurable
@@ -36,6 +40,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.material3.tokens.MotionTokens
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -111,6 +116,9 @@ private class ScrollAwayModifierElement(
         ScrollAwayModifierNode(scrollInfoProvider, screenStage)
 
     override fun update(node: ScrollAwayModifierNode) {
+        if (node.scrollInfoProvider != scrollInfoProvider) {
+            node.resetPendingScrollConfirmation()
+        }
         node.scrollInfoProvider = scrollInfoProvider
         node.screenStage = screenStage
     }
@@ -146,6 +154,18 @@ private class ScrollAwayModifierNode(
     private val progressAnimatable: Animatable<Float, AnimationVector1D> = Animatable(0f)
     private val alphaAnimatable = Animatable(1f)
     private var isFirstFrame = true
+    private var hasConfirmedScroll by mutableStateOf(false)
+    private var pendingScrollConfirmJob: Job? = null
+
+    fun resetPendingScrollConfirmation() {
+        hasConfirmedScroll = false
+        pendingScrollConfirmJob?.cancel()
+        pendingScrollConfirmJob = null
+    }
+
+    override fun onDetach() {
+        resetPendingScrollConfirmation()
+    }
 
     override fun MeasureScope.measure(
         measurable: Measurable,
@@ -184,36 +204,65 @@ private class ScrollAwayModifierNode(
                     targetAlpha = 1f
                 }
 
-                // Update alpha animation state. Hide is always instant.
-                if (targetAlpha != alphaAnimatable.targetValue) {
-                    if (isFirstFrame || targetAlpha == 0f) {
-                        coroutineScope.launch { alphaAnimatable.snapTo(targetAlpha) }
+                // Defer starting scroll-away animations/snaps across one frame after
+                // ScreenStage.Scrolling begins so transient synchronous jumps (e.g. scrollToItem)
+                // do not mutate alphaAnimatable/progressAnimatable.
+                val deferScrollingUpdate =
+                    if (screenStage != ScreenStage.Scrolling) {
+                        hasConfirmedScroll = false
+                        pendingScrollConfirmJob?.cancel()
+                        pendingScrollConfirmJob = null
+                        false
+                    } else if (isFirstFrame) {
+                        hasConfirmedScroll = true
+                        false
                     } else {
-                        animateAlpha(targetAlpha, coroutineScope, alphaAnimatable)
+                        !hasConfirmedScroll
+                    }
+
+                if (deferScrollingUpdate && pendingScrollConfirmJob?.isActive != true) {
+                    pendingScrollConfirmJob = coroutineScope.launch {
+                        withFrameNanos {
+                            if (screenStage() == ScreenStage.Scrolling) {
+                                hasConfirmedScroll = true
+                            }
+                        }
                     }
                 }
 
-                // Update progress animation state.
-                if (targetProgress != progressAnimatable.targetValue) {
-                    val scrollingAtTheTop =
-                        targetProgress != 0f &&
-                            progressAnimatable.targetValue != 0f &&
-                            screenStage != ScreenStage.New
-                    val shouldSnapProgress =
-                        isFirstFrame ||
-                            scrollingAtTheTop ||
-                            (showAfterTimeout && screenStage != ScreenStage.New)
+                if (!deferScrollingUpdate) {
+                    // Update alpha animation state. Hide is always instant.
+                    if (targetAlpha != alphaAnimatable.targetValue) {
+                        if (isFirstFrame || targetAlpha == 0f) {
+                            coroutineScope.launch { alphaAnimatable.snapTo(targetAlpha) }
+                        } else {
+                            animateAlpha(targetAlpha, coroutineScope, alphaAnimatable)
+                        }
+                    }
 
-                    if (shouldSnapProgress) {
-                        coroutineScope.launch { progressAnimatable.snapTo(targetProgress) }
-                    } else {
-                        animateProgress(targetProgress, coroutineScope, progressAnimatable)
+                    // Update progress animation state.
+                    if (targetProgress != progressAnimatable.targetValue) {
+                        val scrollingAtTheTop =
+                            targetProgress != 0f &&
+                                progressAnimatable.targetValue != 0f &&
+                                screenStage != ScreenStage.New
+                        val shouldSnapProgress =
+                            isFirstFrame ||
+                                scrollingAtTheTop ||
+                                (showAfterTimeout && screenStage != ScreenStage.New)
+
+                        if (shouldSnapProgress) {
+                            coroutineScope.launch { progressAnimatable.snapTo(targetProgress) }
+                        } else {
+                            animateProgress(targetProgress, coroutineScope, progressAnimatable)
+                        }
                     }
                 }
 
                 // Use the target values immediately on the first frame or when hiding to avoid
                 // 1-frame visual glitches (b/570028738).
-                val currentAlpha = if (targetAlpha == 0f) 0f else alphaAnimatable.value
+                val currentAlpha =
+                    if (!deferScrollingUpdate && targetAlpha == 0f) 0f else alphaAnimatable.value
                 val currentProgress = if (isFirstFrame) targetProgress else progressAnimatable.value
 
                 val motionFraction = lerp(minMotionOut, maxMotionOut, currentProgress)

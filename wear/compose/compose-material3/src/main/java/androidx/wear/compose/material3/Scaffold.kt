@@ -32,12 +32,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalView
 import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.compose.foundation.ScrollInfoProvider
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Base state class for scaffold components ([AppScaffold], [ScreenScaffold],
@@ -256,11 +254,11 @@ internal fun resolveScaffoldState(
  * state during composition.
  *
  * [screenStage] synchronously reflects scrolling and provider changes via [derivedStateOf], while
- * [IdlingDetector] observes `(provider, isScrollInProgress)` via [snapshotFlow] to latch
- * [ScreenStage.Scrolling] and drive the [IDLE_DELAY] cooldown. Because [snapshotFlow] conflates
- * intermediate snapshot changes before dispatch, latching the scrolling cooldown requires
- * [IdlingDetector] to observe an applied scrolling snapshot (same-frame `false -> true -> false`
- * transitions such as instant `scrollTo` are conflated).
+ * [IdlingDetector] observes `(provider, isScrollInProgress)` across compositions via
+ * [LaunchedEffect] to latch [ScreenStage.Scrolling] and drive the [IDLE_DELAY] cooldown. Reading
+ * these states in [IdlingDetector]'s restartable scope ensures transient synchronous `false -> true
+ * -> false` pulses (such as `scrollToItem`'s `forceRemeasure()` under `UnconfinedTestDispatcher`)
+ * are conflated before the next recomposition rather than latching [ScreenStage.Scrolling].
  */
 @Stable
 internal class ScreenStageHolder(private val scrollInfoProvider: State<ScrollInfoProvider?>) {
@@ -284,26 +282,25 @@ internal class ScreenStageHolder(private val scrollInfoProvider: State<ScrollInf
      */
     @Composable
     fun IdlingDetector() {
-        LaunchedEffect(this) {
-            snapshotFlow {
-                val provider = scrollInfoProvider.value
-                provider to (provider?.isScrollInProgress == true)
-            }
-                .collectLatest { (provider, isScrolling) ->
-                    val providerChanged = provider != lastProvider
-                    if (isScrolling) {
-                        baseStage = ScreenStage.Scrolling
-                    } else if (providerChanged) {
-                        baseStage = ScreenStage.New
-                    }
-                    lastProvider = provider
-                    if (!isScrolling && baseStage != ScreenStage.Idle) {
-                        // Entering the idle state will show the Time text (if it's hidden) AND
-                        // hide the scroll indicator.
-                        delay(IDLE_DELAY)
-                        baseStage = ScreenStage.Idle
-                    }
+        val provider = scrollInfoProvider.value
+        val isScrolling = provider?.isScrollInProgress == true
+        LaunchedEffect(this, provider, isScrolling) {
+            val providerChanged = provider != lastProvider
+            if (isScrolling) {
+                baseStage = ScreenStage.Scrolling
+                lastProvider = provider
+            } else {
+                if (providerChanged) {
+                    baseStage = ScreenStage.New
                 }
+                lastProvider = provider
+                if (baseStage != ScreenStage.Idle) {
+                    // Entering the idle state will show the Time text (if it's hidden) AND
+                    // hide the scroll indicator.
+                    delay(IDLE_DELAY)
+                    baseStage = ScreenStage.Idle
+                }
+            }
         }
     }
 }
