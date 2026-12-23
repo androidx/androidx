@@ -92,8 +92,9 @@ internal class WidgetUpdateClientImpl(
                         legacyBinder
                             ?: binderMutex.withLock {
                                 legacyBinder
-                                    ?: createLegacyBinder(context.applicationContext, dispatcher)
-                                        .also { legacyBinder = it }
+                                    ?: createLegacyBinder(context, dispatcher).also {
+                                        legacyBinder = it
+                                    }
                             }
                     binder.requestUpdate(pullId)
                 }
@@ -117,17 +118,13 @@ internal class WidgetUpdateClientImpl(
                 updateRequest,
                 WearWidgetRawContent(rawContent.rcDocument, extras, rawContent.widgetTitle),
             )
-        withTimeout(UPDATE_TIMEOUT) {
-            val binder =
-                widgetUpdateBinder
-                    ?: binderMutex.withLock {
-                        widgetUpdateBinder
-                            ?: createBinder(context.applicationContext, dispatcher).also {
-                                widgetUpdateBinder = it
-                            }
-                    }
-            binder.requestUpdate(pushData)
-        }
+        val binder =
+            widgetUpdateBinder
+                ?: binderMutex.withLock {
+                    widgetUpdateBinder
+                        ?: createBinder(context, dispatcher).also { widgetUpdateBinder = it }
+                }
+        binder.requestUpdate(pushData)
     }
 
     internal companion object {

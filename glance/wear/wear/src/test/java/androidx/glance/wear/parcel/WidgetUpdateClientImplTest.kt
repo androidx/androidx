@@ -19,8 +19,11 @@ package androidx.glance.wear.parcel
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ServiceConnection
+import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
@@ -36,6 +39,7 @@ import androidx.glance.wear.proto.legacy.TileUpdateRequest
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -204,8 +208,6 @@ class WidgetUpdateClientImplTest {
         serviceConnection.onServiceDisconnected(
             ComponentName(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME.packageName, "SomeService")
         )
-        // Advance time to allow for retry.
-        advanceTimeBy(WidgetUpdateBinder.RETRY_DELAY_MS + 100L)
         waitAllScopesIdle()
 
         // Make another request
@@ -505,6 +507,400 @@ class WidgetUpdateClientImplTest {
         waitAllScopesIdle()
 
         assertThat(thrownException).isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun pushUpdate_whenCallerCancelled_propagatesCancellationException() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        val shadowApp = shadowOf(appContext as Application?)
+        shadowApp.registerForPushBindService(
+            STANDARD_SYSUI_RECEIVER_COMPONENT_NAME,
+            neverRespondingPushUpdateService(),
+        )
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        var thrownException: Throwable? = null
+        val job = launch {
+            try {
+                updateClient.pushUpdate(appContext, request, content)
+            } catch (e: CancellationException) {
+                thrownException = e
+                throw e
+            }
+        }
+
+        waitAllScopesIdle()
+        job.cancel()
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(CancellationException::class.java)
+    }
+
+    @Test
+    fun pushUpdate_whenSysUiMissing_failsFastAndRecoversWhenAvailable() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        Settings.Global.putString(
+            appContext.contentResolver,
+            SYSUI_SETTINGS_KEY,
+            "com.does.not.exist",
+        )
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        var thrownException: Throwable? = null
+        launch {
+            try {
+                updateClient.pushUpdate(appContext, request, content)
+            } catch (e: Exception) {
+                thrownException = e
+            }
+        }
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+
+        // Immediately restore SysUI (within IDLE_TIMEOUT_MS) and verify no stale failure is cached.
+        Settings.Global.putString(appContext.contentResolver, SYSUI_SETTINGS_KEY, null)
+        launch { updateClient.pushUpdate(appContext, request, content) }
+        waitAllScopesIdle()
+
+        assertThat(pushSysUiFakeReceiver.requestCount).isEqualTo(1)
+    }
+
+    @Test
+    fun pushUpdate_whenBindServiceReturnsFalse_failsFastAndUnbindsWithoutRetrying() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        val fakeContext = FakeBindingContext(appContext) { _, _, _ -> false }
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        var thrownException: Throwable? = null
+        launch {
+            try {
+                updateClient.pushUpdate(fakeContext, request, content)
+            } catch (e: Exception) {
+                thrownException = e
+            }
+        }
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+        assertThat(fakeContext.bindCalls).isEqualTo(1)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun pushUpdate_whenBindServiceThrowsSecurityException_failsFastAndUnbindsWithoutRetrying() =
+        runTest {
+            val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+            val fakeContext =
+                FakeBindingContext(appContext) { _, _, _ -> throw SecurityException("Denied") }
+
+            val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+            val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+            var thrownException: Throwable? = null
+            launch {
+                try {
+                    updateClient.pushUpdate(fakeContext, request, content)
+                } catch (e: Exception) {
+                    thrownException = e
+                }
+            }
+            waitAllScopesIdle()
+
+            assertThat(thrownException).isInstanceOf(SecurityException::class.java)
+            assertThat(testScheduler.currentTime).isEqualTo(0L)
+            assertThat(fakeContext.bindCalls).isEqualTo(1)
+            assertThat(fakeContext.unbindCalls).isEqualTo(1)
+        }
+
+    @Test
+    fun pushUpdate_whenOnNullBinding_failsFastAndUnbinds() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        val fakeContext =
+            FakeBindingContext(appContext) { _, conn, _ ->
+                conn.onNullBinding(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME)
+                true
+            }
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        var thrownException: Throwable? = null
+        launch {
+            try {
+                updateClient.pushUpdate(fakeContext, request, content)
+            } catch (e: Exception) {
+                thrownException = e
+            }
+        }
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+        assertThat(fakeContext.bindCalls).isEqualTo(1)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun widgetUpdateBinder_whenAsInterfaceReturnsNull_failsFastAndUnbinds() = runTest {
+        val fakeContext =
+            FakeBindingContext(appContext) { _, conn, _ ->
+                conn.onServiceConnected(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME, Binder())
+                true
+            }
+        val binder =
+            WidgetUpdateBinder<IWearWidgetUpdateRequester, Unit>(
+                context = fakeContext,
+                action = WidgetUpdateClientImpl.ACTION_BIND_UPDATE_REQUESTER,
+                asInterface = { null },
+                dispatcher = newTestDispatcher(),
+                sendRequest = { _, _ -> },
+            )
+
+        var thrownException: Throwable? = null
+        launch {
+            try {
+                binder.requestUpdate(Unit)
+            } catch (e: Exception) {
+                thrownException = e
+            }
+        }
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+        assertThat(fakeContext.bindCalls).isEqualTo(1)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun pushUpdate_whenBindingNeverConnectsAndCancelled_unbindsAndNextCallRebinds() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        var shouldConnect = false
+        val fakeContext =
+            FakeBindingContext(appContext) { _, conn, _ ->
+                if (shouldConnect) {
+                    conn.onServiceConnected(
+                        STANDARD_SYSUI_RECEIVER_COMPONENT_NAME,
+                        pushSysUiFakeReceiver.asBinder(),
+                    )
+                }
+                true
+            }
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        val job = launch { updateClient.pushUpdate(fakeContext, request, content) }
+        waitAllScopesIdle()
+        job.cancel()
+        waitAllScopesIdle()
+
+        assertThat(fakeContext.bindCalls).isEqualTo(1)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+
+        shouldConnect = true
+        launch { updateClient.pushUpdate(fakeContext, request, content) }
+        waitAllScopesIdle()
+
+        assertThat(fakeContext.bindCalls).isEqualTo(2)
+        assertThat(pushSysUiFakeReceiver.requestCount).isEqualTo(1)
+    }
+
+    @Test
+    fun pushUpdate_whenBindingDiesWhileConnecting_failsFastAndNextCallRebinds() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        var attempt = 0
+        val fakeContext =
+            FakeBindingContext(appContext) { _, conn, _ ->
+                attempt++
+                if (attempt == 1) {
+                    conn.onBindingDied(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME)
+                } else {
+                    conn.onServiceConnected(
+                        STANDARD_SYSUI_RECEIVER_COMPONENT_NAME,
+                        pushSysUiFakeReceiver.asBinder(),
+                    )
+                }
+                true
+            }
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        var thrownException: Throwable? = null
+        launch {
+            try {
+                updateClient.pushUpdate(fakeContext, request, content)
+            } catch (e: Exception) {
+                thrownException = e
+            }
+        }
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+        assertThat(fakeContext.bindCalls).isEqualTo(1)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+
+        launch { updateClient.pushUpdate(fakeContext, request, content) }
+        waitAllScopesIdle()
+
+        assertThat(fakeContext.bindCalls).isEqualTo(2)
+        assertThat(pushSysUiFakeReceiver.requestCount).isEqualTo(1)
+    }
+
+    @Test
+    fun pushUpdate_concurrentCallersOnNullBinding_bothFailFastAndUnbindOnce() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        var pendingConnection: ServiceConnection? = null
+        val fakeContext =
+            FakeBindingContext(appContext) { _, conn, _ ->
+                pendingConnection = conn
+                true
+            }
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        val exceptions = mutableListOf<Throwable>()
+        repeat(2) {
+            launch {
+                try {
+                    updateClient.pushUpdate(fakeContext, request, content)
+                } catch (e: Exception) {
+                    exceptions.add(e)
+                }
+            }
+        }
+        waitAllScopesIdle()
+
+        pendingConnection!!.onNullBinding(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME)
+        waitAllScopesIdle()
+
+        assertThat(exceptions).hasSize(2)
+        assertThat(exceptions[0]).isInstanceOf(IllegalStateException::class.java)
+        assertThat(exceptions[1]).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+        assertThat(fakeContext.bindCalls).isEqualTo(1)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun pushUpdate_whenServiceDisconnectsInFlight_failsFastAndUnbindsOffCallbackThread() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        val neverRespondingService = neverRespondingPushUpdateService()
+        var activeConnection: ServiceConnection? = null
+        val fakeContext =
+            FakeBindingContext(appContext) { _, conn, _ ->
+                activeConnection = conn
+                conn.onServiceConnected(
+                    STANDARD_SYSUI_RECEIVER_COMPONENT_NAME,
+                    neverRespondingService.asBinder(),
+                )
+                true
+            }
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        var thrownException: Throwable? = null
+        launch {
+            try {
+                updateClient.pushUpdate(fakeContext, request, content)
+            } catch (e: Exception) {
+                thrownException = e
+            }
+        }
+        waitAllScopesIdle()
+
+        assertThat(neverRespondingService.requestCount).isEqualTo(1)
+        assertThat(thrownException).isNull()
+
+        // Disconnect while request is awaiting IExecutionCallback.
+        activeConnection!!.onServiceDisconnected(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME)
+        // unbindService() should be dispatched onto the background dispatcher, not run inline.
+        assertThat(fakeContext.unbindCalls).isEqualTo(0)
+
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun pushUpdate_whenBindingDiesInFlight_failsFastAndNextCallRebinds() = runTest {
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        val neverRespondingService = neverRespondingPushUpdateService()
+        var activeConnection: ServiceConnection? = null
+        var attempt = 0
+        val fakeContext =
+            FakeBindingContext(appContext) { _, conn, _ ->
+                activeConnection = conn
+                attempt++
+                val service = if (attempt == 1) neverRespondingService else pushSysUiFakeReceiver
+                conn.onServiceConnected(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME, service.asBinder())
+                true
+            }
+
+        val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+        val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+        var thrownException: Throwable? = null
+        launch {
+            try {
+                updateClient.pushUpdate(fakeContext, request, content)
+            } catch (e: Exception) {
+                thrownException = e
+            }
+        }
+        waitAllScopesIdle()
+
+        activeConnection!!.onBindingDied(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME)
+        waitAllScopesIdle()
+
+        assertThat(thrownException).isInstanceOf(IllegalStateException::class.java)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+        assertThat(fakeContext.bindCalls).isEqualTo(1)
+        assertThat(fakeContext.unbindCalls).isEqualTo(1)
+
+        launch { updateClient.pushUpdate(fakeContext, request, content) }
+        waitAllScopesIdle()
+
+        assertThat(fakeContext.bindCalls).isEqualTo(2)
+        assertThat(pushSysUiFakeReceiver.requestCount).isEqualTo(1)
+    }
+
+    private fun neverRespondingPushUpdateService() = BaseTestUpdateRequester { _ ->
+        // Intentionally do not invoke callback.
+    }
+
+    private class FakeBindingContext(
+        base: Context,
+        private val onBind: (Intent, ServiceConnection, Int) -> Boolean,
+    ) : ContextWrapper(base) {
+        var bindCalls = 0
+        var unbindCalls = 0
+
+        override fun getApplicationContext(): Context = this
+
+        override fun bindService(service: Intent, conn: ServiceConnection, flags: Int): Boolean {
+            bindCalls++
+            return onBind(service, conn, flags)
+        }
+
+        override fun unbindService(conn: ServiceConnection) {
+            unbindCalls++
+        }
     }
 
     private fun standardPushUpdateService() = BaseTestUpdateRequester { callback ->

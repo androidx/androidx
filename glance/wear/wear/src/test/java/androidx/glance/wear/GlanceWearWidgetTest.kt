@@ -25,12 +25,20 @@ import androidx.glance.wear.core.ActiveWearWidgetHandle
 import androidx.glance.wear.core.ContainerInfo
 import androidx.glance.wear.core.WearWidgetParams
 import androidx.glance.wear.core.WearWidgetRawContent
+import androidx.glance.wear.core.WearWidgetUpdateRequest
 import androidx.glance.wear.core.WidgetInstanceId
 import androidx.glance.wear.parcel.WidgetUpdateClient
 import androidx.glance.wear.parcel.WidgetUpdateClientImpl
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertThrows
@@ -671,6 +679,392 @@ class GlanceWearWidgetTest {
         }
 
     @Test
+    fun triggerUpdateAll_timeoutOnOneInstance_updatesOtherInstancesAndThrowsTimeoutException() =
+        runTest {
+            val failingId = WidgetInstanceId("ns", 456)
+            val healthyId = TEST_INSTANCE_ID
+            val completedIds = mutableListOf<WidgetInstanceId>()
+            val fakeUpdateClient = FakeWidgetUpdateClient { request ->
+                if (request.instanceId == failingId) {
+                    throw TimeoutException("Timed out")
+                } else {
+                    delay(100)
+                    completedIds.add(request.instanceId)
+                }
+            }
+            val mockWidgetCache = mock<WearWidgetCache>()
+            val handles =
+                listOf(failingId, healthyId).map {
+                    ActiveWearWidgetHandle(
+                        provider = TEST_COMPONENT,
+                        instanceId = it,
+                        containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                    )
+                }
+            val widget = TestWidget(fakeUpdateClient, mockWidgetCache, activeWidgets = handles)
+            val context = getApplicationContext<Context>()
+
+            for (handle in handles) {
+                whenever(mockWidgetCache.getContainerTypeForInstance(eq(handle.instanceId)))
+                    .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+                whenever(
+                        mockWidgetCache.getWidgetParams(
+                            eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                            eq(handle.instanceId),
+                        )
+                    )
+                    .thenReturn(testWidgetParams(handle.instanceId))
+            }
+
+            var thrown: Throwable? = null
+            try {
+                widget.triggerUpdateAll(context)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                thrown = e
+            }
+
+            assertThat(thrown).isInstanceOf(TimeoutException::class.java)
+            assertThat(completedIds).containsExactly(healthyId)
+        }
+
+    @Test
+    fun triggerUpdateAll_runtimeExceptionOnOneInstance_updatesOtherInstancesAndThrows() = runTest {
+        val failingId = WidgetInstanceId("ns", 456)
+        val healthyId = TEST_INSTANCE_ID
+        val completedIds = mutableListOf<WidgetInstanceId>()
+        val fakeUpdateClient = FakeWidgetUpdateClient { request ->
+            if (request.instanceId == failingId) {
+                throw RuntimeException("IPC failure")
+            } else {
+                delay(100)
+                completedIds.add(request.instanceId)
+            }
+        }
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val handles =
+            listOf(failingId, healthyId).map {
+                ActiveWearWidgetHandle(
+                    provider = TEST_COMPONENT,
+                    instanceId = it,
+                    containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                )
+            }
+        val widget = TestWidget(fakeUpdateClient, mockWidgetCache, activeWidgets = handles)
+        val context = getApplicationContext<Context>()
+
+        for (handle in handles) {
+            whenever(mockWidgetCache.getContainerTypeForInstance(eq(handle.instanceId)))
+                .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+            whenever(
+                    mockWidgetCache.getWidgetParams(
+                        eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                        eq(handle.instanceId),
+                    )
+                )
+                .thenReturn(testWidgetParams(handle.instanceId))
+        }
+
+        var thrown: Throwable? = null
+        try {
+            widget.triggerUpdateAll(context)
+        } catch (e: Exception) {
+            thrown = e
+        }
+
+        assertThat(thrown).isInstanceOf(RuntimeException::class.java)
+        assertThat(thrown?.message).isEqualTo("IPC failure")
+        assertThat(completedIds).containsExactly(healthyId)
+    }
+
+    @Test
+    fun triggerUpdateAll_multipleInstanceFailures_updatesOthersAndAttachesSuppressed() = runTest {
+        val timeoutId = WidgetInstanceId("ns", 456)
+        val ipcErrorId = WidgetInstanceId("ns", 789)
+        val healthyId = TEST_INSTANCE_ID
+        val completedIds = mutableListOf<WidgetInstanceId>()
+        val fakeUpdateClient = FakeWidgetUpdateClient { request ->
+            when (request.instanceId) {
+                timeoutId -> throw TimeoutException("Timed out")
+                ipcErrorId -> throw RuntimeException("IPC error")
+                else -> {
+                    delay(100)
+                    completedIds.add(request.instanceId)
+                }
+            }
+        }
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val handles =
+            listOf(timeoutId, ipcErrorId, healthyId).map {
+                ActiveWearWidgetHandle(
+                    provider = TEST_COMPONENT,
+                    instanceId = it,
+                    containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                )
+            }
+        val widget = TestWidget(fakeUpdateClient, mockWidgetCache, activeWidgets = handles)
+        val context = getApplicationContext<Context>()
+
+        for (handle in handles) {
+            whenever(mockWidgetCache.getContainerTypeForInstance(eq(handle.instanceId)))
+                .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+            whenever(
+                    mockWidgetCache.getWidgetParams(
+                        eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                        eq(handle.instanceId),
+                    )
+                )
+                .thenReturn(testWidgetParams(handle.instanceId))
+        }
+
+        var thrown: Throwable? = null
+        try {
+            widget.triggerUpdateAll(context)
+        } catch (e: Exception) {
+            thrown = e
+        }
+
+        assertThat(thrown).isInstanceOf(TimeoutException::class.java)
+        assertThat(thrown?.suppressedExceptions).hasSize(1)
+        assertThat(thrown?.suppressedExceptions?.single())
+            .isInstanceOf(RuntimeException::class.java)
+        assertThat(completedIds).containsExactly(healthyId)
+    }
+
+    @Test
+    fun triggerUpdateAll_whenCallerCancelled_propagatesCancellationAndCancelsSiblings() = runTest {
+        val id1 = WidgetInstanceId("ns", 456)
+        val id2 = TEST_INSTANCE_ID
+        val bothStarted = CompletableDeferred<Unit>()
+        var startedCount = 0
+        var cancelledCount = 0
+        val fakeUpdateClient = FakeWidgetUpdateClient { _ ->
+            if (++startedCount == 2) {
+                bothStarted.complete(Unit)
+            }
+            try {
+                awaitCancellation()
+            } catch (e: CancellationException) {
+                cancelledCount++
+                throw e
+            }
+        }
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val handles =
+            listOf(id1, id2).map {
+                ActiveWearWidgetHandle(
+                    provider = TEST_COMPONENT,
+                    instanceId = it,
+                    containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                )
+            }
+        val widget = TestWidget(fakeUpdateClient, mockWidgetCache, activeWidgets = handles)
+        val context = getApplicationContext<Context>()
+
+        for (handle in handles) {
+            whenever(mockWidgetCache.getContainerTypeForInstance(eq(handle.instanceId)))
+                .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+            whenever(
+                    mockWidgetCache.getWidgetParams(
+                        eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                        eq(handle.instanceId),
+                    )
+                )
+                .thenReturn(testWidgetParams(handle.instanceId))
+        }
+
+        var callerCaughtCancellation = false
+        val job = launch {
+            try {
+                widget.triggerUpdateAll(context)
+            } catch (e: CancellationException) {
+                callerCaughtCancellation = true
+                throw e
+            }
+        }
+        bothStarted.await()
+        job.cancel()
+        job.join()
+
+        assertThat(callerCaughtCancellation).isTrue()
+        assertThat(cancelledCount).isEqualTo(2)
+    }
+
+    @Test
+    fun triggerUpdateAll_sharedExceptionInstanceAcrossInstances_doesNotSelfSuppress() = runTest {
+        val id1 = WidgetInstanceId("ns", 456)
+        val id2 = TEST_INSTANCE_ID
+        // Use an exception without a standard copyable constructor so JVM coroutine stack-trace
+        // recovery cannot clone it, matching Android release builds where both instances receive
+        // the exact same Throwable reference.
+        class NonCopyableException(@Suppress("unused") val code: Int) :
+            RuntimeException("Shared binding failure")
+        val sharedException = NonCopyableException(code = 1)
+        val fakeUpdateClient = FakeWidgetUpdateClient { _ -> throw sharedException }
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val handles =
+            listOf(id1, id2).map {
+                ActiveWearWidgetHandle(
+                    provider = TEST_COMPONENT,
+                    instanceId = it,
+                    containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                )
+            }
+        val widget = TestWidget(fakeUpdateClient, mockWidgetCache, activeWidgets = handles)
+        val context = getApplicationContext<Context>()
+
+        for (handle in handles) {
+            whenever(mockWidgetCache.getContainerTypeForInstance(eq(handle.instanceId)))
+                .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+            whenever(
+                    mockWidgetCache.getWidgetParams(
+                        eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                        eq(handle.instanceId),
+                    )
+                )
+                .thenReturn(testWidgetParams(handle.instanceId))
+        }
+
+        var thrown: Throwable? = null
+        try {
+            widget.triggerUpdateAll(context)
+        } catch (e: Exception) {
+            thrown = e
+        }
+
+        assertThat(thrown).isSameInstanceAs(sharedException)
+        assertThat(thrown?.suppressedExceptions).isEmpty()
+    }
+
+    @Test
+    fun triggerUpdate_whenProvideWidgetDataTimesOut_throwsTimeoutException() = runTest {
+        val mockUpdateClient = mock<WidgetUpdateClient>()
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val widget =
+            TestWidget(
+                mockUpdateClient,
+                mockWidgetCache,
+                onProvideWidgetData = { awaitCancellation() },
+            )
+        val context = getApplicationContext<Context>()
+
+        whenever(mockWidgetCache.getContainerTypeForInstance(eq(TEST_INSTANCE_ID)))
+            .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+        whenever(
+                mockWidgetCache.getWidgetParams(
+                    eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                    eq(TEST_INSTANCE_ID),
+                )
+            )
+            .thenReturn(testWidgetParams(TEST_INSTANCE_ID))
+
+        var thrown: Throwable? = null
+        try {
+            widget.triggerUpdate(context, TEST_INSTANCE_ID)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            thrown = e
+        }
+
+        assertThat(thrown).isInstanceOf(TimeoutException::class.java)
+        verify(mockUpdateClient, never()).pushUpdate(any(), any(), any())
+    }
+
+    @Test
+    fun triggerUpdate_whenHostPushTimesOut_throwsTimeoutExceptionWithoutCancelingCaller() =
+        runTest {
+            val fakeUpdateClient = FakeWidgetUpdateClient { _ -> awaitCancellation() }
+            val mockWidgetCache = mock<WearWidgetCache>()
+            val widget = TestWidget(fakeUpdateClient, mockWidgetCache)
+            val context = getApplicationContext<Context>()
+
+            whenever(mockWidgetCache.getContainerTypeForInstance(eq(TEST_INSTANCE_ID)))
+                .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+            whenever(
+                    mockWidgetCache.getWidgetParams(
+                        eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                        eq(TEST_INSTANCE_ID),
+                    )
+                )
+                .thenReturn(testWidgetParams(TEST_INSTANCE_ID))
+
+            var thrown: Throwable? = null
+            var callerStillActiveAfterCatch = false
+            try {
+                widget.triggerUpdate(context, TEST_INSTANCE_ID)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                thrown = e
+                callerStillActiveAfterCatch = isActive
+            }
+
+            assertThat(thrown).isInstanceOf(TimeoutException::class.java)
+            assertThat(thrown).isNotInstanceOf(CancellationException::class.java)
+            assertThat(callerStillActiveAfterCatch).isTrue()
+        }
+
+    @Test
+    fun triggerUpdateAll_whenProvideWidgetDataTimesOutForOneInstance_updatesOthersAndThrows() =
+        runTest {
+            val hangingId = WidgetInstanceId("ns", 456)
+            val healthyId = TEST_INSTANCE_ID
+            val completedIds = mutableListOf<WidgetInstanceId>()
+            val fakeUpdateClient = FakeWidgetUpdateClient { request ->
+                completedIds.add(request.instanceId)
+            }
+            val mockWidgetCache = mock<WearWidgetCache>()
+            val handles =
+                listOf(hangingId, healthyId).map {
+                    ActiveWearWidgetHandle(
+                        provider = TEST_COMPONENT,
+                        instanceId = it,
+                        containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                    )
+                }
+            val widget =
+                TestWidget(
+                    fakeUpdateClient,
+                    mockWidgetCache,
+                    activeWidgets = handles,
+                    onProvideWidgetData = { params ->
+                        if (params.instanceId == hangingId) {
+                            awaitCancellation()
+                        } else {
+                            WearWidgetDocument {}
+                        }
+                    },
+                )
+            val context = getApplicationContext<Context>()
+
+            for (handle in handles) {
+                whenever(mockWidgetCache.getContainerTypeForInstance(eq(handle.instanceId)))
+                    .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+                whenever(
+                        mockWidgetCache.getWidgetParams(
+                            eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                            eq(handle.instanceId),
+                        )
+                    )
+                    .thenReturn(testWidgetParams(handle.instanceId))
+            }
+
+            var thrown: Throwable? = null
+            try {
+                widget.triggerUpdateAll(context)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                thrown = e
+            }
+
+            assertThat(thrown).isInstanceOf(TimeoutException::class.java)
+            assertThat(completedIds).containsExactly(healthyId)
+        }
+
+    @Test
     fun provideWidgetDataAsRawContent_customWearWidgetDataTooLarge_throws() = runTest {
         val widget =
             TestWidget(mock<WidgetUpdateClient>(), oversizedInstanceIds = setOf(TEST_INSTANCE_ID))
@@ -949,17 +1343,19 @@ class GlanceWearWidgetTest {
         widgetCache: WearWidgetCache? = null,
         private val activeWidgets: List<ActiveWearWidgetHandle> = emptyList(),
         private val oversizedInstanceIds: Set<WidgetInstanceId> = emptySet(),
+        private val onProvideWidgetData: (suspend (WearWidgetParams) -> WearWidgetData)? = null,
     ) : GlanceWearWidget(updateClient, widgetCache) {
 
         override suspend fun provideWidgetData(
             context: Context,
             params: WearWidgetParams,
         ): WearWidgetData =
-            if (params.instanceId in oversizedInstanceIds) {
-                OversizedWidgetData()
-            } else {
-                WearWidgetDocument {}
-            }
+            onProvideWidgetData?.invoke(params)
+                ?: if (params.instanceId in oversizedInstanceIds) {
+                    OversizedWidgetData()
+                } else {
+                    WearWidgetDocument {}
+                }
 
         override suspend fun findActiveWidgetById(context: Context, instanceId: WidgetInstanceId) =
             activeWidgets.find {
@@ -983,6 +1379,30 @@ class GlanceWearWidgetTest {
                 rcDocument = ByteArray(OVERSIZED_CONTENT_SIZE_BYTES),
                 extras = Bundle(),
             )
+    }
+
+    private class FakeWidgetUpdateClient(
+        private val onPushUpdate: suspend (WearWidgetUpdateRequest) -> Unit
+    ) : WidgetUpdateClient {
+        override fun requestUpdate(
+            context: Context,
+            provider: ComponentName,
+            instanceId: WidgetInstanceId?,
+        ) {}
+
+        override suspend fun pushUpdate(
+            context: Context,
+            updateRequest: WearWidgetUpdateRequest,
+            rawContent: WearWidgetRawContent,
+        ) {
+            onPushUpdate(updateRequest)
+        }
+
+        override fun sendUpdateBroadcast(
+            context: Context,
+            provider: ComponentName?,
+            instanceId: WidgetInstanceId?,
+        ) {}
     }
 
     private companion object {
