@@ -38,11 +38,17 @@ import androidx.glance.wear.core.WidgetInstanceId
 import androidx.glance.wear.parcel.WearWidgetCapture
 import androidx.glance.wear.parcel.WidgetUpdateClient
 import androidx.glance.wear.parcel.WidgetUpdateClientImpl
+import java.util.concurrent.TimeoutException
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Object that handles providing the contents of a Wear Widget.
@@ -149,7 +155,8 @@ internal constructor(
      * All [WidgetInstanceId] for active widgets associated with this class can be retrieved from
      * [GlanceWearWidgetManager.fetchActiveWidgets(KClass)].
      *
-     * The coroutine will be canceled if it doesn't complete within 10 seconds of being called.
+     * Updating the widget (including [provideWidgetData] and pushing the update to the Host) times
+     * out after 10 seconds with a [TimeoutException].
      *
      * @param context the context from which this method is called.
      * @param instanceId the ID of the widget instance to update.
@@ -157,6 +164,8 @@ internal constructor(
      *   by the calling application.
      * @throws [WearWidgetContentTooLargeException] if the widget content exceeds the maximum size
      *   that can be sent to the Host in a single Binder transaction.
+     * @throws [TimeoutException] if the update does not complete within 10 seconds.
+     * @throws [RuntimeException] if binding to or communicating with the Host fails.
      */
     public suspend fun triggerUpdate(context: Context, instanceId: WidgetInstanceId) {
         if (context.isDebuggableBuild()) {
@@ -169,14 +178,21 @@ internal constructor(
      * Triggers a content update for all active widget instances associated with this class,
      * resulting in calls to [provideWidgetData], after which the results are pushed to the Host.
      *
-     * Each individual update coroutine will be canceled if it doesn't complete within 10 seconds of
-     * being called.
+     * Each widget instance update (including [provideWidgetData] and pushing the update to the
+     * Host) times out after 10 seconds with a [TimeoutException]. This timeout does not cover
+     * [GlanceWearWidgetManager.fetchActiveWidgets].
+     *
+     * Failures on one widget instance (including [WearWidgetContentTooLargeException],
+     * [TimeoutException], or host communication errors) do not cancel updates for other active
+     * instances. If several instances fail, the first exception is rethrown after all other
+     * instances complete, with the remaining exceptions attached as
+     * [suppressed exceptions][Throwable.suppressedExceptions].
      *
      * @param context the context from which this method is called.
      * @throws [WearWidgetContentTooLargeException] if the content of any widget instance exceeds
-     *   the maximum size that can be sent to the Host in a single Binder transaction. Other widget
-     *   instances are still updated. If several instances fail, the exceptions for the others are
-     *   attached to the thrown one as [suppressed exceptions][Throwable.suppressedExceptions].
+     *   the maximum size that can be sent to the Host in a single Binder transaction.
+     * @throws [TimeoutException] if an instance update does not complete within 10 seconds.
+     * @throws [RuntimeException] if binding to or communicating with the Host fails.
      */
     @SuppressLint("ListIterator") // Not running inside Compose code.
     public suspend fun triggerUpdateAll(context: Context) {
@@ -201,7 +217,7 @@ internal constructor(
             Log.i(TAG, "No active instances found in the system to update.")
             return
         }
-        val contentTooLargeExceptions = coroutineScope {
+        val exceptions = coroutineScope {
             activeWidgets
                 .map { handle ->
                     async {
@@ -214,7 +230,12 @@ internal constructor(
                                 "WidgetInstanceId is no longer valid. It may have been removed after the update was triggered: ${handle.instanceId}",
                             )
                             null
-                        } catch (ex: WearWidgetContentTooLargeException) {
+                        } catch (ex: CancellationException) {
+                            // Propagate caller cancellation; isolate any non-caller cancellation
+                            // (such as an inner timeout in provideWidgetData) to this instance.
+                            currentCoroutineContext().ensureActive()
+                            ex
+                        } catch (ex: Exception) {
                             // Don't cancel the updates of other instances. This is rethrown below.
                             ex
                         }
@@ -223,8 +244,14 @@ internal constructor(
                 .awaitAll()
                 .filterNotNull()
         }
-        contentTooLargeExceptions.firstOrNull()?.let { first ->
-            contentTooLargeExceptions.drop(1).forEach { first.addSuppressed(it) }
+        exceptions.firstOrNull()?.let { first ->
+            val seen = mutableListOf(first)
+            exceptions.drop(1).forEach { ex ->
+                if (seen.none { it === ex }) {
+                    seen.add(ex)
+                    first.addSuppressed(ex)
+                }
+            }
             throw first
         }
     }
@@ -275,7 +302,7 @@ internal constructor(
     /**
      * Generates widget data and pushes the update to the host.
      *
-     * The coroutine will be canceled if it doesn't complete within 10 seconds of being called.
+     * Times out after 10 seconds with a [TimeoutException].
      *
      * @param context the context from which this method is called.
      * @param instanceId the ID of the widget instance to update.
@@ -283,19 +310,30 @@ internal constructor(
      *   by the calling application.
      * @throws [WearWidgetCache.WidgetCacheMissException] if any required cache entry cannot be
      *   found.
+     * @throws [TimeoutException] if the update does not complete within 10 seconds.
+     * @throws [RuntimeException] if binding to or communicating with the host fails.
      */
     @RequiresApi(37)
     private suspend fun pushUpdate(context: Context, instanceId: WidgetInstanceId) {
-        val cache = widgetCache ?: WearWidgetCache(context)
-        val containerType = cache.getContainerTypeForInstance(instanceId)
-        val params = cache.getWidgetParams(containerType, instanceId)
+        val completed =
+            withTimeoutOrNull(PUSH_UPDATE_TIMEOUT) {
+                val cache = widgetCache ?: WearWidgetCache(context)
+                val containerType = cache.getContainerTypeForInstance(instanceId)
+                val params = cache.getWidgetParams(containerType, instanceId)
 
-        val rawContent =
-            withContext(Dispatchers.Main.immediate) {
-                provideWidgetDataAsRawContent(context, params)
+                val rawContent =
+                    withContext(Dispatchers.Main.immediate) {
+                        provideWidgetDataAsRawContent(context, params)
+                    }
+
+                updateClient.pushUpdate(context, WearWidgetUpdateRequest(instanceId), rawContent)
+                true
             }
-
-        updateClient.pushUpdate(context, WearWidgetUpdateRequest(instanceId), rawContent)
+        if (completed == null) {
+            throw TimeoutException(
+                "Timed out updating widget instanceId=$instanceId after $PUSH_UPDATE_TIMEOUT"
+            )
+        }
     }
 
     @VisibleForTesting
@@ -311,6 +349,7 @@ internal constructor(
 
     internal companion object {
         private const val TAG = "GlanceWearWidget"
+        private val PUSH_UPDATE_TIMEOUT = 10.seconds
 
         private fun Context.isDebuggableBuild(): Boolean =
             (this.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
