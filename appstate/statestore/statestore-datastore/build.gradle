@@ -35,7 +35,8 @@ androidXMultiplatform {
             api(project(":appstate:transform:transform"))
             api("androidx.datastore:datastore-core:1.3.0")
             api("androidx.datastore:datastore-core-okio:1.3.0")
-            api(libs.kotlinSerializationJson)
+            api(libs.kotlinSerializationCore)
+            implementation(libs.kotlinSerializationJson)
             api(libs.kotlinCoroutinesCore)
         }
 
