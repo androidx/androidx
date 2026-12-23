@@ -27,7 +27,7 @@ import androidx.glance.adaptive.wear.action.WearWidgetActionContext
 import androidx.glance.wear.WearWidgetDocument
 
 /**
- * Output produced by a [TemplateRenderer] targeting Wear OS widget surfaces.
+ * Rendered widget layout returned by a [TemplateRenderer] targeting Wear OS widget surfaces.
  *
  * Wraps the optional [@RemoteComposable][RemoteComposable] [background] and [content] lambdas to be
  * captured into a [WearWidgetDocument].
@@ -38,12 +38,12 @@ import androidx.glance.wear.WearWidgetDocument
  *   container's padded bounds.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class WearWidgetRenderOutput(
+public class WearWidgetRenderResult(
     public val background: (@RemoteComposable @Composable () -> Unit)? = null,
     public val content: @RemoteComposable @Composable () -> Unit,
 ) : TemplateRenderResult() {
     /**
-     * Converts this render output into a [WearWidgetDocument], providing [widgetName] and
+     * Converts this render result into a [WearWidgetDocument], providing [widgetName] and
      * [widgetId] through [LocalWearWidgetActionContext] to [background] (when non-null) and
      * [content] when either is non-null.
      */

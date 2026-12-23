@@ -32,7 +32,7 @@ import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.wear.renderer.WearTemplateRegistry
-import androidx.glance.adaptive.wear.renderer.WearWidgetRenderOutput
+import androidx.glance.adaptive.wear.renderer.WearWidgetRenderResult
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import androidx.glance.wear.AssociateWithGlanceWearWidget
 import androidx.glance.wear.GlanceWearWidget
@@ -314,9 +314,9 @@ internal constructor(
             templateClass = templateClass,
             renderer = { template, wearSurface ->
                 val result = renderer.render(template, wearSurface)
-                require(result is WearWidgetRenderOutput) {
+                require(result is WearWidgetRenderResult) {
                     "Renderer for $widgetName (${templateClass.name}) on $wearSurface must " +
-                        "return a WearWidgetRenderOutput, was ${result.javaClass.name}"
+                        "return a WearWidgetRenderResult, was ${result.javaClass.name}"
                 }
                 result
             },

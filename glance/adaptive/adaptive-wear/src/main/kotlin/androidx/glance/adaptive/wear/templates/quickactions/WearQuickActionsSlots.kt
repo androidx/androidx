@@ -102,7 +102,7 @@ internal constructor(
 
     public companion object {
         // TODO(b/595287309): Adopt edgeToEdge with 4.dp outer padding and concentric 28.dp inner
-        //  corner radius once edgeToEdge support is wired through WearWidgetRenderOutput.
+        //  corner radius once edgeToEdge support is wired through WearWidgetRenderResult.
         private val SmallTileCornerRadius: Dp = 22.dp
         private val SingleRowLargeTileCornerRadius: Dp = 20.dp
         private val TwoRowLargeTileCornerRadius: Dp = 16.dp

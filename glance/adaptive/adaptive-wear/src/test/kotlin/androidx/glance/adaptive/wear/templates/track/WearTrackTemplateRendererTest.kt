@@ -38,7 +38,7 @@ import androidx.glance.adaptive.core.templates.ChartBar
 import androidx.glance.adaptive.core.templates.TemplateIcon
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
-import androidx.glance.adaptive.wear.renderer.WearWidgetRenderOutput
+import androidx.glance.adaptive.wear.renderer.WearWidgetRenderResult
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import androidx.glance.wear.GlanceWearProfiles
 import androidx.test.core.app.ApplicationProvider
@@ -73,7 +73,7 @@ class WearTrackTemplateRendererTest {
     private val renderer = templateRenderer(WearTrackSizeSelector, WearTrackTemplateRenderer)
 
     @Test
-    fun render_returnsWearWidgetRenderOutputWithoutComposing() {
+    fun render_returnsWearWidgetRenderResultWithoutComposing() {
         val surface = WearWidgetSurface.SMALL.withDimensions(GlanceSurfaceSize(212, 64))
         val output =
             WearTrackTemplateRenderer.render(
@@ -82,7 +82,7 @@ class WearTrackTemplateRendererTest {
                 surface,
             )
 
-        assertThat(output).isInstanceOf(WearWidgetRenderOutput::class.java)
+        assertThat(output).isInstanceOf(WearWidgetRenderResult::class.java)
         assertThat(output.background).isNull()
     }
 

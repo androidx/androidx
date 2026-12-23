@@ -132,7 +132,7 @@ internal object WearListTemplateRenderer :
  * padding are owned by `WearWidgetContainer`.
  */
 // TODO(b/595287309): Adopt edgeToEdge with 4.dp outer padding and concentric corner radii once
-//  edgeToEdge support is wired through WearWidgetRenderOutput.
+//  edgeToEdge support is wired through WearWidgetRenderResult.
 @RemoteComposable
 @Composable
 @VisibleForTesting

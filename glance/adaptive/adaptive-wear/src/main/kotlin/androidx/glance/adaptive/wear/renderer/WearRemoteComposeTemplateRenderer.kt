@@ -39,7 +39,7 @@ import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 public fun interface WearRemoteComposeTemplateRenderer<
     in T : GlanceAdaptiveTemplate,
     in A : SelectedLayoutPlan<T>,
-> : ArchetypeRenderer<T, WearWidgetSurface, A, WearWidgetRenderOutput> {
+> : ArchetypeRenderer<T, WearWidgetSurface, A, WearWidgetRenderResult> {
 
     /**
      * Produces the [@RemoteComposable][RemoteComposable] `@Composable` content representation of
@@ -74,8 +74,8 @@ public fun interface WearRemoteComposeTemplateRenderer<
         template: T,
         archetype: A,
         surface: WearWidgetSurface,
-    ): WearWidgetRenderOutput =
-        WearWidgetRenderOutput(
+    ): WearWidgetRenderResult =
+        WearWidgetRenderResult(
             background = renderBackground(template, archetype, surface),
             content = renderRemoteCompose(template, archetype, surface),
         )
