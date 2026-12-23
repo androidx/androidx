@@ -17,6 +17,7 @@
 package androidx.compose.material3
 
 import android.os.Build
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollIndicatorState
 import androidx.compose.foundation.background
@@ -103,6 +104,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
@@ -157,8 +159,515 @@ class SearchBarTest {
     private val CollapsedInputFieldTestTag = "CollapsedInputField"
     private val ExpandedInputFieldTestTag = "ExpandedInputField"
     private val IconTestTag = "Icon"
+    private val BackTestTag = "Back"
     private val ContentTestTag = "Content"
     private val BoxTestTag = "BoxTestTag"
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchBar_becomesExpandedAndFocusedOnClick_andNotExpandedAndUnfocusedOnBack() {
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.fillMaxSize()) {
+                val dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+                var expanded by remember { mutableStateOf(false) }
+
+                // Extra item for initial focus.
+                Box(Modifier.size(10.dp).focusable())
+
+                SearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = {},
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                        )
+                    },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                ) {
+                    Button(
+                        onClick = { dispatcher.onBackPressed() },
+                        modifier = Modifier.testTag(BackTestTag),
+                        content = { Text("Content") },
+                    )
+                }
+            }
+        }
+
+        // For the purposes of this test, the content is the back button
+        rule.onNodeWithTag(BackTestTag).assertDoesNotExist()
+
+        rule.onNodeWithTag(SearchBarTestTag).performClick()
+        rule.onNodeWithTag(BackTestTag).assertIsDisplayed()
+        // onNodeWithText instead of onNodeWithTag to access the underlying text field
+        rule.onNodeWithText("Query").assertIsFocused()
+
+        rule.onNodeWithTag(BackTestTag).performClick()
+        rule.onNodeWithTag(BackTestTag).assertDoesNotExist()
+        rule.onNodeWithText("Query").assertIsNotFocused()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchBar_doesNotOverwriteFocusOfOtherComponents() {
+        val focusRequester = FocusRequester()
+        rule.setMaterialContent(lightColorScheme()) {
+            Column(Modifier.fillMaxSize()) {
+                SearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = {},
+                            expanded = false,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
+                    content = {},
+                )
+                TextField(
+                    value = "",
+                    onValueChange = {},
+                    modifier = Modifier.testTag("SIBLING").focusRequester(focusRequester),
+                )
+            }
+        }
+
+        rule.runOnIdle { focusRequester.requestFocus() }
+
+        rule.onNodeWithTag("SIBLING").assertIsFocused()
+
+        rule.onNodeWithTag(SearchBarTestTag).performClick()
+        rule.onNodeWithText("Query").assertIsFocused()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchBar_onImeAction_executesSearchCallback() {
+        var capturedSearchQuery = ""
+
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.fillMaxSize()) {
+                var expanded by remember { mutableStateOf(true) }
+
+                SearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = { capturedSearchQuery = it },
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                        )
+                    },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    content = { Text("Content") },
+                )
+            }
+        }
+        // onNodeWithText instead of onNodeWithTag to access the underlying text field
+        rule.onNodeWithText("Query").performImeAction()
+        assertThat(capturedSearchQuery).isEqualTo("Query")
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchBar_notExpandedSize() {
+        rule
+            .setMaterialContentForSizeAssertions {
+                SearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = false,
+                            onExpandedChange = {},
+                            placeholder = { Text("Hint") },
+                        )
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
+                    content = {},
+                )
+            }
+            .assertWidthIsEqualTo(SearchBarMinWidth)
+            .assertHeightIsEqualTo(SearchBarDefaults.InputFieldHeight + SearchBarVerticalPadding)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchBar_expandedSize() {
+        val totalHeight = 500.dp
+        val totalWidth = 325.dp
+        val searchBarSize = Ref<IntSize>()
+
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.size(width = totalWidth, height = totalHeight)) {
+                SearchBar(
+                    modifier = Modifier.onGloballyPositioned { searchBarSize.value = it.size },
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                            placeholder = { Text("Hint") },
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Text("Content") },
+                )
+            }
+        }
+
+        rule.runOnIdleWithDensity {
+            assertThat(searchBarSize.value?.width).isEqualTo(totalWidth.roundToPx())
+            assertThat(searchBarSize.value?.height).isEqualTo(totalHeight.roundToPx())
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchBar_usesAndConsumesWindowInsets() {
+        val parentTopInset = 10
+        val searchBarTopInset = 25
+
+        val position = Ref<Offset>()
+        lateinit var density: Density
+        lateinit var childConsumedInsets: WindowInsets
+
+        rule.setMaterialContent(lightColorScheme()) {
+            density = LocalDensity.current
+            Box(Modifier.windowInsetsPadding(WindowInsets(top = parentTopInset))) {
+                SearchBar(
+                    modifier =
+                        Modifier.onGloballyPositioned { position.value = it.positionInRoot() },
+                    windowInsets = WindowInsets(top = searchBarTopInset),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                            placeholder = { Text("Hint") },
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                ) {
+                    Box(Modifier.onConsumedWindowInsetsChanged { childConsumedInsets = it })
+                }
+            }
+        }
+
+        assertThat(position.value!!.y.roundToInt()).isEqualTo(parentTopInset)
+        assertThat(childConsumedInsets.getTop(density)).isEqualTo(searchBarTopInset)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchBar_clickingIconButton_doesNotExpandSearchBarItself() {
+        var iconClicked = false
+
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.fillMaxSize()) {
+                var expanded by remember { mutableStateOf(false) }
+
+                SearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = {},
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { iconClicked = true },
+                                    modifier = Modifier.testTag(IconTestTag),
+                                ) {
+                                    Icon(Icons.Default.MoreVert, null)
+                                }
+                            },
+                        )
+                    },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                ) {
+                    Text("Content")
+                }
+            }
+        }
+
+        rule.onNodeWithText("Content").assertDoesNotExist()
+
+        // Click icon, not search bar
+        rule.onNodeWithTag(IconTestTag).performClick()
+        assertThat(iconClicked).isTrue()
+        rule.onNodeWithText("Content").assertDoesNotExist()
+
+        // Click search bar
+        rule.onNodeWithTag(SearchBarTestTag).performClick()
+        rule.onNodeWithText("Content").assertIsDisplayed()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_becomesExpandedAndFocusedOnClick_andNotExpandedAndUnfocusedOnBack() {
+        rule.setMaterialContent(lightColorScheme()) {
+            Column(Modifier.fillMaxSize()) {
+                val dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+                var expanded by remember { mutableStateOf(false) }
+
+                // Extra item for initial focus.
+                Box(Modifier.size(10.dp).focusable())
+
+                DockedSearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = {},
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                        )
+                    },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                ) {
+                    Button(
+                        onClick = { dispatcher.onBackPressed() },
+                        modifier = Modifier.testTag(BackTestTag),
+                        content = { Text("Content") },
+                    )
+                }
+            }
+        }
+
+        // For the purposes of this test, the content is the back button
+        rule.onNodeWithTag(BackTestTag).assertDoesNotExist()
+
+        rule.onNodeWithTag(SearchBarTestTag).performClick()
+        rule.onNodeWithTag(BackTestTag).assertIsDisplayed()
+        // onNodeWithText instead of onNodeWithTag to access the underlying text field
+        rule.onNodeWithText("Query").assertIsFocused()
+
+        rule.onNodeWithTag(BackTestTag).performClick()
+        rule.onNodeWithTag(BackTestTag).assertDoesNotExist()
+        rule.onNodeWithText("Query").assertIsNotFocused()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_doesNotOverwriteFocusOfOtherComponents() {
+        val focusRequester = FocusRequester()
+        rule.setMaterialContent(lightColorScheme()) {
+            Column(Modifier.fillMaxSize()) {
+                DockedSearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = {},
+                            expanded = false,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
+                    content = {},
+                )
+                TextField(
+                    value = "",
+                    onValueChange = {},
+                    modifier = Modifier.testTag("SIBLING").focusRequester(focusRequester),
+                )
+            }
+        }
+
+        rule.runOnIdle { focusRequester.requestFocus() }
+
+        rule.onNodeWithTag("SIBLING").assertIsFocused()
+
+        rule.onNodeWithTag(SearchBarTestTag).performClick()
+        rule.onNodeWithText("Query").assertIsFocused()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_onImeAction_executesSearchCallback() {
+        var capturedSearchQuery = ""
+
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.fillMaxSize()) {
+                var expanded by remember { mutableStateOf(true) }
+
+                DockedSearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = { capturedSearchQuery = it },
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                        )
+                    },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    content = { Text("Content") },
+                )
+            }
+        }
+        // onNodeWithText instead of onNodeWithTag to access the underlying text field
+        rule.onNodeWithText("Query").performImeAction()
+        assertThat(capturedSearchQuery).isEqualTo("Query")
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_notExpandedSize() {
+        rule
+            .setMaterialContentForSizeAssertions {
+                DockedSearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = false,
+                            onExpandedChange = {},
+                            placeholder = { Text("Hint") },
+                        )
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
+                    content = {},
+                )
+            }
+            .assertWidthIsEqualTo(SearchBarMinWidth)
+            .assertHeightIsEqualTo(SearchBarDefaults.InputFieldHeight)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_expandedSize() {
+        rule
+            .setMaterialContentForSizeAssertions {
+                DockedSearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                            placeholder = { Text("Hint") },
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Text("Content") },
+                )
+            }
+            .assertWidthIsEqualTo(SearchBarMinWidth)
+            .assertHeightIsEqualTo(
+                SearchBarDefaults.InputFieldHeight + DockedExpandedTableMinHeight
+            )
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_expandedMaxHeight_usesWindowContainerSize() {
+        val windowHeight = 450.dp
+        val expectedTableMaxHeight = windowHeight * (2f / 3f)
+        rule.setMaterialContent(lightColorScheme()) {
+            val density = LocalDensity.current
+            val windowInfo = LocalWindowInfo.current
+            val constrainedWindowInfo =
+                remember(density, windowInfo) {
+                    object : WindowInfo by windowInfo {
+                        override val containerSize =
+                            with(density) { IntSize(400.dp.roundToPx(), windowHeight.roundToPx()) }
+                    }
+                }
+            CompositionLocalProvider(LocalWindowInfo provides constrainedWindowInfo) {
+                DockedSearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Box(Modifier.height(1000.dp)) },
+                )
+            }
+        }
+
+        rule
+            .onNodeWithTag(SearchBarTestTag)
+            .getUnclippedBoundsInRoot()
+            .height
+            .assertIsEqualTo(
+                SearchBarDefaults.InputFieldHeight + expectedTableMaxHeight,
+                "docked search bar expanded height",
+                tolerance = 1.dp,
+            )
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_expandedMaxHeight_usesLocalDensityOverContainerDpSize() {
+        val overriddenDensity = Density(2f)
+        val containerHeightPx = 900
+        val expectedTableMaxHeight =
+            with(overriddenDensity) { containerHeightPx.toDp() } * (2f / 3f)
+        val expectedHeightPx =
+            with(overriddenDensity) {
+                (SearchBarDefaults.InputFieldHeight + expectedTableMaxHeight).roundToPx()
+            }
+        var actualHeightPx = 0
+
+        rule.setMaterialContent(lightColorScheme()) {
+            val windowInfo = LocalWindowInfo.current
+            val constrainedWindowInfo =
+                remember(windowInfo) {
+                    object : WindowInfo by windowInfo {
+                        override val containerSize = IntSize(800, containerHeightPx)
+                        override val containerDpSize = DpSize(800.dp, 900.dp)
+                    }
+                }
+            CompositionLocalProvider(
+                LocalDensity provides overriddenDensity,
+                LocalWindowInfo provides constrainedWindowInfo,
+            ) {
+                DockedSearchBar(
+                    modifier = Modifier.onGloballyPositioned { actualHeightPx = it.size.height },
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Box(Modifier.height(1000.dp)) },
+                )
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(actualHeightPx.toFloat()).isWithin(1f).of(expectedHeightPx.toFloat())
+        }
+    }
 
     @Test
     fun expandedDockedSearchBar_expandedMaxHeight_usesWindowContainerSize() {
@@ -188,38 +697,9 @@ class SearchBarTest {
             )
     }
 
+    @Suppress("DEPRECATION")
     @Test
-    fun getWindowContainerHeight_usesLocalDensityOverContainerDpSize() {
-        val overriddenDensity = Density(2f)
-        val containerHeightPx = 900
-        var actualHeight = Dp.Unspecified
-
-        rule.setMaterialContent(lightColorScheme()) {
-            val windowInfo = LocalWindowInfo.current
-            val constrainedWindowInfo =
-                remember(windowInfo) {
-                    object : WindowInfo by windowInfo {
-                        override val containerSize = IntSize(800, containerHeightPx)
-                        override val containerDpSize = DpSize(800.dp, 900.dp)
-                    }
-                }
-            CompositionLocalProvider(
-                LocalDensity provides overriddenDensity,
-                LocalWindowInfo provides constrainedWindowInfo,
-            ) {
-                actualHeight = getWindowContainerHeight()
-            }
-        }
-
-        rule.runOnIdle {
-            assertThat(actualHeight).isEqualTo(with(overriddenDensity) { containerHeightPx.toDp() })
-        }
-    }
-
-    @Test
-    fun getWindowContainerHeight_clampsNegativeWindowContainerHeight() {
-        var actualHeight = Dp.Unspecified
-
+    fun dockedSearchBar_expandedMaxHeight_clampsNegativeWindowContainerHeight() {
         rule.setMaterialContent(lightColorScheme()) {
             val windowInfo = LocalWindowInfo.current
             val negativeWindowInfo =
@@ -229,18 +709,88 @@ class SearchBarTest {
                     }
                 }
             CompositionLocalProvider(LocalWindowInfo provides negativeWindowInfo) {
-                actualHeight = getWindowContainerHeight()
+                DockedSearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState(),
+                            onSearch = {},
+                            expanded = true,
+                            onExpandedChange = {},
+                        )
+                    },
+                    expanded = true,
+                    onExpandedChange = {},
+                    content = { Box(Modifier.height(1000.dp)) },
+                )
             }
         }
 
-        rule.runOnIdle { assertThat(actualHeight).isEqualTo(0.dp) }
+        rule
+            .onNodeWithTag(SearchBarTestTag)
+            .getUnclippedBoundsInRoot()
+            .height
+            .assertIsEqualTo(
+                SearchBarDefaults.InputFieldHeight,
+                "docked search bar expanded height",
+                tolerance = 1.dp,
+            )
     }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun dockedSearchBar_clickingIconButton_doesNotExpandSearchBarItself() {
+        var iconClicked = false
+
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.fillMaxSize()) {
+                var expanded by remember { mutableStateOf(false) }
+
+                DockedSearchBar(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            state = rememberTextFieldState("Query"),
+                            onSearch = {},
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { iconClicked = true },
+                                    modifier = Modifier.testTag(IconTestTag),
+                                ) {
+                                    Icon(Icons.Default.MoreVert, null)
+                                }
+                            },
+                        )
+                    },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                ) {
+                    Text("Content")
+                }
+            }
+        }
+
+        rule.onNodeWithText("Content").assertDoesNotExist()
+
+        // Click icon, not search bar
+        rule.onNodeWithTag(IconTestTag).performClick()
+        assertThat(iconClicked).isTrue()
+        rule.onNodeWithText("Content").assertDoesNotExist()
+
+        // Click search bar
+        rule.onNodeWithTag(SearchBarTestTag).performClick()
+        rule.onNodeWithText("Content").assertIsDisplayed()
+    }
+
+    // Tests for new search bar APIs below this section
 
     @SdkSuppress(maxSdkVersion = 35) // b/441508123
     @Ignore("b/548075414")
     @Suppress("DEPRECATION")
     @Test
-    fun searchBar_becomesExpandedAndFocusedOnClick_andCollapsedAndUnfocusedOnBack() {
+    fun newSearchBar_becomesExpandedAndFocusedOnClick_andCollapsedAndUnfocusedOnBack() {
         var softwareKeyboardController: SoftwareKeyboardController? = null
         var isInTouchMode = false
         rule.setMaterialContent(lightColorScheme()) {
@@ -307,7 +857,7 @@ class SearchBarTest {
     @OptIn(ExperimentalTestApi::class)
     @Suppress("DEPRECATION")
     @Test
-    fun searchBar_expansionBehavior_inNonTouchMode() {
+    fun newSearchBar_expansionBehavior_inNonTouchMode() {
         val focusRequester = FocusRequester()
         var softwareKeyboardController: SoftwareKeyboardController? = null
         lateinit var searchBarState: SearchBarState
@@ -391,7 +941,7 @@ class SearchBarTest {
     @OptIn(ExperimentalTestApi::class)
     @Suppress("DEPRECATION")
     @Test
-    fun searchBar_expanded_isReachableViaDownKey() {
+    fun newSearchBar_expanded_isReachableViaDownKey() {
         val focusRequester = FocusRequester()
         var focused by mutableStateOf(false)
         rule.setMaterialContent(lightColorScheme()) {
@@ -432,7 +982,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun searchBar_doesNotOverwriteFocusOfOtherComponents() {
+    fun newSearchBar_doesNotOverwriteFocusOfOtherComponents() {
         val focusRequester = FocusRequester()
         rule.setMaterialContent(lightColorScheme()) {
             Column(Modifier.fillMaxSize()) {
@@ -479,7 +1029,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun searchBar_onImeAction_executesSearchCallback() {
+    fun newSearchBar_onImeAction_executesSearchCallback() {
         var capturedSearchQuery = ""
 
         rule.setMaterialContent(lightColorScheme()) {
@@ -524,7 +1074,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun searchBar_collapsedSize() {
+    fun newSearchBar_collapsedSize() {
         rule
             .setMaterialContentForSizeAssertions {
                 val searchBarState = rememberSearchBarState()
@@ -547,7 +1097,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun searchBar_clickingIconButton_doesNotExpandSearchBarItself() {
+    fun newSearchBar_clickingIconButton_doesNotExpandSearchBarItself() {
         var iconClicked = false
 
         rule.setMaterialContent(lightColorScheme()) {
