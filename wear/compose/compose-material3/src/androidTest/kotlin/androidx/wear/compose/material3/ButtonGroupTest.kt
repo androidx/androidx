@@ -112,6 +112,7 @@ class ButtonGroupTest {
     @Test
     fun modifier_order_ignored() {
         val size = 150.dp
+
         rule.setContentWithTheme {
             ButtonGroup(
                 modifier = Modifier.size(size),
@@ -145,12 +146,10 @@ class ButtonGroupTest {
                 }
             }
         }
-
         rule.waitForIdle()
 
         val (n0Left, _) = rule.onNodeWithTag("${TEST_TAG}0").getXRange()
         val (_, n1Right) = rule.onNodeWithTag("${TEST_TAG}1").getXRange()
-
         assertEquals(n0Left, n1Right)
     }
 
@@ -220,16 +219,17 @@ class ButtonGroupTest {
             }
         }
 
+        // Verify initial widths with weight 1:2
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(50.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(100.dp)
 
+        // Update first item weight to 2f and verify equal widths
         firstWeight = 2f
-
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(75.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(75.dp)
 
+        // Update first item minWidth to 100.dp and verify updated widths
         firstMinWidth = 100.dp
-
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(100.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(50.dp)
     }
@@ -239,7 +239,6 @@ class ButtonGroupTest {
         val interactionSource1 = MutableInteractionSource()
         val interactionSource2 = MutableInteractionSource()
         var currentInteractionSource by mutableStateOf(interactionSource1)
-
         rule.setContentWithTheme {
             ButtonGroup(
                 modifier = Modifier.size(150.dp),
@@ -252,24 +251,25 @@ class ButtonGroupTest {
             }
         }
 
+        // Verify initial equal widths
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(75.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(75.dp)
 
+        // Switch to the new InteractionSource and verify pressing the old one has no effect
         currentInteractionSource = interactionSource2
         rule.waitForIdle()
-
-        // Pressing the old InteractionSource should have no effect.
         interactionSource1.tryEmit(PressInteraction.Press(Offset.Zero))
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(75.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(75.dp)
 
-        // Pressing the new InteractionSource should expand the first item by expansionWidth (20.dp)
-        // and shrink its neighbor by the same amount.
+        // Press the new InteractionSource and verify the first item expands by
+        // expansionWidth (20.dp) and its neighbor shrinks by the same amount
         val press = PressInteraction.Press(Offset.Zero)
         interactionSource2.tryEmit(press)
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(95.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(55.dp)
 
+        // Release the new InteractionSource and verify widths return to equal
         interactionSource2.tryEmit(PressInteraction.Release(press))
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(75.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(75.dp)
@@ -289,13 +289,13 @@ class ButtonGroupTest {
                 Box(Modifier.testTag("${TEST_TAG}2"))
             }
         }
-
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(0.dp)
 
         val press = PressInteraction.Press(Offset.Zero)
         interactionSource.tryEmit(press)
+
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(0.dp)
@@ -317,13 +317,13 @@ class ButtonGroupTest {
                 Box(Modifier.weight(0.1f).testTag("${TEST_TAG}2"))
             }
         }
-
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(0.dp)
 
         val press = PressInteraction.Press(Offset.Zero)
         interactionSource.tryEmit(press)
+
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(0.dp)
@@ -333,7 +333,6 @@ class ButtonGroupTest {
     fun expansion_width_larger_than_neighbor_clamps_to_zero() {
         val interactionSources = List(3) { MutableInteractionSource() }
         val weights = listOf(1f, 1f, 2f)
-
         rule.setContentWithTheme {
             ButtonGroup(
                 modifier = Modifier.size(160.dp),
@@ -352,41 +351,46 @@ class ButtonGroupTest {
             }
         }
 
+        // Verify initial rest widths
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(80.dp)
 
-        // Pressing the first item clamps its expansion to neighbor 1's width (40.dp).
+        // Press the first item and verify expansion clamps to neighbor 1's width (40.dp)
         val press0 = PressInteraction.Press(Offset.Zero)
         interactionSources[0].tryEmit(press0)
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(80.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(80.dp)
 
+        // Release the first item and verify widths return to rest values
         interactionSources[0].tryEmit(PressInteraction.Release(press0))
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(80.dp)
 
-        // Pressing the middle item clamps its expansion on each side to min(40.dp, 80.dp) = 40.dp.
+        // Press the middle item and verify expansion on each side clamps to
+        // min(40.dp, 80.dp) = 40.dp
         val press1 = PressInteraction.Press(Offset.Zero)
         interactionSources[1].tryEmit(press1)
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(120.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(40.dp)
 
+        // Release the middle item and verify widths return to rest values
         interactionSources[1].tryEmit(PressInteraction.Release(press1))
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(80.dp)
 
-        // Pressing the last item clamps its expansion to neighbor 1's width (40.dp).
+        // Press the last item and verify expansion clamps to neighbor 1's width (40.dp)
         val press2 = PressInteraction.Press(Offset.Zero)
         interactionSources[2].tryEmit(press2)
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(0.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(120.dp)
 
+        // Release the last item and verify widths return to rest values
         interactionSources[2].tryEmit(PressInteraction.Release(press2))
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(40.dp)
@@ -397,7 +401,6 @@ class ButtonGroupTest {
     fun pressing_two_adjacent_items_clamps_widths_and_preserves_total_width() {
         val interactionSources = List(3) { MutableInteractionSource() }
         val weights = listOf(1f, 1f, 2f)
-
         rule.setContentWithTheme {
             ButtonGroup(
                 modifier = Modifier.size(160.dp),
@@ -416,12 +419,13 @@ class ButtonGroupTest {
             }
         }
 
+        // Verify initial rest widths
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(40.dp)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(80.dp)
 
-        // Pressing two adjacent items (0 and 1) before releasing either keeps all widths >= 0 and
-        // preserves the total width (160.dp): item 0 first grows to 80.dp (shrinking item 1 to
+        // Press two adjacent items (0 and 1) before releasing either; all widths stay >= 0
+        // and total width (160.dp) is preserved: item 0 first grows to 80.dp (shrinking item 1 to
         // 0.dp), then item 1 runs later in the loop and grows by ~100.dp, taking ~50.dp back from
         // pressed item 0 (80.dp -> ~30.dp, below its 40.dp rest width, which is expected for this
         // extreme expansionWidth) and ~50.dp from item 2 (80.dp -> ~30.dp).
@@ -439,6 +443,7 @@ class ButtonGroupTest {
         rule.onNodeWithTag("${TEST_TAG}1").assertWidthIsEqualTo(expectedItem1Width)
         rule.onNodeWithTag("${TEST_TAG}2").assertWidthIsEqualTo(expectedNeighborWidth)
 
+        // Release both items and verify widths return to rest values
         interactionSources[0].tryEmit(PressInteraction.Release(simultaneousPress0))
         interactionSources[1].tryEmit(PressInteraction.Release(simultaneousPress1))
         rule.onNodeWithTag("${TEST_TAG}0").assertWidthIsEqualTo(40.dp)
@@ -449,7 +454,6 @@ class ButtonGroupTest {
     @Test
     fun press_animation_does_not_recompose_button_group() {
         val interactionSource = MutableInteractionSource()
-
         rule.withCompositionTrace { recorder ->
             rule.setContentWithTheme {
                 ButtonGroup(
@@ -468,7 +472,7 @@ class ButtonGroupTest {
                 rule.onNodeWithTag("${TEST_TAG}0").fetchSemanticsNode().boundsInRoot.width
             rule.mainClock.autoAdvance = false
 
-            // Phase 1 - press and verify the item expands without recomposing ButtonGroup.
+            // Press and verify the item expands without recomposing ButtonGroup
             val press = PressInteraction.Press(Offset.Zero)
             rule.runOnIdle { interactionSource.tryEmit(press) }
             rule.advanceFramesAndWaitForIdle(frameCount = 16)
@@ -477,7 +481,7 @@ class ButtonGroupTest {
             assertThat(expandedWidth).isGreaterThan(initialWidth)
             assertThat(recorder.eventsInMaterial3File("ButtonGroup.kt")).isEmpty()
 
-            // Phase 2 - release and verify the item settles back without recomposing ButtonGroup.
+            // Release and verify the item settles back without recomposing ButtonGroup
             rule.runOnIdle { interactionSource.tryEmit(PressInteraction.Release(press)) }
             rule.advanceFramesAndWaitForIdle(frameCount = 36)
             val releasedWidth =
@@ -503,7 +507,6 @@ class ButtonGroupTest {
         val horizontalPadding = 5.dp
         val actualExpectedWidths =
             expectedWidths(size - horizontalPadding * 2 - spacing * (numItems - 1))
-
         require(numItems == actualExpectedWidths.size)
         require(numItems == minWidthAndWeights.size)
 

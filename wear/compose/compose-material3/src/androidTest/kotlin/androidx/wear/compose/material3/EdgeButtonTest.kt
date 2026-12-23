@@ -117,7 +117,6 @@ class EdgeButtonTest {
     @Test
     fun responds_to_click_when_enabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             EdgeButton(
                 onClick = { clicked = true },
@@ -136,7 +135,6 @@ class EdgeButtonTest {
     @Test
     fun does_not_respond_to_click_when_disabled() {
         var clicked = false
-
         rule.setContentWithTheme {
             EdgeButton(
                 onClick = { clicked = true },
@@ -172,6 +170,7 @@ class EdgeButtonTest {
                 EdgeButtonSize.Medium,
                 EdgeButtonSize.Large,
             )
+
         rule.setContentWithTheme {
             for (size in sizes) {
                 EdgeButton(
@@ -183,6 +182,7 @@ class EdgeButtonTest {
                 }
             }
         }
+
         for (size in sizes) {
             rule
                 .onNodeWithTag("EdgeButton_${size.maximumHeight.value}")
@@ -209,7 +209,6 @@ class EdgeButtonTest {
     fun clicks_around_edges_when_scaled_in_tlc() {
         var clicks = 0
         val scrollTag = "TLC_SCROLL"
-
         rule.setContentWithTheme {
             Box(Modifier.size(200.dp)) {
                 val state = rememberTransformingLazyColumnState()
@@ -261,7 +260,6 @@ class EdgeButtonTest {
     fun clicks_around_edges_when_scaled_in_slc() {
         var clicks = 0
         val scrollTag = "SLC_SCROLL"
-
         rule.setContentWithTheme {
             Box(Modifier.size(200.dp)) {
                 val state = rememberScalingLazyListState()
@@ -334,6 +332,7 @@ class EdgeButtonTest {
             }
         }
         rule.waitForIdle()
+
         verifyClicksAroundEdgeButton(getClicks = { clicks })
     }
 
