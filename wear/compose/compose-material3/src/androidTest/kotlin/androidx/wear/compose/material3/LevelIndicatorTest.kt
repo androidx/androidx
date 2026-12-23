@@ -61,6 +61,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_stepperlevelindicator_correct_color() {
         var expectedColor: Color = Color.Unspecified
+
         rule.setContentWithTheme {
             // Show level = 100 so that the indicator color is shown
             StepperLevelIndicator(value = 100f)
@@ -74,6 +75,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_levelindicator_correct_color() {
         var expectedColor: Color = Color.Unspecified
+
         rule.setContentWithTheme {
             LevelIndicator(value = { 0.5f }, modifier = Modifier.testTag(TEST_TAG))
             expectedColor = MaterialTheme.colorScheme.secondaryDim
@@ -86,6 +88,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_stepperlevelindicator_track_correct_color() {
         var expectedColor: Color = Color.Unspecified
+
         rule.setContentWithTheme {
             // Show level = 0 so that the track color is shown
             StepperLevelIndicator(value = 0f)
@@ -99,6 +102,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_levelindicator_track_correct_color() {
         var expectedColor: Color = Color.Unspecified
+
         rule.setContentWithTheme {
             // Show level = 0 so that the track color is shown
             LevelIndicator(value = { 0f }, modifier = Modifier.testTag(TEST_TAG))
@@ -112,6 +116,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_stepperlevelindicator_indicator_custom_color() {
         val customColor = Color.Red
+
         rule.setContentWithTheme {
             // Show level = 100 so that the indicator color is shown
             StepperLevelIndicator(
@@ -127,6 +132,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_levelindicator_custom_color() {
         val customColor = Color.Red
+
         rule.setContentWithTheme {
             // Show level = 1 so that the indicator color is shown
             LevelIndicator(
@@ -143,6 +149,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_stepperlevelindicator_track_custom_color() {
         val customColor = Color.Red
+
         rule.setContentWithTheme {
             // Show level = 0 so that the track color is shown
             StepperLevelIndicator(
@@ -158,6 +165,7 @@ class LevelIndicatorTest {
     @Test
     fun gives_levelindicator_track_custom_color() {
         val customColor = Color.Red
+
         rule.setContentWithTheme {
             // Show level = 0 so that the track color is shown
             LevelIndicator(
@@ -175,6 +183,7 @@ class LevelIndicatorTest {
     fun stepperlevelindicator_with_intprogression_full_shows_indicator_color() {
         val expectedIndicatorColor: Color = Color.Red
         val valueProgression = 0..10
+
         rule.setContentWithTheme {
             // Set value to the end of the progression to show a full indicator.
             StepperLevelIndicator(
@@ -194,6 +203,7 @@ class LevelIndicatorTest {
     fun stepperlevelindicator_with_intprogression_empty_shows_track_color() {
         val expectedTrackColor: Color = Color.Red
         val valueProgression = 0..10
+
         rule.setContentWithTheme {
             // Set value to the start of the progression to show an empty track.
             StepperLevelIndicator(
@@ -213,6 +223,7 @@ class LevelIndicatorTest {
         val expectedIndicatorColor: Color = Color.Red
         val expectedTrackColor: Color = Color.Yellow
         val valueProgression = 0..10
+
         rule.setContentWithTheme {
             // Set value to the middle of the progression.
             StepperLevelIndicator(
@@ -239,6 +250,7 @@ class LevelIndicatorTest {
         val expectedTrackColor: Color = Color.Green
         val testIndicatorColor: Color = Color.Red
         val valueProgression = 10..20
+
         rule.setContentWithTheme {
             // Set value to be below the progression start. Expected to be coerced to 10.
             StepperLevelIndicator(
@@ -264,6 +276,7 @@ class LevelIndicatorTest {
         val expectedIndicatorColor: Color = Color.Blue
         val testTrackColor: Color = Color.Red
         val valueProgression = 10..20
+
         rule.setContentWithTheme {
             // Set value to be above the progression end. Expected to be coerced to 20.
             StepperLevelIndicator(
