@@ -36,6 +36,7 @@ import androidx.camera.video.internal.encoder.EncoderConfig.CODEC_PROFILE_NONE
 import androidx.camera.video.internal.encoder.FakeAudioEncoderInfo
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,15 +44,32 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
-@Config(sdk = [Config.ALL_SDKS], shadows = [AudioConfigUtilTest.ShadowAudioRecord::class])
+@Config(
+    sdk = [Config.ALL_SDKS],
+    shadows =
+        [
+            AudioConfigUtilTest.ShadowAudioFormatBuilder::class,
+            AudioConfigUtilTest.ShadowAudioRecord::class,
+        ],
+)
 class AudioConfigUtilTest {
 
     @Before
     fun setUp() {
+        ShadowAudioFormatBuilder.reset()
+        ShadowAudioRecord.reset()
+    }
+
+    @After
+    fun tearDown() {
+        ShadowAudioFormatBuilder.reset()
         ShadowAudioRecord.reset()
     }
 
@@ -307,6 +325,21 @@ class AudioConfigUtilTest {
         assertThat(result).isNotNull()
         assertThat(result!!.captureRate).isEqualTo(48000)
         assertThat(result.encodeRate).isEqualTo(24000)
+    }
+
+    @Test
+    fun resolveSampleRates_withRatioExceeding192kHz_fallsBackTo192kHz() {
+        ShadowAudioFormatBuilder.allowSampleRatesAbove192kHz = true
+
+        val result =
+            AudioConfigUtil.resolveSampleRates(
+                targetEncodeSampleRate = 48000,
+                channelCount = CHANNEL_COUNT_MONO,
+                sourceFormat = SOURCE_FORMAT_PCM_16BIT,
+                captureToEncodeRatio = Rational(240, 30),
+            )
+
+        assertThat(result).isEqualTo(CaptureEncodeRates(captureRate = 192000, encodeRate = 24000))
     }
 
     @Test
@@ -604,6 +637,42 @@ class AudioConfigUtilTest {
                     -1
                 }
             }
+        }
+    }
+
+    @Implements(AudioFormat.Builder::class)
+    class ShadowAudioFormatBuilder {
+        @RealObject private lateinit var realBuilder: AudioFormat.Builder
+
+        companion object {
+            var allowSampleRatesAbove192kHz = false
+
+            fun reset() {
+                allowSampleRatesAbove192kHz = false
+            }
+        }
+
+        @Suppress("unused")
+        @Implementation
+        fun setSampleRate(sampleRate: Int): AudioFormat.Builder {
+            if (allowSampleRatesAbove192kHz && sampleRate > 192000) {
+                // Simulate OEM ROMs (e.g., Hi-Res playback) that accept sample rates > 192 kHz in
+                // AudioFormat.Builder even though AudioRecord.Builder.build() rejects them.
+                Shadow.directlyOn<AudioFormat.Builder, AudioFormat.Builder>(
+                    realBuilder,
+                    AudioFormat.Builder::class.java,
+                    "setSampleRate",
+                    ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 192000),
+                )
+                ReflectionHelpers.setField(realBuilder, "mSampleRate", sampleRate)
+                return realBuilder
+            }
+            return Shadow.directlyOn(
+                realBuilder,
+                AudioFormat.Builder::class.java,
+                "setSampleRate",
+                ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, sampleRate),
+            )
         }
     }
 }

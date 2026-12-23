@@ -60,6 +60,7 @@ import org.robolectric.util.ReflectionHelpers
     sdk = [Config.ALL_SDKS],
     shadows =
         [
+            AudioStreamImplTest.ShadowAudioFormatBuilder::class,
             AudioStreamImplTest.ShadowAudioRecord::class,
             AudioStreamImplTest.ShadowAudioRecordBuilder::class,
         ],
@@ -82,11 +83,13 @@ class AudioStreamImplTest {
 
     @Before
     fun setUp() {
+        ShadowAudioFormatBuilder.reset()
         audioStream = createAudioStream(Quirks(emptyList()))
     }
 
     @After
     fun tearDown() {
+        ShadowAudioFormatBuilder.reset()
         if (this::audioStream.isInitialized) {
             audioStream.release()
         }
@@ -778,6 +781,18 @@ class AudioStreamImplTest {
         assertThat(routedDevices).containsExactly(builtInMic, usbMic).inOrder()
     }
 
+    @Test
+    fun isSettingsSupported_sampleRateAboveMax_returnsFalseEvenWhenPlatformAcceptsIt() {
+        ShadowAudioFormatBuilder.allowSampleRatesAbove192kHz = true
+
+        assertThat(AudioStreamImpl.isSettingsSupported(192000, CHANNEL_COUNT, AUDIO_FORMAT))
+            .isTrue()
+        assertThat(AudioStreamImpl.isSettingsSupported(192001, CHANNEL_COUNT, AUDIO_FORMAT))
+            .isFalse()
+        assertThat(AudioStreamImpl.isSettingsSupported(384000, CHANNEL_COUNT, AUDIO_FORMAT))
+            .isFalse()
+    }
+
     private fun createRoutedDeviceCallback(routedDevices: MutableList<AudioDeviceInfo?>) =
         object : AudioStream.AudioStreamCallback {
             override fun onRoutedDeviceChanged(routedDevice: AudioDeviceInfo?) {
@@ -989,6 +1004,42 @@ class AudioStreamImplTest {
                 )
             Shadow.extract<ShadowAudioRecord>(audioRecord).attributionContext = context
             return audioRecord
+        }
+    }
+
+    @Implements(AudioFormat.Builder::class)
+    class ShadowAudioFormatBuilder {
+        @RealObject private lateinit var realBuilder: AudioFormat.Builder
+
+        companion object {
+            var allowSampleRatesAbove192kHz = false
+
+            fun reset() {
+                allowSampleRatesAbove192kHz = false
+            }
+        }
+
+        @Suppress("unused")
+        @Implementation
+        fun setSampleRate(sampleRate: Int): AudioFormat.Builder {
+            if (allowSampleRatesAbove192kHz && sampleRate > 192000) {
+                // Simulate OEM ROMs (e.g., Hi-Res playback) that accept sample rates > 192 kHz in
+                // AudioFormat.Builder even though AudioRecord.Builder.build() rejects them.
+                Shadow.directlyOn<AudioFormat.Builder, AudioFormat.Builder>(
+                    realBuilder,
+                    AudioFormat.Builder::class.java,
+                    "setSampleRate",
+                    ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 192000),
+                )
+                ReflectionHelpers.setField(realBuilder, "mSampleRate", sampleRate)
+                return realBuilder
+            }
+            return Shadow.directlyOn(
+                realBuilder,
+                AudioFormat.Builder::class.java,
+                "setSampleRate",
+                ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, sampleRate),
+            )
         }
     }
 }
