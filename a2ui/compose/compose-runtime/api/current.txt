@@ -20,12 +20,14 @@ package androidx.a2ui.compose.runtime {
   }
 
   @androidx.compose.runtime.Immutable public final class A2uiComponentReference {
-    ctor public A2uiComponentReference(String id, optional String? baseDataPath);
-    ctor @BytecodeOnly public A2uiComponentReference(String!, String!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public A2uiComponentReference(String id, optional String? baseDataPath, optional @IntRange(from=androidx.a2ui.model.protocol.A2uiProtocolConstants.NO_ITERATION_INDEX.toLong()) int iterationIndex);
+    ctor @BytecodeOnly public A2uiComponentReference(String!, String!, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     method @InaccessibleFromKotlin public String? getBaseDataPath();
     method @InaccessibleFromKotlin public String getId();
+    method @InaccessibleFromKotlin @IntRange(from=androidx.a2ui.model.protocol.A2uiProtocolConstants.NO_ITERATION_INDEX.toLong()) public int getIterationIndex();
     property public String? baseDataPath;
     property public String id;
+    property @IntRange(from=androidx.a2ui.model.protocol.A2uiProtocolConstants.NO_ITERATION_INDEX.toLong()) public int iterationIndex;
   }
 
   @androidx.compose.runtime.Stable public sealed nonexhaustive interface A2uiComponentScope {

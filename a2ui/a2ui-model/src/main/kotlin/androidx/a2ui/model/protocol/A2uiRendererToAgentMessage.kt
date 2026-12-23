@@ -35,14 +35,19 @@ public sealed interface A2uiRendererToAgentMessage
  * @property context A map containing custom properties and metadata associated with this action.
  * @property rendererDataModel An optional snapshot of active renderer data models to be
  *   synchronized with the agent alongside this event.
+ * @property userMessage An optional human-readable string describing the user's action, resolved
+ *   from [A2uiEventAction.userMessage].
  */
-public class A2uiRendererEventMessage(
+public class A2uiRendererEventMessage
+@JvmOverloads
+public constructor(
     public val type: String,
     public val surfaceId: String,
     public val componentId: String,
     public val timestamp: Long,
     public val context: Map<String, Any?> = emptyMap(),
     public val rendererDataModel: A2uiRendererDataModel? = null,
+    public val userMessage: String? = null,
 ) : A2uiRendererToAgentMessage {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -52,7 +57,8 @@ public class A2uiRendererEventMessage(
             (componentId == other.componentId) &&
             (timestamp == other.timestamp) &&
             (context == other.context) &&
-            (rendererDataModel == other.rendererDataModel)
+            (rendererDataModel == other.rendererDataModel) &&
+            (userMessage == other.userMessage)
     }
 
     override fun hashCode(): Int {
@@ -62,6 +68,7 @@ public class A2uiRendererEventMessage(
         result = (31 * result) + timestamp.hashCode()
         result = (31 * result) + context.hashCode()
         result = (31 * result) + (rendererDataModel?.hashCode() ?: 0)
+        result = (31 * result) + (userMessage?.hashCode() ?: 0)
         return result
     }
 
@@ -69,7 +76,7 @@ public class A2uiRendererEventMessage(
         val timestampStr = dateFormat.format(Date(timestamp))
         return "A2uiRendererEventMessage(type=$type, surfaceId=$surfaceId, " +
             "componentId=$componentId, timestamp=$timestampStr, context=$context, " +
-            "rendererDataModel=$rendererDataModel)"
+            "rendererDataModel=$rendererDataModel, userMessage=$userMessage)"
     }
 
     private companion object {
