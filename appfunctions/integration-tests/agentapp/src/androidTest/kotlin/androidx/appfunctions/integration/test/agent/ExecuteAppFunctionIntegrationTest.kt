@@ -877,6 +877,40 @@ class ExecuteAppFunctionIntegrationTest {
     }
 
     @Test
+    fun executeAppFunction_schemaWithRequestParam_success() = doBlocking {
+        val metadata =
+            appFunctionManager
+                .searchAppFunctions(
+                    AppFunctionSearchSpec(
+                        packageNames = setOf(TARGET_APP_PACKAGE),
+                        schemaCategory = "myNotes",
+                        schemaName = "schemaFunctionWithRequest",
+                        minSchemaVersion = 1,
+                    )
+                )
+                .single()
+        val request =
+            ExecuteAppFunctionRequest(
+                functionIdentifier = metadata.id,
+                targetPackageName = metadata.packageName,
+                functionParameters =
+                    AppFunctionData.Builder(
+                            metadata.parameters,
+                            metadata.packageMetadata.components,
+                        )
+                        .setString("input", "hello")
+                        .build(),
+            )
+
+        val response = appFunctionManager.executeAppFunction(request)
+
+        assertThat(response).isInstanceOf(ExecuteAppFunctionResponse.Success::class.java)
+        val successResponse = response as ExecuteAppFunctionResponse.Success
+        assertThat(successResponse.returnValue.getString(PROPERTY_RETURN_VALUE))
+            .isEqualTo("${metadata.id}:hello")
+    }
+
+    @Test
     fun executeAppFunction_schemaCreateNote_readInvalidFieldFail() = doBlocking {
         val createNoteMetadata =
             appFunctionManager

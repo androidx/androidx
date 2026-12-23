@@ -61,10 +61,7 @@ data class AnnotatedAppFunction(
      * exposed in the function's metadata parameters.
      */
     val hasExecuteAppFunctionRequestParameter: Boolean by lazy {
-        appFunctionDeclaration.parameters
-            .firstOrNull()
-            ?.type
-            ?.isOfType(ExecuteAppFunctionRequestClass.CLASS_NAME) == true
+        appFunctionDeclaration.hasExecuteAppFunctionRequestParameter()
     }
 
     /**
@@ -72,11 +69,7 @@ data class AnnotatedAppFunction(
      * `ExecuteAppFunctionRequest` parameter if present).
      */
     val appFunctionParameters: List<KSValueParameter> by lazy {
-        if (hasExecuteAppFunctionRequestParameter) {
-            appFunctionDeclaration.parameters.drop(1)
-        } else {
-            appFunctionDeclaration.parameters
-        }
+        appFunctionDeclaration.appFunctionParameters()
     }
 
     /**

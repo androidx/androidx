@@ -19,6 +19,7 @@ package androidx.appfunction.integration.test.sharedschema
 import android.net.Uri
 import androidx.appfunctions.AppFunctionSchemaDefinition
 import androidx.appfunctions.AppFunctionSerializable
+import androidx.appfunctions.ExecuteAppFunctionRequest
 
 /** Creates an [AppFunctionNote] with the given parameters. */
 @AppFunctionSchemaDefinition(name = "createNote", version = 2, category = "myNotes")
@@ -131,4 +132,16 @@ public interface CreateNoteDisabledAppFunction {
 @AppFunctionSchemaDefinition(name = "additionalFunction", version = 1, category = "myNotes")
 public interface AdditionalSchemaAppFunction {
     public fun additionalFunction(): String
+}
+
+@AppFunctionSchemaDefinition(
+    name = "schemaFunctionWithRequest",
+    version = 1,
+    category = "myNotes",
+)
+public interface SchemaFunctionWithRequestAppFunction {
+    public fun schemaFunctionWithRequest(
+        request: ExecuteAppFunctionRequest,
+        input: String,
+    ): String
 }
