@@ -1669,11 +1669,11 @@ package androidx.compose.material3 {
   }
 
   public final class HorizontalSharedAxisNavigationTransitions {
-    method public androidx.compose.animation.ContentTransform backwardTransform();
-    method public androidx.compose.animation.ContentTransform forwardTransform();
+    method public androidx.compose.animation.ContentTransform backwardTransform(androidx.compose.ui.unit.LayoutDirection layoutDirection);
+    method public androidx.compose.animation.ContentTransform forwardTransform(androidx.compose.ui.unit.LayoutDirection layoutDirection);
     method @BytecodeOnly @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public long getScrimColor(androidx.compose.runtime.Composer?, int);
-    method @KotlinOnly public androidx.compose.animation.MutableContentTransform predictiveBackTransform(kotlin.jvm.functions.Function0<androidx.navigationevent.NavigationEvent> backEvent, androidx.compose.ui.unit.Density density, androidx.compose.ui.graphics.Color scrimColor);
-    method @BytecodeOnly public androidx.compose.animation.MutableContentTransform predictiveBackTransform-mxwnekA(kotlin.jvm.functions.Function0<androidx.navigationevent.NavigationEvent!>, androidx.compose.ui.unit.Density, long);
+    method @KotlinOnly public androidx.compose.animation.MutableContentTransform predictiveBackTransform(kotlin.jvm.functions.Function0<androidx.navigationevent.NavigationEvent> backEvent, androidx.compose.ui.unit.Density density, androidx.compose.ui.unit.LayoutDirection layoutDirection, androidx.compose.ui.graphics.Color scrimColor);
+    method @BytecodeOnly public androidx.compose.animation.MutableContentTransform predictiveBackTransform-g2O1Hgs(kotlin.jvm.functions.Function0<androidx.navigationevent.NavigationEvent!>, androidx.compose.ui.unit.Density, androidx.compose.ui.unit.LayoutDirection, long);
     property @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public androidx.compose.ui.graphics.Color scrimColor;
     field public static final androidx.compose.material3.HorizontalSharedAxisNavigationTransitions INSTANCE;
   }
