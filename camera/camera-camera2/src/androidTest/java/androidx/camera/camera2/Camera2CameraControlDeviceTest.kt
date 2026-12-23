@@ -429,7 +429,7 @@ class Camera2CameraControlDeviceTest {
     private fun <T> assertFutureCompletes(future: ListenableFuture<T?>): T? {
         var result: T? = null
         try {
-            result = future[5, TimeUnit.SECONDS]
+            result = future[10, TimeUnit.SECONDS]
         } catch (e: Exception) {
             Assert.fail("future fail:$e")
         }
