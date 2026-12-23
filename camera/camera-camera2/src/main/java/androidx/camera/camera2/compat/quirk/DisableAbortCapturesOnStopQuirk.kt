@@ -25,11 +25,12 @@ import androidx.camera.core.impl.Quirk
  * behaviors such as camera HAL crashing.
  *
  * QuirkSummary
- * - Bug Id: 356792947, 431912245, 583056763, 590283340, 585468723, 596208713, 598399693
+ * - Bug Id: 356792947, 431912245, 583056763, 590283340, 585468723, 596208713, 598399693, 599548171
  * - Description: Instructs CameraPipe to not abort captures when stopping.
- * - Device(s): Tecno devices, Samsung Galaxy Note 10+ (d2q), Samsung Galaxy A54 5G (a54x /
- *   SM-A546), Poco X3 Pro (M2102J20SG), Xiaomi 14T Pro / Redmi K70 Ultra (rothko), Xiaomi 17 Pro
- *   Max (popsicle), Realme C53 (RMX3762), Motorola Moto E13 (moto e13 / sabahl)
+ * - Device(s): Tecno devices, Samsung Galaxy Note 10+ (d2q), Samsung Galaxy A53 5G (a53x / SM-A536
+ *   / SC-53C / SCG15), Samsung Galaxy A54 5G (a54x / SM-A546 / SC-53D / SCG21), Poco X3 Pro
+ *   (M2102J20SG), Xiaomi 14T Pro / Redmi K70 Ultra (rothko), Xiaomi 17 Pro Max (popsicle), Realme
+ *   C53 (RMX3762), Motorola Moto E13 (moto e13 / sabahl)
  *
  * TODO(b/270421716): enable CameraXQuirksClassDetector lint check when kotlin is supported.
  */
@@ -40,6 +41,7 @@ public class DisableAbortCapturesOnStopQuirk : Quirk {
         public fun isEnabled(): Boolean {
             return Device.isTecnoDevice() ||
                 isSamsungNote10PlusDevice ||
+                isSamsungGalaxyA53Device ||
                 isSamsungGalaxyA54Device ||
                 isPocoX3ProDevice ||
                 isXiaomi14TProDevice ||
@@ -51,11 +53,21 @@ public class DisableAbortCapturesOnStopQuirk : Quirk {
         private val isSamsungNote10PlusDevice: Boolean
             get() = Device.isSamsungDevice() && "d2q".equals(Build.DEVICE, ignoreCase = true)
 
+        private val isSamsungGalaxyA53Device: Boolean
+            get() =
+                Device.isSamsungDevice() &&
+                    ("a53x".equals(Build.DEVICE, ignoreCase = true) ||
+                        Build.MODEL.startsWith("SM-A536", ignoreCase = true) ||
+                        isDeviceOrModel("SC-53C") ||
+                        isDeviceOrModel("SCG15"))
+
         private val isSamsungGalaxyA54Device: Boolean
             get() =
                 Device.isSamsungDevice() &&
                     ("a54x".equals(Build.DEVICE, ignoreCase = true) ||
-                        Build.MODEL.startsWith("SM-A546", ignoreCase = true))
+                        Build.MODEL.startsWith("SM-A546", ignoreCase = true) ||
+                        isDeviceOrModel("SC-53D") ||
+                        isDeviceOrModel("SCG21"))
 
         private val isPocoX3ProDevice: Boolean
             get() = Device.isPocoDevice() && "M2102J20SG".equals(Build.MODEL, ignoreCase = true)
@@ -74,5 +86,9 @@ public class DisableAbortCapturesOnStopQuirk : Quirk {
                 Device.isMotorolaDevice() &&
                     ("moto e13".equals(Build.MODEL, ignoreCase = true) ||
                         "sabahl".equals(Build.DEVICE, ignoreCase = true))
+
+        private fun isDeviceOrModel(value: String): Boolean =
+            value.equals(Build.DEVICE, ignoreCase = true) ||
+                value.equals(Build.MODEL, ignoreCase = true)
     }
 }

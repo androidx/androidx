@@ -69,10 +69,23 @@ class DisableAbortCapturesOnStopQuirkTest(
                 arrayOf<Any>("TECNO-MOBILE", "tecno mobile bf6", "TECNO-BF6", true),
                 // Samsung Galaxy Note 10+ (b/431912245)
                 arrayOf<Any>("Samsung", "SM-N975U1", "d2q", true),
+                // Samsung Galaxy A53 5G variants (b/599548171)
+                arrayOf<Any>("Samsung", "SM-A536E", "a53x", true),
+                arrayOf<Any>("Samsung", "SM-A536U", "a53x", true),
+                arrayOf<Any>("Samsung", "SM-S536DL", "a53x", true),
+                arrayOf<Any>("Samsung", "SC-53C", "SC-53C", true),
+                arrayOf<Any>("Samsung", "SCG15", "SCG15", true),
+                arrayOf<Any>("Samsung", "sc-53c", "other_device", true),
+                arrayOf<Any>("Samsung", "other_model", "scg15", true),
+                arrayOf<Any>("Samsung", "sm-a536b", "a53xnsxx", true),
                 // Samsung Galaxy A54 5G variants (b/583056763)
                 arrayOf<Any>("Samsung", "SM-A546E", "a54x", true),
                 arrayOf<Any>("Samsung", "SM-A546U1", "a54x", true),
-                arrayOf<Any>("Samsung", "SC-53D", "a54x", true),
+                arrayOf<Any>("Samsung", "SM-S546VL", "a54x", true),
+                arrayOf<Any>("Samsung", "SC-53D", "SC-53D", true),
+                arrayOf<Any>("Samsung", "SCG21", "SCG21", true),
+                arrayOf<Any>("Samsung", "sc-53d", "other_device", true),
+                arrayOf<Any>("Samsung", "other_model", "scg21", true),
                 arrayOf<Any>("Samsung", "sm-a546b", "a54xnsxx", true),
                 // Poco X3 Pro (b/356792947)
                 arrayOf<Any>("POCO", "M2102J20SG", "vayu", true),
@@ -96,10 +109,14 @@ class DisableAbortCapturesOnStopQuirkTest(
                 arrayOf<Any>("Oppo", "RMX3762", "RE58CE", false),
                 arrayOf<Any>("Oppo", "CPH2239", "popsicle", false),
                 arrayOf<Any>("Xiaomi", "23127PN0CG", "houji", false),
-                arrayOf<Any>("Samsung", "SM-A536U", "a53x", false),
                 arrayOf<Any>("Samsung", "SM-A556E", "a55x", false),
                 arrayOf<Any>("Samsung", "SM-S921B", "e1s", false),
+                arrayOf<Any>("Oppo", "CPH2239", "a53x", false),
+                arrayOf<Any>("Oppo", "SC-53C", "SC-53C", false),
+                arrayOf<Any>("Oppo", "SCG15", "SCG15", false),
                 arrayOf<Any>("Oppo", "CPH2239", "a54x", false),
+                arrayOf<Any>("Oppo", "SC-53D", "SC-53D", false),
+                arrayOf<Any>("Oppo", "SCG21", "SCG21", false),
                 arrayOf<Any>("Google", "Pixel 8", "shiba", false),
             )
     }

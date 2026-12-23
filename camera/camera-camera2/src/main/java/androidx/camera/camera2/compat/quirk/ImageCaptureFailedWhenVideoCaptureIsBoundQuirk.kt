@@ -32,14 +32,15 @@ import androidx.camera.core.internal.compat.quirk.SurfaceProcessingQuirk
 /**
  * QuirkSummary
  * - Bug Id: b/239369953, b/331754902, b/338869048, b/339555742, b/336925549, b/380802479,
- *   b/579150219, b/595991224
+ *   b/458197367, b/579150219, b/595991224
  * - Description: When taking image with VideoCapture is bound, the capture result is returned but
  *   the resulting image can not be obtained. On Pixel 4XL API29, taking image with VideoCapture UHD
  *   is bound, camera HAL returns error. Pixel 4XL starts from API29 and API30+ work fine. On Moto
  *   E13, taking picture will time out after recording is started, even if the recording is stopped.
  *   On Samsung Tab A8, apps can't take pictures successfully when ImageCapture selects 1920x1080
- *   under Preview + VideoCapture + ImageCapture UseCase combination. On UniSoc chipset devices,
- *   apps can't take pictures successfully when the combination is VideoCapture + Preview +
+ *   under Preview + VideoCapture + ImageCapture UseCase combination. On Samsung Galaxy A53 5G,
+ *   taking a picture with torch enabled can fail when VideoCapture is bound. On UniSoc chipset
+ *   devices, apps can't take pictures successfully when the combination is VideoCapture + Preview +
  *   ImageCapture and all streams use 1280x720 resolution surfaces. On Tecno Mobile BF6, taking
  *   picture times out when VideoCapture is bound unless StreamSharing is enabled and repeating
  *   requests use CONTROL_CAPTURE_INTENT_PREVIEW instead of TEMPLATE_RECORD. On Realme RMX3231 and
@@ -47,8 +48,8 @@ import androidx.camera.core.internal.compat.quirk.SurfaceProcessingQuirk
  *   TEMPLATE_RECORD request and ImageCapture matches the VideoCapture resolution, causing still
  *   captures to time out unless repeating requests use CONTROL_CAPTURE_INTENT_PREVIEW.
  * - Device(s): BLU Studio X10, Itel w6004, Twist 2 Pro, Vivo 1805, Pixel 4XL API29, Moto E13,
- *   Samsung Tab A8, Samsung A53, Tecno Mobile BF6, Realme RMX3231, Realme RMX3263, UniSoc chipset
- *   devices
+ *   Samsung Tab A8, Samsung Galaxy A53 5G (a53x / SM-A536 / SC-53C / SCG15), Tecno Mobile BF6,
+ *   Realme RMX3231, Realme RMX3263, UniSoc chipset devices
  */
 @SuppressLint("CameraXQuirksClassDetector")
 public class ImageCaptureFailedWhenVideoCaptureIsBoundQuirk :
@@ -96,7 +97,12 @@ public class ImageCaptureFailedWhenVideoCaptureIsBoundQuirk :
                         "gta8wifi".equals(Build.DEVICE, ignoreCase = true))
 
         private val isSamsungA53: Boolean
-            get() = isSamsungDevice() && Build.MODEL.startsWith("SM-A536")
+            get() =
+                isSamsungDevice() &&
+                    ("a53x".equals(Build.DEVICE, ignoreCase = true) ||
+                        Build.MODEL.startsWith("SM-A536", ignoreCase = true) ||
+                        isDeviceOrModel("SC-53C") ||
+                        isDeviceOrModel("SCG15"))
 
         private val isTecnoBf6: Boolean
             get() =
@@ -110,6 +116,10 @@ public class ImageCaptureFailedWhenVideoCaptureIsBoundQuirk :
 
         private val isRealmeRmx3263: Boolean
             get() = isRealmeDevice() && "RMX3263".equals(Build.MODEL, ignoreCase = true)
+
+        private fun isDeviceOrModel(value: String): Boolean =
+            value.equals(Build.DEVICE, ignoreCase = true) ||
+                value.equals(Build.MODEL, ignoreCase = true)
     }
 
     override fun workaroundByCaptureIntentPreview(): Boolean {
