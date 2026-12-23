@@ -19,6 +19,8 @@ package androidx.camera.integration.core
 import android.content.Context
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_OFF
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_ALWAYS_FLASH
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_AUTO_FLASH
@@ -41,6 +43,7 @@ import androidx.camera.core.CameraEffect.IMAGE_CAPTURE
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -51,16 +54,22 @@ import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CameraUtil.PreTestCameraIdList
+import androidx.camera.testing.impl.IgnoreVideoRecordingProblematicDeviceRule.Companion.skipVideoRecordingTestIfNotSupportedByEmulator
 import androidx.camera.testing.impl.LabTestRule
 import androidx.camera.testing.impl.StreamSharingForceEnabledEffect
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
+import androidx.camera.testing.impl.mocks.MockScreenFlash
 import androidx.camera.testing.impl.util.Camera2InteropUtil
+import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.concurrent.futures.await
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -320,6 +329,306 @@ class FlashTest(private val implName: String, private val cameraXConfig: CameraX
         val stillRequest = requireNotNull(capturedRequest.get())
         Truth.assertThat(stillRequest[CONTROL_AE_MODE]).isEqualTo(CONTROL_AE_MODE_ON)
         Truth.assertThat(stillRequest[FLASH_MODE]).isEqualTo(FLASH_MODE_TORCH)
+    }
+
+    @Test
+    fun torchAsFlashCapture_templateRecordFlashOn_neverSubmitsConflictingAeAndFlashModes() =
+        runBlocking {
+            Assume.assumeTrue(
+                "Flash unit not available with back lens facing camera",
+                CameraUtil.hasFlashUnitWithLensFacing(BACK_LENS_FACING),
+            )
+
+            val monitor = AeFlashConsistencyMonitor()
+            val stillRequests = CopyOnWriteArrayList<CaptureRequest>()
+            val preview = Preview.Builder().build()
+            val imageCapture =
+                ImageCapture.Builder()
+                    .also { builder ->
+                        Camera2InteropUtil.setCameraCaptureSessionCallback(
+                            implName,
+                            builder,
+                            monitor.repeatingCallback,
+                        )
+                    }
+                    .setFlashMode(ImageCapture.FLASH_MODE_ON)
+                    .camera2Interop {
+                        setStillCaptureCallback(
+                            CameraXExecutors.directExecutor(),
+                            monitor.createStillCallback { stillRequests.add(it) },
+                        )
+                    }
+                    .build()
+            val videoCapture = VideoCapture.Builder(Recorder.Builder().build()).build()
+
+            withContext(Dispatchers.Main) {
+                preview.setSurfaceProvider(
+                    SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+                )
+                val fakeLifecycleOwner = FakeLifecycleOwner()
+                fakeLifecycleOwner.startAndResume()
+                cameraProvider.bindToLifecycle(
+                    fakeLifecycleOwner,
+                    BACK_SELECTOR,
+                    preview,
+                    imageCapture,
+                    videoCapture,
+                )
+            }
+
+            val expectedPostCaptureAe = expectedRestoredAeModeForFlashOn(BACK_LENS_FACING)
+            monitor.awaitRepeatingMatch("initial preview") { ae, flash ->
+                ae == expectedPostCaptureAe && flash == FLASH_MODE_OFF
+            }
+
+            repeat(5) { iteration ->
+                val callback = FakeImageCaptureCallback(capturesCount = 1)
+                imageCapture.takePicture(Dispatchers.Main.asExecutor(), callback)
+                callback.awaitCapturesAndAssert(capturedImagesCount = 1)
+
+                // Wait for post-capture teardown to restore the repeating request before the next
+                // capture so every teardown frame is inspected for (AE, FLASH) conflicts.
+                monitor.awaitRepeatingMatch("post-capture restoration #$iteration") { ae, flash ->
+                    ae == expectedPostCaptureAe && flash == FLASH_MODE_OFF
+                }
+            }
+
+            monitor.assertNoConflicts("5x TEMPLATE_RECORD FLASH_MODE_ON captures")
+            Truth.assertThat(stillRequests).hasSize(5)
+            stillRequests.forEach { req ->
+                Truth.assertThat(req[CONTROL_AE_MODE]).isEqualTo(CONTROL_AE_MODE_ON)
+                Truth.assertThat(req[FLASH_MODE]).isEqualTo(FLASH_MODE_TORCH)
+            }
+        }
+
+    @Test
+    fun torchAsFlashCapture_whileActivelyRecordingVideo_neverSubmitsConflictingAeAndFlashModes() =
+        runBlocking {
+            skipVideoRecordingTestIfNotSupportedByEmulator()
+            Assume.assumeTrue(
+                "Flash unit not available with back lens facing camera",
+                CameraUtil.hasFlashUnitWithLensFacing(BACK_LENS_FACING),
+            )
+
+            val monitor = AeFlashConsistencyMonitor()
+            val preview = Preview.Builder().build()
+            val imageCapture =
+                ImageCapture.Builder()
+                    .also { builder ->
+                        Camera2InteropUtil.setCameraCaptureSessionCallback(
+                            implName,
+                            builder,
+                            monitor.repeatingCallback,
+                        )
+                    }
+                    .setFlashMode(ImageCapture.FLASH_MODE_ON)
+                    .camera2Interop {
+                        setStillCaptureCallback(
+                            CameraXExecutors.directExecutor(),
+                            monitor.createStillCallback(),
+                        )
+                    }
+                    .build()
+            val recorder = Recorder.Builder().build()
+            val videoCapture = VideoCapture.Builder(recorder).build()
+
+            val camera =
+                withContext(Dispatchers.Main) {
+                    preview.setSurfaceProvider(
+                        SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+                    )
+                    val fakeLifecycleOwner = FakeLifecycleOwner()
+                    fakeLifecycleOwner.startAndResume()
+                    cameraProvider.bindToLifecycle(
+                        fakeLifecycleOwner,
+                        BACK_SELECTOR,
+                        preview,
+                        imageCapture,
+                        videoCapture,
+                    )
+                }
+
+            Assume.assumeTrue(
+                "No SDR video quality supported on back camera",
+                Recorder.getVideoCapabilities(camera.cameraInfo)
+                    .getSupportedQualities(DynamicRange.SDR)
+                    .isNotEmpty(),
+            )
+
+            val expectedPostCaptureAe = expectedRestoredAeModeForFlashOn(BACK_LENS_FACING)
+            monitor.awaitRepeatingMatch("initial preview before recording") { ae, flash ->
+                ae == expectedPostCaptureAe && flash == FLASH_MODE_OFF
+            }
+
+            val tempFile = File.createTempFile("flash_video_test_", ".mp4", context.cacheDir)
+            val statusLatch = CountDownLatch(1)
+            val finalizeLatch = CountDownLatch(1)
+            val recording =
+                recorder
+                    .prepareRecording(context, FileOutputOptions.Builder(tempFile).build())
+                    .start(CameraXExecutors.directExecutor()) { event ->
+                        when (event) {
+                            is VideoRecordEvent.Status -> statusLatch.countDown()
+                            is VideoRecordEvent.Finalize -> finalizeLatch.countDown()
+                        }
+                    }
+
+            val finalized: Boolean
+            try {
+                Truth.assertThat(statusLatch.await(CAPTURE_TIMEOUT, TimeUnit.MILLISECONDS)).isTrue()
+
+                repeat(3) { iteration ->
+                    val callback = FakeImageCaptureCallback(capturesCount = 1)
+                    imageCapture.takePicture(Dispatchers.Main.asExecutor(), callback)
+                    callback.awaitCapturesAndAssert(capturedImagesCount = 1)
+                    monitor.awaitRepeatingMatch("recording post-capture #$iteration") { ae, flash ->
+                        ae == expectedPostCaptureAe && flash == FLASH_MODE_OFF
+                    }
+                }
+            } finally {
+                try {
+                    recording.stop()
+                    finalized = finalizeLatch.await(CAPTURE_TIMEOUT, TimeUnit.MILLISECONDS)
+                } finally {
+                    tempFile.delete()
+                }
+            }
+            Truth.assertThat(finalized).isTrue()
+
+            monitor.assertNoConflicts("3x FLASH_MODE_ON captures during active video recording")
+        }
+
+    @Test
+    fun torchAsFlashCapture_withPreEnabledTorch_neverSubmitsConflictingAeAndFlashModes() =
+        runBlocking {
+            Assume.assumeTrue(
+                "Flash unit not available with back lens facing camera",
+                CameraUtil.hasFlashUnitWithLensFacing(BACK_LENS_FACING),
+            )
+
+            val monitor = AeFlashConsistencyMonitor()
+            val preview = Preview.Builder().build()
+            val imageCapture =
+                ImageCapture.Builder()
+                    .also { builder ->
+                        Camera2InteropUtil.setCameraCaptureSessionCallback(
+                            implName,
+                            builder,
+                            monitor.repeatingCallback,
+                        )
+                    }
+                    .setFlashMode(ImageCapture.FLASH_MODE_ON)
+                    .camera2Interop {
+                        setStillCaptureCallback(
+                            CameraXExecutors.directExecutor(),
+                            monitor.createStillCallback(),
+                        )
+                    }
+                    .build()
+            val videoCapture = VideoCapture.Builder(Recorder.Builder().build()).build()
+
+            val camera =
+                withContext(Dispatchers.Main) {
+                    preview.setSurfaceProvider(
+                        SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+                    )
+                    val fakeLifecycleOwner = FakeLifecycleOwner()
+                    fakeLifecycleOwner.startAndResume()
+                    cameraProvider.bindToLifecycle(
+                        fakeLifecycleOwner,
+                        BACK_SELECTOR,
+                        preview,
+                        imageCapture,
+                        videoCapture,
+                    )
+                }
+
+            val expectedPostCaptureAe = expectedRestoredAeModeForFlashOn(BACK_LENS_FACING)
+            camera.cameraControl.enableTorch(true).await()
+            monitor.awaitRepeatingMatch("pre-enabled torch ON") { ae, flash ->
+                (ae == CONTROL_AE_MODE_ON || ae == CONTROL_AE_MODE_OFF) && flash == FLASH_MODE_TORCH
+            }
+
+            repeat(2) {
+                val callback = FakeImageCaptureCallback(capturesCount = 1)
+                imageCapture.takePicture(Dispatchers.Main.asExecutor(), callback)
+                callback.awaitCapturesAndAssert(capturedImagesCount = 1)
+            }
+
+            camera.cameraControl.enableTorch(false).await()
+            monitor.awaitRepeatingMatch("torch OFF restoration") { ae, flash ->
+                ae == expectedPostCaptureAe && flash == FLASH_MODE_OFF
+            }
+
+            monitor.assertNoConflicts("pre-enabled torch + TEMPLATE_RECORD captures + torch OFF")
+        }
+
+    @Test
+    fun screenFlashCapture_frontCamera_neverSubmitsConflictingAeAndFlashModes() = runBlocking {
+        Assume.assumeTrue(
+            "Front camera not available",
+            CameraUtil.hasCameraWithLensFacing(CameraSelector.LENS_FACING_FRONT),
+        )
+
+        val monitor = AeFlashConsistencyMonitor()
+        val preview = Preview.Builder().build()
+        val imageCapture =
+            ImageCapture.Builder()
+                .also { builder ->
+                    Camera2InteropUtil.setCameraCaptureSessionCallback(
+                        implName,
+                        builder,
+                        monitor.repeatingCallback,
+                    )
+                }
+                .setScreenFlash(MockScreenFlash())
+                .setFlashMode(ImageCapture.FLASH_MODE_SCREEN)
+                .camera2Interop {
+                    setStillCaptureCallback(
+                        CameraXExecutors.directExecutor(),
+                        monitor.createStillCallback(),
+                    )
+                }
+                .build()
+
+        withContext(Dispatchers.Main) {
+            preview.setSurfaceProvider(
+                SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+            )
+            val fakeLifecycleOwner = FakeLifecycleOwner()
+            fakeLifecycleOwner.startAndResume()
+            cameraProvider.bindToLifecycle(
+                fakeLifecycleOwner,
+                CameraSelector.DEFAULT_FRONT_CAMERA,
+                preview,
+                imageCapture,
+            )
+        }
+
+        monitor.awaitRepeatingMatch("initial front camera preview") { _, _ -> true }
+
+        repeat(2) { iteration ->
+            val callback = FakeImageCaptureCallback(capturesCount = 1)
+            imageCapture.takePicture(Dispatchers.Main.asExecutor(), callback)
+            callback.awaitCapturesAndAssert(capturedImagesCount = 1)
+            monitor.awaitRepeatingMatch("post screen-flash capture #$iteration") { _, flash ->
+                flash == null || flash == FLASH_MODE_OFF
+            }
+        }
+
+        monitor.assertNoConflicts("2x front camera FLASH_MODE_SCREEN captures")
+    }
+
+    private fun expectedRestoredAeModeForFlashOn(lensFacing: Int): Int {
+        val availableAeModes =
+            CameraUtil.getCameraCharacteristics(lensFacing)
+                ?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES) ?: intArrayOf()
+        return when {
+            availableAeModes.contains(CONTROL_AE_MODE_ON_ALWAYS_FLASH) ->
+                CONTROL_AE_MODE_ON_ALWAYS_FLASH
+            availableAeModes.contains(CONTROL_AE_MODE_ON) -> CONTROL_AE_MODE_ON
+            else -> CONTROL_AE_MODE_OFF
+        }
     }
 
     private fun verifyRequestAeOrFlashModeForFlashModeCapture(

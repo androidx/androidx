@@ -273,17 +273,20 @@ constructor(
 
         val activeSession = session.takeIf { requestControl === initialRequestControl }
 
-        if (cameraProperties.metadata.isExternalFlashAeModeSupported()) {
-            // Disable external flash AE mode, ok to complete whenever
-            state3AControl.setTryExternalFlashAeModeAsync(false, session = activeSession)
-        }
-
+        // Clear torch before disabling external flash AE mode (LIFO of
+        // startScreenFlashCaptureTasks) so State3AControl does not briefly emit
+        // (AE=ON, FLASH=TORCH) when both ON_EXTERNAL_FLASH and the torch quirk are active.
         if (useFlashModeTorchFor3aUpdate.shouldUseFlashModeTorch()) {
             torchControl.setTorchAsync(
                 mode = TorchMode.OFF,
                 ignoreFlashUnitAvailability = true,
                 session = activeSession,
             )
+        }
+
+        if (cameraProperties.metadata.isExternalFlashAeModeSupported()) {
+            // Disable external flash AE mode, ok to complete whenever
+            state3AControl.setTryExternalFlashAeModeAsync(false, session = activeSession)
         }
     }
 

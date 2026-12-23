@@ -255,6 +255,57 @@ class State3AControlTest {
             testDispatcher.scheduler.advanceUntilIdle()
         }
 
+    @Test
+    fun setTorchOnAsync_updatesAeModeAndFlashModeAtomically() = testScope.runTest {
+        testDispatcher.scheduler.advanceUntilIdle()
+        state3AControl.setFlashModeAsync(ImageCapture.FLASH_MODE_ON)
+        testDispatcher.scheduler.advanceUntilIdle()
+        fakeRequestControl.addParameterCalls.clear()
+
+        val onSignal = state3AControl.setTorchOnAsync(true)
+        assertThat(state3AControl.preferredAeMode).isEqualTo(CaptureRequest.CONTROL_AE_MODE_ON)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(onSignal.isCompleted).isTrue()
+        assertThat(fakeRequestControl.addParameterCalls).hasSize(1)
+        assertThat(fakeRequestControl.addParameterCalls.last())
+            .containsAtLeastEntriesIn(
+                mapOf(
+                    CaptureRequest.CONTROL_AE_MODE to CaptureRequest.CONTROL_AE_MODE_ON,
+                    CaptureRequest.FLASH_MODE to CaptureRequest.FLASH_MODE_TORCH,
+                )
+            )
+
+        fakeRequestControl.addParameterCalls.clear()
+        val offSignal = state3AControl.setTorchOnAsync(false)
+        assertThat(state3AControl.preferredAeMode).isNull()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(offSignal.isCompleted).isTrue()
+        assertThat(fakeRequestControl.addParameterCalls).hasSize(1)
+        assertThat(fakeRequestControl.addParameterCalls.last())
+            .containsAtLeastEntriesIn(
+                mapOf(
+                    CaptureRequest.CONTROL_AE_MODE to
+                        CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH,
+                    CaptureRequest.FLASH_MODE to CaptureRequest.FLASH_MODE_OFF,
+                )
+            )
+    }
+
+    @Test
+    fun reset_clearsTorchOnState() = testScope.runTest {
+        state3AControl.setTorchOnAsync(true)
+        assertThat(state3AControl.preferredAeMode).isEqualTo(CaptureRequest.CONTROL_AE_MODE_ON)
+
+        state3AControl.reset()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(state3AControl.preferredAeMode).isNull()
+        assertThat(fakeRequestControl.addParameterCalls.last()[CaptureRequest.FLASH_MODE])
+            .isEqualTo(CaptureRequest.FLASH_MODE_OFF)
+    }
+
     private suspend fun <T> Deferred<T>.awaitWithTimeout(
         timeMillis: Long = TimeUnit.SECONDS.toMillis(1)
     ) = withTimeout(timeMillis) { await() }

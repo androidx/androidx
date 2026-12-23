@@ -21,9 +21,11 @@ import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON
+import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE
 import android.hardware.camera2.CaptureRequest.FLASH_MODE
+import android.hardware.camera2.CaptureRequest.FLASH_MODE_OFF
 import android.hardware.camera2.CaptureRequest.FLASH_MODE_TORCH
 import android.hardware.camera2.TotalCaptureResult
 import android.util.Range
@@ -43,6 +45,7 @@ import androidx.camera.core.Preview
 import androidx.camera.core.TorchState
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.integration.core.AeFlashConsistencyMonitor
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.testing.impl.CameraUtil
@@ -50,6 +53,9 @@ import androidx.camera.testing.impl.CameraUtil.PreTestCameraIdList
 import androidx.camera.testing.impl.LabTestRule
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
+import androidx.camera.testing.impl.util.Camera2InteropUtil
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
 import androidx.lifecycle.Observer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
@@ -545,6 +551,117 @@ class LowLightBoostDeviceTest(
 
         // Verifies that low-light boost state is OFF
         verifyLowLightBoostOffStateReceived()
+    }
+
+    @Test
+    fun switchBetweenLowLightBoostAndTorch_underFlashOn_neverSubmitsConflictingAeFlash() {
+        assumeTrue(camera.cameraInfo.hasFlashUnit())
+
+        val monitor = AeFlashConsistencyMonitor(timeoutMillis = 10_000L)
+        val preview = Preview.Builder().build()
+        val imageCapture =
+            ImageCapture.Builder()
+                .also { builder ->
+                    Camera2InteropUtil.setCameraCaptureSessionCallback(
+                        implName,
+                        builder,
+                        monitor.repeatingCallback,
+                    )
+                }
+                .setFlashMode(ImageCapture.FLASH_MODE_ON)
+                .build()
+        instrumentation.runOnMainSync {
+            preview.surfaceProvider =
+                SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+            cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview, imageCapture)
+        }
+
+        repeat(3) {
+            camera.cameraControl.enableLowLightBoostAsync(true)[5, TimeUnit.SECONDS]
+            verifyLowLightBoostOnStatesReceived()
+
+            camera.cameraControl.enableTorch(true)[5, TimeUnit.SECONDS]
+            assertThat(camera.cameraInfo.torchState.value).isEqualTo(TorchState.ON)
+            verifyLowLightBoostOffStateReceived()
+        }
+        camera.cameraControl.enableTorch(false)[5, TimeUnit.SECONDS]
+        monitor.awaitRepeatingMatchBlocking("torch OFF restoration", timeoutMs = 5_000L) { _, flash
+            ->
+            flash == FLASH_MODE_OFF
+        }
+
+        monitor.assertNoConflicts("LLB <-> Torch switch")
+    }
+
+    @Test
+    fun lowLightBoostWithTorchAsFlashCapture_templateRecord_neverSubmitsConflictingAeFlash() {
+        assumeTrue(camera.cameraInfo.hasFlashUnit())
+
+        val monitor = AeFlashConsistencyMonitor(timeoutMillis = 10_000L)
+        val preview = Preview.Builder().build()
+        val imageCapture =
+            ImageCapture.Builder()
+                .also { builder ->
+                    Camera2InteropUtil.setCameraCaptureSessionCallback(
+                        implName,
+                        builder,
+                        monitor.repeatingCallback,
+                    )
+                }
+                .setFlashMode(ImageCapture.FLASH_MODE_ON)
+                .camera2Interop {
+                    setStillCaptureCallback(
+                        CameraXExecutors.directExecutor(),
+                        monitor.createStillCallback(),
+                    )
+                }
+                .build()
+        val videoCapture = VideoCapture.Builder(Recorder.Builder().build()).build()
+        instrumentation.runOnMainSync {
+            preview.surfaceProvider =
+                SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+            cameraProvider.bindToLifecycle(
+                lifecycleOwner,
+                cameraSelector,
+                preview,
+                imageCapture,
+                videoCapture,
+            )
+        }
+
+        camera.cameraControl.enableLowLightBoostAsync(true)[5, TimeUnit.SECONDS]
+        verifyLowLightBoostOnStatesReceived()
+
+        repeat(2) { iteration ->
+            val capturedLatch = CountDownLatch(1)
+            var error: Exception? = null
+            imageCapture.takePicture(
+                Dispatchers.Main.asExecutor(),
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        image.close()
+                        capturedLatch.countDown()
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        error = exception
+                        capturedLatch.countDown()
+                    }
+                },
+            )
+            assertThat(capturedLatch.await(15, TimeUnit.SECONDS)).isTrue()
+            assertThat(error).isNull()
+            // Wait for post-capture teardown to restore LLB + FLASH_MODE_OFF so every teardown
+            // frame is inspected for conflicts.
+            monitor.awaitRepeatingMatchBlocking("post-capture LLB restore #$iteration") { ae, flash
+                ->
+                ae == CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY &&
+                    flash == FLASH_MODE_OFF
+            }
+            verifyLowLightBoostOnStatesReceived()
+        }
+
+        monitor.assertNoConflicts("LLB + TEMPLATE_RECORD capture")
     }
 
     private fun verifyLowLightBoostOnStatesReceived() =

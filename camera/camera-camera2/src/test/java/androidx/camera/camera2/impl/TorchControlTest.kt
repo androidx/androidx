@@ -19,6 +19,7 @@ package androidx.camera.camera2.impl
 import android.hardware.camera2.CameraCharacteristics
 import androidx.camera.camera2.adapter.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.compat.workaround.NoOpAutoFlashAEModeDisabler
+import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.Result3A
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
@@ -40,7 +41,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withTimeout
 import org.junit.Before
@@ -387,6 +392,126 @@ class TorchControlTest {
         // Assert: torchMode should be null after reset
         Truth.assertThat(torchControl.torchMode).isNull()
     }
+
+    @Test
+    fun setTorchAsync_waitsForBothState3AAndSetTorchCompletion(): Unit = runBlocking {
+        val pendingRequestControl =
+            FakeUseCaseCameraRequestControl().apply {
+                addParameterResult = CompletableDeferred()
+                setTorchResult = CompletableDeferred()
+            }
+        val fakeCameraProperties = FakeCameraProperties(metadata)
+        val state3A =
+            State3AControl(fakeCameraProperties, NoOpAutoFlashAEModeDisabler, fakeUseCaseThreads)
+                .apply { requestControl = pendingRequestControl }
+        val control =
+            TorchControl(fakeCameraProperties, state3A, fakeUseCaseThreads).apply {
+                requestControl = pendingRequestControl
+            }
+
+        val signal = control.setTorchAsync(true)
+        Truth.assertThat(signal.isCompleted).isFalse()
+
+        // Completing only setTorchResult (e.g. SUBMIT_FAILED or cancelled update3A) must not
+        // complete setTorchAsync before State3AControl's repeating request lands.
+        pendingRequestControl.setTorchResult.complete(Result3A(status = Result3A.Status.OK))
+        Truth.assertThat(signal.isCompleted).isFalse()
+
+        pendingRequestControl.addParameterResult.complete(Unit)
+        Truth.assertThat(signal.awaitWithTimeout()).isNotNull()
+    }
+
+    @Test
+    fun setTorchAsync_completesAfterTimeout_whenState3AStalls() {
+        val testScope = TestScope()
+        val testDispatcher = StandardTestDispatcher(testScope.testScheduler)
+        val threads = UseCaseThreads(testScope, testDispatcher.asExecutor(), testDispatcher)
+        val stalledRequestControl =
+            FakeUseCaseCameraRequestControl().apply {
+                addParameterResult = CompletableDeferred()
+                setTorchResult = CompletableDeferred(Result3A(status = Result3A.Status.OK))
+            }
+        val fakeCameraProperties = FakeCameraProperties(metadata)
+        val state3A =
+            State3AControl(fakeCameraProperties, NoOpAutoFlashAEModeDisabler, threads).apply {
+                requestControl = stalledRequestControl
+            }
+        val control =
+            TorchControl(fakeCameraProperties, state3A, threads).apply {
+                requestControl = stalledRequestControl
+            }
+
+        val signal = control.setTorchAsync(true)
+        testScope.testScheduler.runCurrent()
+        Truth.assertThat(signal.isCompleted).isFalse()
+
+        val timeoutMs =
+            TimeUnit.NANOSECONDS.toMillis(CameraGraph.Constants3A.DEFAULT_TIME_LIMIT_NS) +
+                CHECK_3A_TIMEOUT_BUFFER_IN_MS
+        testScope.testScheduler.advanceTimeBy(timeoutMs - 1)
+        testScope.testScheduler.runCurrent()
+        Truth.assertThat(signal.isCompleted).isFalse()
+
+        testScope.testScheduler.advanceTimeBy(1)
+        testScope.testScheduler.runCurrent()
+        Truth.assertThat(signal.isCompleted).isTrue()
+    }
+
+    @Test
+    fun setTorchAsync_completesImmediatelyWithoutExtraWait_whenTorch3ATimesOut() {
+        val testScope = TestScope()
+        val testDispatcher = StandardTestDispatcher(testScope.testScheduler)
+        val threads = UseCaseThreads(testScope, testDispatcher.asExecutor(), testDispatcher)
+        val stalledRequestControl =
+            FakeUseCaseCameraRequestControl().apply {
+                addParameterResult = CompletableDeferred()
+                setTorchResult =
+                    CompletableDeferred(Result3A(status = Result3A.Status.TIME_LIMIT_REACHED))
+            }
+        val fakeCameraProperties = FakeCameraProperties(metadata)
+        val state3A =
+            State3AControl(fakeCameraProperties, NoOpAutoFlashAEModeDisabler, threads).apply {
+                requestControl = stalledRequestControl
+            }
+        val control =
+            TorchControl(fakeCameraProperties, state3A, threads).apply {
+                requestControl = stalledRequestControl
+            }
+
+        val signal = control.setTorchAsync(true)
+        testScope.testScheduler.runCurrent()
+        Truth.assertThat(signal.isCompleted).isTrue()
+    }
+
+    @Test
+    fun setTorchAsync_failsWithOperationCanceled_whenScopeCancelledWithoutReset(): Unit =
+        runBlocking {
+            val testScope = TestScope()
+            val testDispatcher = StandardTestDispatcher(testScope.testScheduler)
+            val threads = UseCaseThreads(testScope, testDispatcher.asExecutor(), testDispatcher)
+            val stalledRequestControl =
+                FakeUseCaseCameraRequestControl().apply {
+                    addParameterResult = CompletableDeferred()
+                    setTorchResult = CompletableDeferred()
+                }
+            val fakeCameraProperties = FakeCameraProperties(metadata)
+            val state3A =
+                State3AControl(fakeCameraProperties, NoOpAutoFlashAEModeDisabler, threads).apply {
+                    requestControl = stalledRequestControl
+                }
+            val control =
+                TorchControl(fakeCameraProperties, state3A, threads).apply {
+                    requestControl = stalledRequestControl
+                }
+
+            val signal = control.setTorchAsync(true)
+            testScope.testScheduler.runCurrent()
+            Truth.assertThat(signal.isCompleted).isFalse()
+
+            testScope.cancel()
+            testScope.testScheduler.runCurrent()
+            assertThrows<CameraControl.OperationCanceledException> { signal.awaitWithTimeout() }
+        }
 
     private suspend fun <T> Deferred<T>.awaitWithTimeout(
         timeMillis: Long = TimeUnit.SECONDS.toMillis(5)
