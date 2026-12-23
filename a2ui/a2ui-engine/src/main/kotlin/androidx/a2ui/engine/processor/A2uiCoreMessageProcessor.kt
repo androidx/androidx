@@ -27,11 +27,17 @@ import androidx.a2ui.model.catalog.A2uiCatalogDefinition
 import androidx.a2ui.model.processor.A2uiActionInterceptor
 import androidx.a2ui.model.processor.A2uiMessageProcessor
 import androidx.a2ui.model.processor.A2uiSurfaceModel
+import androidx.a2ui.model.protocol.A2uiAgentFunctionResponseMessage
 import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
+import androidx.a2ui.model.protocol.A2uiCallRendererFunctionMessage
+import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
+import androidx.a2ui.model.protocol.A2uiDeleteSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiInlineCatalog
 import androidx.a2ui.model.protocol.A2uiRendererCapabilities
 import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
+import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
+import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -122,7 +128,18 @@ public class A2uiCoreMessageProcessor(
      * This method is safe to call from any thread.
      */
     override fun processMessage(message: A2uiAgentToRendererMessage) {
-        processInternalMessage(A2uiEngineExternalMessage(message))
+        val surfaceId =
+            when (message) {
+                is A2uiCreateSurfaceMessage -> message.surfaceId
+                is A2uiUpdateComponentsMessage -> message.surfaceId
+                is A2uiUpdateDataModelMessage -> message.surfaceId
+                is A2uiDeleteSurfaceMessage -> message.surfaceId
+                // TODO(b/600077551): Add support for renderer and agent function response
+                // messages.
+                is A2uiCallRendererFunctionMessage -> return
+                is A2uiAgentFunctionResponseMessage -> return
+            }
+        processInternalMessage(A2uiEngineExternalMessage(message, surfaceId))
     }
 
     override fun processError(error: A2uiRendererErrorMessage) {

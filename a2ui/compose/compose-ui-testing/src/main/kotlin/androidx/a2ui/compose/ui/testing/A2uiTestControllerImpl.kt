@@ -37,6 +37,7 @@ import androidx.a2ui.model.protocol.A2uiException
 import androidx.a2ui.model.protocol.A2uiException.A2uiRuntimeException
 import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiRendererEventMessage
+import androidx.a2ui.model.protocol.A2uiRendererFunctionResponseMessage
 import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
 import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
@@ -327,6 +328,8 @@ internal class A2uiTestControllerImpl(
                 when (message) {
                     is A2uiRendererErrorMessage -> _outboundErrors.add(message)
                     is A2uiRendererEventMessage -> _outboundEvents.add(message)
+                    // TODO(b/600077551): Let tests inspect and clear renderer function responses.
+                    is A2uiRendererFunctionResponseMessage -> Unit
                 }
             }
         }

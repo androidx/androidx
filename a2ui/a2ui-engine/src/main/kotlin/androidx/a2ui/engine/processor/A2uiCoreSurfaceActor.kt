@@ -24,6 +24,8 @@ import androidx.a2ui.engine.platform.A2uiCoreComponentRegistry
 import androidx.a2ui.engine.platform.A2uiCoreDataModel
 import androidx.a2ui.model.catalog.A2uiCatalogDefinition
 import androidx.a2ui.model.processor.A2uiActionInterceptor
+import androidx.a2ui.model.protocol.A2uiAgentFunctionResponseMessage
+import androidx.a2ui.model.protocol.A2uiCallRendererFunctionMessage
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiDeleteSurfaceMessage
@@ -165,6 +167,8 @@ internal class A2uiCoreSurfaceActor(
                         isSurfaceCreated = false
                         handleDeleteSurface(externalMsg)
                     }
+                    is A2uiCallRendererFunctionMessage,
+                    is A2uiAgentFunctionResponseMessage -> Unit
                 }
             }
             is A2uiEngineActionMessage -> {
