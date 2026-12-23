@@ -61,7 +61,6 @@ class CircularProgressIndicatorTest {
     @Test
     fun allows_semantics_to_be_added_correctly() {
         val progress = mutableStateOf(0f)
-
         setContentWithTheme {
             CircularProgressIndicator(
                 modifier =
@@ -71,7 +70,6 @@ class CircularProgressIndicatorTest {
                 progress = { progress.value },
             )
         }
-
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..1f))
 
         rule.runOnIdle { progress.value = 0.5f }
@@ -93,6 +91,7 @@ class CircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // With default stroke width the filled progress approximately takes 16% of the control.
         rule
@@ -116,6 +115,7 @@ class CircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Yellow)
         // With default stroke width the progress track approximately takes 16% of the control.
@@ -141,6 +141,7 @@ class CircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // Color should take approximately a quarter of the full screen color percentages,
         // eg 16% / 4 ≈ 4%.
@@ -169,6 +170,7 @@ class CircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         rule
             .onNodeWithTag(TEST_TAG)
@@ -195,6 +197,7 @@ class CircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // Because of the stroke cap, progress color takes same amount as track color.
         rule
@@ -224,8 +227,8 @@ class CircularProgressIndicatorTest {
                     ),
             )
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Yellow)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Red)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Blue)
@@ -255,7 +258,6 @@ class CircularProgressIndicatorTest {
     @Test
     fun determinate_progress_animation_does_not_recompose_circular_progress_indicator() {
         val progress = mutableFloatStateOf(0.2f)
-
         rule.withCompositionTrace { recorder ->
             setContentWithTheme {
                 CircularProgressIndicator(
@@ -280,7 +282,6 @@ class CircularProgressIndicatorTest {
     @Test
     fun determinate_overflow_progress_animation_does_not_recompose_circular_progress_indicator() {
         val progress = mutableFloatStateOf(0.2f)
-
         rule.withCompositionTrace { recorder ->
             setContentWithTheme {
                 CircularProgressIndicator(
@@ -328,7 +329,6 @@ class DrawCircularProgressIndicatorTest {
     @Test
     fun allows_semantics_to_be_added_correctly() {
         val progress = mutableStateOf(0f)
-
         setContentWithTheme {
             DrawCircularProgressIndicator(
                 modifier =
@@ -338,7 +338,6 @@ class DrawCircularProgressIndicatorTest {
                 progress = progress.value,
             )
         }
-
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..1f))
 
         rule.runOnIdle { progress.value = 0.5f }
@@ -360,6 +359,7 @@ class DrawCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // With default stroke width the filled progress approximately takes 16% of the control.
         rule
@@ -383,6 +383,7 @@ class DrawCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Yellow)
         // With default stroke width the progress track approximately takes 16% of the control.
@@ -408,6 +409,7 @@ class DrawCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // Color should take approximately a quarter of the full screen color percentages,
         // eg 16% / 4 ≈ 4%.
@@ -436,6 +438,7 @@ class DrawCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         rule
             .onNodeWithTag(TEST_TAG)
@@ -462,6 +465,7 @@ class DrawCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // Because of the stroke cap, progress color takes same amount as track color.
         rule
@@ -491,8 +495,8 @@ class DrawCircularProgressIndicatorTest {
                     ),
             )
         }
-        rule.waitForIdle()
 
+        rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Yellow)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Red)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Blue)

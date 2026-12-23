@@ -63,7 +63,6 @@ class SegmentedCircularProgressIndicatorTest {
     @Test
     fun allows_semantics_to_be_added_correctly() {
         val progress = mutableStateOf(0f)
-
         setContentWithTheme {
             SegmentedCircularProgressIndicator(
                 progress = { progress.value },
@@ -74,7 +73,6 @@ class SegmentedCircularProgressIndicatorTest {
                     },
             )
         }
-
         rule.onNodeWithTag(TEST_TAG).assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..1f))
 
         rule.runOnIdle { progress.value = 0.5f }
@@ -97,6 +95,7 @@ class SegmentedCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // by default fully filled progress approximately takes 16% of the control.
         rule
@@ -121,6 +120,7 @@ class SegmentedCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Yellow)
         rule
@@ -146,6 +146,7 @@ class SegmentedCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // Color should take approximately a quarter of the full screen color percentages,
         // eg 16% / 4 ≈ 4%.
@@ -175,6 +176,7 @@ class SegmentedCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         rule
             .onNodeWithTag(TEST_TAG)
@@ -202,6 +204,7 @@ class SegmentedCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // Because of the stroke cap, progress color takes same amount as track color.
         rule
@@ -311,7 +314,6 @@ class SegmentedCircularProgressIndicatorTest {
         }
 
         rule.waitForIdle()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Yellow)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(Color.Red)
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(Color.Blue)
@@ -339,6 +341,7 @@ class SegmentedCircularProgressIndicatorTest {
                 allowProgressOverflow = true,
             )
         }
+
         rule.waitForIdle()
         // When overflow is allowed then over-achieved (>100%) progress values the track should be
         // in overflowTrackColor and the indicator should still be in indicatorColor.
@@ -368,6 +371,7 @@ class SegmentedCircularProgressIndicatorTest {
                 allowProgressOverflow = false,
             )
         }
+
         rule.waitForIdle()
         // When progress overflow is disabled, then overflow progress values should be coerced to 1
         // and overflowTrackColor should not appear, only customIndicatorColor.
@@ -399,6 +403,7 @@ class SegmentedCircularProgressIndicatorTest {
                     ),
             )
         }
+
         rule.waitForIdle()
         // For 200% over-achieved progress the indicator should take the whole progress
         // circle, just like for 100%.
@@ -419,10 +424,8 @@ class SegmentedCircularProgressIndicatorTest {
         val indicatorColor = Color.Yellow
         val trackColor = Color.Red
         val overflowColor = Color.Blue
-
         val testProgressAnimationDuration = 1000 // ms
         rule.mainClock.autoAdvance = false
-
         rule.setContent {
             // Use precise animations for deterministic calculations
             val testProgressAnimationSpec =
@@ -458,39 +461,33 @@ class SegmentedCircularProgressIndicatorTest {
             }
         }
 
-        // Trigger the animation from 0.8f to 1.4f.
+        // Trigger animation from 0.8f to 1.4f, advance just before 1.0f, and verify
+        // overflow color is not drawn yet
         rule.runOnIdle { progress.value = finalProgress }
-
         val totalProgressChange = finalProgress - initialProgress // 0.6f
-
         // The drawing logic uses `progress > 1.0f` to show the overflow color.
         // We must test against this actual boundary.
         val progressToReachBoundary = 1.0f - initialProgress // 0.2f
         val timeToReachBoundary =
             (testProgressAnimationDuration * (progressToReachBoundary / totalProgressChange))
                 .toLong()
-
         // Advance the clock to the last frame BEFORE the boundary is crossed.
         rule.mainClock.advanceTimeBy(timeToReachBoundary)
         rule.waitForIdle()
-
         // At this point, the overflow color should NOT be drawn.
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(overflowColor)
 
-        // Advance the clock by 2ms to cross the threshold. (+1ms tolerance for any rounding errors)
+        // Advance by 2ms (+1ms rounding tolerance) past 1.0f and verify overflow color
         rule.mainClock.advanceTimeBy(2)
         rule.waitForIdle()
-
         // Now, because the progress is > 1.0f and the UI is idle,
         // the overflow color should be drawn.
-
         // Unfortunately waitForIdle() is not enough, because the first animation draw is
         // scheduled after compose is idle. Also the next 2 draw passes draw a small and grayish
         // dot instead of a very small yellow indicator that we expect.
         // Skip 3 frames to give enough time for things to settle.
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         rule.waitForIdle()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().let { image ->
             image.assertContainsColor(indicatorColor)
             image.assertContainsColor(overflowColor)
@@ -507,13 +504,10 @@ class SegmentedCircularProgressIndicatorTest {
         val indicatorColor = Color.Yellow
         val trackColor = Color.Red
         val overflowColor = Color.Blue
-
         val testProgressAnimationDuration = 1000 // ms
         rule.mainClock.autoAdvance = false
-
         assert(initialProgress > finalProgress)
         assert(initialProgress > 1.0f)
-
         rule.setContent {
             val testProgressAnimationSpec =
                 tween<Float>(durationMillis = testProgressAnimationDuration, easing = LinearEasing)
@@ -547,39 +541,34 @@ class SegmentedCircularProgressIndicatorTest {
             }
         }
 
-        // Wait for the initial composition to settle in the overflow state.
+        // Wait for initial composition to settle and verify initial overflow state
         rule.waitForIdle()
-
-        // Verify the initial overflow state is correct.
         rule.onNodeWithTag(TEST_TAG).captureToImage().let { image ->
             image.assertContainsColor(overflowColor)
             image.assertContainsColor(indicatorColor)
             image.assertDoesNotContainColor(trackColor)
         }
 
-        // Trigger the animation from an overflow state (1.4f) to a regular state (0.8f).
+        // Trigger animation from overflow (1.4f) to regular (0.8f) and verify overflow
+        // color reverses immediately
         rule.runOnIdle { progress.value = finalProgress }
-
         // Advance the clock to verify if reverse color animation is applied asap.
         // When updating the progress from a value > 1f to a value < 1f,
         // animation should be started since the very beginning. The behavior is different from
         // the case when update is done from a value < 1f to a value > 1f. In that case, colors are
         // animated after reaching the 1f threshold.
-
         rule.mainClock.advanceTimeBy(1) // progress is still very close to 1.4f
         rule.waitForIdle()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().let { image ->
             image.assertDoesNotContainColor(overflowColor)
             image.assertDoesNotContainColor(trackColor)
             image.assertContainsColor(indicatorColor)
         }
 
-        // Advance time to the end of the animation.
-        // The overflow color should not be used.
+        // Advance to the end of the animation and verify final regular colors (no
+        // overflow color)
         rule.mainClock.advanceTimeBy(testProgressAnimationDuration.toLong() - 1)
         rule.waitForIdle()
-
         rule.onNodeWithTag(TEST_TAG).captureToImage().let { image ->
             image.assertDoesNotContainColor(overflowColor)
             image.assertContainsColor(trackColor)
@@ -590,7 +579,6 @@ class SegmentedCircularProgressIndicatorTest {
     @Test
     fun progress_animation_does_not_recompose_segmented_circular_progress_indicator() {
         val progress = mutableFloatStateOf(0.2f)
-
         rule.withCompositionTrace { recorder ->
             setContentWithTheme {
                 SegmentedCircularProgressIndicator(
