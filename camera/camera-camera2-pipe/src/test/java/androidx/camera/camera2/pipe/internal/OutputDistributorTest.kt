@@ -566,6 +566,143 @@ class OutputDistributorTest {
         assertThat(pendingOutput2.isComplete).isTrue()
     }
 
+    @Test
+    fun reset_completesPendingStartedOutputsWithAborted() {
+        outputDistributor.startWith(pendingOutput1)
+        outputDistributor.startWith(pendingOutput2)
+
+        outputDistributor.reset()
+
+        assertThat(pendingOutput1.isComplete).isTrue()
+        assertThat(pendingOutput2.isComplete).isTrue()
+        assertThat(pendingOutput1.output).isNull()
+        assertThat(pendingOutput2.output).isNull()
+        assertThat(pendingOutput1.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(pendingOutput2.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+    }
+
+    @Test
+    fun reset_finalizesCachedAvailableOutputsAndPreventsWrongSessionMatch() {
+        outputDistributor.onOutputResult(fakeOutput1.outputNumber, OutputResult.from(fakeOutput1))
+        outputDistributor.onOutputResult(fakeOutput2.outputNumber, OutputResult.from(fakeOutput2))
+
+        outputDistributor.reset()
+
+        assertThat(fakeOutput1.finalized).isTrue()
+        assertThat(fakeOutput2.finalized).isTrue()
+
+        val newSessionOutput =
+            PendingOutput(
+                CameraFrameNumber(0),
+                CameraTimestamp(100),
+                outputNumber = fakeOutput1.outputNumber,
+            )
+        outputDistributor.startWith(newSessionOutput)
+        assertThat(newSessionOutput.isComplete).isFalse()
+
+        val freshOutput = FakeOutput(fakeOutput1.outputNumber)
+        outputDistributor.onOutputResult(freshOutput.outputNumber, OutputResult.from(freshOutput))
+        assertThat(newSessionOutput.isComplete).isTrue()
+        assertThat(newSessionOutput.output).isSameInstanceAs(freshOutput)
+        assertThat(newSessionOutput.outputStatus).isEqualTo(OutputStatus.AVAILABLE)
+    }
+
+    @Test
+    fun reset_allowsReusingFrameNumberZeroWithoutCollision() {
+        val staleFrame0 = PendingOutput(CameraFrameNumber(0), CameraTimestamp(10), outputNumber = 0)
+        val priorFrame50 =
+            PendingOutput(CameraFrameNumber(50), CameraTimestamp(60), outputNumber = 50)
+        outputDistributor.startWith(staleFrame0)
+        outputDistributor.startWith(priorFrame50)
+
+        outputDistributor.reset()
+
+        assertThat(staleFrame0.isComplete).isTrue()
+        assertThat(staleFrame0.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(priorFrame50.isComplete).isTrue()
+        assertThat(priorFrame50.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+
+        val reopenedFrame0 =
+            PendingOutput(CameraFrameNumber(0), CameraTimestamp(500), outputNumber = 0)
+        outputDistributor.startWith(reopenedFrame0)
+        assertThat(reopenedFrame0.isComplete).isFalse()
+
+        val reopenedResult = FakeOutput(0)
+        outputDistributor.onOutputResult(
+            reopenedResult.outputNumber,
+            OutputResult.from(reopenedResult),
+        )
+        assertThat(reopenedFrame0.isComplete).isTrue()
+        assertThat(reopenedFrame0.output).isSameInstanceAs(reopenedResult)
+        assertThat(reopenedFrame0.outputStatus).isEqualTo(OutputStatus.AVAILABLE)
+    }
+
+    @Test
+    fun reset_resetsWatermarksSoNewSessionFramesAreNotTreatedAsOutOfOrder() {
+        // Prior session advances watermarks to frame 2 / output 2.
+        val priorFrame2 = PendingOutput(CameraFrameNumber(2), CameraTimestamp(20), outputNumber = 2)
+        outputDistributor.startWith(priorFrame2)
+        outputDistributor.onOutputResult(2, OutputResult.from(FakeOutput(2)))
+        assertThat(priorFrame2.isComplete).isTrue()
+
+        outputDistributor.reset()
+
+        // New session restarts at frame 0, skips result for frame 1, and completes frame 2.
+        // Without resetting watermarks, frames 0 and 1 would be marked out-of-order while frame 2
+        // would be in-order, leaving frame 1 uncancelled.
+        val newFrame0 = PendingOutput(CameraFrameNumber(0), CameraTimestamp(100), outputNumber = 0)
+        val newFrame1 = PendingOutput(CameraFrameNumber(1), CameraTimestamp(110), outputNumber = 1)
+        val newFrame2 = PendingOutput(CameraFrameNumber(2), CameraTimestamp(120), outputNumber = 2)
+        outputDistributor.startWith(newFrame0)
+        outputDistributor.startWith(newFrame1)
+        outputDistributor.startWith(newFrame2)
+
+        val newResult0 = FakeOutput(0)
+        outputDistributor.onOutputResult(0, OutputResult.from(newResult0))
+        assertThat(newFrame0.isComplete).isTrue()
+        assertThat(newFrame0.output).isSameInstanceAs(newResult0)
+
+        val newResult2 = FakeOutput(2)
+        outputDistributor.onOutputResult(2, OutputResult.from(newResult2))
+        assertThat(newFrame2.isComplete).isTrue()
+        assertThat(newFrame2.output).isSameInstanceAs(newResult2)
+        assertThat(newFrame1.isComplete).isTrue()
+        assertThat(newFrame1.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_MISSING)
+    }
+
+    @Test
+    fun reset_clearsLastFailedNumbersSoNewSessionFrameSucceeds() {
+        val priorFrame0 = PendingOutput(CameraFrameNumber(0), CameraTimestamp(10), outputNumber = 0)
+        outputDistributor.startWith(priorFrame0)
+        outputDistributor.onOutputFailure(CameraFrameNumber(0))
+
+        outputDistributor.reset()
+
+        val newFrame0 = PendingOutput(CameraFrameNumber(0), CameraTimestamp(100), outputNumber = 0)
+        outputDistributor.startWith(newFrame0)
+        assertThat(newFrame0.isComplete).isFalse()
+
+        val newResult0 = FakeOutput(0)
+        outputDistributor.onOutputResult(0, OutputResult.from(newResult0))
+
+        assertThat(newResult0.finalized).isFalse()
+        assertThat(newFrame0.output).isSameInstanceAs(newResult0)
+        assertThat(newFrame0.outputStatus).isEqualTo(OutputStatus.AVAILABLE)
+    }
+
+    @Test
+    fun reset_afterClose_isNoOpAndDistributorRemainsClosed() {
+        outputDistributor.close()
+        outputDistributor.reset()
+
+        outputDistributor.startWith(pendingOutput1)
+        outputDistributor.onOutputResult(fakeOutput1.outputNumber, OutputResult.from(fakeOutput1))
+
+        assertThat(pendingOutput1.isComplete).isTrue()
+        assertThat(pendingOutput1.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(fakeOutput1.finalized).isTrue()
+    }
+
     /**
      * Utility class that implements [OutputListener] and can be used to observe when an output is
      * complete and the callback is invoked.

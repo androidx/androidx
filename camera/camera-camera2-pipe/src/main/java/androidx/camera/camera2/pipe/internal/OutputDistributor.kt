@@ -32,7 +32,8 @@ import kotlinx.atomicfu.atomic
  * 2. Track and finalize resources due to skipped [onOutputResult] events.
  * 3. Track and cancel events that match [onOutputFailure] events.
  * 4. Track and handle out-of-order [onOutputStarted] events.
- * 5. Finalize all resources and cancel all events during [close]
+ * 5. Reset per-session tracking state and abort pending outputs during [reset].
+ * 6. Finalize all resources and cancel all events during [close].
  *
  * This class makes several assumptions:
  * 1. [onOutputStarted] events *usually* arrive in order, relative to each other.
@@ -338,6 +339,43 @@ internal class OutputDistributor<T>(
         }
         startedOutputs.removeAll(outputsToCancel)
         return outputsToCancel
+    }
+
+    /**
+     * Resets per-session tracking state (frame and output watermarks, last failed frame/output
+     * numbers, pending started outputs, and cached available outputs) for a new capture session
+     * while keeping this distributor open.
+     *
+     * Any pending started outputs from the previous session are completed with
+     * [OutputStatus.ERROR_OUTPUT_ABORTED], and any cached available outputs are finalized via
+     * [outputFinalizer]. Calling [reset] after [close] is a no-op.
+     */
+    fun reset() {
+        val outputsToFinalize: List<OutputResult<T>>
+        val outputsToCancel: List<StartedOutput<T>>
+
+        synchronized(lock) {
+            if (closed) {
+                return
+            }
+
+            newestCameraOutputNumber = Long.MIN_VALUE
+            newestFrameNumber = null
+            lastFailedFrameNumber = Long.MIN_VALUE
+            lastFailedCameraOutputNumber = Long.MIN_VALUE
+
+            outputsToFinalize = availableOutputs.values.toList()
+            availableOutputs.clear()
+            outputsToCancel = startedOutputs.toList()
+            startedOutputs.clear()
+        }
+
+        for (pendingOutput in outputsToFinalize) {
+            outputFinalizer.finalize(pendingOutput.output)
+        }
+        for (startedOutput in outputsToCancel) {
+            startedOutput.completeWithFailure(OutputStatus.ERROR_OUTPUT_ABORTED)
+        }
     }
 
     override fun close() {

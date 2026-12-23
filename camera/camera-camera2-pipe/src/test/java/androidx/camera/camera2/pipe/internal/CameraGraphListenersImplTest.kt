@@ -34,6 +34,7 @@ import androidx.camera.camera2.pipe.testing.FakeRequestListener
 import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.FakeThreads
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
+import androidx.camera.camera2.pipe.testing.ImageSimulator
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.common.CameraId
 import com.google.common.truth.Truth.assertThat
@@ -59,6 +60,12 @@ class CameraGraphListenersImplTest {
     private val cameraMetadata =
         FakeCameraMetadata.fromTemplate(template = HighEndDeviceTemplate, cameraId = CameraId("0"))
 
+    private val imageSimulator =
+        ImageSimulator(listOf(FakeGraphConfigs.streamConfig1), cameraMetadata)
+    private val frameCaptureQueue = FrameCaptureQueue()
+    private val frameDistributor =
+        FrameDistributor(imageSimulator.streamGraph, frameCaptureQueue, true, 0L, testScope)
+
     private val graphProcessor =
         GraphProcessorImpl(
             FakeThreads.fromTestScope(testScope),
@@ -71,6 +78,7 @@ class CameraGraphListenersImplTest {
                     FakeCamera2MetadataProvider(mapOf(cameraMetadata.camera to cameraMetadata)),
                 strictMode = StrictMode(false),
             ),
+            frameDistributor,
         )
 
     private val fakeSurfaces = FakeSurfaces()
@@ -87,6 +95,9 @@ class CameraGraphListenersImplTest {
 
     @After
     fun tearDown() {
+        frameDistributor.close()
+        frameCaptureQueue.close()
+        imageSimulator.close()
         fakeSurfaces.close()
     }
 

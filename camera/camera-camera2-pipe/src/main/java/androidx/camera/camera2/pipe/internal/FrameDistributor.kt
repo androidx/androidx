@@ -381,6 +381,27 @@ internal class FrameDistributor(
         frameCaptureQueue.remove(request)?.completeWithFailure(OutputStatus.ERROR_OUTPUT_ABORTED)
     }
 
+    /**
+     * Resets per-session tracking state in the underlying [OutputDistributor]s and readout tracker
+     * for a new capture session, aborting any pending outputs from the previous session while
+     * keeping this [FrameDistributor] open.
+     *
+     * Frame numbers can restart at 0 when the Android Camera Device is reopened, so this must be
+     * called before requests are submitted to the new capture session.
+     */
+    fun reset() {
+        frameInfoDistributor.reset()
+        for (imageDistributorMap in imageDistributors.values) {
+            for (imageDistributor in imageDistributorMap.values) {
+                imageDistributor.reset()
+            }
+        }
+        for (frameState in readoutFrameTracker.clear()) {
+            Log.warn { "Failing readout outputs of Frame ${frameState.frameNumber} on restart" }
+            failPendingReadoutOutputs(frameState, OutputStatus.ERROR_OUTPUT_ABORTED)
+        }
+    }
+
     override fun close() {
         // Closing the captureQueue aborts all pending and future capture requests.
         frameCaptureQueue.close()
