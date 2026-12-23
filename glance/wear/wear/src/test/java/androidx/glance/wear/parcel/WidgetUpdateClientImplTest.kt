@@ -789,10 +789,58 @@ class WidgetUpdateClientImplTest {
         assertThat(exceptions).hasSize(2)
         assertThat(exceptions[0]).isInstanceOf(IllegalStateException::class.java)
         assertThat(exceptions[1]).isInstanceOf(IllegalStateException::class.java)
+        assertThat(exceptions[0]).isNotSameInstanceAs(exceptions[1])
+        // Compare unwrapped root causes because JVM coroutine stack-trace recovery clones
+        // IllegalStateException with the shared original exception as its cause.
+        assertThat(exceptions[0].rootCause()).isNotSameInstanceAs(exceptions[1].rootCause())
         assertThat(testScheduler.currentTime).isEqualTo(0L)
         assertThat(fakeContext.bindCalls).isEqualTo(1)
         assertThat(fakeContext.unbindCalls).isEqualTo(1)
     }
+
+    @Test
+    fun pushUpdate_concurrentCallersWhenServiceDisconnectsInFlight_throwDistinctExceptions() =
+        runTest {
+            val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+            val neverRespondingService = neverRespondingPushUpdateService()
+            var activeConnection: ServiceConnection? = null
+            val fakeContext =
+                FakeBindingContext(appContext) { _, conn, _ ->
+                    activeConnection = conn
+                    conn.onServiceConnected(
+                        STANDARD_SYSUI_RECEIVER_COMPONENT_NAME,
+                        neverRespondingService.asBinder(),
+                    )
+                    true
+                }
+
+            val request = WearWidgetUpdateRequest(WidgetInstanceId("ns", 1))
+            val content = WearWidgetRawContent(byteArrayOf(), Bundle.EMPTY)
+
+            val exceptions = mutableListOf<Throwable>()
+            repeat(2) {
+                launch {
+                    try {
+                        updateClient.pushUpdate(fakeContext, request, content)
+                    } catch (e: Exception) {
+                        exceptions.add(e)
+                    }
+                }
+            }
+            waitAllScopesIdle()
+            assertThat(neverRespondingService.requestCount).isEqualTo(2)
+
+            activeConnection!!.onServiceDisconnected(STANDARD_SYSUI_RECEIVER_COMPONENT_NAME)
+            waitAllScopesIdle()
+
+            assertThat(exceptions).hasSize(2)
+            assertThat(exceptions[0]).isInstanceOf(IllegalStateException::class.java)
+            assertThat(exceptions[1]).isInstanceOf(IllegalStateException::class.java)
+            assertThat(exceptions[0]).isNotSameInstanceAs(exceptions[1])
+            assertThat(exceptions[0].rootCause()).isNotSameInstanceAs(exceptions[1].rootCause())
+            assertThat(fakeContext.bindCalls).isEqualTo(1)
+            assertThat(fakeContext.unbindCalls).isEqualTo(1)
+        }
 
     @Test
     fun pushUpdate_whenServiceDisconnectsInFlight_failsFastAndUnbindsOffCallbackThread() = runTest {
@@ -879,6 +927,8 @@ class WidgetUpdateClientImplTest {
         assertThat(fakeContext.bindCalls).isEqualTo(2)
         assertThat(pushSysUiFakeReceiver.requestCount).isEqualTo(1)
     }
+
+    private fun Throwable.rootCause(): Throwable = generateSequence(this) { it.cause }.last()
 
     private fun neverRespondingPushUpdateService() = BaseTestUpdateRequester { _ ->
         // Intentionally do not invoke callback.
