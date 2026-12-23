@@ -17,19 +17,21 @@
 package androidx.glance.adaptive.appwidget.components.ring
 
 import android.content.Context
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.ColorInt
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
+import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.createProgressRingBitmap
 import androidx.glance.adaptive.appwidget.components.density
 import androidx.glance.adaptive.appwidget.components.dpToPx
 import androidx.glance.adaptive.appwidget.components.fitMetric
 import androidx.glance.adaptive.appwidget.components.setMaxSize
-import androidx.glance.adaptive.appwidget.components.setTextSizeSp
 import androidx.glance.adaptive.appwidget.components.toPx
 import androidx.glance.adaptive.appwidget.components.withAlpha
 import androidx.glance.adaptive.core.slots.ContainedRing
@@ -52,6 +54,11 @@ internal fun Ring.buildRemoteViews(context: Context, size: Dp): RemoteViews {
         context = context,
         progress = progress,
         sizeDp = size.value,
+        strokeRatio = RingDefaults.StrokeRatio,
+        trackColor =
+            context
+                .getColor(R.color.glance_adaptive_appwidget_remoteviews_primary)
+                .withAlpha(RingDefaults.TrackAlpha),
         containerColor = R.color.glance_adaptive_appwidget_remoteviews_secondary_container,
         iconRes = icon,
         iconRatio = RingDefaults.IconRatio,
@@ -97,19 +104,33 @@ internal fun ContainedRing.buildRemoteViews(context: Context, containerSize: Dp)
         context = context,
         progress = progress,
         sizeDp = geometry.ringSize.value,
+        strokeRatio = RingDefaults.ContainedStrokeRatio,
+        trackColor =
+            context.getColor(R.color.glance_adaptive_appwidget_remoteviews_outline_variant),
         containerColor = R.color.glance_adaptive_appwidget_remoteviews_widget_background,
         iconRes = icon,
         iconRatio = RingDefaults.ContainedIconRatio,
+        gapDegrees = RingDefaults.ContainedGapDegrees,
     )
 
     val valueId = R.id.glance_adaptive_appwidget_remoteviews_ring_value
-    views.setTextViewText(
+    val font = WideEmphasizedFont.forRemoteViews()
+    val room = geometry.valueMaxWidth.value
+    val text = fitMetric(value, room, geometry.fontSize.value)
+    views.setTextViewText(valueId, font.styledText(context, text))
+    views.setTextViewTextSize(
         valueId,
-        fitMetric(value, geometry.valueMaxWidth.value, geometry.fontSize.value),
+        TypedValue.COMPLEX_UNIT_DIP,
+        font.fitTextSizeDp(
+            text = text,
+            fontSize = geometry.fontSize,
+            maxWidthDp = room,
+            glyphSizeDp = if (icon != null) geometry.glyphSize.value else 0f,
+            maxDiagonalDp = geometry.contentDiameter.value,
+            metrics = context.resources.displayMetrics,
+        ),
     )
-    views.setTextSizeSp(valueId, geometry.fontSize.value)
-    // The value sits over the ring and must not widen the circle past it.
-    views.setInt(valueId, "setMaxWidth", ringPx)
+    views.setInt(valueId, "setMaxWidth", geometry.valueEllipsisWidth.toPx(density))
     return views
 }
 
@@ -126,17 +147,23 @@ internal fun ContainedRing.buildRemoteViews(context: Context, containerSize: Dp)
  * @param context Context the colors and display metrics are resolved against.
  * @param progress Normalized progress in `[0.0, 1.0]`, or `null` to draw an empty ring.
  * @param sizeDp Edge length of the ring.
+ * @param strokeRatio Thickness of the ring as a fraction of [sizeDp].
+ * @param trackColor Color of the unfilled remainder of the ring.
  * @param containerColor Fill inside the ring.
  * @param iconRes Glyph drawn on the ring, or `null` for none.
  * @param iconRatio Edge length of the glyph as a fraction of [sizeDp].
+ * @param gapDegrees Sweep left clear between the ends of the progress and the track.
  */
 private fun RemoteViews.setProgressRing(
     context: Context,
     @FloatRange(from = 0.0, to = 1.0) progress: Float?,
     sizeDp: Float,
+    strokeRatio: Float,
+    @ColorInt trackColor: Int,
     @ColorRes containerColor: Int,
     @DrawableRes iconRes: Int?,
     iconRatio: Float,
+    gapDegrees: Float = 0f,
 ) {
     val metrics = context.resources.displayMetrics
     val density = metrics.density
@@ -145,11 +172,12 @@ private fun RemoteViews.setProgressRing(
     val bitmap =
         createProgressRingBitmap(
             sizePx = ringPx,
-            strokeWidthPx = sizeDp * RingDefaults.StrokeRatio * density,
+            strokeWidthPx = sizeDp * strokeRatio * density,
             progress = progress,
-            trackColor = primary.withAlpha(RingDefaults.TrackAlpha),
+            trackColor = trackColor,
             progressColor = primary,
             containerColor = context.getColor(containerColor),
+            gapDegrees = gapDegrees,
         )
 
     // The bitmap is exactly the ring's size, unless createProgressRingBitmap clamped it to its size

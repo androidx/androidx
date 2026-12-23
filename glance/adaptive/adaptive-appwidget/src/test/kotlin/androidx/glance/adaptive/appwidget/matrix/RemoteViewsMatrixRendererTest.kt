@@ -22,7 +22,10 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.text.Spanned
+import android.text.style.TextAppearanceSpan
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -66,6 +69,7 @@ import androidx.glance.adaptive.core.templates.ProgressRing
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -73,6 +77,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @Config(sdk = [Config.TARGET_SDK])
 @RunWith(RobolectricTestRunner::class)
@@ -401,6 +406,46 @@ class RemoteViewsMatrixRendererTest {
                     .toString()
             )
             .isEqualTo("42")
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    @Test
+    fun bulb_abbreviatesAFiveDigitValueInsideTheRing() {
+        val root =
+            render(
+                MatrixBulbContent(ContainedRing(progress = 0.55f, value = "11,056", icon = GLYPH)),
+                GlanceSurfaceSize(88, 88),
+            )
+
+        val value =
+            root.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_ring_value)
+        assertThat(value.text.toString()).isEqualTo("11K")
+        val span =
+            (value.text as Spanned)
+                .getSpans(0, value.text.length, TextAppearanceSpan::class.java)
+                .single()
+        assertThat(span.fontVariationSettings)
+            .isEqualTo("'wght' 900, 'wdth' 120, 'ROND' 100, 'opsz' 30")
+        // The glyph sits over the end of the value.
+        val glyph = root.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_ring_glyph)
+        assertThat(glyph.right).isEqualTo(maxOf(value.right, glyph.width))
+    }
+
+    @Config(sdk = [28])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun bulb_drawsABoldValueBelowApi29() {
+        val root =
+            render(
+                MatrixBulbContent(ContainedRing(progress = 0.55f, value = "11,056", icon = GLYPH)),
+                GlanceSurfaceSize(88, 88),
+            )
+
+        val value =
+            root.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_ring_value)
+        assertThat(value.text.toString()).isEqualTo("11K")
+        assertThat(value.text).isNotInstanceOf(Spanned::class.java)
+        assertThat(value.typeface.isBold).isTrue()
     }
 
     @Test

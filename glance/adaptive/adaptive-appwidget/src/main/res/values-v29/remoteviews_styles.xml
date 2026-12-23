@@ -35,6 +35,31 @@
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Bold" parent="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.DeviceDefaultFontFamily">
         <item name="android:textFontWeight">700</item>
     </style>
+    <!--
+      The view's own style, under the text's, which is one of the three below. Thin, because a span
+      keeps the boldness of the view: with Bold Text on, which adds 300, a regular view turns bold
+      and the text is emboldened a second time, on top of its wght axis.
+    -->
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized" parent="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.DeviceDefaultFontFamily">
+        <item name="android:textFontWeight">100</item>
+    </style>
+    <!--
+      WideEmphasizedFont picks one of these, whose axes it has to match. The named fonts leave
+      textFontWeight out: Roboto Flex declares a single weight, so asking for a heavier one emboldens
+      it too.
+    -->
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.GoogleSansFlex" parent="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.DeviceDefaultFontFamily">
+        <item name="android:fontFamily">google-sans-flex</item>
+        <item name="android:fontVariationSettings">"'wght' 900, 'wdth' 120, 'ROND' 100, 'opsz' 30"</item>
+    </style>
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.RobotoFlex" parent="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.DeviceDefaultFontFamily">
+        <item name="android:fontFamily">roboto-flex</item>
+        <item name="android:fontVariationSettings">"'wght' 900, 'wdth' 151, 'ROND' 100, 'opsz' 30"</item>
+    </style>
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.Default" parent="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.DeviceDefaultFontFamily">
+        <item name="android:textFontWeight">900</item>
+        <item name="android:fontVariationSettings">"'wght' 900, 'wdth' 120, 'ROND' 100, 'opsz' 30"</item>
+    </style>
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium" parent="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.DeviceDefaultFontFamily">
         <item name="android:textFontWeight">500</item>
     </style>

@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.appwidget.components
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.collection.floatListOf
 import androidx.collection.intListOf
 import androidx.compose.remote.core.operations.ColorExpression
@@ -39,7 +40,6 @@ import androidx.glance.adaptive.appwidget.components.badge.Content
 import androidx.glance.adaptive.appwidget.components.graph.Content
 import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.ring.Content
-import androidx.glance.adaptive.appwidget.components.ring.RingDefaults
 import androidx.glance.adaptive.appwidget.components.text.SupportingContent
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.ChartLabel
@@ -51,6 +51,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
+import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.roundToInt
 import kotlinx.coroutines.test.runTest
@@ -128,15 +129,18 @@ class RemoteComposeTrackComponentsTest {
     @Test
     fun containedRing_rendersFittedValueAndOptionalGlyphInsideCircle() = runTest {
         val ring = ContainedRing(progress = 0.55f, value = "11,056", icon = TEST_VECTOR_GLYPH)
-        val geometry = RingDefaults.containedRingGeometry(88.dp)
         val nominal = captureAndRender(context, widthDp = 88, heightDp = 88) { ring.Content(88.dp) }
         val container = nominal.firstLayoutChild()
         assertThat(container.width).isWithin(1f).of(88.dpToPx(context))
         assertThat(container.height).isWithin(1f).of(88.dpToPx(context))
-        assertThat(nominal.texts())
-            .containsExactly(
-                fitMetric("11,056", geometry.valueMaxWidth.value, geometry.fontSize.value)
-            )
+        assertThat(nominal.texts()).containsExactly("11K")
+        val value = nominal.coreText("11K")
+        assertThat(value.fontWeightValue).isEqualTo(900f)
+        assertThat(value.fontAxis?.map { nominal.textContext.getText(it) })
+            .containsExactly("wght", "wdth", "ROND", "opsz")
+            .inOrder()
+        // Robolectric has no Roboto Flex, so this is the default font's width.
+        assertThat(value.fontAxisValues?.toList()).containsExactly(900f, 120f, 100f, 30f).inOrder()
         assertThat(nominal.operationsOfType<DrawCircle>()).hasSize(1)
         assertThat(nominal.operationsOfType<DrawArc>()).hasSize(2)
 
@@ -148,6 +152,51 @@ class RemoteComposeTrackComponentsTest {
         assertThat(fittedText).isNotEqualTo("1,234,567")
         assertThat(fittedText.length).isLessThan("1,234,567".length)
         assertThat(compact.operationsOfType<DrawArc>()).hasSize(1)
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun containedRing_glyphSitsOverTheEndOfTheValueInBothLayoutDirections() = runTest {
+        val ring = ContainedRing(progress = 0.55f, value = "11,056", icon = TEST_VECTOR_GLYPH)
+        for (locale in listOf(Locale.US, Locale.forLanguageTag("ar"))) {
+            val config = Configuration(context.resources.configuration)
+            config.setLocale(locale)
+            val rendered =
+                captureAndRender(
+                    context.createConfigurationContext(config),
+                    widthDp = 88,
+                    heightDp = 88,
+                ) {
+                    ring.Content(88.dp)
+                }
+            val (glyph, value) =
+                rendered.firstLayoutChild().layoutChildren().last().layoutChildren()
+
+            // The value's box is no wider than its text.
+            assertThat(value.width).isWithin(1f).of(value.layoutChildren().single().width)
+            assertThat(value.width).isGreaterThan(glyph.width)
+            if (locale == Locale.US) {
+                assertThat(glyph.x + glyph.width).isWithin(1f).of(value.x + value.width)
+            } else {
+                assertThat(glyph.x).isWithin(1f).of(value.x)
+            }
+        }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun containedRing_centersAValueNarrowerThanTheGlyphBelowIt() = runTest {
+        val rendered =
+            captureAndRender(context, widthDp = 88, heightDp = 88) {
+                ContainedRing(progress = 0.01f, value = "1", icon = TEST_VECTOR_GLYPH)
+                    .Content(88.dp)
+            }
+        val (glyph, value) = rendered.firstLayoutChild().layoutChildren().last().layoutChildren()
+        val text = value.layoutChildren().single()
+
+        assertThat(text.width).isLessThan(glyph.width)
+        assertThat(value.width).isWithin(1f).of(glyph.width)
+        assertThat(text.x + text.width / 2f).isWithin(1f).of(value.width / 2f)
     }
 
     @Test
@@ -393,6 +442,10 @@ class RemoteComposeTrackComponentsTest {
             "glance_adaptive_appwidget_remoteviews_on_surface_variant" to
                 {
                     RemoteComposePalette.onSurfaceVariant
+                },
+            "glance_adaptive_appwidget_remoteviews_outline_variant" to
+                {
+                    RemoteComposePalette.outlineVariant
                 },
             "glance_adaptive_appwidget_remoteviews_widget_background" to
                 {

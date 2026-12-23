@@ -46,11 +46,12 @@
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <!-- The glyph drawable is set at runtime. -->
+        <!-- The glyph drawable is set at runtime. It sits over the end of the value. -->
         <ImageView
             android:id="@+id/glance_adaptive_appwidget_remoteviews_ring_glyph"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="end"
             android:adjustViewBounds="true"
             android:importantForAccessibility="no"
             android:scaleType="fitCenter"
@@ -62,9 +63,9 @@
             style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
             android:gravity="center_horizontal"
-            android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Bold"
+            android:includeFontPadding="false"
+            android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized"
             android:textColor="@color/glance_adaptive_appwidget_remoteviews_primary" />
     </LinearLayout>
 </FrameLayout>

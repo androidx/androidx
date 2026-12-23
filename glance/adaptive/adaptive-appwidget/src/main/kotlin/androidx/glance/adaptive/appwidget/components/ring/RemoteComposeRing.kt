@@ -27,7 +27,6 @@ import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.clip
-import androidx.compose.remote.creation.compose.modifier.height
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.widthIn
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
@@ -40,18 +39,19 @@ import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteVectorGlyph
 import androidx.glance.adaptive.appwidget.components.SlotText
+import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
+import androidx.glance.adaptive.appwidget.components.dpToSp
 import androidx.glance.adaptive.appwidget.components.fitMetric
 import androidx.glance.adaptive.core.slots.ContainedRing
 import androidx.glance.adaptive.core.slots.Ring
-
-/** Vertical gap between the glyph and the value inside a contained ring. */
-private const val CONTAINED_RING_VALUE_TOP_SPACE_DP = 2f
 
 /** 12 o'clock, the angle progress starts from. Canvas angles are measured from 3 o'clock. */
 private const val RING_START_ANGLE_DEGREES = -90f
@@ -74,6 +74,8 @@ internal fun Ring.Content(size: Dp) {
         ProgressRingCanvas(
             progress = progress,
             size = size,
+            strokeRatio = RingDefaults.StrokeRatio,
+            trackColor = RemoteComposePalette.ringTrack,
             containerColor = RemoteComposePalette.secondaryContainer,
         )
         icon?.let { iconRes ->
@@ -99,6 +101,7 @@ internal fun Ring.Content(size: Dp) {
 @Composable
 internal fun ContainedRing.Content(containerSize: Dp) {
     val geometry = RingDefaults.containedRingGeometry(containerSize)
+    val metrics = LocalResources.current.displayMetrics
     RemoteBox(
         modifier =
             RemoteModifier.size(containerSize.rdp)
@@ -109,24 +112,47 @@ internal fun ContainedRing.Content(containerSize: Dp) {
         ProgressRingCanvas(
             progress = progress,
             size = geometry.ringSize,
+            strokeRatio = RingDefaults.ContainedStrokeRatio,
+            trackColor = RemoteComposePalette.outlineVariant,
             containerColor = RemoteComposePalette.widgetBackground,
+            gapDegrees = RingDefaults.ContainedGapDegrees,
         )
-        RemoteColumn(horizontalAlignment = RemoteAlignment.CenterHorizontally) {
+        // The glyph sits over the end of the value.
+        RemoteColumn(horizontalAlignment = RemoteAlignment.End) {
             icon?.let { iconRes ->
                 RemoteVectorGlyph(
                     icon = iconRes,
-                    size = (geometry.ringSize.value * RingDefaults.ContainedIconRatio).dp,
+                    size = geometry.glyphSize,
                     tint = RemoteComposePalette.primary,
                 )
-                RemoteBox(modifier = RemoteModifier.height(CONTAINED_RING_VALUE_TOP_SPACE_DP.rdp))
             }
-            SlotText(
-                text = fitMetric(value, geometry.valueMaxWidth.value, geometry.fontSize.value),
-                fontSize = geometry.fontSize,
-                fontWeight = RemoteComposeFonts.Bold,
-                color = RemoteComposePalette.primary,
-                modifier = RemoteModifier.widthIn(max = geometry.ringSize.rdp),
-            )
+            val font = WideEmphasizedFont.forRemoteCompose()
+            val room = geometry.valueMaxWidth.value
+            val text = fitMetric(value, room, geometry.fontSize.value)
+            val glyphSizeDp = if (icon != null) geometry.glyphSize.value else 0f
+            val textSizeDp =
+                font.fitTextSizeDp(
+                    text = text,
+                    fontSize = geometry.fontSize,
+                    maxWidthDp = room,
+                    glyphSizeDp = glyphSizeDp,
+                    maxDiagonalDp = geometry.contentDiameter.value,
+                    metrics = metrics,
+                )
+            // Centers a value narrower than the glyph below it.
+            RemoteBox(
+                modifier = RemoteModifier.widthIn(min = glyphSizeDp.dp.rdp),
+                contentAlignment = RemoteAlignment.Center,
+            ) {
+                SlotText(
+                    text = text,
+                    fontSize = dpToSp(textSizeDp, metrics).sp,
+                    fontWeight = RemoteComposeFonts.Black,
+                    color = RemoteComposePalette.primary,
+                    modifier = RemoteModifier.widthIn(max = geometry.valueEllipsisWidth.rdp),
+                    style = font.remoteTextStyle(),
+                )
+            }
         }
     }
 }
@@ -139,14 +165,17 @@ internal fun ContainedRing.Content(containerSize: Dp) {
 private fun ProgressRingCanvas(
     @FloatRange(from = 0.0, to = 1.0) progress: Float?,
     size: Dp,
+    strokeRatio: Float,
+    trackColor: RemoteColor,
     containerColor: RemoteColor,
+    gapDegrees: Float = 0f,
 ) {
-    val clamped = progress?.coerceIn(0f, 1f) ?: 0f
-    val ringTrackColor = RemoteComposePalette.ringTrack
+    val progressSweep = (progress ?: 0f).coerceIn(0f, 1f) * FULL_SWEEP_DEGREES
+    val trackSweep = RingDefaults.trackSweep(progressSweep, gapDegrees)
     val primaryColor = RemoteComposePalette.primary
     RemoteCanvas(modifier = RemoteModifier.size(size.rdp)) {
         val diameter = min(width, height)
-        val strokePx = max(diameter * RingDefaults.StrokeRatio.rf, 1f.rf)
+        val strokePx = max(diameter * strokeRatio.rf, 1f.rf)
         val fillRadius = max(diameter / 2f.rf - strokePx, 0f.rf)
         drawCircle(
             paint = RemotePaint { color = containerColor },
@@ -157,21 +186,27 @@ private fun ProgressRingCanvas(
         val arcDiameter = max(diameter - strokePx, 0f.rf)
         val arcTopLeft = RemoteOffset((width - arcDiameter) / 2f.rf, (height - arcDiameter) / 2f.rf)
         val arcSize = RemoteSize(arcDiameter, arcDiameter)
-        drawArc(
-            paint =
-                RemotePaint {
-                    color = ringTrackColor
-                    style = RemotePaintingStyle.Stroke
-                    strokeCap = RemoteStrokeCap.Round
-                    strokeWidth = strokePx
-                },
-            startAngle = RING_START_ANGLE_DEGREES.rf,
-            sweepAngle = FULL_SWEEP_DEGREES.rf,
-            useCenter = false,
-            topLeft = arcTopLeft,
-            size = arcSize,
-        )
-        if (clamped > 0f) {
+        if (trackSweep > 0f) {
+            drawArc(
+                paint =
+                    RemotePaint {
+                        color = trackColor
+                        style = RemotePaintingStyle.Stroke
+                        strokeCap = RemoteStrokeCap.Round
+                        strokeWidth = strokePx
+                    },
+                startAngle =
+                    (RING_START_ANGLE_DEGREES -
+                            RingDefaults.trackGap(progressSweep, gapDegrees) -
+                            trackSweep)
+                        .rf,
+                sweepAngle = trackSweep.rf,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+            )
+        }
+        if (progressSweep > 0f) {
             drawArc(
                 paint =
                     RemotePaint {
@@ -181,7 +216,7 @@ private fun ProgressRingCanvas(
                         strokeWidth = strokePx
                     },
                 startAngle = RING_START_ANGLE_DEGREES.rf,
-                sweepAngle = (clamped * FULL_SWEEP_DEGREES).rf,
+                sweepAngle = progressSweep.rf,
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,

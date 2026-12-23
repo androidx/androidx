@@ -23,6 +23,7 @@ import android.graphics.RectF
 import androidx.annotation.ColorInt
 import androidx.annotation.FloatRange
 import androidx.annotation.VisibleForTesting
+import androidx.glance.adaptive.appwidget.components.ring.RingDefaults
 
 /** Sweep of a full turn, in degrees. */
 private const val FULL_SWEEP_DEGREES = 360f
@@ -52,6 +53,8 @@ private const val START_ANGLE_DEGREES = -90f
  * @param trackColor Color of the unfilled remainder of the ring.
  * @param progressColor Color of the filled arc.
  * @param containerColor Fill behind the ring, drawn inside the stroke.
+ * @param gapDegrees Sweep left clear between the ends of the filled arc and the track, or `0` to
+ *   draw the track all the way around, under the arc.
  * @return A freshly allocated [Bitmap] containing the ring.
  */
 internal fun createProgressRingBitmap(
@@ -61,6 +64,7 @@ internal fun createProgressRingBitmap(
     @ColorInt trackColor: Int,
     @ColorInt progressColor: Int,
     @ColorInt containerColor: Int,
+    gapDegrees: Float = 0f,
 ): Bitmap {
     val edge = sizePx.coerceIn(2, MAX_RING_SIZE_PX)
     val bitmap = Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888)
@@ -84,18 +88,18 @@ internal fun createProgressRingBitmap(
     paint.strokeWidth = stroke
     paint.strokeCap = Paint.Cap.ROUND
 
-    paint.color = trackColor
-    canvas.drawArc(bounds, START_ANGLE_DEGREES, FULL_SWEEP_DEGREES, false, paint)
+    val progressSweep = (progress ?: 0f).coerceIn(0f, 1f) * FULL_SWEEP_DEGREES
+    val trackSweep = RingDefaults.trackSweep(progressSweep, gapDegrees)
+    if (trackSweep > 0f) {
+        paint.color = trackColor
+        val trackStart =
+            START_ANGLE_DEGREES - RingDefaults.trackGap(progressSweep, gapDegrees) - trackSweep
+        canvas.drawArc(bounds, trackStart, trackSweep, false, paint)
+    }
 
-    if (progress != null && progress > 0f) {
+    if (progressSweep > 0f) {
         paint.color = progressColor
-        canvas.drawArc(
-            bounds,
-            START_ANGLE_DEGREES,
-            progress.coerceIn(0f, 1f) * FULL_SWEEP_DEGREES,
-            false,
-            paint,
-        )
+        canvas.drawArc(bounds, START_ANGLE_DEGREES, progressSweep, false, paint)
     }
     return bitmap
 }
