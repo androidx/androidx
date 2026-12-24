@@ -193,21 +193,24 @@ When directed to an index page, directory list, or guide linking to sub-guides
     4. **Layer 4 (`camera-camera2-pipe`)**: Low-level `CameraGraph`,
        `GraphLoop` / `CaptureSequenceProcessor`, and `Camera2DeviceManager`.
 - **Mandatory Pre-Coding Study & Solution-Cooking Gate (Before Writing Code)**:
-  1. **Upstream `HEAD`, Open-CL Overlap & Deleted-Fallback `git log -S`
-     Provenance**: Inspect recent `aosp/androidx-main` commits
-     (`git --no-lazy-fetch log`) and open Gerrit changes touching the target
-     package or test so work never duplicates or conflicts with in-flight fixes
-     (verifying `HEAD` source coverage, passing test runs, and **user-outcome
-     behavioral equivalence** before abandoning any superseded change or closing
-     an issue—a fail-fast or error-reporting change is complementary to, never a
-     replacement for, a change that prevents the underlying failure so the user
-     operation succeeds). Before deleting or bypassing
-     any existing fallback (`?: DEFAULT`), override helper, or standalone
-     `.md`/`SKILL.md` clause, run path-scoped
-     `git --no-lazy-fetch log -S "<token>" -p -- <path>` to verify why it was
-     added and confirm standalone single-skill (`0-hop`) entrypoints remain
-     self-sufficient (keeping AOSP doc/skill edits scoped inside `camera/**`
-     unless explicitly requested).
+  1. **Upstream `HEAD`, Issue/CL History, Open-CL Overlap & Provenance**:
+     Inspect recent `aosp/androidx-main` commits (`git --no-lazy-fetch log`),
+     the full linked-issue thread, earlier or abandoned CLs, and open Gerrit
+     changes touching the target package, test, or shared runtime state in the
+     same pipeline (e.g., EGL/GL, static caches, locks, or 3A/lifecycle state
+     even when merges are clean) so work never duplicates, conflicts with, or
+     repeats failed attempts (verifying `HEAD` source coverage, passing test
+     runs, and **user-outcome behavioral equivalence** before abandoning any
+     superseded change or closing an issue—a fail-fast or error-reporting
+     change is complementary to, never a replacement for, a change that
+     prevents the underlying failure so the user operation succeeds). Check
+     per-piece `git --no-lazy-fetch blame` provenance on every region to be
+     modified, and before deleting or bypassing any existing fallback
+     (`?: DEFAULT`), override helper, or standalone `.md`/`SKILL.md` clause,
+     run path-scoped `git --no-lazy-fetch log -S "<token>" -p -- <path>` to
+     verify why it was added and confirm standalone single-skill (`0-hop`)
+     entrypoints remain self-sufficient (keeping AOSP doc/skill edits scoped
+     inside `camera/**` unless explicitly requested).
   2. **Per-Root-Cause Decomposition, CameraX-First Partial-Fix Split & Deduped
      Non-Illusion Follow-Ups (`1` Root Cause = `1` Atomic CL)**: Split
      multi-symptom or multi-device issues by independent causal mechanism (`1`
@@ -243,7 +246,12 @@ When directed to an index page, directory list, or guide linking to sub-guides
        `camera-camera2-pipe-testing`, in-module `FakeCamera2DeviceManager`);
        check Android CDD and dynamic APIs (`getAchievableFrameRatesFor`,
        `MEDIA_PERFORMANCE_CLASS`, `isLowRamDevice`) before capping
-       `Quality`/FPS/`DynamicRange`; and compare `>= 2` candidate placements
+       `Quality`/FPS/`DynamicRange`—remembering that a documented minimum
+       support baseline is not a hardware ceiling, so verify high-end compliant
+       hardware cannot lose valid capabilities before adding any cap, filter,
+       or bound (and avoid lossy 1-per-bucket deduplication on non-monotonic
+       runtime query APIs, because a larger size can be supported when a
+       smaller one is not)—and compare `>= 2` candidate placements
        across non-target `UseCase` combinations, quality buckets,
        `StreamSharing`, and `QuirkSettings.withQuirksForceEnabled(...)`; before
        writing a stateful, multi-file, or lower-layer diff, sketch `>= 2`
@@ -411,7 +419,9 @@ When directed to an index page, directory list, or guide linking to sub-guides
   that are primarily implementation details of the class.
 - **Regression Prevention**: Scan the codebase and analyze the impact of your
   changes on related components to ensure no potential regressions are
-  introduced.
+  introduced. When adding or changing a guard, ordering, or invariant, check
+  every sibling path that relies on it (e.g., first attempt vs. retry, query
+  vs. bind, or dual consumers reading the same ordering).
 - **Refactoring & Caller Updates**: When modifying the signature or behavior of
   a class, constructor, or method (especially public or internal APIs used
   across modules), you **MUST** actively scan the codebase to identify and
@@ -451,9 +461,9 @@ When directed to an index page, directory list, or guide linking to sub-guides
   architectural change, do **not** jump from a single model's first hypothesis
   straight to implementing production fix code. Execute **Step 6 Checkpoint 1**
   (Modes 2, 3, and 5—with evidence-first blind diagnosis, the Section 6.A
-  User-Impact vs. Test-Only Gate, and Deep-Module Simplicity) before coding the
-  fix or finalizing any plan, followed by **Step 6 Checkpoint 2** and Stage 2
-  verification on the resulting diff.
+  User-Impact vs. Test-Only Gate, Deep-Module Simplicity, and Change Blast
+  Radius) before coding the fix or finalizing any plan, followed by **Step 6
+  Checkpoint 2** and Stage 2 verification on the resulting diff.
 - **Mandatory Two-Stage Verification & Pre-Upload Quality Gate**:
   Never skip verification or declare a task complete without executing both
   stages (full checklist in [`references/COMMIT_AND_AMEND.md`][commit-ref]):

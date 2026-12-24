@@ -31,9 +31,13 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
         and 5) to explicitly verify: (a) the true first causal failure in
         the raw logs, (b) the **Section 6.A User-Impact vs. Test-Only Gate**
         (rejecting test-only workarounds when real application users can
-        trigger the issue in library code), and (c) **Deep-Module
-        Simplicity & Object Job** (selecting the simplest minimal-state
-        design before coding the fix).
+        trigger the issue in library code), (c) **Deep-Module Simplicity &
+        Object Job** (selecting the simplest minimal-state design before
+        coding the fix), and (d) for any proposed code fix or plan, **Change
+        Blast Radius & Disproof Conditions** (what the changed path reaches
+        and which device, API, and lifecycle conditions could disprove the
+        design, per `VERIFICATION_AND_PROBES.md` Section 10, *Scope Tests by
+        What the Change Reaches*).
         - *Configurable Pre-Draft Parallel Co-Investigation & Co-Planning
           (`CAMERAX_EARLY_MULTI_FAMILY` & Anti-Waste Merge Rule):* Before
           writing `draft_deliverable.md` or locking onto one hypothesis when
@@ -63,22 +67,26 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
              any non-easy problem (anything beyond a trivial typo, single-fact
              lookup, mechanical format/rename, or obvious 1-line fix).
           When triggered on pre-draft Investigation, Diagnosis, Planning, or
-          Architectural Redesign, the coordinator first gathers read-only raw
-          evidence (`raw_evidence.md`: logs, source paths, blame history) with
-          **`0` coordinator hypothesis or draft** and spawns **2 parallel
-          cross-family cold investigators** briefed with Checkpoint 1's (a)-(c)
+          Architectural Redesign, the coordinator first gathers complete,
+          untruncated read-only raw evidence (`raw_evidence.md`: logs, full
+          linked-issue thread, earlier or abandoned CLs, per-piece
+          `git --no-lazy-fetch blame` provenance, and source paths)
+          with **`0` coordinator hypothesis or draft** and spawns **2 parallel
+          cross-family cold investigators** briefed with Checkpoint 1's (a)-(d)
           checks upfront (comparing `>= 2` candidate placements and prioritizing
           `camera-core`/`camera-camera2` over `camera-camera2-pipe`; e.g., an
           `AudioSource` pause/flush case where one family caught latch
           happens-before timing while the other traced upstream encoder state
-          transitions and an OEM timestamp quirk exception). **Branch-Safe
-          Invariant Parity & Anti-Waste Merge Rule:** Both the pre-draft
-          co-investigation branch and the post-draft Checkpoint 1 branch
-          converge through the **exact same unconditional Checkpoint 1 (a)-(c)
-          invariants** and downstream sequential Stage 1 / Stage 2 pre-upload
-          gates—pre-draft changes only *when* cross-family models join (before
-          single-model drafting), never *which* invariants execute. Those 2
-          parallel reports **directly satisfy** Checkpoint 1's cross-family gate
+          transitions and an OEM timestamp quirk exception). When merging
+          reports, keep a finding raised by only one report until it is
+          disproved at `file:line`, raw logs, or spec. **Branch-Safe Invariant
+          Parity & Anti-Waste Merge Rule:** Both the pre-draft co-investigation
+          branch and the post-draft Checkpoint 1 branch converge through the
+          **exact same unconditional Checkpoint 1 (a)-(d) invariants** and
+          downstream sequential Stage 1 / Stage 2 pre-upload gates—pre-draft
+          changes only *when* cross-family models join (before single-model
+          drafting), never *which* invariants execute. Those 2 parallel reports
+          **directly satisfy** Checkpoint 1's cross-family gate
           via `1` coordinator synthesis step into `draft_deliverable.md` (**`0`
           extra Checkpoint 1 verifier rounds**) unless they disagree on the
           first causal failure or owning layer, or the synthesized draft adopts
@@ -273,9 +281,13 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       orchestrating agent MUST write:
       1. The **Full Updated Draft Deliverable** (e.g.,
          `<scratch_or_tmp>/draft_deliverable.md`) AND
-      2. The **Raw Evidence / Source Data** (or exact file paths to raw CLI
-         or test runner outputs, saved log slices, and source `file:line`
-         references)
+      2. The **Complete, Untruncated Raw Evidence / Source Data** (exact file
+         paths to raw CLI or test runner outputs, saved log slices, source
+         `file:line` references, plus the full linked-issue thread, earlier or
+         abandoned CLs, and per-piece `git --no-lazy-fetch blame` provenance
+         when relevant—never stage truncated evidence; verifiers flag missing
+         or truncated evidence `UNVERIFIED`, never approving on incomplete
+         data)
       so each clean-context verifier can independently cross-examine the
       complete draft against the raw ground truth without anchoring bias.
 *   **Orchestrator Convergence State Machine, Autonomous Execution,
@@ -295,28 +307,84 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       - `OPEN (R{n})` -> `PATCHED_PENDING_REAUDIT (v{n+1})` ->
         `VERIFIED_RESOLVED (R{n+1})` or `REGRESSED (R{n+1})`
       - `REVERTED_VERIFICATION_FAILURE` (when a candidate fix breaks
-        compilation or tests: revert immediately, log the failed approach so
-        later rounds do not re-attempt it, and return the finding to `OPEN` so
-        it still blocks the exit gate until an alternative fix lands, it is
+        compilation or tests: revert only your own candidate hunks immediately
+        —never file-level on a dirty worktree—log the failed approach so later
+        rounds do not re-attempt it, and return the finding to `OPEN` so it
+        still blocks the exit gate until an alternative fix lands, it is
         `DISMISSED_WITH_PROOF` and `UPHELD`, or it is marked `ESCALATED` to the
         user)
       - `DISMISSED_WITH_PROOF` (requires exact `file:line` or specification
         proof; must be adjudicated in Round `n+1`'s Post-Blind Adjudication
         Turn as `UPHELD` or `REJECTED` -> `OPEN`)
       - `ESCALATED` (unresolved trade-off or stalled defect surfaced to the
-        user after reaching the cap or failing progress)
+        user after reaching the cap or failing progress; ends the loop rather
+        than converging—never report a CL with an `ESCALATED` `P0-P2` item as
+        converged or `Presubmit-Ready+1` until the user or reviewer decides,
+        except reviewer-locked Bucket `(c)` split/revert proposals)
       The ledger exists to prevent context compaction or memory drift across
       rounds. Apply fixes in priority order (`P0 Architectural/Lifecycle` ->
       `P1 Functional/Concurrency` -> `P2 Local Logic` -> `P3 Style`), sweeping
       the diff/stack and surrounding class for every instance of any fixed
-      anti-pattern so rounds are never wasted polishing code that is about to be
+      anti-pattern and any unguarded sibling path (every caller, retry,
+      fallback, query/bind sibling, or default interface overload sharing the
+      modified state/contract must hold the same guard or a `file:line` reason;
+      an unguarded sibling counts as an incomplete fix, not pre-existing `P3`)
+      so rounds are never wasted polishing code that is about to be
       restructured. Running parallel verifiers on the same snapshot counts as
       **1 round** (not sequential rounds). Every semantic edit applied in Round
       `n` (including Stage 2 compile/ErrorProne/lint/test/rebase fixes;
-      mechanical `ktfmt`/import/typo edits exempt) transitions to
+      mechanical `ktfmt`/`javaFormat`/import/typo edits exempt) transitions to
       `PATCHED_PENDING_REAUDIT`, invalidates prior sign-offs, and must be
       confirmed `VERIFIED_RESOLVED` in Round `n+1`, and any dismissal in the
       final round receives the `+1` focused check or is marked `ESCALATED`.
+    - **Gate-Failure Loopback (How Far Back to Go):** Do not restart every gate
+      by default, and do not keep patching a design that a failure has
+      disproved. When a build, test, device run, or review fails, answer two
+      questions from the raw failure before editing: does the recorded root
+      cause and design still hold, and did the failure come from a condition
+      that the test scope left out?
+      1. *Mechanical or environment failure* (format, unused or reordered
+         imports, comment/doc typo, device-busy allocation timeout): fix or
+         retry (at most 1 retry on the same requested device without swapping
+         models; never retry offline devices indefinitely), then re-run only
+         that gate (exempt from the round cap; `PSn+1` invalidation follows
+         `COMMIT_AND_AMEND.md` Stage 2 exemptions).
+      2. *Design still holds*: patch it (`PATCHED_PENDING_REAUDIT`), then
+         re-run deterministic checks, the original failing test, affected
+         suites on the new patchset (holding wide device runs until review
+         stops changing production code), and the next clean-context round. If
+         the scope missed the condition, add it and re-measure that whole
+         device family or condition, not only the device that failed.
+      3. *Design disproved*: the defect still reproduces on a path and
+         condition the fix already covers (a missed path or condition is case
+         2), the fix belongs in another layer, `Self-Inflicted Cascade`
+         (successive patches only repair side effects of the fix, or `>= 2`
+         consecutive rounds uncover new unmodeled cases in a shadow copy or
+         allow/deny-list of an existing source of truth—not a local slip in an
+         otherwise sound patch), or the third attempt at one defect failed. On
+         unlocked author-owned CLs: stop patching, revert the patch, log
+         `REVERTED_VERIFICATION_FAILURE`, add the failure to raw evidence,
+         re-enter Checkpoint 1 with `0` draft, redo the test scope, and run
+         every later gate on a clean build (earlier sign-offs and device passes
+         do not carry over). On CLs locked by any assigned human reviewer or
+         human comment, other-author CLs, or worktrees with uncommitted user
+         edits: do not revert or rewrite the uploaded design or user edits
+         (drop only your own failed local patch)—mark `ESCALATED` and keep
+         Checkpoint 1 read-only to propose the redesign.
+      *Bounds:* Highest case wins when one round has mixed failures (do not
+      patch or retry when case 3 applies). Allow **1** automatic Checkpoint 1
+      re-entry per change. Code rounds keep counting toward the 5-round cap
+      (the read-only Checkpoint 1 pass is not a code round). This one re-entry
+      may use Rounds 4–5 even when `progress_made == false` at Round 3, and the
+      replacement design's first post-reentry audit round (e.g., Round 3 or
+      Round 4) establishes the fresh `Auto-Extension` baseline and advances to
+      the next round within the 5-round cap rather than comparing against the
+      reverted design; `Auto-Extension` applies to every other case. If fewer
+      than 2 rounds remain (drop your own failed local patch; keep Checkpoint 1
+      read-only), or the replacement design is also disproved, mark the item
+      `ESCALATED` and give the user the evidence and a recommended design
+      instead of recoding. Scope the user adds later is new work with its own
+      ledger.
     - **Auto-Extension (Rounds 4–5 While Fixes Are Converging):** If Round 3
       (or Round 4) applies a valid semantic fix (`PATCHED_PENDING_REAUDIT`)
       that actively reduces open defects without oscillating (`progress_made ==
@@ -348,7 +416,15 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       applying verifier refactors, inspect patchset/commit history (`git
       --no-lazy-fetch log -p`, `git reflog`, or fetched Gerrit patchsets) and
       seed prior resolved findings into `convergence_ledger.md` so solved bugs
-      never ping-pong back across revisions.
+      never ping-pong back across revisions. During coordinator synthesis on
+      `PS >= 2` read-only reviews, likewise reconcile `PS1..PSn` interdiffs,
+      prior review comments, linked-issue history, and per-piece provenance so
+      resolved comments stay satisfied without bloat or regressions; treat a
+      non-obvious behavioral, ordering, or guard change in `PS1..PSn` as
+      settled only when an inline comment, test, commit message, or review/bug
+      thread states the failure mode it prevents (otherwise ask the author
+      rather than requesting a blind revert or assuming it is verified; routine
+      cleanups need no failure-mode note; keep Turn 1 leaf verifiers cold).
     - **Pre-Finalization Hunk-Necessity Gate, Post-Fix Holistic Simplification &
       Unreviewed-CL Re-Evaluation:** Before launching final Mode 1 sign-off (and
       after resolving multi-round `R2+` findings), run the Pre-Finalization
@@ -416,15 +492,23 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       Turn` confirming `100% VERIFIED_RESOLVED`, `0` `OPEN` `P0-P2`, `0`
       `REGRESSED`, and `0` unadjudicated `DISMISSED_WITH_PROOF` with each
       `UPHELD`) satisfies convergence immediately (extending to Round 2+ only
-      if that pass finds a new `P0-P2` defect or regression). For newly
-      authored production, test, or doc/skill changes, run Round 2 on a second
-      model so R1 and R2 span distinct model families, and stop once
-      cross-family coverage + the Hard Convergence Exit Gate hold (auto-scaling
-      through R3–R5 while fixes continue converging).
+      if that pass finds a new `P0-P2` defect or regression). *Localized*
+      covers finding-scoped test, doc, and build fixes (not rewritten stress
+      harnesses), plus production fixes staying inside the methods named by the
+      findings that change no lock, coroutine, lifecycle, teardown-order,
+      session-state, or stream-spec/query-eligibility logic. Any other
+      post-review fix gets **2 cross-family cold passes in parallel on the
+      exact final commit** (still 1 round; standard fallback tiers apply
+      when cross-family quota is unavailable), because a family that read an
+      earlier patchset has not reviewed this one. For newly authored
+      production, test, or doc/skill changes, run Round 2 on a second model so
+      R1 and R2 span distinct model families, and stop once cross-family
+      coverage + the Hard Convergence Exit Gate hold (auto-scaling through
+      R3–R5 while fixes continue converging).
 
 ## Zero-Priming Coordinator Brief Construction & Handoff Rules
 
-Moved verbatim from `camerax-code-review/SKILL.md` Step 6 so read-only leaf
+Moved from `camerax-code-review/SKILL.md` Step 6 so read-only leaf
 verifiers preserve single-call read headroom while coordinators load full
 brief-construction mechanics:
 
@@ -432,11 +516,15 @@ brief-construction mechanics:
     verifier brief, include: (a) the user's original problem statement or bug
     symptoms verbatim, (b) the workspace path and target `git diff` / `git show`
     command or raw evidence/draft file paths, and (c) standing onboarding rules
-    (`camera/AGENTS.md` scope invariants and read-only discipline). **Never**
-    include the author's hypothesis, design pitch, rationale for why the fix is
-    right, defect ledger, or a list of prior review items asking the verifier to
-    "confirm the fix is clean"—let the verifier inspect the raw evidence, commit
-    message, and full updated code cold.
+    (`camera/AGENTS.md` scope invariants, read-only discipline, and for
+    Checkpoint 1 Modes 2/3/5 briefs,
+    `camera/.agents/skills/camerax-testing/VERIFICATION_AND_PROBES.md` Section
+    10 for (d) Change Blast Radius & Disproof Conditions since leaf verifiers
+    skip `MULTI_MODEL_HARNESS.md`). **Never** include the author's hypothesis,
+    design pitch, rationale for why the fix is right, defect ledger, or a list
+    of prior review items asking the verifier to "confirm the fix is clean"—let
+    the verifier inspect the raw evidence, commit message, and full updated
+    code cold.
 *   **Evidence-First Blind Diagnosis & Two-Turn Read Barrier in Modes 2–5**: For
     non-diff audits (investigations, plans, test reports, and trade-offs),
     instruct the verifier to read the raw failure logs, query outputs, and

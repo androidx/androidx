@@ -2,7 +2,8 @@
 
 Companion reference for `camera/.agents/skills/camerax-testing/SKILL.md`
 (**Sections 1, 3, and 9**) and
-`camera/.agents/skills/camerax-code-review/SKILL.md` (**Step 5 Mode 1**).
+`camera/.agents/skills/camerax-code-review/SKILL.md` (**Step 5 Mode 1 and Step
+6 Checkpoint 1**).
 
 ## 9. Solution Engineering & Test Pyramid Modernization Protocol
 
@@ -57,7 +58,7 @@ testability:
      (Section 4.5) to audit and synchronize downstream test target definitions
      simultaneously to prevent broken references in daily CI pipelines.
 
-## 10. Android Framework & CTS Skepticism, Changed-Path Proof & Reviewer Probes
+## 10. Framework & CTS Skepticism, Condition Scoping & Probes
 
 1. **Do Not Trust Android Framework Javadoc, Fakes, or CTS Alone**:
    - Reading official Camera2, MediaCodec, or Extensions Javadoc is necessary
@@ -118,3 +119,67 @@ testability:
      `Logger.e` paths, `api/*current.txt`, or multi-CL stacks require
      stack-tip integration verification and downstream thread-leak / manifest
      impact checks in addition to full multi-OEM suite runs.
+
+5. **Scope Tests by What the Change Reaches, Not by the Bug Report**:
+   - A narrow bug report often leads to a change on a path that every device
+     runs. Before choosing tests, write down what the changed path reaches
+     (Change Blast Radius vs. narrow Bug Scope), which conditions below the
+     diff touches, and what result would prove the fix wrong. The narrow-scope
+     exemption in `camerax-testing` Section 3 applies to the changed path, not
+     to the bug report.
+   - Picking suites by module selects test *classes*, not devices or
+     conditions, so a complete-looking suite list can still miss the changed
+     behavior. Read the diff and add only the conditions that match:
+     - *GL/EGL, shaders, readback*: `>= 3` distinct GPU vendors when in the
+       fleet (e.g., Mali, Adreno, PowerVR/Xclipse) and driver generations,
+       GLES 2.0/3.0, asymmetric texture vs. renderbuffer size limits, smallest
+       and largest buffers (e.g., 1-row/odd-height boundaries), low-RAM
+       devices, early/headless EGL init, and 32/64-bit JNI/native ABI & stride
+       bounds when native code changes.
+     - *3A, flash, torch*: interacting modes (torch, screen flash, low-light
+       boost, metering, torch strength), cameras without a flash unit, template
+       parity, and per-request metadata checks rather than final state only.
+     - *Stream, size, format, dynamic-range, or use-case selection*: hardware
+       levels, query vs. live session parity, sequential bind/unbind, stream
+       sharing, effects, stabilization, and interop option priority.
+     - *Session, surface, or close ordering*: partial re-bind, full unbind,
+       camera switch, pause/resume, `ON_DESTROY`, and disconnect under load.
+     - *Extensions or vendor post-processing*: Basic and Advanced OEM extenders
+       (via `CameraExtensionSession` / stub), pipelines with and without
+       capture results, mid-capture `onSessionStop`, late or missing failure
+       callbacks, and vendor service version boundaries.
+     - *Codec, audio, muxer*: hardware and software codecs
+       (`COLOR_FormatSurface` vs. byte-buffer), SDR and 10-bit HDR,
+       quality-bucket preservation, and stop/pause while frames are in flight.
+     - *Device predicates (`Quirk`)*: every regional and carrier SKU variant
+       (`Build.DEVICE` vs. `Build.MODEL`), unit-test rows copied from real
+       device identities (never fabricated tuples), OS-ceiling persistence, and
+       an unaffected sibling as a control.
+     - *New caps, filters, or limits*: the most capable devices as well as the
+       failing one. A documented "supported up to" minimum baseline is not a
+       hardware ceiling, so prefer a runtime capability query over a static cap.
+   - Cover each matching condition at least once, and test combinations only
+     where the diff couples them.
+
+6. **Find the Affected Devices Before Locking the Design**:
+   - When specs and existing results cannot tell which devices take the changed
+     path or hit driver limits, run one short temporary probe on the broadest
+     available pool and log raw values (limits, latency, driver version,
+     outcome). Stage the output as raw evidence for Checkpoint 1. A surprise
+     found here changes a plan once; the same surprise after review forces a
+     redesign and repeats every device run. Skip the probe only when every
+     device hitting the changed path's driver/hardware limit (not merely the
+     bug-reported device) is already known; keep probes low-RAM safe (log caps
+     before heavy allocations) and remove them before the clean final build.
+
+7. **Run the Cheapest Disproof First**:
+   - Start with the repro, boundary, and newly found devices (paired
+     Before/After; on a multi-CL stack, `Before` is the parent commit `HEAD~1`
+     for incremental fixes), then broad multi-OEM suites, then chart and
+     full-fleet stress runs. Do not widen while a narrower run has an
+     unexplained failure, and hold wide runs until review stops changing
+     production code, because each rewrite voids them (`COMMIT_AND_AMEND.md`
+     Stage 2).
+   - For races, deadlocks, timeouts, and `OOM`/`lmkd`, the Before run must show
+     the fault signature in its logs under realistic load or fault injection.
+     If Before never reaches the fault, a passing After proves nothing.

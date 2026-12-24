@@ -102,7 +102,8 @@ stages:
      `REGRESSED`, `0` `PATCHED_PENDING_REAUDIT`, and `0` unadjudicated
      `DISMISSED_WITH_PROOF` items). If Stage 2 requires any semantic code fix,
      loop back to Stage 1 (counting toward the same 5-round cap) before
-     uploading.
+     uploading; if the failure disproves the design, return to Checkpoint 1
+     (*Gate-Failure Loopback* in `MULTI_MODEL_HARNESS.md`).
 - **Stage 2: Pre-Upload Full Verification & Tooling Gate**:
   Before committing or uploading a CL (`repo upload`), you **MUST** execute:
   1. **Kotlin Formatting**:
@@ -136,24 +137,47 @@ stages:
        use `>= 10` runs per affected model when `p` is unknown, and inspect logs
        across affected models to confirm absence of the underlying fault
        signature rather than relying solely on JUnit `PASS`. Whenever adding or
-       tightening timeouts, deadlines, or retry caps, calibrate bounds against
-       observed healthy runtime latency distributions rather than assuming unit
-       tests validate real-world timing.
+       tightening timeouts, deadlines, or retry caps—or adding synchronous
+       main-thread HAL/binder IPC or multi-pass GPU readback loops—calibrate
+       bounds or latency budgets against observed healthy runtime latency
+       distributions rather than assuming unit tests validate real-world
+       timing.
      - *Current-Patchset Tested-Rate (`PSn+1` Invalidation)*: Prior patchset
        (`PSn`) device or lab passes do **not** carry over after any production
        logic rewrite, concurrency/lock refactor, or scope-widening edit in
        `PSn+1`—re-run the **exact original failing test** and affected device
-       suites on the current `PSn+1` diff (comment/KDoc-only, commit-message, or
-       mechanical `ktfmt` amends exempt; see `AGENTS_INTERNAL.md` when internal
-       lab tools are configured).
+       suites on the current `PSn+1` diff (comment/KDoc/doc-typo, commit-
+       message, mechanical `ktfmt`/`javaFormat`, or unused/reordered import
+       amends exempt; see `AGENTS_INTERNAL.md` when internal lab tools are
+       configured).
      - *Paired Before/After (`A/B`) & Downstream Consumer Check*: For
-       intermittent races, timeouts, or hardware workarounds, pair `Before`
-       (`base`) and `After` (`HEAD`) runs on the same device model(s) and
-       repetition count sized to the failure rate; when modifying core CameraX
+       intermittent races, timeouts, `OOM`/`lmkd`, or hardware workarounds,
+       pair `Before` (`base`, or the parent commit `HEAD~1` on stacked CLs) and
+       `After` (`HEAD`) runs on the same device model(s) and repetition count
+       sized to the failure rate (running `Before` under realistic load or
+       fault injection so the fault signature appears in `Before` logs; an idle
+       `0/N` `Before` proves nothing); when modifying core CameraX
        initialization/shutdown, executor/scheduler contracts (`CameraXConfig`),
        lifecycle binding, or `@RestrictTo` `impl/` SPIs, also verify downstream
        `camera/integration-tests/*` suites (and downstream consumer targets per
        `AGENTS_INTERNAL.md` when configured).
+     - *Final Sign-Off Check (`No Conditional Sign-Off`)*: Before calling a
+       runtime or test change ready to submit / `Presubmit-Ready+1` (applying
+       the `PSn+1` mechanical amend exemptions above), confirm on the exact
+       final commit that (a) every cited run has finished and device runs
+       include the known affected device (if any), (b) changed or covering test
+       methods show `> 0` non-skipped executions (per parameter/lens, excluding
+       `AssumptionViolatedException`) on supporting/target devices and actually
+       exercise the target branch (not silently returning via a plain
+       `if`-guard, staying below a byte/size threshold, or passing with
+       degenerate or solid-color oracles; exclude skip/control-only devices
+       from positive OEM and API-level counts), (c) evidence files passed to
+       verifiers are complete and untruncated, and (d) each constraint settled
+       during review that a cold reader might undo has an inline `"why"`
+       comment or a regression test naming what breaks if undone (not merely
+       restating the order or value). A run still in progress leaves the item
+       `OPEN`; report the change as not final instead of approving
+       conditionally.
   5. **Non-Interactive Pre-Upload Repohook & Gerrit Upload Verification**:
      Always pass `--verify -y --cbr . </dev/null` with a `timeout` wrapper so
      `repo upload` never hangs waiting on interactive hook/branch prompts or
@@ -252,6 +276,11 @@ Test: <test instructions>
 
 **Test:**
 - Describe the tests that were added or modified to verify the change.
+- List only tests that ran non-skipped on the uploaded patchset (or the latest
+  prior patchset when only `PSn+1`-exempt mechanical amends—comments/KDoc/doc
+  typos, commit message, mechanical `ktfmt`/`javaFormat`, or unused/reordered
+  imports—changed), with device models for device tests; re-run or remove
+  entries carried over from earlier non-exempt patchsets.
 - Mention any manual testing steps if applicable. Use project names like
   `core-test-app` instead of specific activity names where appropriate.
 
