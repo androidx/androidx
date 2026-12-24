@@ -17,8 +17,10 @@
 package androidx.camera.camera2.impl
 
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.os.Build
+import android.util.Range
 import android.view.Surface
 import androidx.camera.camera2.adapter.SessionConfigAdapter
 import androidx.camera.camera2.adapter.ZslControlNoOpImpl
@@ -41,6 +43,7 @@ import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
 import androidx.camera.core.impl.utils.futures.Futures
+import androidx.camera.core.internal.DefaultVideoFrameRateRange
 import androidx.camera.core.internal.compat.quirk.AeFpsRangeQuirk
 import androidx.camera.core.streamsharing.StreamSharing
 import androidx.camera.core.streamsharing.StreamSharingConfig
@@ -67,6 +70,13 @@ constructor(
     private val cameraQuirks: CameraQuirks,
     private val cameraXConfig: CameraXConfig? = null,
 ) {
+    /** Same as [androidx.camera.core.CameraInfo.getSupportedFrameRateRanges]. */
+    private val supportedFrameRateRanges: Set<Range<Int>> by
+        lazy(LazyThreadSafetyMode.PUBLICATION) {
+            cameraProperties.metadata[CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES]
+                ?.toSet() ?: emptySet()
+        }
+
     /**
      * Returns whether the camera device supports a session with the given [streams].
      *
@@ -240,6 +250,11 @@ constructor(
                         }
                 if (frameRateRange != FRAME_RATE_RANGE_UNSPECIFIED) {
                     setExpectedFrameRateRange(frameRateRange)
+                } else if (useCaseConfig.captureType != CaptureType.METERING_REPEATING) {
+                    // Same default as UseCase.applyExpectedFrameRateRange().
+                    DefaultVideoFrameRateRange.applyTo(this, useCaseConfig) {
+                        supportedFrameRateRanges
+                    }
                 }
                 // Carries e.g. the stream use case chosen when resolving the stream spec.
                 streamSpec.implementationOptions?.let { addImplementationOptions(it) }

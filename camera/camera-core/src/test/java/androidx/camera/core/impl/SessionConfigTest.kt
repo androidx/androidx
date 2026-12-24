@@ -329,6 +329,125 @@ class SessionConfigTest {
     }
 
     @Test
+    fun defaultExpectedFrameRateRange_usedWhenNoExplicitRange() {
+        val sessionConfigVideo =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_RECORD)
+                .setDefaultExpectedFrameRateRange(Range(30, 30), Range(7, 30))
+                .build()
+        val sessionConfigPreview =
+            SessionConfig.Builder().setTemplateType(CameraDevice.TEMPLATE_PREVIEW).build()
+
+        val validatingBuilder = ValidatingBuilder()
+        validatingBuilder.add(sessionConfigVideo)
+        validatingBuilder.add(sessionConfigPreview)
+
+        assertThat(validatingBuilder.isValid).isTrue()
+        assertThat(validatingBuilder.build().expectedFrameRateRange).isEqualTo(Range(30, 30))
+    }
+
+    @Test
+    fun defaultExpectedFrameRateRange_overriddenBySiblingExplicitRange() {
+        // e.g. a Preview with a target frame rate bound after a VideoCapture without one
+        // (b/419830275: conflicting ranges used to invalidate the session).
+        val sessionConfigVideo =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_RECORD)
+                .setDefaultExpectedFrameRateRange(Range(30, 30), Range(7, 30))
+                .build()
+        val sessionConfigPreview =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_PREVIEW)
+                .setExpectedFrameRateRange(Range(15, 15))
+                .build()
+
+        val validatingBuilder = ValidatingBuilder()
+        validatingBuilder.add(sessionConfigVideo)
+        validatingBuilder.add(sessionConfigPreview)
+
+        assertThat(validatingBuilder.isValid).isTrue()
+        assertThat(validatingBuilder.build().expectedFrameRateRange).isEqualTo(Range(15, 15))
+    }
+
+    @Test
+    fun defaultExpectedFrameRateRange_firstDefaultKeptWhenDefaultsDiffer() {
+        val sessionConfigFirst =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_RECORD)
+                .setDefaultExpectedFrameRateRange(Range(30, 30), Range(7, 30))
+                .build()
+        val sessionConfigNoDefault =
+            SessionConfig.Builder().setTemplateType(CameraDevice.TEMPLATE_PREVIEW).build()
+        val sessionConfigSecond =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_RECORD)
+                .setDefaultExpectedFrameRateRange(Range(24, 24), Range(10, 24))
+                .build()
+
+        val validatingBuilder = ValidatingBuilder()
+        validatingBuilder.add(sessionConfigFirst)
+        validatingBuilder.add(sessionConfigNoDefault)
+        validatingBuilder.add(sessionConfigSecond)
+
+        assertThat(validatingBuilder.isValid).isTrue()
+        assertThat(validatingBuilder.build().expectedFrameRateRange).isEqualTo(Range(30, 30))
+    }
+
+    @Test
+    fun defaultExpectedFrameRateRange_combinedTemplateOverriddenToPreview_usesPreviewDefault() {
+        val sessionConfigVideo =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_RECORD)
+                .setDefaultExpectedFrameRateRange(Range(30, 30), Range(7, 30))
+                .build()
+
+        val validatingBuilder = ValidatingBuilder()
+        validatingBuilder.add(sessionConfigVideo)
+        // e.g. a session interop config overriding the template.
+        validatingBuilder.setTemplateType(CameraDevice.TEMPLATE_PREVIEW)
+
+        assertThat(validatingBuilder.build().expectedFrameRateRange).isEqualTo(Range(7, 30))
+    }
+
+    @Test
+    fun defaultExpectedFrameRateRange_combinedTemplateOverriddenToOther_hasNoDefault() {
+        val sessionConfigVideo =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_RECORD)
+                .setDefaultExpectedFrameRateRange(Range(30, 30), Range(7, 30))
+                .build()
+
+        val validatingBuilder = ValidatingBuilder()
+        validatingBuilder.add(sessionConfigVideo)
+        // e.g. a session interop config overriding the template.
+        validatingBuilder.setTemplateType(CameraDevice.TEMPLATE_MANUAL)
+
+        assertThat(validatingBuilder.build().expectedFrameRateRange)
+            .isEqualTo(StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED)
+    }
+
+    @Test
+    fun defaultExpectedFrameRateRange_previewTemplate_usesPreviewDefault() {
+        // e.g. a VideoCapture recording with TEMPLATE_PREVIEW on PreviewUnderExposureQuirk
+        // devices.
+        val sessionConfigVideo =
+            SessionConfig.Builder()
+                .setTemplateType(CameraDevice.TEMPLATE_PREVIEW)
+                .setDefaultExpectedFrameRateRange(Range(30, 30), Range(7, 30))
+                .build()
+        val sessionConfigPreview =
+            SessionConfig.Builder().setTemplateType(CameraDevice.TEMPLATE_PREVIEW).build()
+
+        val validatingBuilder = ValidatingBuilder()
+        validatingBuilder.add(sessionConfigVideo)
+        validatingBuilder.add(sessionConfigPreview)
+
+        assertThat(sessionConfigVideo.expectedFrameRateRange).isEqualTo(Range(7, 30))
+        assertThat(validatingBuilder.isValid).isTrue()
+        assertThat(validatingBuilder.build().expectedFrameRateRange).isEqualTo(Range(7, 30))
+    }
+
+    @Test
     fun setAndVerifyExpectedFrameRateRange_initialValue() {
         val fpsRangeLow = Range(30, 45)
         val builderPreview = SessionConfig.Builder()

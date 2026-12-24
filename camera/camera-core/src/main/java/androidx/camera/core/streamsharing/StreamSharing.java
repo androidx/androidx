@@ -860,7 +860,7 @@ public class StreamSharing extends UseCase {
                 mCameraEdge, requireNonNull(getCamera()), isDualCamera);
 
         mSessionConfigBuilder = createSessionConfigBuilder(
-                mCameraEdge, config, primaryStreamSpec);
+                mCameraEdge, config, primaryStreamSpec, requireNonNull(getCamera()));
         addCameraErrorListener(mSessionConfigBuilder,
                 cameraId, secondaryCameraId, config,
                 primaryStreamSpec, secondaryStreamSpec);
@@ -887,7 +887,8 @@ public class StreamSharing extends UseCase {
                 requireNonNull(getSecondaryCamera()), /* isDualCamera */ true);
 
         mSecondarySessionConfigBuilder = createSessionConfigBuilder(
-                mSecondaryCameraEdge, config, secondaryStreamSpec);
+                mSecondaryCameraEdge, config, secondaryStreamSpec,
+                requireNonNull(getSecondaryCamera()));
         addCameraErrorListener(mSecondarySessionConfigBuilder,
                 cameraId, secondaryCameraId, config,
                 primaryStreamSpec, secondaryStreamSpec);
@@ -897,7 +898,8 @@ public class StreamSharing extends UseCase {
     private SessionConfig.@NonNull Builder createSessionConfigBuilder(
             @NonNull SurfaceEdge surfaceEdge,
             @NonNull UseCaseConfig<?> config,
-            @NonNull StreamSpec streamSpec) {
+            @NonNull StreamSpec streamSpec,
+            @NonNull CameraInternal camera) {
         // Send the camera edge Surface to the camera2.
         SessionConfig.Builder builder = SessionConfig.Builder.createFrom(config,
                 streamSpec.getResolution());
@@ -920,9 +922,9 @@ public class StreamSharing extends UseCase {
             builder.addImplementationOptions(streamSpec.getImplementationOptions());
         }
         builder.setSessionType(streamSpec.getSessionType());
-        // Applies the AE fps range to the session config builder according to the stream spec and
-        // quirk values.
-        applyExpectedFrameRateRange(builder, streamSpec);
+        // Applies the AE fps range to the session config builder according to the stream spec,
+        // quirk values and the default range of the camera this session runs on.
+        applyExpectedFrameRateRange(builder, streamSpec, camera);
         return builder;
     }
 

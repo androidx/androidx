@@ -1459,6 +1459,110 @@ class StreamSharingTest {
     }
 
     @Test
+    fun noTargetFrameRate_hasVideoCapture_usesDefaultVideoFrameRate() {
+        // Arrange.
+        val preview = Preview.Builder().build()
+        val videoCapture = VideoCapture.withOutput(Recorder.Builder().build())
+        streamSharing =
+            StreamSharing(
+                camera,
+                secondaryCamera,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                setOf(preview, videoCapture),
+                emptyList(),
+                useCaseConfigFactory,
+            )
+        streamSharing.bindToCamera(camera, null, null, defaultConfig)
+
+        // Act.
+        streamSharing.onSuggestedStreamSpecUpdated(StreamSpec.builder(size).build(), null)
+
+        // Assert: the shared stream requests the frame rate the video encoder is configured for.
+        assertThat(streamSharing.sessionConfig.expectedFrameRateRange).isEqualTo(Range(30, 30))
+    }
+
+    @Test
+    fun noTargetFrameRate_dualCamera_secondarySessionUsesSecondaryCameraRanges() {
+        // Arrange: the secondary camera doesn't support the preferred [30, 30].
+        val secondaryCameraWithoutFixed30 =
+            FakeCamera(
+                null,
+                FakeCameraInfoInternal().apply {
+                    setSupportedFrameRateRanges(setOf(Range(24, 24), Range(60, 60)))
+                },
+            )
+        val dualProcessor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        try {
+            withFakeDualProcessor(dualProcessor) {
+                val preview = Preview.Builder().build()
+                val videoCapture = VideoCapture.withOutput(Recorder.Builder().build())
+                streamSharing =
+                    StreamSharing(
+                        camera,
+                        secondaryCameraWithoutFixed30,
+                        CompositionSettings.DEFAULT,
+                        CompositionSettings.DEFAULT,
+                        setOf(preview, videoCapture),
+                        emptyList(),
+                        useCaseConfigFactory,
+                    )
+                streamSharing.bindToCamera(
+                    camera,
+                    secondaryCameraWithoutFixed30,
+                    null,
+                    defaultConfig,
+                )
+
+                // Act.
+                streamSharing.updateSuggestedStreamSpec(
+                    StreamSpec.builder(size).build(),
+                    StreamSpec.builder(size).build(),
+                )
+
+                // Assert: each session resolves the default against its own camera.
+                assertThat(streamSharing.sessionConfig.expectedFrameRateRange)
+                    .isEqualTo(Range(30, 30))
+                assertThat(streamSharing.secondarySessionConfig.expectedFrameRateRange)
+                    .isEqualTo(Range(24, 24))
+            }
+        } finally {
+            if (streamSharing.camera != null) {
+                streamSharing.unbindFromCamera(camera)
+            }
+            if (streamSharing.secondaryCamera != null) {
+                streamSharing.unbindFromCamera(secondaryCameraWithoutFixed30)
+            }
+            dualProcessor.cleanUp()
+        }
+    }
+
+    @Test
+    fun noTargetFrameRate_noVideoCapture_frameRateUnspecified() {
+        // Arrange.
+        val preview = Preview.Builder().build()
+        val imageCapture = ImageCapture.Builder().build()
+        streamSharing =
+            StreamSharing(
+                camera,
+                secondaryCamera,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                setOf(preview, imageCapture),
+                emptyList(),
+                useCaseConfigFactory,
+            )
+        streamSharing.bindToCamera(camera, null, null, defaultConfig)
+
+        // Act.
+        streamSharing.onSuggestedStreamSpecUpdated(StreamSpec.builder(size).build(), null)
+
+        // Assert.
+        assertThat(streamSharing.sessionConfig.expectedFrameRateRange)
+            .isEqualTo(StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED)
+    }
+
+    @Test
     fun getParentTargetFrameRate_whenBothChildrenTargetFrameRateNotSpecified() =
         getParentTargetFrameRate_fromChildrenTargetFrameRates(
             null,

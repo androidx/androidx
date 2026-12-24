@@ -29,6 +29,8 @@ import android.util.Log
 import android.util.Range
 import android.util.Size
 import androidx.camera.camera2.Camera2Config
+import androidx.camera.camera2.compat.quirk.DeviceQuirks
+import androidx.camera.camera2.compat.quirk.PreviewUnderExposureQuirk
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -44,6 +46,8 @@ import androidx.camera.core.impl.ResolvedStreamInfo
 import androidx.camera.core.impl.UseCaseAdditionSimulator
 import androidx.camera.core.impl.UseCaseConfigFactory
 import androidx.camera.core.internal.CameraUseCaseAdapter
+import androidx.camera.core.internal.DefaultVideoFrameRateRange
+import androidx.camera.core.internal.compat.quirk.AeFpsRangeQuirk
 import androidx.camera.integration.core.util.StressTestUtil.assumeNotRedfin64BitOnly
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.AndroidUtil
@@ -374,6 +378,34 @@ class FrameRateTest(
             // Act.
             bindAndGetCaptureResult(sessionConfig = sessionConfig)
         }
+    }
+
+    // Scenario: no frame rate set on Preview and VideoCapture
+    @Test
+    fun noFrameRate_previewAndVideo_requestsDefaultVideoFrameRate() = runBlocking {
+        // Arrange.
+        val supportedRanges = cameraInfo.supportedFrameRateRanges
+        val expectedFps =
+            cameraInfo.cameraQuirks
+                .getAll(AeFpsRangeQuirk::class.java)
+                .firstOrNull()
+                ?.targetAeFpsRange
+                ?: DefaultVideoFrameRateRange.closestSupported(supportedRanges).let {
+                    // PreviewUnderExposureQuirk devices record with TEMPLATE_PREVIEW, which gets
+                    // a variable range so the frame rate can drop in low light.
+                    if (DeviceQuirks[PreviewUnderExposureQuirk::class.java] != null) {
+                        DefaultVideoFrameRateRange.withLowestLowerBound(it, supportedRanges)
+                    } else {
+                        it
+                    }
+                }
+        val sessionConfig = SessionConfig(createPreview(), createVideoCapture())
+
+        // Act.
+        val captureResult = bindAndGetCaptureResult(sessionConfig = sessionConfig)
+
+        // Assert: the camera is asked for the frame rate the video encoder is configured for.
+        assertThat(captureResult.request.getAeTargetFps()).isEqualTo(expectedFps)
     }
 
     // Scenario: set frame rate on both Preview and VideoCapture

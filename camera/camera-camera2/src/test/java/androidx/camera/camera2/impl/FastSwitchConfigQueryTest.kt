@@ -392,6 +392,42 @@ class FastSwitchConfigQueryTest {
     }
 
     @Test
+    fun isConfigSupported_videoWithoutFrameRate_setsDefaultVideoFrameRateRange() {
+        val streams =
+            listOf(
+                createStream(CaptureType.PREVIEW, ImageFormat.PRIVATE, SMALL_SIZE),
+                createStream(CaptureType.VIDEO_CAPTURE, ImageFormat.PRIVATE, SMALL_SIZE),
+            )
+
+        val result = query.isConfigSupported(config, streams)
+
+        // Same default AE fps range the live session requests for a video stream.
+        assertThat(result).isEqualTo(HardwareConfigQueryResult.SUPPORTED)
+        val graphConfig = cameraPipe.isConfigSupportedHistory.single()
+        assertThat(graphConfig.sessionTemplate)
+            .isEqualTo(RequestTemplate(CameraDevice.TEMPLATE_RECORD))
+        assertThat(graphConfig.sessionParameters[CONTROL_AE_TARGET_FPS_RANGE])
+            .isEqualTo(Range(30, 30))
+    }
+
+    @Test
+    fun isConfigSupported_siblingFrameRate_overridesDefaultVideoFrameRateRange() {
+        val siblingFps = Range(24, 24)
+        val streams =
+            listOf(
+                createStream(CaptureType.PREVIEW, ImageFormat.PRIVATE, SMALL_SIZE, siblingFps),
+                createStream(CaptureType.VIDEO_CAPTURE, ImageFormat.PRIVATE, SMALL_SIZE),
+            )
+
+        val result = query.isConfigSupported(config, streams)
+
+        // The default never conflicts with an explicit range of another stream.
+        assertThat(result).isEqualTo(HardwareConfigQueryResult.SUPPORTED)
+        val graphConfig = cameraPipe.isConfigSupportedHistory.single()
+        assertThat(graphConfig.sessionParameters[CONTROL_AE_TARGET_FPS_RANGE]).isEqualTo(siblingFps)
+    }
+
+    @Test
     fun isConfigSupported_withAeFpsRangeQuirk_appliesQuirkFpsRangeToNonMeteringStream() {
         val legacyMetadata =
             FakeCameraMetadata(

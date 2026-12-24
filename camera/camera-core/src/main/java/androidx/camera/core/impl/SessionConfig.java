@@ -87,6 +87,16 @@ public final class SessionConfig {
     private final int mSessionType;
     /** The color space of the session */
     private final @NonNull ColorSpace mColorSpace;
+    /**
+     * The frame rate range requested with {@link CameraDevice#TEMPLATE_RECORD} when no explicit
+     * expected frame rate range is set. See {@link #getExpectedFrameRateRange()}.
+     */
+    private final @NonNull Range<Integer> mDefaultRecordExpectedFrameRateRange;
+    /**
+     * The frame rate range requested with {@link CameraDevice#TEMPLATE_PREVIEW} when no explicit
+     * expected frame rate range is set. See {@link #getExpectedFrameRateRange()}.
+     */
+    private final @NonNull Range<Integer> mDefaultPreviewExpectedFrameRateRange;
 
     /**
      * Immutable class to store an input configuration that is used to create a reprocessable
@@ -241,7 +251,9 @@ public final class SessionConfig {
             @Nullable InputConfiguration inputConfiguration,
             int sessionType,
             @Nullable OutputConfig postviewOutputConfig,
-            @NonNull ColorSpace colorSpace) {
+            @NonNull ColorSpace colorSpace,
+            @NonNull Range<Integer> defaultRecordExpectedFrameRateRange,
+            @NonNull Range<Integer> defaultPreviewExpectedFrameRateRange) {
         mOutputConfigs = outputConfigs;
         mDeviceStateCallbacks = Collections.unmodifiableList(deviceStateCallbacks);
         mSessionStateCallbacks = Collections.unmodifiableList(sessionStateCallbacks);
@@ -253,6 +265,8 @@ public final class SessionConfig {
         mSessionType = sessionType;
         mPostviewOutputConfig = postviewOutputConfig;
         mColorSpace = colorSpace;
+        mDefaultRecordExpectedFrameRateRange = defaultRecordExpectedFrameRateRange;
+        mDefaultPreviewExpectedFrameRateRange = defaultPreviewExpectedFrameRateRange;
     }
 
     /** Returns an instance of a session configuration with minimal configurations. */
@@ -267,7 +281,9 @@ public final class SessionConfig {
                 /* inputConfiguration */ null,
                 DEFAULT_SESSION_TYPE,
                 /* postviewOutputConfig */ null,
-                ColorSpace.UNSPECIFIED);
+                ColorSpace.UNSPECIFIED,
+                StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED,
+                StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED);
     }
 
     public @Nullable InputConfiguration getInputConfiguration() {
@@ -314,8 +330,38 @@ public final class SessionConfig {
         return mColorSpace;
     }
 
+    /**
+     * Returns the AE target frame rate range of the session.
+     *
+     * <p>This is the explicitly expected frame rate range if one is set, otherwise the
+     * {@linkplain #getDefaultExpectedFrameRateRange() default expected frame rate range}.
+     */
     public @NonNull Range<Integer> getExpectedFrameRateRange() {
-        return mRepeatingCaptureConfig.getExpectedFrameRateRange();
+        Range<Integer> expectedFrameRateRange = mRepeatingCaptureConfig.getExpectedFrameRateRange();
+        return StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED.equals(expectedFrameRateRange)
+                ? getDefaultExpectedFrameRateRange() : expectedFrameRateRange;
+    }
+
+    /**
+     * Returns the frame rate range requested with the template of this session when no explicit
+     * expected frame rate range is set, or {@link StreamSpec#FRAME_RATE_RANGE_UNSPECIFIED} if
+     * there is none.
+     *
+     * <p>Unlike explicit ranges, default ranges never conflict with each other or with explicit
+     * ranges when session configs are combined by a {@link ValidatingBuilder}: any explicit
+     * range of the combined session overrides them.
+     *
+     * @see Builder#setDefaultExpectedFrameRateRange(Range, Range)
+     */
+    public @NonNull Range<Integer> getDefaultExpectedFrameRateRange() {
+        switch (getTemplateType()) {
+            case CameraDevice.TEMPLATE_RECORD:
+                return mDefaultRecordExpectedFrameRateRange;
+            case CameraDevice.TEMPLATE_PREVIEW:
+                return mDefaultPreviewExpectedFrameRateRange;
+            default:
+                return StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED;
+        }
     }
 
     /** Obtains all registered {@link CameraDevice.StateCallback} callbacks. */
@@ -443,6 +489,10 @@ public final class SessionConfig {
         int mSessionType = DEFAULT_SESSION_TYPE;
         @Nullable OutputConfig mPostviewOutputConfig;
         @NonNull ColorSpace mColorSpace = ColorSpace.UNSPECIFIED;
+        @NonNull Range<Integer> mDefaultRecordExpectedFrameRateRange =
+                StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED;
+        @NonNull Range<Integer> mDefaultPreviewExpectedFrameRateRange =
+                StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED;
     }
 
     /**
@@ -521,6 +571,29 @@ public final class SessionConfig {
                 @NonNull Range<Integer> expectedFrameRateRange) {
             mCaptureConfigBuilder.setExpectedFrameRateRange(expectedFrameRateRange);
             return this;
+        }
+
+        /**
+         * Sets the frame rate ranges requested when no explicit expected frame rate range is set:
+         * {@code recordRange} with {@link CameraDevice#TEMPLATE_RECORD} and
+         * {@code previewRange} with {@link CameraDevice#TEMPLATE_PREVIEW}. No default range is
+         * requested with other templates.
+         *
+         * <p>The range is chosen by the template of the session the config ends up in, which
+         * can differ from the template of this builder once session configs are combined.
+         *
+         * @see SessionConfig#getDefaultExpectedFrameRateRange()
+         */
+        public @NonNull Builder setDefaultExpectedFrameRateRange(
+                @NonNull Range<Integer> recordRange, @NonNull Range<Integer> previewRange) {
+            mDefaultRecordExpectedFrameRateRange = recordRange;
+            mDefaultPreviewExpectedFrameRateRange = previewRange;
+            return this;
+        }
+
+        /** Returns the template type currently set on this builder. */
+        public int getTemplateType() {
+            return mCaptureConfigBuilder.getTemplateType();
         }
 
         /**
@@ -859,7 +932,9 @@ public final class SessionConfig {
                     mInputConfiguration,
                     mSessionType,
                     mPostviewOutputConfig,
-                    mColorSpace);
+                    mColorSpace,
+                    mDefaultRecordExpectedFrameRateRange,
+                    mDefaultPreviewExpectedFrameRateRange);
         }
     }
 
@@ -895,6 +970,34 @@ public final class SessionConfig {
         }
 
         /**
+         * Keeps the first default expected frame rate ranges.
+         *
+         * <p>Default ranges never invalidate the combination, and any explicit range overrides
+         * them. Only a use case that records video provides them, so there is at most one set
+         * per session, and they only depend on the camera's supported frame rate ranges. A
+         * second, different set is unexpected, so it is logged and ignored.
+         */
+        private void setDefaultExpectedFrameRateRange(@NonNull Range<Integer> recordRange,
+                @NonNull Range<Integer> previewRange) {
+            if (StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED.equals(recordRange)
+                    && StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED.equals(previewRange)) {
+                return;
+            }
+            if (StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED.equals(mDefaultRecordExpectedFrameRateRange)
+                    && StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED.equals(
+                    mDefaultPreviewExpectedFrameRateRange)) {
+                mDefaultRecordExpectedFrameRateRange = recordRange;
+                mDefaultPreviewExpectedFrameRateRange = previewRange;
+            } else if (!mDefaultRecordExpectedFrameRateRange.equals(recordRange)
+                    || !mDefaultPreviewExpectedFrameRateRange.equals(previewRange)) {
+                Logger.w(TAG, "Different default ExpectedFrameRateRange: kept "
+                        + mDefaultRecordExpectedFrameRateRange + "/"
+                        + mDefaultPreviewExpectedFrameRateRange + ", ignored " + recordRange
+                        + "/" + previewRange);
+            }
+        }
+
+        /**
          * Add the SessionConfig to the set of SessionConfig that have been aggregated by the
          * ValidatingBuilder
          */
@@ -910,6 +1013,8 @@ public final class SessionConfig {
             }
 
             setOrVerifyExpectFrameRateRange(captureConfig.getExpectedFrameRateRange());
+            setDefaultExpectedFrameRateRange(sessionConfig.mDefaultRecordExpectedFrameRateRange,
+                    sessionConfig.mDefaultPreviewExpectedFrameRateRange);
             setOrVerifyColorSpace(sessionConfig.getColorSpace());
             setPreviewStabilizationMode(captureConfig.getPreviewStabilizationMode());
             setVideoStabilizationMode(captureConfig.getVideoStabilizationMode());
@@ -1109,7 +1214,9 @@ public final class SessionConfig {
                     mInputConfiguration,
                     mSessionType,
                     mPostviewOutputConfig,
-                    mColorSpace);
+                    mColorSpace,
+                    mDefaultRecordExpectedFrameRateRange,
+                    mDefaultPreviewExpectedFrameRateRange);
         }
     }
 }

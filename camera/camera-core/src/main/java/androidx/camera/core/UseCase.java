@@ -72,6 +72,7 @@ import androidx.camera.core.impl.stabilization.StabilizationMode;
 import androidx.camera.core.impl.stabilization.VideoStabilization;
 import androidx.camera.core.impl.utils.UseCaseUtil;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
+import androidx.camera.core.internal.DefaultVideoFrameRateRange;
 import androidx.camera.core.internal.TargetConfig;
 import androidx.camera.core.internal.compat.quirk.AeFpsRangeQuirk;
 import androidx.camera.core.internal.utils.UseCaseConfigUtil;
@@ -1237,31 +1238,78 @@ public abstract class UseCase {
     }
 
     /**
-     * Applies the AE fps range to the session config builder according to the stream spec and
-     * quirk values.
+     * Applies the AE fps range to the session config builder according to the stream spec,
+     * quirk values and the default range of the attached camera.
+     *
+     * @see #applyExpectedFrameRateRange(SessionConfig.Builder, StreamSpec, CameraInternal)
      */
     @RestrictTo(Scope.LIBRARY_GROUP)
     protected void applyExpectedFrameRateRange(SessionConfig.@NonNull Builder sessionConfigBuilder,
             @NonNull StreamSpec streamSpec) {
+        applyExpectedFrameRateRange(sessionConfigBuilder, streamSpec,
+                Preconditions.checkNotNull(getCamera()));
+    }
+
+    /**
+     * Applies the AE fps range for a session on {@code camera} to the session config builder.
+     *
+     * <p>In order of precedence, the range is the one requested in {@code streamSpec}, the range
+     * of the camera's {@link AeFpsRangeQuirk}, or, for a regular-speed session, the default
+     * ranges from {@link DefaultVideoFrameRateRange#applyTo}. Otherwise no range is set and the
+     * HAL uses its template default. The defaults are set as
+     * {@linkplain SessionConfig#getDefaultExpectedFrameRateRange() default expected frame rate
+     * ranges}, so an explicit range of a sibling stream (e.g. one bound later with a target frame
+     * rate) overrides them instead of conflicting with them.
+     */
+    @RestrictTo(Scope.LIBRARY_GROUP)
+    protected void applyExpectedFrameRateRange(SessionConfig.@NonNull Builder sessionConfigBuilder,
+            @NonNull StreamSpec streamSpec, @NonNull CameraInternal camera) {
         // Directly applies the apps' setting if the value is not FRAME_RATE_RANGE_UNSPECIFIED
         if (!FRAME_RATE_RANGE_UNSPECIFIED.equals(streamSpec.getExpectedFrameRateRange())) {
             sessionConfigBuilder.setExpectedFrameRateRange(streamSpec.getExpectedFrameRateRange());
             return;
         }
 
-        synchronized (mCameraLock) {
-            CameraInfoInternal cameraInfoInternal = Preconditions.checkNotNull(
-                    mCamera).getCameraInfoInternal();
-            List<AeFpsRangeQuirk> aeFpsRangeQuirks = cameraInfoInternal.getCameraQuirks().getAll(
-                    AeFpsRangeQuirk.class);
-            Preconditions.checkArgument(aeFpsRangeQuirks.size() <= 1,
-                    "There should not have more than one AeFpsRangeQuirk.");
-
-            if (!aeFpsRangeQuirks.isEmpty()) {
-                sessionConfigBuilder.setExpectedFrameRateRange(
-                        aeFpsRangeQuirks.get(0).getTargetAeFpsRange());
-            }
+        AeFpsRangeQuirk aeFpsRangeQuirk = getAeFpsRangeQuirk(camera);
+        if (aeFpsRangeQuirk != null) {
+            sessionConfigBuilder.setExpectedFrameRateRange(
+                    aeFpsRangeQuirk.getTargetAeFpsRange());
+            return;
         }
+
+        // The default ranges are regular-speed ranges, so they don't apply to a high-speed
+        // session, which always gets its frame rate range from the stream spec.
+        if (streamSpec.getSessionType() == SESSION_TYPE_HIGH_SPEED) {
+            return;
+        }
+        DefaultVideoFrameRateRange.applyTo(sessionConfigBuilder, getCurrentConfig(),
+                () -> camera.getCameraInfoInternal().getSupportedFrameRateRanges());
+    }
+
+    /**
+     * Returns the AE fps range this {@link UseCase} requests on {@code camera} when neither the
+     * app nor an {@link AeFpsRangeQuirk} specifies one, or
+     * {@link StreamSpec#FRAME_RATE_RANGE_UNSPECIFIED} if there is no default.
+     *
+     * @param templateType the capture template of the session.
+     * @see DefaultVideoFrameRateRange#resolve
+     */
+    @RestrictTo(Scope.LIBRARY_GROUP)
+    protected @NonNull Range<Integer> getDefaultExpectedFrameRateRange(
+            @NonNull CameraInternal camera, int templateType) {
+        if (getAeFpsRangeQuirk(camera) != null) {
+            return FRAME_RATE_RANGE_UNSPECIFIED;
+        }
+        return DefaultVideoFrameRateRange.resolve(getCurrentConfig(), templateType,
+                () -> camera.getCameraInfoInternal().getSupportedFrameRateRanges());
+    }
+
+    private static @Nullable AeFpsRangeQuirk getAeFpsRangeQuirk(@NonNull CameraInternal camera) {
+        List<AeFpsRangeQuirk> aeFpsRangeQuirks =
+                camera.getCameraInfoInternal().getCameraQuirks().getAll(AeFpsRangeQuirk.class);
+        Preconditions.checkArgument(aeFpsRangeQuirks.size() <= 1,
+                "There should not have more than one AeFpsRangeQuirk.");
+        return aeFpsRangeQuirks.isEmpty() ? null : aeFpsRangeQuirks.get(0);
     }
 
     /**
