@@ -68,11 +68,15 @@ internal class WidgetUpdateBinder<ServiceType : IInterface, UpdateData>(
         withContext(dispatcher) {
             val connection = acquireConnection()
             try {
-                val service = connection.serviceDeferred.await()
-                connection.disconnectError?.let { throw it }
+                val service =
+                    connection.serviceDeferred.await()
+                        ?: throw IllegalStateException(connection.disconnectedDeferred.await())
+                if (connection.isDisconnected) {
+                    throw IllegalStateException(connection.disconnectedDeferred.await())
+                }
                 coroutineScope {
                     val disconnectWatcher = launch {
-                        throw connection.disconnectedDeferred.await()
+                        throw IllegalStateException(connection.disconnectedDeferred.await())
                     }
                     try {
                         sendRequest.invoke(service, updateData)
@@ -167,17 +171,15 @@ internal class WidgetUpdateBinder<ServiceType : IInterface, UpdateData>(
     }
 
     private inner class BoundConnection : ServiceConnection {
-        val serviceDeferred = CompletableDeferred<ServiceType>()
-        val disconnectedDeferred = CompletableDeferred<IllegalStateException>()
+        val serviceDeferred = CompletableDeferred<ServiceType?>()
+        val disconnectedDeferred = CompletableDeferred<String>()
         private val unbound = AtomicBoolean(false)
-
-        @Volatile var disconnectError: IllegalStateException? = null
 
         // Guarded by [lock].
         var activeRequests: Int = 0
 
         val isDisconnected: Boolean
-            get() = disconnectError != null
+            get() = disconnectedDeferred.isCompleted
 
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             val localService = asInterface(service)
@@ -185,29 +187,26 @@ internal class WidgetUpdateBinder<ServiceType : IInterface, UpdateData>(
                 serviceDeferred.complete(localService)
             } else {
                 Log.e(TAG, "Binder Interface is null for action: $action")
-                failConnection(
-                    IllegalStateException("Binder interface is null for action: $action")
-                )
+                failConnection("Binder interface is null for action: $action")
             }
         }
 
         override fun onNullBinding(name: ComponentName?) {
             Log.e(TAG, "Null binding for action: $action")
-            failConnection(IllegalStateException("Null binding for action: $action"))
+            failConnection("Null binding for action: $action")
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
-            failConnection(IllegalStateException("Service disconnected for action: $action"))
+            failConnection("Service disconnected for action: $action")
         }
 
         override fun onBindingDied(name: ComponentName?) {
-            failConnection(IllegalStateException("Binding died for action: $action"))
+            failConnection("Binding died for action: $action")
         }
 
-        private fun failConnection(error: IllegalStateException) {
-            disconnectError = error
-            serviceDeferred.completeExceptionally(error)
-            disconnectedDeferred.complete(error)
+        private fun failConnection(reason: String) {
+            disconnectedDeferred.complete(reason)
+            serviceDeferred.complete(null)
             scope.launch { unbindOnce() }
         }
 
