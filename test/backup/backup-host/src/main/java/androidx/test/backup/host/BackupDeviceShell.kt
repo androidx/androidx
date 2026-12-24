@@ -597,7 +597,16 @@ internal class BackupDeviceShell(
                         "settings put secure $SETTING_TESTING_FLOWS_TYPE ${quoteIfNeeded(state.value)}"
             }
         try {
-            exec(command)
+            val output = exec(command)
+            if (output.exitCode != 0) {
+                logger.warning(
+                    commandFailureMessage(
+                        "Failed to $action on $serialNumber (exit code ${output.exitCode})",
+                        output.stderr,
+                        output.stdout,
+                    )
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

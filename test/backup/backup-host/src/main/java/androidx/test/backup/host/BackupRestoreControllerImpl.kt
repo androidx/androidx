@@ -1020,9 +1020,9 @@ internal class BackupRestoreControllerImpl(
 
     /**
      * Snapshots `backup_testing_flows_type`, runs [call] (retrying once on a testing-flow
-     * `Permission Denial`), and restores `backup_testing_flows_type` in [NonCancellable] if the
-     * call times out or is cancelled. `backup-restore` restores `bmgr`, transport, and
-     * `backup_enable_testing_flows` itself.
+     * `Permission Denial`), and restores `backup_testing_flows_type` in [NonCancellable] when
+     * [call] returns, fails, times out, or is cancelled. `backup-restore` restores `bmgr`,
+     * transport, and `backup_enable_testing_flows` itself.
      */
     private suspend fun runBackupServiceWithRecovery(
         operation: String,
@@ -1049,24 +1049,25 @@ internal class BackupRestoreControllerImpl(
             } else {
                 first
             }
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) {
-                try {
-                    withTimeoutOrNull(cleanupTimeout) {
-                        shell.restoreTestingFlowsType(testingFlowsType)
-                    }
-                        ?: logger.warning(
-                            "Restoring backup_testing_flows_type on $serialNumber did not " +
-                                "complete within $cleanupTimeout."
+        } finally {
+            if (testingFlowsType != null) {
+                withContext(NonCancellable) {
+                    try {
+                        withTimeoutOrNull(cleanupTimeout) {
+                            shell.restoreTestingFlowsType(testingFlowsType)
+                        }
+                            ?: logger.warning(
+                                "Restoring backup_testing_flows_type on $serialNumber did not " +
+                                    "complete within $cleanupTimeout."
+                            )
+                    } catch (restoreError: Exception) {
+                        logger.warning(
+                            "Failed to restore backup_testing_flows_type on $serialNumber: " +
+                                "${restoreError.message}"
                         )
-                } catch (restoreError: Exception) {
-                    logger.warning(
-                        "Failed to restore backup_testing_flows_type on $serialNumber: " +
-                            "${restoreError.message}"
-                    )
+                    }
                 }
             }
-            throw e
         }
     }
 
