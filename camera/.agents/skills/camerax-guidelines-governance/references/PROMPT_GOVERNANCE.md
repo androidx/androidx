@@ -157,13 +157,54 @@ tests, enforce this 5-stage checklist:
    - *General, Single-Source & Scoped*: Use one canonical rule source and
      CLI/env/config overrides over magic constants (respecting local changes and
      scope isolation in `camera/AGENTS.md`).
-5. **Stage 5 — Test Coverage, Cross-File Refresh & Multi-Model Audit**
-   *(re-run if Stage 4 or audit feedback introduces semantic edits)*:
+5. **Stage 5 — Test Coverage, Behavioral Dry-Run, Cross-File Refresh &
+   Multi-Model Audit**
+   *(re-run if Stage 4, dry-run, or audit feedback introduces semantic edits)*:
    - Add/update unit and edge-case tests (e.g., Gradle `test` tasks or script
      unit test suites) covering normal flows, non-default environments, and
-     recovery paths; run all tests and doc bundle format/alignment checks
-     (including AOSP Gerrit presubmit legal-contract keyword checks); and
-     complete the Step 6 Clean-Context Multi-Model Verification Loop before
+     recovery paths, and run all tests plus doc bundle format/alignment checks
+     (including AOSP Gerrit presubmit legal-contract keyword checks).
+   - *Behavioral Scenario Trace (Dry-Run — Before Final Multi-Model Sign-Off)*:
+     Skip edits that do not change agent action (typos, formatting/wrap, or
+     lossless splits/moves that add or change no pointer, route, or
+     frontmatter). Whenever a `.md` or `SKILL.md` edit changes agent behavior,
+     exemptions/caps, or routing/frontmatter discovery, have **1 cold worker**
+     per tested version trace **2–4 concrete scenarios** (splitting further
+     only if raw inputs are too large). Isolate dry-run workers from the
+     modified checkout: explicitly exempt them from workspace `AGENTS.md`/skill
+     loading, forbid reading `git diff` or edited workspace paths, pass only
+     the staged/inlined full **Old** or **New** doc bundle (never the diff),
+     and run `Old`/discovery outside the modified tree if the host auto-loads
+     root `AGENTS.md`. Source scenarios dynamically from **shared sources** (no
+     local-session dependency: `git --no-lazy-fetch log`, review history, or
+     issue descriptions with known resolutions, comments, and verdicts stripped
+     -> diff-derived boundary pairs -> optional current-session incident, never
+     as the held-out case): `>= 1` positive (should trigger/catch), `>= 1`
+     negative (adjacent valid case that must not false-block), and `>= 1`
+     **held-out** case not used while drafting (may double as the positive or
+     negative case; when adding an exemption or cap, include the positive case
+     it could suppress; if a held-out failure drives an edit, keep it as a
+     regression check and swap in a fresh unseen held-out case on re-run when
+     available). Write expected outcomes down beforehand and hide them from the
+     worker. For new gates, state machines, loops, exemptions/caps, or
+     routing/frontmatter edits, run separate cold workers on the full **Old vs.
+     New** doc bundles to compare outcomes (if outcomes match across all cases
+     for a new or changed behavioral rule, first verify the positive scenario
+     exposes the `Old` failure mode—sharpen the case if not, or revert/drop or
+     tighten the rule once confirmed `Old` already handles it or `New` still
+     misses it; a lossless split with updated routing should match) and run the
+     discovery case first, before exposing edited bodies (in a prior turn or
+     its own cold worker), starting from **root `camera/AGENTS.md` + a raw
+     task** (for frontmatter edits, from all sibling skills' `name` +
+     `description` metadata alone) to verify 1-hop discovery. Pass requires
+     matching expected outcomes on all cases (including held-out and
+     discovery); fix only when a reasonable cold reader reaches a **wrong
+     outcome** (prefer rewording or deleting over adding clauses, and keep
+     scenario cases out of `.md` guides). Cap dry-run fix retries at `<= 2`
+     per pass before escalating to the user (pre-`R1` retries do not consume
+     Step 6 rounds; post-`R1` semantic edits stay `PATCHED_PENDING_REAUDIT`
+     within Step 6's existing 5-round cap, with no separate loop).
+   - Complete the Step 6 Clean-Context Multi-Model Verification Loop before
      upload.
 
 ---
