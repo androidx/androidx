@@ -63,11 +63,15 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.pipe.CameraGraph
+import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.FrameInfo
+import androidx.camera.camera2.pipe.Request
+import androidx.camera.camera2.pipe.RequestFailure
 import androidx.camera.camera2.pipe.RequestMetadata
 import androidx.camera.camera2.testing.VerifyResultListener
 import androidx.camera.camera2.testing.toCameraControlAdapter
 import androidx.camera.camera2.testing.toCameraInfoAdapter
+import androidx.camera.common.CameraFrameNumber
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
@@ -80,6 +84,7 @@ import androidx.camera.core.UseCase
 import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.Quirks
 import androidx.camera.core.impl.SessionConfig
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.core.internal.CameraUseCaseAdapter
 import androidx.camera.testing.impl.CameraUtil
@@ -94,8 +99,10 @@ import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.runBlocking
@@ -436,6 +443,311 @@ class CameraControlAdapterDeviceTest {
         assertFutureFailedWithOperationCancellation(cameraControl.setZoomRatio(ratio))
     }
 
+    @Test
+    fun enableAndDisableTorch_underFlashModesAndRapidToggles_neverSubmitsConflictingAeFlash():
+        Unit = runBlocking {
+        assumeTrue(hasFlashUnit)
+        bindUseCase(imageAnalysis)
+        withAeFlashConflictMonitor {
+            val flashModes = listOf(ImageCapture.FLASH_MODE_ON, ImageCapture.FLASH_MODE_AUTO)
+            for (flashMode in flashModes) {
+                val expectedAeMode =
+                    if (flashMode == ImageCapture.FLASH_MODE_ON) {
+                        CONTROL_AE_MODE_ON_ALWAYS_FLASH
+                    } else {
+                        CONTROL_AE_MODE_ON_AUTO_FLASH
+                    }
+                cameraControl.flashMode = flashMode
+                waitForResult(captureCount = 60)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(expectedAeMode) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_OFF
+                        },
+                        TIMEOUT,
+                    )
+
+                repeat(3) {
+                    cameraControl.enableTorch(true).await()
+                    waitForResult(captureCount = 30)
+                        .verify(
+                            { requestMeta, _ ->
+                                requestMeta.isAeMode(CONTROL_AE_MODE_ON) &&
+                                    requestMeta[FLASH_MODE] == FLASH_MODE_TORCH
+                            },
+                            TIMEOUT,
+                        )
+
+                    cameraControl.enableTorch(false).await()
+                    waitForResult(captureCount = 30)
+                        .verify(
+                            { requestMeta, _ ->
+                                requestMeta.isAeMode(expectedAeMode) &&
+                                    requestMeta[FLASH_MODE] == FLASH_MODE_OFF
+                            },
+                            TIMEOUT,
+                        )
+                }
+
+                // Rapid back-to-back unawaited toggles ending in OFF.
+                cameraControl.enableTorch(true)
+                cameraControl.enableTorch(false)
+                cameraControl.enableTorch(true)
+                cameraControl.enableTorch(false).await()
+                waitForResult(captureCount = 60)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(expectedAeMode) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_OFF
+                        },
+                        TIMEOUT,
+                    )
+            }
+        }
+    }
+
+    @Test
+    fun enableTorchInterleavedWithFocusAndMetering_underFlashOn_neverSubmitsConflictingAeFlash():
+        Unit = runBlocking {
+        assumeTrue(hasFlashUnit)
+        assumeTrue(
+            characteristics.getMaxRegionCount(CONTROL_MAX_REGIONS_AF) > 0 ||
+                characteristics.getMaxRegionCount(CONTROL_MAX_REGIONS_AE) > 0 ||
+                characteristics.getMaxRegionCount(CONTROL_MAX_REGIONS_AWB) > 0
+        )
+        bindUseCase(imageAnalysis)
+        withAeFlashConflictMonitor {
+            cameraControl.flashMode = ImageCapture.FLASH_MODE_ON
+            val factory = SurfaceOrientedMeteringPointFactory(1.0f, 1.0f)
+            val action = FocusMeteringAction.Builder(factory.createPoint(0.5f, 0.5f)).build()
+
+            val focusFuture = cameraControl.startFocusAndMetering(action)
+            cameraControl.enableTorch(true).await()
+            runCatching { focusFuture[TIMEOUT, TimeUnit.MILLISECONDS] }
+            cameraControl.cancelFocusAndMetering().await()
+            cameraControl.enableTorch(false).await()
+
+            waitForResult(captureCount = 60)
+                .verify(
+                    { requestMeta, _ ->
+                        requestMeta.isAeMode(CONTROL_AE_MODE_ON_ALWAYS_FLASH) &&
+                            requestMeta[FLASH_MODE] == FLASH_MODE_OFF
+                    },
+                    TIMEOUT,
+                )
+        }
+    }
+
+    @Test
+    fun partialRebindAndFullUnbind_withTorchAndFlashOn_neverSubmitsConflictingAeFlash(): Unit =
+        runBlocking {
+            assumeTrue(hasFlashUnit)
+            bindUseCase(createPreview(), imageAnalysis)
+            withAeFlashConflictMonitor {
+                cameraControl.flashMode = ImageCapture.FLASH_MODE_ON
+                cameraControl.enableTorch(true).await()
+                waitForResult(captureCount = 30)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(CONTROL_AE_MODE_ON) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_TORCH
+                        },
+                        TIMEOUT,
+                    )
+
+                // Partial re-bind: add ImageCapture (FLASH_MODE_ON) while torch ON + FLASH_MODE_ON.
+                val flashOnImageCapture =
+                    ImageCapture.Builder().setFlashMode(ImageCapture.FLASH_MODE_ON).build()
+                withContext(Dispatchers.Main) { camera.addUseCases(listOf(flashOnImageCapture)) }
+                waitForResult(captureCount = 60)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(CONTROL_AE_MODE_ON) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_TORCH
+                        },
+                        TIMEOUT,
+                    )
+
+                // Partial re-bind: remove ImageCapture, then disable torch.
+                withContext(Dispatchers.Main) { camera.removeUseCases(listOf(flashOnImageCapture)) }
+                cameraControl.enableTorch(false).await()
+                waitForResult(captureCount = 60)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(CONTROL_AE_MODE_ON_ALWAYS_FLASH) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_OFF
+                        },
+                        TIMEOUT,
+                    )
+
+                // Full unbind and fresh re-bind.
+                withContext(Dispatchers.Main) { camera.removeUseCases(camera.useCases) }
+                withContext(Dispatchers.Main) {
+                    camera.addUseCases(listOf(createPreview(), imageAnalysis))
+                }
+                cameraControl.flashMode = ImageCapture.FLASH_MODE_ON
+                cameraControl.enableTorch(true).await()
+                cameraControl.enableTorch(false).await()
+                waitForResult(captureCount = 60)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(CONTROL_AE_MODE_ON_ALWAYS_FLASH) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_OFF
+                        },
+                        TIMEOUT,
+                    )
+            }
+        }
+
+    @Test
+    fun enableTorch_withCamera2InteropAeModeOff_preservesAeOffAndTorch(): Unit = runBlocking {
+        assumeTrue(hasFlashUnit)
+        assumeTrue(characteristics.isAeModeSupported(CONTROL_AE_MODE_OFF))
+        bindUseCase(imageAnalysis)
+        withAeFlashConflictMonitor {
+            cameraControl.camera2cameraControl
+                .setCaptureRequestOptions(
+                    CaptureRequestOptions.Builder()
+                        .setCaptureRequestOption(CONTROL_AE_MODE, CONTROL_AE_MODE_OFF)
+                        .build()
+                )
+                .await()
+            cameraControl.enableTorch(true).await()
+            waitForResult(captureCount = 60)
+                .verify(
+                    { requestMeta, _ ->
+                        requestMeta[CONTROL_AE_MODE] == CONTROL_AE_MODE_OFF &&
+                            requestMeta[FLASH_MODE] == FLASH_MODE_TORCH
+                    },
+                    TIMEOUT,
+                )
+            cameraControl.enableTorch(false).await()
+            cameraControl.camera2cameraControl.clearCaptureRequestOptions().await()
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun setTorchStrengthLevel_underFlashOn_appliesStrengthWithoutConflictingAeFlash(): Unit =
+        runBlocking {
+            assumeTrue(hasFlashUnit)
+            bindUseCase(imageAnalysis)
+            assumeTrue(
+                camera.cameraInfo.isTorchStrengthSupported &&
+                    camera.cameraInfo.maxTorchStrengthLevel > 1
+            )
+            val targetStrength = camera.cameraInfo.maxTorchStrengthLevel
+            val wrongStrengths = ConcurrentHashMap.newKeySet<String>()
+            val sawTargetStrength = AtomicBoolean(false)
+            withAeFlashConflictMonitor(
+                onRequest = { requestMetadata, frameNumber ->
+                    if (requestMetadata[FLASH_MODE] == FLASH_MODE_TORCH) {
+                        val strength = requestMetadata[CaptureRequest.FLASH_STRENGTH_LEVEL]
+                        if (strength == targetStrength) {
+                            sawTargetStrength.set(true)
+                        } else {
+                            wrongStrengths.add("frame=$frameNumber strength=$strength")
+                        }
+                    }
+                }
+            ) {
+                cameraControl.flashMode = ImageCapture.FLASH_MODE_ON
+                // Call setTorchStrengthLevel on main thread so LiveData updates synchronously
+                // before enableTorch(true) reads torchStrengthLiveData.value.
+                withContext(Dispatchers.Main) {
+                        cameraControl.setTorchStrengthLevel(targetStrength)
+                    }
+                    .await()
+                cameraControl.enableTorch(true).await()
+                waitForResult(captureCount = 60)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(CONTROL_AE_MODE_ON) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_TORCH &&
+                                requestMeta[CaptureRequest.FLASH_STRENGTH_LEVEL] == targetStrength
+                        },
+                        TIMEOUT,
+                    )
+                cameraControl.enableTorch(false).await()
+                waitForResult(captureCount = 60)
+                    .verify(
+                        { requestMeta, _ ->
+                            requestMeta.isAeMode(CONTROL_AE_MODE_ON_ALWAYS_FLASH) &&
+                                requestMeta[FLASH_MODE] == FLASH_MODE_OFF
+                        },
+                        TIMEOUT,
+                    )
+            }
+
+            Truth.assertWithMessage("Torch frames with unexpected strength: $wrongStrengths")
+                .that(wrongStrengths)
+                .isEmpty()
+            Truth.assertThat(sawTargetStrength.get()).isTrue()
+        }
+
+    private suspend fun withAeFlashConflictMonitor(
+        onRequest: ((RequestMetadata, Long) -> Unit)? = null,
+        block: suspend () -> Unit,
+    ) {
+        val conflicts = ConcurrentHashMap.newKeySet<String>()
+        val listener =
+            object : Request.Listener {
+                private fun inspect(requestMetadata: RequestMetadata, frameNumber: Long) {
+                    val aeMode = requestMetadata[CONTROL_AE_MODE]
+                    val flashMode = requestMetadata[FLASH_MODE]
+                    if (
+                        flashMode == FLASH_MODE_TORCH &&
+                            aeMode != null &&
+                            aeMode != CONTROL_AE_MODE_ON &&
+                            aeMode != CONTROL_AE_MODE_OFF
+                    ) {
+                        conflicts.add(
+                            "frame=$frameNumber repeating=${requestMetadata.repeating} " +
+                                "ae=$aeMode flash=$flashMode"
+                        )
+                    }
+                    onRequest?.invoke(requestMetadata, frameNumber)
+                }
+
+                override fun onStarted(
+                    requestMetadata: RequestMetadata,
+                    frameNumber: CameraFrameNumber,
+                    timestamp: CameraTimestamp,
+                ) {
+                    inspect(requestMetadata, frameNumber.value)
+                }
+
+                override fun onFailed(
+                    requestMetadata: RequestMetadata,
+                    frameNumber: CameraFrameNumber,
+                    requestFailure: RequestFailure,
+                ) {
+                    inspect(requestMetadata, frameNumber.value)
+                }
+
+                override fun onRequestSequenceAborted(requestMetadata: RequestMetadata) {
+                    inspect(requestMetadata, -1L)
+                }
+
+                override fun onTotalCaptureResult(
+                    requestMetadata: RequestMetadata,
+                    frameNumber: CameraFrameNumber,
+                    totalCaptureResult: FrameInfo,
+                ) {
+                    inspect(requestMetadata, frameNumber.value)
+                }
+            }
+        comboListener.addListener(listener, CameraXExecutors.directExecutor())
+        try {
+            block()
+        } finally {
+            comboListener.removeListener(listener)
+        }
+        Truth.assertWithMessage("Conflicting (AE, FLASH) requests: $conflicts")
+            .that(conflicts)
+            .isEmpty()
+    }
+
     private fun <T> assertFutureFailedWithOperationCancellation(future: ListenableFuture<T>) {
         Assert.assertThrows(ExecutionException::class.java) { future[3, TimeUnit.SECONDS] }
             .apply {
@@ -539,6 +851,7 @@ class CameraControlAdapterDeviceTest {
     private fun bindUseCase(vararg useCases: UseCase) {
         camera = CameraUtil.createCameraAndAttachUseCase(context, cameraSelector, *useCases)
         cameraControl = camera.cameraControl.toCameraControlAdapter()
+        comboListener = cameraControl.camera2cameraControl.requestListener
     }
 
     private fun createFakeRecordingUseCase(): FakeUseCase {

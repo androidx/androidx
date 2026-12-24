@@ -28,6 +28,7 @@ import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.defaultTorchStrengthLevel
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.maxTorchStrengthLevel
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.supportsTorchStrength
+import androidx.camera.camera2.pipe.Result3A
 import androidx.camera.core.CameraControl
 import androidx.camera.core.impl.CameraControlInternal
 import androidx.camera.core.impl.utils.Threads
@@ -36,9 +37,14 @@ import androidx.lifecycle.MutableLiveData
 import dagger.Binds
 import dagger.Module
 import dagger.multibindings.IntoSet
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Implementation of Torch control exposed by [CameraControlInternal]. */
 @CameraScope
@@ -144,13 +150,25 @@ constructor(
 
             _updateTorchStateSignal = signal
 
-            // Hold the internal AE mode to ON while the torch is turned ON. If torch is OFF, a
-            // value of null will make the state3AControl calculate the correct AE mode based on
-            // other settings.
-            state3AControl.setPreferredTorchAeModeAsync(
-                if (isFlashUnitOn(mode)) CaptureRequest.CONTROL_AE_MODE_ON else null,
-                session = session,
-            )
+            val isTorchOn = isFlashUnitOn(mode)
+            if (isTorchOn) {
+                if (mode == TorchMode.ON) {
+                    // Only set the torch strength if torch is explicitly turned on as torch
+                    // purpose.
+                    torchStrengthLiveData.value?.let {
+                        updateTorchStrengthLevelAsync(it, session = session)
+                    }
+                } else {
+                    // Use the default torch strength if torch is turned on as flash purpose.
+                    updateTorchStrengthLevelAsync(defaultTorchStrength, session = session)
+                }
+            }
+
+            // Update CONTROL_AE_MODE and FLASH_MODE atomically in State3AControl's repeating
+            // request parameters so repeating and still capture requests never observe a split
+            // (AE, FLASH) state across CameraPipe GraphLoop commands. Keep the Controller3A
+            // setTorch* call to sync GraphState3A and await Result3A confirmation frames.
+            val state3aDeferred = state3AControl.setTorchOnAsync(isTorchOn, session = session)
             val aeMode: AeMode =
                 AeMode.fromIntOrNull(state3AControl.getFinalSupportedAeMode())
                     ?: run {
@@ -162,24 +180,44 @@ constructor(
                         AeMode.ON
                     }
 
-            val deferred =
-                if (isFlashUnitOn(mode)) {
-                    if (mode == TorchMode.ON) {
-                        // Only set the torch strength if torch is explicitly turned on as torch
-                        // purpose.
-                        torchStrengthLiveData.value?.let {
-                            updateTorchStrengthLevelAsync(it, session = session)
-                        }
-                    } else {
-                        // Use the default torch strength if torch is turned on as flash purpose.
-                        updateTorchStrengthLevelAsync(defaultTorchStrength, session = session)
-                    }
-
+            val torch3aDeferred =
+                if (isTorchOn) {
                     requestControl.setTorchOnAsync(session)
                 } else {
                     requestControl.setTorchOffAsync(aeMode, session)
                 }
-            deferred.invokeOnCompletion { signal.complete(Unit) }
+            val waitJob =
+                threads.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    // Wait for Controller3A first (already time-bounded by
+                    // UseCaseCameraRequestControlImpl in production). If it did not already time
+                    // out on a stalled HAL, also wait for State3AControl's repeating-request update
+                    // under a bounded wall-clock cap so a stalled HAL cannot hang enableTorch() or
+                    // post-capture teardown holding a CameraGraph.Session.
+                    torch3aDeferred.join()
+                    @OptIn(ExperimentalCoroutinesApi::class)
+                    val torchTimedOut =
+                        !torch3aDeferred.isCancelled &&
+                            torch3aDeferred.getCompleted().status ==
+                                Result3A.Status.TIME_LIMIT_REACHED
+                    if (!torchTimedOut) {
+                        withTimeoutOrNull(
+                            TimeUnit.NANOSECONDS.toMillis(
+                                CameraGraph.Constants3A.DEFAULT_TIME_LIMIT_NS
+                            ) + CHECK_3A_TIMEOUT_BUFFER_IN_MS
+                        ) {
+                            state3aDeferred.join()
+                        }
+                    }
+                    signal.complete(Unit)
+                }
+            waitJob.invokeOnCompletion { cause ->
+                if (cause != null) {
+                    signal.completeExceptionally(
+                        CameraControl.OperationCanceledException("Camera is not active.", cause)
+                    )
+                }
+            }
+            signal.invokeOnCompletion { waitJob.cancel() }
         }
             ?: run {
                 signal.createFailureResult(

@@ -59,7 +59,7 @@ constructor(
     @GuardedBy("lock") private var _flashMode = DEFAULT_FLASH_MODE
     @GuardedBy("lock") private var _template = DEFAULT_REQUEST_TEMPLATE
     @GuardedBy("lock") private var _tryExternalFlashAeMode = false
-    @GuardedBy("lock") private var _preferredTorchAeMode: Int? = null
+    @GuardedBy("lock") private var _isTorchOn = false
     @GuardedBy("lock") private var _preferredLowLightBoostAeMode: Int? = null
     @GuardedBy("lock") private var _preferredAeMode: Int? = null
     @GuardedBy("lock") private var _preferredFocusMode: Int? = null
@@ -81,10 +81,7 @@ constructor(
      * best option.
      */
     public val preferredAeMode: Int?
-        get() =
-            synchronized(lock) {
-                _preferredTorchAeMode ?: _preferredLowLightBoostAeMode ?: _preferredAeMode
-            }
+        get() = synchronized(lock) { getPreferredAeModeLocked() }
 
     public val preferredFocusMode: Int?
         get() = synchronized(lock) { _preferredFocusMode }
@@ -115,11 +112,11 @@ constructor(
         return update()
     }
 
-    public fun setPreferredTorchAeModeAsync(
-        value: Int?,
+    public fun setTorchOnAsync(
+        value: Boolean,
         session: CameraGraph.Session? = null,
     ): Deferred<Unit> {
-        synchronized(lock) { _preferredTorchAeMode = value }
+        synchronized(lock) { _isTorchOn = value }
         return update(session)
     }
 
@@ -140,7 +137,7 @@ constructor(
         synchronized(lock) {
             _tryExternalFlashAeMode = false
             _preferredAeMode = null
-            _preferredTorchAeMode = null
+            _isTorchOn = false
             _preferredLowLightBoostAeMode = null
             _preferredFocusMode = null
             _flashMode = DEFAULT_FLASH_MODE
@@ -199,8 +196,8 @@ constructor(
                     flashMode = _flashMode,
                     template = _template,
                     tryExternalFlashAeMode = _tryExternalFlashAeMode,
-                    preferredAeMode =
-                        _preferredTorchAeMode ?: _preferredLowLightBoostAeMode ?: _preferredAeMode,
+                    isTorchOn = _isTorchOn,
+                    preferredAeMode = getPreferredAeModeLocked(),
                     preferredFocusMode = _preferredFocusMode,
                 )
             }
@@ -213,18 +210,29 @@ constructor(
                 snapshot.tryExternalFlashAeMode,
                 snapshot.preferredAeMode,
             )
+        val supportedAeMode = cameraProperties.metadata.getSupportedAeMode(finalAeMode)
+        val finalFlashMode =
+            if (
+                snapshot.isTorchOn &&
+                    (supportedAeMode == CaptureRequest.CONTROL_AE_MODE_ON ||
+                        supportedAeMode == CaptureRequest.CONTROL_AE_MODE_OFF)
+            ) {
+                CaptureRequest.FLASH_MODE_TORCH
+            } else {
+                CaptureRequest.FLASH_MODE_OFF
+            }
         val finalAfMode = snapshot.preferredFocusMode ?: getDefaultAfMode(snapshot.template)
 
         val parameters: Map<CaptureRequest.Key<*>, Any> =
             mapOf(
-                CaptureRequest.CONTROL_AE_MODE to
-                    cameraProperties.metadata.getSupportedAeMode(finalAeMode),
+                CaptureRequest.CONTROL_AE_MODE to supportedAeMode,
                 CaptureRequest.CONTROL_AF_MODE to
                     cameraProperties.metadata.getSupportedAfMode(finalAfMode),
                 CaptureRequest.CONTROL_AWB_MODE to
                     cameraProperties.metadata.getSupportedAwbMode(
                         CaptureRequest.CONTROL_AWB_MODE_AUTO
                     ),
+                CaptureRequest.FLASH_MODE to finalFlashMode,
             )
 
         try {
@@ -265,7 +273,7 @@ constructor(
                 getFinalPreferredAeMode(
                     _flashMode,
                     _tryExternalFlashAeMode,
-                    _preferredTorchAeMode ?: _preferredLowLightBoostAeMode ?: _preferredAeMode,
+                    getPreferredAeModeLocked(),
                 )
             )
         }
@@ -279,10 +287,7 @@ constructor(
     internal fun getFinalPreferredAeMode(
         flashMode: Int = synchronized(lock) { _flashMode },
         tryExternalFlashAeMode: Boolean = synchronized(lock) { _tryExternalFlashAeMode },
-        preferredAeMode: Int? =
-            synchronized(lock) {
-                _preferredTorchAeMode ?: _preferredLowLightBoostAeMode ?: _preferredAeMode
-            },
+        preferredAeMode: Int? = synchronized(lock) { getPreferredAeModeLocked() },
     ): Int {
         var preferAeMode =
             preferredAeMode
@@ -316,11 +321,18 @@ constructor(
             else -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
         }
 
+    @GuardedBy("lock")
+    private fun getPreferredAeModeLocked(): Int? =
+        (if (_isTorchOn) CaptureRequest.CONTROL_AE_MODE_ON else null)
+            ?: _preferredLowLightBoostAeMode
+            ?: _preferredAeMode
+
     /** Snapshot for consistent processing in background */
     private data class StateSnapshot(
         val flashMode: Int,
         val template: Int,
         val tryExternalFlashAeMode: Boolean,
+        val isTorchOn: Boolean,
         val preferredAeMode: Int?,
         val preferredFocusMode: Int?,
     )
