@@ -98,6 +98,9 @@ internal object BackupReportKeys {
     /** Prefix for metadata on attached files (`androidx.report.file.<fileName>.<field>`). */
     const val FILE_PREFIX = "${REPORT_PREFIX}file."
 
+    /** Test suite input with the application ID of the tested app. */
+    const val INPUT_TESTED_APPLICATION_ID = "com.android.junit.engine.tested.application.id"
+
     /** Engine input property holding the tested app's `targetSdkVersion`. */
     const val INPUT_TARGET_SDK_VERSION = "com.android.agp.test.TARGET_SDK_VERSION"
 

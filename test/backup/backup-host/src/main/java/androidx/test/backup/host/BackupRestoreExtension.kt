@@ -555,6 +555,9 @@ internal constructor(
 
             deviceImpl.cachedDeviceFacts =
                 cachedDeviceFactsFor(extensionContext, deviceImpl, currentUser, userState)
+            deviceImpl.coverage =
+                coverageSessionFor(extensionContext, adbSession)
+                    .collectorFor(deviceImpl.deviceShell, applicationId, suiteProperties)
             capture.addParticipant(deviceImpl)
             participantRegistered = true
             prepareResolvedController(
@@ -700,6 +703,22 @@ internal constructor(
                 RESTORE_WINDOW_TRACKER_KEY,
                 { RestoreCredentialWindowTracker() },
                 RestoreCredentialWindowTracker::class.java,
+            )
+
+    /**
+     * Returns the shared [BackupCoverageSession] for the test run of [context]. JUnit closes it
+     * before the ADB session, which is created first.
+     */
+    private fun coverageSessionFor(
+        context: ExtensionContext,
+        adbSession: AdbSession,
+    ): BackupCoverageSession =
+        context.root
+            .getStore(NAMESPACE)
+            .getOrComputeIfAbsent(
+                COVERAGE_SESSION_KEY,
+                { BackupCoverageSession(adbSession.scope) },
+                BackupCoverageSession::class.java,
             )
 
     /** Returns cached [DeviceFacts] for [controller], reading from the device once per serial. */
@@ -1672,7 +1691,10 @@ internal constructor(
         classAnnotations(testClass, BackupRestoreConfig::class.java)
             .map { it.applicationId }
             .firstOrNull { it.isNotEmpty() }
-            ?: BackupReportKeys.readProperty(suiteProperties, PROP_TESTED_APPLICATION_ID)
+            ?: BackupReportKeys.readProperty(
+                suiteProperties,
+                BackupReportKeys.INPUT_TESTED_APPLICATION_ID,
+            )
             ?: throw IllegalStateException(
                 "No application ID for ${testClass.name}: annotate it with @BackupRestoreConfig, " +
                     "or run it in an Android Gradle Plugin backup test suite."
@@ -1703,7 +1725,11 @@ internal constructor(
      * suite names [applicationId] as the application that it tests.
      */
     internal fun testedApksFor(applicationId: String, suiteProperties: Properties): List<Path> {
-        val testedAppId = BackupReportKeys.readProperty(suiteProperties, PROP_TESTED_APPLICATION_ID)
+        val testedAppId =
+            BackupReportKeys.readProperty(
+                suiteProperties,
+                BackupReportKeys.INPUT_TESTED_APPLICATION_ID,
+            )
         if (testedAppId != applicationId) return emptyList()
         return apkFilesIn(BackupReportKeys.readProperty(suiteProperties, PROP_TESTED_APKS))
             .map(File::toPath)
@@ -2235,6 +2261,9 @@ internal constructor(
         /** Store key of the [RestoreCredentialWindowTracker] shared across a test run. */
         private const val RESTORE_WINDOW_TRACKER_KEY = "restoreWindowTracker"
 
+        /** Store key of the [BackupCoverageSession] shared across a test run. */
+        private const val COVERAGE_SESSION_KEY = "coverageSession"
+
         /** Store key of the directory for device logs that all extensions in a test run share. */
         private const val DEVICE_LOGS_DIR_KEY = "deviceLogsDir"
 
@@ -2258,10 +2287,6 @@ internal constructor(
 
         /** Global property specifying a fallback device API level. */
         private const val PROP_DEVICE_API = "androidx.test.backup.device.api"
-
-        /** Test suite input with the application ID of the tested app. */
-        private const val PROP_TESTED_APPLICATION_ID =
-            "com.android.junit.engine.tested.application.id"
 
         /** Test suite input with the comma-separated serial numbers selected by AGP. */
         private const val PROP_AGP_SERIAL_IDS = "com.android.junit.engine.serial.ids"

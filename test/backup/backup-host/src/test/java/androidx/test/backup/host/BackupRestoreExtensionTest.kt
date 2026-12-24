@@ -2077,6 +2077,64 @@ class BackupRestoreExtensionTest {
             }
         }
 
+    /** The coverage agent has to be gone before the ADB session closes. */
+    @Test
+    fun codeCoverageIsCollectedUntilTheEndOfTheTestRun() = withSuiteSink { sink ->
+        val app = FakeCoveredApp("com.example.outer", tempFolder.newFolder("device"))
+        val device = FakeAdbDevice(SERIAL_1)
+        device.stubOnlineDevices(SERIAL_1 to 34)
+        device.onShell { command ->
+            if (command == "pm clear com.example.outer") shellOutput("Success\n")
+            else app.answer(command)
+        }
+        val suiteFile =
+            suitePropertiesFile(
+                TESTED_APPLICATION_ID to "com.example.outer",
+                "com.android.agp.test.COVERAGE_TYPE" to "ON_THE_FLY",
+                "com.android.junit.engine.coverage.dir" to tempFolder.newFolder("coverage").path,
+                "android-test.test-package-id" to "com.example.outer.test",
+                "com.android.tools.coverage.dumpOnKill" to "true",
+            )
+        val extension =
+            BackupRestoreExtension(
+                adbSessionProvider = { device.session },
+                fileAttachmentPublisher = sink,
+                suitePropertiesPathProvider = { suiteFile.path },
+            )
+        val testClass =
+            childContext(
+                context,
+                CLASS_ID,
+                suiteSink = sink,
+                testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+            )
+        val test =
+            childContext(
+                testClass,
+                TEST_ID,
+                suiteSink = sink,
+                testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+            )
+        extension.beforeAll(testClass)
+        extension.beforeEach(test)
+
+        val controller =
+            extension.resolveParameter(
+                parameterContext(controllerMethod("singleSourceRoleMethod", 1), 0),
+                test,
+            ) as BackupRestoreControllerImpl
+        runBlocking { controller.coverage!!.beforeStart() }
+        assertNotNull(app.registeredAgent)
+
+        extension.afterEach(test)
+        extension.afterAll(testClass)
+        var agentWhenAdbCloses: String? = "not closed"
+        doAnswer { agentWhenAdbCloses = app.registeredAgent }.`when`(device.session).close()
+        rootStore.closeAll()
+
+        assertNull(agentWhenAdbCloses)
+    }
+
     @Test
     fun resolveParameterUsesAgpSuitePropertySerialIdsEndToEndAndLogsSource() =
         withSuiteSink { sink ->
