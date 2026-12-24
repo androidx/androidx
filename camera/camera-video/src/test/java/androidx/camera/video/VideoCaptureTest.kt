@@ -169,6 +169,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadows.ShadowBuild
 
 private val ANY_SIZE by lazy { Size(640, 480) }
 private const val CAMERA_ID_0 = "0"
@@ -1964,11 +1965,192 @@ class VideoCaptureTest {
         addAndAttachUseCases(videoCapture)
 
         // Assert.
-        assertThat(surfaceRequest).isNotNull()
-        assertThat(surfaceRequest!!.resolution).isEqualTo(rectToSize(targetCropRect))
-        assertThat(videoCapture.cropRect).isEqualTo(targetCropRect)
+        val request = requireNotNull(surfaceRequest)
+        val cameraEdge = requireNotNull(videoCapture.cameraEdge)
+        assertThat(request.resolution).isEqualTo(rectToSize(targetCropRect))
+        assertThat(cameraEdge.streamSpec.resolution)
+            .isEqualTo(videoCapture.attachedSurfaceResolution)
+        assertThat(videoCapture.cropRect).isEqualTo(Rect(240, 0, 1680, 1080))
         assertThat(videoCapture.rotationDegrees)
             .isEqualTo(sourceRotationDegrees - targetRotationDegrees)
+        assertThat(videoCapture.node).isNotNull()
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_preservesCenterOffset() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1280, 720),
+            sourceCropRect = Rect(280, 0, 1000, 720),
+            inProgressCropRect = Rect(0, 0, 720, 720),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 90,
+            expectedCropRect = Rect(280, 0, 1000, 720),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_preservesStartOffset() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1280, 720),
+            sourceCropRect = Rect(0, 0, 720, 720),
+            inProgressCropRect = Rect(0, 0, 720, 720),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 90,
+            expectedCropRect = Rect(0, 0, 720, 720),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_preservesEndOffset() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1280, 720),
+            sourceCropRect = Rect(560, 0, 1280, 720),
+            inProgressCropRect = Rect(0, 0, 720, 720),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 90,
+            expectedCropRect = Rect(560, 0, 1280, 720),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_downscalePreservesNonZeroOrigin() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1920, 1080),
+            sourceCropRect = Rect(420, 0, 1500, 1080),
+            inProgressCropRect = Rect(0, 0, 720, 720),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 90,
+            expectedCropRect = Rect(420, 0, 1500, 1080),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_upscalePreservesNonZeroOrigin() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1280, 720),
+            sourceCropRect = Rect(280, 0, 1000, 720),
+            inProgressCropRect = Rect(0, 0, 1080, 1080),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 90,
+            expectedCropRect = Rect(280, 0, 1000, 720),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_widerTargetAspectRatioStaysInBounds() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1440, 1080),
+            sourceCropRect = Rect(0, 0, 1440, 1080),
+            inProgressCropRect = Rect(0, 0, 720, 1280),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 90,
+            expectedCropRect = Rect(0, 135, 1440, 945),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_widerTargetThanViewPort_keepsInputResolution() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1920, 1080),
+            sourceCropRect = Rect(420, 0, 1500, 1080),
+            inProgressCropRect = Rect(0, 0, 1920, 1080),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 0,
+            expectedCropRect = Rect(420, 236, 1500, 844),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_widerTargetPreservesStartOffset() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1920, 1080),
+            sourceCropRect = Rect(0, 0, 1080, 1080),
+            inProgressCropRect = Rect(0, 0, 1920, 1080),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 0,
+            expectedCropRect = Rect(0, 236, 1080, 844),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_narrowerTargetWithNonZeroOriginAndRotation() {
+        assertInProgressTransformationCropRect(
+            resolution = Size(1920, 1080),
+            sourceCropRect = Rect(200, 100, 1800, 1000),
+            inProgressCropRect = Rect(0, 0, 900, 900),
+            inProgressRotationDegrees = 90,
+            sensorRotationDegrees = 180,
+            expectedCropRect = Rect(550, 100, 1450, 1000),
+        )
+    }
+
+    @Test
+    fun adjustCropRect_withInProgressTransformation_skipsSizeCannotEncodeVideoQuirk() {
+        ShadowBuild.setBrand("motorola")
+        ShadowBuild.setModel("moto c")
+        assertInProgressTransformationCropRect(
+            resolution = Size(1280, 720),
+            sourceCropRect = Rect(0, 0, 1280, 720),
+            inProgressCropRect = Rect(0, 0, 360, 640),
+            inProgressRotationDegrees = 0,
+            sensorRotationDegrees = 90,
+            videoEncoderInfoFinder =
+                VideoEncoderInfo.Finder {
+                    createVideoEncoderInfo(widthAlignment = 16, heightAlignment = 16)
+                },
+            expectedCropRect = Rect(0, 0, 1280, 720),
+        )
+    }
+
+    private fun assertInProgressTransformationCropRect(
+        resolution: Size,
+        sourceCropRect: Rect,
+        inProgressCropRect: Rect,
+        inProgressRotationDegrees: Int,
+        sensorRotationDegrees: Int,
+        expectedCropRect: Rect,
+        videoEncoderInfoFinder: VideoEncoderInfo.Finder? = null,
+    ) {
+        // Arrange.
+        var surfaceRequest: SurfaceRequest? = null
+        val videoOutput =
+            createVideoOutput(surfaceRequestListener = { request, _ -> surfaceRequest = request })
+        val videoCapture =
+            createVideoCapture(
+                videoOutput = videoOutput,
+                videoEncoderInfoFinder = videoEncoderInfoFinder,
+            )
+        setupCamera(sensorRotation = sensorRotationDegrees)
+        createCameraUseCaseAdapter()
+        setSuggestedStreamSpec(resolution = resolution)
+        videoOutput.updateStreamInfo(
+            createStreamInfo(
+                transformationInfo =
+                    createTransformationInfo(
+                        cropRect = inProgressCropRect,
+                        rotationDegrees = inProgressRotationDegrees,
+                    )
+            )
+        )
+        videoCapture.setViewPortCropRect(sourceCropRect)
+
+        // Act.
+        addAndAttachUseCases(videoCapture)
+
+        // Assert.
+        val request = requireNotNull(surfaceRequest)
+        val cameraEdge = requireNotNull(videoCapture.cameraEdge)
+        val actualCropRect = requireNotNull(videoCapture.cropRect)
+        assertThat(request.resolution).isEqualTo(rectToSize(inProgressCropRect))
+        assertThat(cameraEdge.streamSpec.resolution).isEqualTo(resolution)
+        assertThat(cameraEdge.cropRect).isEqualTo(expectedCropRect)
+        assertThat(videoCapture.node).isNotNull()
+        assertThat(actualCropRect).isEqualTo(expectedCropRect)
+        assertThat(sourceCropRect.contains(actualCropRect)).isTrue()
+        assertThat(actualCropRect.left).isAtLeast(0)
+        assertThat(actualCropRect.top).isAtLeast(0)
+        assertThat(actualCropRect.right).isAtMost(resolution.width)
+        assertThat(actualCropRect.bottom).isAtMost(resolution.height)
     }
 
     @Test
