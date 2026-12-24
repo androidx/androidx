@@ -18,6 +18,7 @@
 
 package androidx.camera.integration.core
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES
@@ -42,6 +43,7 @@ import android.util.Range
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.camera2.adapter.awaitUntil
 import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.setCamera2CaptureRequestConfigurator
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.ImageAnalysis
@@ -65,7 +67,9 @@ import androidx.camera.video.VideoCapture
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -114,12 +118,21 @@ class CaptureOptionSubmissionTest(
 
     // Capture callback added to session, so only a repeating capture callback, not non-repeating
     private lateinit var sessionCaptureCallback: Camera2CaptureCallbackImpl
+    private val capturedConfiguratorParams = CopyOnWriteArrayList<Map<CaptureRequest.Key<*>, Any>>()
 
+    @SuppressLint("RestrictedApiAndroidX")
     @Before
     fun setUp(): Unit = runBlocking {
         assumeTrue(CameraUtil.hasCameraWithLensFacing(cameraSelector.lensFacing!!))
+        capturedConfiguratorParams.clear()
 
-        ProcessCameraProvider.configureInstance(cameraConfig)
+        val observedConfig =
+            CameraXConfig.Builder.fromConfig(cameraConfig)
+                .setCamera2CaptureRequestConfigurator { params ->
+                    capturedConfiguratorParams.add(params.toMap())
+                }
+                .build()
+        ProcessCameraProvider.configureInstance(observedConfig)
         cameraProvider = ProcessCameraProvider.getInstance(context)[10, TimeUnit.SECONDS]
         sessionCaptureCallback = Camera2CaptureCallbackImpl()
 
@@ -271,45 +284,54 @@ class CaptureOptionSubmissionTest(
     }
 
     @Test
-    fun canOverwriteFpsRangeWithCamera2Interop_whenAnotherSetViaSetTargetFrameRate() = runBlocking {
-        val targetFpsRange = getSupportedFpsRanges().firstOrNull { it.upper <= 30 }
-        val interopFpsRange = getSupportedFpsRanges().lastOrNull { it.upper <= 30 }
-        assumeTrue(
-            "Run the test only when two different supported FPS ranges can be found.",
-            targetFpsRange != null && interopFpsRange != null && targetFpsRange != interopFpsRange,
-        )
+    fun canOverwriteFpsRangeWithCamera2Interop_whenAnotherSetViaSetTargetFrameRate(): Unit =
+        runBlocking {
+            val targetFpsRange = getSupportedFpsRanges().firstOrNull { it.upper <= 30 }
+            val interopFpsRange = getSupportedFpsRanges().lastOrNull { it.upper <= 30 }
+            assumeTrue(
+                "Run the test only when two different supported FPS ranges can be found.",
+                targetFpsRange != null &&
+                    interopFpsRange != null &&
+                    targetFpsRange != interopFpsRange,
+            )
 
-        var lastSubmittedFpsRange: Range<Int>? = null
-        val result = sessionCaptureCallback.verify { captureRequest, _ ->
-            captureRequest[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE]?.let {
-                lastSubmittedFpsRange = it
+            var lastSubmittedFpsRange: Range<Int>? = null
+            val result = sessionCaptureCallback.verify { captureRequest, _ ->
+                captureRequest[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE]?.let {
+                    lastSubmittedFpsRange = it
+                }
+                captureRequest[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] == interopFpsRange
             }
-            captureRequest[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] == interopFpsRange
+
+            bindUseCases(
+                listOf(
+                    Preview.Builder().setTargetFrameRate(targetFpsRange!!),
+                    // since Preview & VideoCapture already has FPS APIs, Camera2Interop isn't
+                    // needed
+                    // when they are bound.
+                    ImageCapture.Builder().also {
+                        Camera2Interop.Extender(it)
+                            .setCaptureRequestOption(
+                                CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                                interopFpsRange!!,
+                            )
+                    },
+                )
+            )
+
+            val isCompleted = result.awaitUntil(timeoutMillis = 10000)
+            assertWithMessage(
+                    "Test failed for FPS range = $interopFpsRange" +
+                        ", lastSubmittedFpsRange = $lastSubmittedFpsRange"
+                )
+                .that(isCompleted)
+                .isTrue()
+            val configuredFpsRanges = capturedConfiguratorParams.mapNotNull {
+                it[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE]
+            }
+            assertThat(configuredFpsRanges).isNotEmpty()
+            assertThat(configuredFpsRanges.toSet()).containsExactly(interopFpsRange)
         }
-
-        bindUseCases(
-            listOf(
-                Preview.Builder().setTargetFrameRate(targetFpsRange!!),
-                // since Preview & VideoCapture already has FPS APIs, Camera2Interop isn't needed
-                // when they are bound.
-                ImageCapture.Builder().also {
-                    Camera2Interop.Extender(it)
-                        .setCaptureRequestOption(
-                            CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
-                            interopFpsRange!!,
-                        )
-                },
-            )
-        )
-
-        val isCompleted = result.awaitUntil(timeoutMillis = 10000)
-        assertWithMessage(
-                "Test failed for FPS range = $interopFpsRange" +
-                    ", lastSubmittedFpsRange = $lastSubmittedFpsRange"
-            )
-            .that(isCompleted)
-            .isTrue()
-    }
 
     @Test
     @SdkSuppress(minSdkVersion = 33)
@@ -451,44 +473,97 @@ class CaptureOptionSubmissionTest(
     }
 
     @Test
-    fun canOverwriteStabilizationWithCamera2Interop_whenEnabledAtVideoCapture() = runBlocking {
-        val targetStabilizationMode = CONTROL_VIDEO_STABILIZATION_MODE_OFF
+    fun canOverwriteStabilizationWithCamera2Interop_whenEnabledAtVideoCapture(): Unit =
+        runBlocking {
+            val targetStabilizationMode = CONTROL_VIDEO_STABILIZATION_MODE_OFF
 
-        assumeTrue(
-            "Video stabilization not supported",
-            getSupportedStabilizationModes().contains(CONTROL_VIDEO_STABILIZATION_MODE_ON),
-        )
+            assumeTrue(
+                "Video stabilization not supported",
+                getSupportedStabilizationModes().contains(CONTROL_VIDEO_STABILIZATION_MODE_ON),
+            )
 
-        var lastSubmittedMode: Int? = null
-        val result = sessionCaptureCallback.verify { captureRequest, _ ->
-            captureRequest[CONTROL_VIDEO_STABILIZATION_MODE]?.let { lastSubmittedMode = it }
-            captureRequest[CONTROL_VIDEO_STABILIZATION_MODE] == targetStabilizationMode
+            var lastSubmittedMode: Int? = null
+            val result = sessionCaptureCallback.verify { captureRequest, _ ->
+                captureRequest[CONTROL_VIDEO_STABILIZATION_MODE]?.let { lastSubmittedMode = it }
+                captureRequest[CONTROL_VIDEO_STABILIZATION_MODE] == targetStabilizationMode
+            }
+
+            bindUseCases(
+                listOf(
+                    // since Preview & VideoCapture already has stabilization APIs, Camera2Interop
+                    // isn't
+                    // needed when they are bound. Also, ImageCapture-only is more complex due to
+                    // MeteringRepeating and may pick up further issues.
+                    ImageAnalysis.Builder().also {
+                        Camera2Interop.Extender(it)
+                            .setCaptureRequestOption(
+                                CONTROL_VIDEO_STABILIZATION_MODE,
+                                targetStabilizationMode,
+                            )
+                    },
+                    VideoCapture.Builder(Recorder.Builder().build())
+                        .setVideoStabilizationEnabled(true),
+                )
+            )
+
+            val isCompleted = result.awaitUntil(timeoutMillis = 10000)
+            assertWithMessage(
+                    "Test failed for stabilization mode = $targetStabilizationMode" +
+                        ", lastSubmittedMode = $lastSubmittedMode"
+                )
+                .that(isCompleted)
+                .isTrue()
+            val configuredModes = capturedConfiguratorParams.mapNotNull {
+                it[CONTROL_VIDEO_STABILIZATION_MODE]
+            }
+            assertThat(configuredModes).isNotEmpty()
+            assertThat(configuredModes.toSet()).containsExactly(targetStabilizationMode)
         }
 
-        bindUseCases(
-            listOf(
-                // since Preview & VideoCapture already has stabilization APIs, Camera2Interop isn't
-                // needed when they are bound. Also, ImageCapture-only is more complex due to
-                // MeteringRepeating and may pick up further issues.
-                ImageAnalysis.Builder().also {
-                    Camera2Interop.Extender(it)
-                        .setCaptureRequestOption(
-                            CONTROL_VIDEO_STABILIZATION_MODE,
-                            targetStabilizationMode,
-                        )
-                },
-                VideoCapture.Builder(Recorder.Builder().build()).setVideoStabilizationEnabled(true),
-            )
-        )
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun canOverwritePreviewStabilizationWithCamera2Interop_whenEnabledAtPreview(): Unit =
+        runBlocking {
+            val targetStabilizationMode = CONTROL_VIDEO_STABILIZATION_MODE_OFF
 
-        val isCompleted = result.awaitUntil(timeoutMillis = 10000)
-        assertWithMessage(
-                "Test failed for stabilization mode = $targetStabilizationMode" +
-                    ", lastSubmittedMode = $lastSubmittedMode"
+            assumeTrue(
+                "Preview stabilization not supported",
+                getSupportedStabilizationModes()
+                    .contains(CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION),
             )
-            .that(isCompleted)
-            .isTrue()
-    }
+
+            var lastSubmittedMode: Int? = null
+            val result = sessionCaptureCallback.verify { captureRequest, _ ->
+                captureRequest[CONTROL_VIDEO_STABILIZATION_MODE]?.let { lastSubmittedMode = it }
+                captureRequest[CONTROL_VIDEO_STABILIZATION_MODE] == targetStabilizationMode
+            }
+
+            bindUseCases(
+                listOf(
+                    Preview.Builder().setPreviewStabilizationEnabled(true),
+                    ImageCapture.Builder().also {
+                        Camera2Interop.Extender(it)
+                            .setCaptureRequestOption(
+                                CONTROL_VIDEO_STABILIZATION_MODE,
+                                targetStabilizationMode,
+                            )
+                    },
+                )
+            )
+
+            val isCompleted = result.awaitUntil(timeoutMillis = 10000)
+            assertWithMessage(
+                    "Test failed for stabilization mode = $targetStabilizationMode" +
+                        ", lastSubmittedMode = $lastSubmittedMode"
+                )
+                .that(isCompleted)
+                .isTrue()
+            val configuredModes = capturedConfiguratorParams.mapNotNull {
+                it[CONTROL_VIDEO_STABILIZATION_MODE]
+            }
+            assertThat(configuredModes).isNotEmpty()
+            assertThat(configuredModes.toSet()).containsExactly(targetStabilizationMode)
+        }
 
     @Test
     fun canSetFlashModeToTorchWithCamera2Interop() = runBlocking {
@@ -623,6 +698,7 @@ class CaptureOptionSubmissionTest(
         if (useCaseBuilders.isEmpty()) {
             return
         }
+        capturedConfiguratorParams.clear()
 
         withContext(Dispatchers.Main) {
             val useCases = mutableListOf<UseCase>()
