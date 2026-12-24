@@ -29,6 +29,7 @@ import android.util.Size
 import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.camera.camera2.impl.Camera2ImplConfig
+import androidx.camera.camera2.internal.StreamUseCaseUtil.STREAM_USE_CASE_STREAM_SPEC_OPTION
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraEffect
@@ -74,6 +75,7 @@ import androidx.camera.core.impl.CameraMode
 import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.Identifier
+import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
 import androidx.camera.core.impl.ImageOutputConfig
 import androidx.camera.core.impl.MutableOptionsBundle
@@ -137,6 +139,7 @@ import org.robolectric.util.ReflectionHelpers
 
 private const val CAMERA_ID = "0"
 private const val SECONDARY_CAMERA_ID = "1"
+private val FRAME_RATE_30 = Range(30, 30)
 
 /** Unit tests for [CameraUseCaseAdapter]. */
 @RunWith(RobolectricTestRunner::class)
@@ -629,6 +632,228 @@ class CameraUseCaseAdapterTest {
 
         // Assert.
         assertThat(fakeCamera.useCaseUpdateHistory).containsExactly(preview)
+    }
+
+    @Test
+    fun addUseCases_unchangedOptionsWithExtraSessionConfigOptions_doesNotUpdateExistingUseCase() {
+        // Arrange: preview has an extra SessionConfig option not in attachedStreamSpec, and its
+        // StreamSpec carries StreamUseCase.PREVIEW.
+        val extraSessionOption: Config.Option<Int> =
+            Config.Option.create("test.extraSessionOption", Int::class.javaObjectType)
+        val defaultSessionConfig =
+            androidx.camera.core.impl.SessionConfig.Builder()
+                .addImplementationOptions(
+                    MutableOptionsBundle.create().apply { insertOption(extraSessionOption, 42) }
+                )
+                .build()
+        val previewWithExtraSessionOption =
+            Preview.Builder()
+                .apply {
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_DEFAULT_SESSION_CONFIG,
+                        defaultSessionConfig,
+                    )
+                }
+                .build()
+        setSuggestedStreamSpecWithImplementationOptions(
+            PreviewConfig::class.java,
+            streamUseCase = StreamUseCase.PREVIEW.value,
+        )
+        adapter.addUseCases(setOf(previewWithExtraSessionOption))
+        adapter.attachUseCases()
+        assertThat(
+                previewWithExtraSessionOption.sessionConfig.implementationOptions.containsOption(
+                    extraSessionOption
+                )
+            )
+            .isTrue()
+        assertThat(
+                requireNotNull(
+                        previewWithExtraSessionOption.attachedStreamSpec?.implementationOptions
+                    )
+                    .containsOption(extraSessionOption)
+            )
+            .isFalse()
+
+        // Act: adding another UseCase with unchanged StreamSpec options on preview.
+        adapter.addUseCases(setOf(analysis))
+
+        // Assert: no spurious onUseCaseUpdated() because attachedStreamSpec options did not change.
+        assertThat(fakeCamera.useCaseUpdateHistory).isEmpty()
+    }
+
+    @Test
+    fun addUseCasesEnteringStreamSharing_updatesExistingUseCaseWhenOptionsChange() {
+        // Arrange: preview and image capture are attached.
+        setSuggestedStreamSpecWithImplementationOptions(
+            ImageCaptureConfig::class.java,
+            targetName = "initialName",
+        )
+        adapter.addUseCases(setOf(preview, image))
+        adapter.attachUseCases()
+        assertThat(image.sessionConfig.implementationOptions.retrieveOption(OPTION_TARGET_NAME))
+            .isEqualTo("initialName")
+        val imageFrameRateRange = image.sessionConfig.expectedFrameRateRange
+
+        // Act: adding VideoCapture detaches Preview and attaches StreamSharing instead, while the
+        // suggested StreamSpec options for kept ImageCapture change.
+        setSuggestedStreamSpecWithImplementationOptions(
+            ImageCaptureConfig::class.java,
+            targetName = "updatedName",
+        )
+        adapter.addUseCases(setOf(video))
+
+        // Assert: the kept image capture is updated with the new options.
+        assertThat(adapter.cameraUseCases).contains(adapter.getStreamSharing())
+        assertThat(fakeCamera.useCaseUpdateHistory).containsExactly(image)
+        assertThat(image.sessionConfig.implementationOptions.retrieveOption(OPTION_TARGET_NAME))
+            .isEqualTo("updatedName")
+        assertThat(image.sessionConfig.expectedFrameRateRange).isEqualTo(imageFrameRateRange)
+        assertThat(
+                requireNotNull(image.attachedStreamSpec?.implementationOptions)
+                    .retrieveOption(OPTION_TARGET_NAME)
+            )
+            .isEqualTo("updatedName")
+    }
+
+    @Test
+    fun removeUseCasesExitingStreamSharing_updatesStreamUseCaseOnExistingUseCase() {
+        // Arrange: StreamSharing is active and image capture has no stream use case populated.
+        setSuggestedStreamSpecWithImplementationOptions(
+            ImageCaptureConfig::class.java,
+            streamUseCase = null,
+        )
+        adapter.addUseCases(setOf(preview, video, image))
+        adapter.attachUseCases()
+        assertThat(adapter.cameraUseCases).contains(adapter.getStreamSharing())
+        assertThat(
+                requireNotNull(image.attachedStreamSpec?.implementationOptions)
+                    .containsOption(STREAM_USE_CASE_STREAM_SPEC_OPTION)
+            )
+            .isFalse()
+        val imageFrameRateRange = image.sessionConfig.expectedFrameRateRange
+
+        // Act: removing VideoCapture detaches StreamSharing and attaches Preview, while the
+        // combined session qualifies for stream use cases again.
+        setSuggestedStreamSpecWithImplementationOptions(
+            ImageCaptureConfig::class.java,
+            streamUseCase = StreamUseCase.STILL_CAPTURE.value,
+        )
+        adapter.removeUseCases(setOf(video))
+
+        // Assert: the kept image capture is updated with STILL_CAPTURE.
+        assertThat(adapter.cameraUseCases).containsExactly(preview, image)
+        assertThat(fakeCamera.useCaseUpdateHistory).containsExactly(image)
+        assertStreamUseCaseOption(image, StreamUseCase.STILL_CAPTURE.value, imageFrameRateRange)
+    }
+
+    @Test
+    fun removeUseCases_notUpdateExistingUseCases() {
+        // Arrange: return a changed StreamSpec for preview during pure removal so the test isolates
+        // CameraUseCaseAdapter's detach-only guard rather than StreamSpecsCalculator's empty-add
+        // fast path.
+        val overridingCalculator =
+            object : StreamSpecsCalculator by streamSpecsCalculator {
+                override fun calculateSuggestedStreamSpecs(
+                    cameraMode: Int,
+                    cameraInfoInternal: CameraInfoInternal,
+                    newUseCases: List<UseCase>,
+                    attachedUseCases: List<UseCase>,
+                    cameraConfig: CameraConfig,
+                    sessionType: Int,
+                    targetFrameRate: Range<Int>,
+                    isFeatureComboInvocation: Boolean,
+                    findSupportedFrameRateRanges: Boolean,
+                    effectResolutionValidators: Map<UseCase, androidx.core.util.Predicate<Size>>,
+                    colorSpace: androidx.camera.core.ColorSpace,
+                ): StreamSpecQueryResult {
+                    val result =
+                        streamSpecsCalculator.calculateSuggestedStreamSpecs(
+                            cameraMode,
+                            cameraInfoInternal,
+                            newUseCases,
+                            attachedUseCases,
+                            cameraConfig,
+                            sessionType,
+                            targetFrameRate,
+                            isFeatureComboInvocation,
+                            findSupportedFrameRateRanges,
+                            effectResolutionValidators,
+                            colorSpace,
+                        )
+                    if (newUseCases.isEmpty() && preview in attachedUseCases) {
+                        val updatedSpecs = result.streamSpecs.toMutableMap()
+                        updatedSpecs[preview] =
+                            createStreamSpecWithImplementationOptions(
+                                streamUseCase = StreamUseCase.PREVIEW.value
+                            )
+                        return StreamSpecQueryResult(updatedSpecs, result.supportedFrameRateRanges)
+                    }
+                    return result
+                }
+            }
+        val adapterWithOverride =
+            CameraUseCaseAdapter(
+                fakeCamera,
+                cameraCoordinator,
+                overridingCalculator,
+                useCaseConfigFactory,
+            )
+        adaptersToDetach.add(adapterWithOverride)
+        setSuggestedStreamSpecWithImplementationOptions(
+            PreviewConfig::class.java,
+            streamUseCase = StreamUseCase.PREVIEW_VIDEO_STILL.value,
+        )
+        adapterWithOverride.addUseCases(setOf(preview, analysis))
+        adapterWithOverride.attachUseCases()
+
+        // Act: only removing use cases (no new camera use cases attached).
+        adapterWithOverride.removeUseCases(setOf(analysis))
+
+        // Assert: the existing use case is not updated to avoid flickering.
+        assertThat(fakeCamera.useCaseUpdateHistory).doesNotContain(preview)
+        assertStreamUseCaseOption(preview, StreamUseCase.PREVIEW_VIDEO_STILL.value)
+    }
+
+    private fun setSuggestedStreamSpecWithImplementationOptions(
+        configClass: Class<out UseCaseConfig<*>>,
+        streamUseCase: Long? = null,
+        targetName: String = "fakeName",
+    ) {
+        fakeCameraDeviceSurfaceManager.setSuggestedStreamSpec(
+            CAMERA_ID,
+            configClass,
+            createStreamSpecWithImplementationOptions(streamUseCase, targetName),
+        )
+    }
+
+    private fun createStreamSpecWithImplementationOptions(
+        streamUseCase: Long? = null,
+        targetName: String = "fakeName",
+    ): StreamSpec {
+        val optionsBundle = MutableOptionsBundle.create()
+        optionsBundle.insertOption(OPTION_TARGET_NAME, targetName)
+        streamUseCase?.let { optionsBundle.insertOption(STREAM_USE_CASE_STREAM_SPEC_OPTION, it) }
+        return StreamSpec.builder(Size(1920, 1080))
+            .setExpectedFrameRateRange(FRAME_RATE_30)
+            .setImplementationOptions(Camera2ImplConfig(optionsBundle))
+            .build()
+    }
+
+    private fun assertStreamUseCaseOption(
+        useCase: UseCase,
+        expectedStreamUseCase: Long,
+        expectedFrameRateRange: Range<Int> = FRAME_RATE_30,
+    ) {
+        val sessionConfigOptions = useCase.sessionConfig.implementationOptions
+        assertThat(sessionConfigOptions.retrieveOption(STREAM_USE_CASE_STREAM_SPEC_OPTION))
+            .isEqualTo(expectedStreamUseCase)
+        assertThat(sessionConfigOptions.retrieveOption(OPTION_TARGET_NAME)).isEqualTo("fakeName")
+        assertThat(useCase.sessionConfig.expectedFrameRateRange).isEqualTo(expectedFrameRateRange)
+        val attachedStreamSpecOptions =
+            requireNotNull(useCase.attachedStreamSpec?.implementationOptions)
+        assertThat(attachedStreamSpecOptions.retrieveOption(STREAM_USE_CASE_STREAM_SPEC_OPTION))
+            .isEqualTo(expectedStreamUseCase)
     }
 
     @Test
