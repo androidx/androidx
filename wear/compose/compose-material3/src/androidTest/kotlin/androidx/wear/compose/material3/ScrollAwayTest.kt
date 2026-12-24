@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.testutils.WithTouchSlop
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.testutils.assertDoesNotContainColor
+import androidx.compose.testutils.assertPixels
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -105,15 +106,22 @@ class ScrollAwayTest {
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
     }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     @Test
     fun doesNotShowTimeTextWhenEnteringCompositionWhileScrolled() {
+        val timeTextColor = Color.Red
         var firstFrameY: Float? = null
         var showTimeText by mutableStateOf(false)
         lateinit var scrollState: TransformingLazyColumnState
         rule.setContentWithTheme {
             scrollState = rememberTransformingLazyColumnState()
             WithTouchSlop(0f) {
-                Box(modifier = Modifier.size(200.dp)) {
+                Box(
+                    modifier =
+                        Modifier.size(200.dp)
+                            .background(MaterialTheme.colorScheme.background)
+                            .testTag(TEST_TAG)
+                ) {
                     TransformingLazyColumn(
                         state = scrollState,
                         modifier = Modifier.fillMaxSize().testTag(SCROLL_TAG),
@@ -129,6 +137,7 @@ class ScrollAwayTest {
                                         scrollInfoProvider = ScrollInfoProvider(scrollState),
                                         screenStage = { ScreenStage.Scrolling },
                                     )
+                                    .background(timeTextColor)
                                     .onGloballyPositioned { coordinates ->
                                         if (firstFrameY == null) {
                                             firstFrameY = coordinates.positionInRoot().y
@@ -142,13 +151,132 @@ class ScrollAwayTest {
 
         // Scroll down so the header is completely scrolled away
         rule.onNodeWithTag(SCROLL_TAG).performTouchInput { swipeUp() }
-        // Bring into composition while already scrolled down
-        rule.runOnIdle { showTimeText = true }
-        rule.waitForIdle()
 
-        // When scrolled away, initial Y must be -maxOffset (-24.dp), NOT 0.dp.
+        // Bring into composition while already scrolled down; verify hidden on both frame 0
+        // (isFirstFrame) and frame 1 (hasConfirmedScroll set on frame 0).
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { showTimeText = true }
+        rule.mainClock.advanceTimeByFrame()
+
         val expectedY = with(rule.density) { -maxOffset.toPx() }
         assertEquals(expectedY, firstFrameY!!, 0.5f)
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
+
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun hidesTimeTextOnFirstFrame_whenEnteringCompositionScrollingWithNaNProvider() {
+        val constantNaNProvider =
+            object : ScrollInfoProvider {
+                override val isScrollAwayValid: Boolean = true
+                override val isScrollable: Boolean = true
+                override val isScrollInProgress: Boolean = true
+                override val anchorItemOffset: Float = Float.NaN
+                override val lastItemOffset: Float = 0f
+            }
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            Box(modifier = Modifier.size(200.dp).background(Color.Black).testTag(TEST_TAG)) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(80.dp)
+                        .scrollAway(
+                            scrollInfoProvider = constantNaNProvider,
+                            screenStage = { ScreenStage.Scrolling },
+                        )
+                        .background(Color.Red)
+                )
+            }
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertPixels { Color.Black }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun hidesTimeTextImmediatelyWhenOffsetBecomesNaN_afterEnteringCompositionScrolling() {
+        val timeTextColor = Color.Red
+        var anchorOffset by mutableStateOf(0f)
+        val provider =
+            object : ScrollInfoProvider {
+                override val isScrollAwayValid: Boolean = true
+                override val isScrollable: Boolean = true
+                override val isScrollInProgress: Boolean = true
+                override val anchorItemOffset: Float
+                    get() = anchorOffset
+
+                override val lastItemOffset: Float = 0f
+            }
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            Box(modifier = Modifier.size(200.dp).background(Color.Black).testTag(TEST_TAG)) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(80.dp)
+                        .scrollAway(
+                            scrollInfoProvider = provider,
+                            screenStage = { ScreenStage.Scrolling },
+                        )
+                        .background(timeTextColor)
+                )
+            }
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        rule.runOnUiThread { anchorOffset = Float.NaN }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertPixels { Color.Black }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun hidesTimeTextAfterConfirmingScroll_withConstantNaNProvider() {
+        val timeTextColor = Color.Red
+        var screenStage by mutableStateOf(ScreenStage.Idle)
+        val constantNaNProvider =
+            object : ScrollInfoProvider {
+                override val isScrollAwayValid: Boolean = true
+                override val isScrollable: Boolean = true
+                override val isScrollInProgress: Boolean
+                    get() = screenStage == ScreenStage.Scrolling
+
+                override val anchorItemOffset: Float = Float.NaN
+                override val lastItemOffset: Float = 0f
+            }
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            Box(
+                modifier =
+                    Modifier.size(200.dp)
+                        .background(MaterialTheme.colorScheme.background)
+                        .testTag(TEST_TAG)
+            ) {
+                Box(
+                    Modifier.size(20.dp)
+                        .scrollAway(
+                            scrollInfoProvider = constantNaNProvider,
+                            screenStage = { screenStage },
+                        )
+                        .background(timeTextColor)
+                )
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        // Transition Idle -> Scrolling without changing anchorItemOffset (remains Float.NaN).
+        // First confirm the update is still deferred before advancing the frame, then once
+        // confirmed across a frame, mutableStateOf(hasConfirmedScroll) invalidates layerBlock
+        // and hides TimeText even though layoutInfo/anchorItemOffset never changes.
+        rule.runOnUiThread { screenStage = ScreenStage.Scrolling }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertDoesNotContainColor(timeTextColor)
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
