@@ -44,6 +44,14 @@ public sealed interface CarouselItemScope {
      * Clips the composable to the given [shape], taking into account the item's size in the cross
      * axis and mask in the main axis.
      *
+     * For a clickable item, apply this modifier before [androidx.compose.foundation.clickable], so
+     * that the item's hover and press state layers are also clipped to [shape]. Use
+     * [rememberMaskShape] as the `focusRingShape` of [androidx.compose.material3.ripple], so that
+     * inset focus rings follow the mask.
+     *
+     * Example of a carousel with clickable items:
+     *
+     * @sample androidx.compose.material3.samples.CarouselWithClickableItemsSample
      * @param shape the shape to be applied to the composable
      */
     @Composable public fun Modifier.maskClip(shape: Shape): Modifier

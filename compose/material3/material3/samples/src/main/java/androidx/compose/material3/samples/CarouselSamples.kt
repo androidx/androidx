@@ -61,6 +61,7 @@ import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.carouselParallaxScrollEffect
 import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,14 +123,21 @@ fun HorizontalMultiBrowseCarouselSample() {
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) { i ->
         val item = items[i]
+        val maskShape = rememberMaskShape(MaterialTheme.shapes.extraLarge)
         Image(
             modifier =
                 Modifier.height(205.dp)
                     .fillMaxWidth()
-                    .clickable(true, "Tap to focus", Role.Image) {
+                    .maskClip(MaterialTheme.shapes.extraLarge)
+                    .clickable(
+                        interactionSource = null,
+                        indication = ripple(focusRingShape = maskShape),
+                        enabled = true,
+                        onClickLabel = "Tap to focus",
+                        role = Role.Image,
+                    ) {
                         animationScope.launch { state.animateScrollToItem(i) }
-                    }
-                    .maskClip(MaterialTheme.shapes.extraLarge),
+                    },
             painter = painterResource(id = item.imageResId),
             contentDescription = stringResource(item.contentDescriptionResId),
             contentScale = ContentScale.Crop,
@@ -201,12 +209,19 @@ fun HorizontalCenteredHeroCarouselSample() {
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) { i ->
         val item = items[i]
+        val maskShape = rememberMaskShape(MaterialTheme.shapes.extraLarge)
         Image(
             modifier =
                 Modifier.fillMaxWidth()
                     .height(205.dp)
                     .maskClip(MaterialTheme.shapes.extraLarge)
-                    .clickable(true, "Tap to focus", Role.Image) {
+                    .clickable(
+                        interactionSource = null,
+                        indication = ripple(focusRingShape = maskShape),
+                        enabled = true,
+                        onClickLabel = "Tap to focus",
+                        role = Role.Image,
+                    ) {
                         animationScope.launch { state.animateScrollToItem(i) }
                     },
             painter = painterResource(id = item.imageResId),
@@ -507,6 +522,43 @@ fun FadingHorizontalMultiBrowseCarouselSample() {
                 )
             }
         }
+    }
+}
+
+@Preview
+@Sampled
+@Composable
+fun CarouselWithClickableItemsSample() {
+    @Composable
+    fun CarouselItem(text: String, modifier: Modifier = Modifier) {
+        Box(
+            modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text)
+        }
+    }
+
+    HorizontalMultiBrowseCarousel(
+        state = rememberCarouselState { 5 },
+        modifier = Modifier.fillMaxWidth().height(205.dp),
+        preferredItemWidth = 186.dp,
+        itemSpacing = 8.dp,
+    ) { i ->
+        val shape = MaterialTheme.shapes.extraLarge
+        CarouselItem(
+            text = "Item $i",
+            modifier =
+                Modifier.fillMaxSize()
+                    // Clip before `clickable`, so that its state layers are clipped too
+                    .maskClip(shape)
+                    .clickable(
+                        interactionSource = null,
+                        indication = ripple(focusRingShape = rememberMaskShape(shape)),
+                    ) {
+                        /* do something */
+                    },
+        )
     }
 }
 
