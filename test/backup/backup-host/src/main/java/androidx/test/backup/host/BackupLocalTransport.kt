@@ -42,9 +42,13 @@ internal class BackupLocalTransport(
     private val logger = Logger.getLogger(BackupLocalTransport::class.java.name)
 
     /**
-     * Backs up the package to the local transport and writes a marker of the backup to [archive].
+     * Backs up the package to the local transport, waiting up to [commandTimeout] for `bmgr
+     * backupnow`, and writes a marker of the backup to [archive].
      */
-    suspend fun backup(archive: File) {
+    suspend fun backup(
+        archive: File,
+        commandTimeout: Duration = shell.defaultCommandTimeout,
+    ) {
         logger.info("Backing up $applicationId through the local backup transport...")
         shell.unstopPackage(applicationId)
         val state = shell.backupManagerState()
@@ -57,6 +61,7 @@ internal class BackupLocalTransport(
                             BackupDeviceShell.quoteIfNeeded(applicationId),
                         // A pass that does not succeed can print a hint after its result.
                         Regex("Backup finished with result: Success"),
+                        commandTimeout,
                     )
                 // The pass reports success even when it skips a package, e.g. if it doesn't allow
                 // backups, so the result of each package is checked as well.
@@ -108,13 +113,17 @@ internal class BackupLocalTransport(
     }
 
     /**
-     * Restores the package from the local transport, as [backup], marked by [archive], and returns
-     * when the restore has finished.
+     * Restores the package from the local transport, as [backup], marked by [archive], waiting up
+     * to [commandTimeout] for `bmgr restore`, and returns when the restore has finished.
      *
      * @throws IOException if [backup] is of another app, was made on another device, or restored no
      *   data for the app
      */
-    suspend fun restore(archive: Path, backup: LocalBackup) {
+    suspend fun restore(
+        archive: Path,
+        backup: LocalBackup,
+        commandTimeout: Duration = shell.defaultCommandTimeout,
+    ) {
         validateRestoreTarget(archive, backup)
         logger.info("Restoring $applicationId through the local backup transport...")
         val state = shell.backupManagerState()
@@ -128,6 +137,7 @@ internal class BackupLocalTransport(
                         BackupErrorCode.RESTORE_FAILED,
                         "Local restore of $applicationId failed",
                         "restoreFinished: 0",
+                        timeout = commandTimeout,
                     )
                 val updatedPackage =
                     Regex(
@@ -187,8 +197,8 @@ internal class BackupLocalTransport(
     }
 
     /**
-     * Runs `bmgr` with [arguments], and throws a [BackupRestoreException] with [errorCode] and
-     * [failureMessage] unless its output contains every one of [expected].
+     * Runs `bmgr` with [arguments] within [timeout], and throws a [BackupRestoreException] with
+     * [errorCode] and [failureMessage] unless its output contains every one of [expected].
      *
      * bmgr reports failures only in its output: its exit code is 0 either way. Once it prints
      * [lastLine], its work is complete and closing the shell stream skips its JVM shutdown delay.
@@ -199,10 +209,11 @@ internal class BackupLocalTransport(
         errorCode: BackupErrorCode,
         failureMessage: String,
         vararg expected: String,
+        timeout: Duration = shell.defaultCommandTimeout,
     ): ShellCommandOutput {
         // A command that asks bmgr for monitor events could not end on its last line, since
         // another thread prints the events, which may follow that line.
-        val output = shell.exec("bmgr $arguments", lastLine)
+        val output = shell.exec("bmgr $arguments", lastLine, timeout)
         if (!expected.all { output.stdout.contains(it) }) {
             throw BackupRestoreException(
                 errorCode,
