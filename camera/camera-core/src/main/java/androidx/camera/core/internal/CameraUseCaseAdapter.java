@@ -97,6 +97,7 @@ import androidx.camera.core.internal.compat.quirk.DeviceQuirks;
 import androidx.camera.core.internal.compat.quirk.FastSessionSwitchDisablerQuirk;
 import androidx.camera.core.internal.compat.workaround.HdrVideoAspectRatioWorkaround;
 import androidx.camera.core.internal.compat.workaround.StreamSharingForceEnabler;
+import androidx.camera.core.internal.compat.workaround.VideoEncoderSurfaceWithYuvStreamWorkaround;
 import androidx.camera.core.resolutionselector.AspectRatioStrategy;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import androidx.camera.core.streamsharing.StreamSharing;
@@ -899,7 +900,9 @@ public final class CameraUseCaseAdapter implements Camera {
         for (Map.Entry<UseCase, ConfigPair> entry : configs.entrySet()) {
             UseCase useCase = entry.getKey();
             if (!HdrVideoAspectRatioWorkaround.shouldForceEnableSurfaceProcessing(useCase,
-                    streamSpecs)) {
+                    streamSpecs)
+                    && !VideoEncoderSurfaceWithYuvStreamWorkaround
+                    .shouldForceEnableSurfaceProcessing(useCase, streamSpecs)) {
                 continue;
             }
             ConfigPair configPair = entry.getValue();
