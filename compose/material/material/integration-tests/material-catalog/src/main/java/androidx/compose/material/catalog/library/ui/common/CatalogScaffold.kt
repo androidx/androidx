@@ -18,6 +18,7 @@
 
 package androidx.compose.material.catalog.library.ui.common
 
+import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.ModalBottomSheetLayout
@@ -86,18 +87,25 @@ fun CatalogScaffold(
                     showBackNavigationIcon = showBackNavigationIcon,
                     onBackClick = onBackClick,
                     onThemeClick = { coroutineScope.launch { sheetState.show() } },
-                    onGuidelinesClick = { context.openUrl(guidelinesUrl) },
-                    onDocsClick = { context.openUrl(docsUrl) },
-                    onSourceClick = { context.openUrl(sourceUrl) },
-                    onIssueClick = { context.openUrl(issueUrl) },
-                    onTermsClick = { context.openUrl(termsUrl) },
-                    onPrivacyClick = { context.openUrl(privacyUrl) },
-                    onLicensesClick = { context.openUrl(licensesUrl) },
+                    onGuidelinesClick = context.openUrlAction(guidelinesUrl),
+                    onDocsClick = context.openUrlAction(docsUrl),
+                    onSourceClick = context.openUrlAction(sourceUrl),
+                    onIssueClick = context.openUrlAction(issueUrl),
+                    onTermsClick = context.openUrlAction(termsUrl),
+                    onPrivacyClick = context.openUrlAction(privacyUrl),
+                    onLicensesClick = context.openUrlAction(licensesUrl),
                 )
             },
             content = content,
         )
     }
 }
+
+private fun Context.openUrlAction(url: String): (() -> Unit)? =
+    if (url.isNotBlank()) {
+        { openUrl(url) }
+    } else {
+        null
+    }
 
 private val SheetScrimColor = Color.Black.copy(alpha = 0.32f)

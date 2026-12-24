@@ -47,15 +47,23 @@ fun CatalogTopAppBar(
     showBackNavigationIcon: Boolean = false,
     onBackClick: () -> Unit = {},
     onThemeClick: () -> Unit = {},
-    onGuidelinesClick: () -> Unit = {},
-    onDocsClick: () -> Unit = {},
-    onSourceClick: () -> Unit = {},
-    onIssueClick: () -> Unit = {},
-    onTermsClick: () -> Unit = {},
-    onPrivacyClick: () -> Unit = {},
-    onLicensesClick: () -> Unit = {},
+    onGuidelinesClick: (() -> Unit)? = null,
+    onDocsClick: (() -> Unit)? = null,
+    onSourceClick: (() -> Unit)? = null,
+    onIssueClick: (() -> Unit)? = null,
+    onTermsClick: (() -> Unit)? = null,
+    onPrivacyClick: (() -> Unit)? = null,
+    onLicensesClick: (() -> Unit)? = null,
 ) {
-    var moreMenuExpanded by remember { mutableStateOf(false) }
+    val hasMoreMenuItems =
+        onGuidelinesClick != null ||
+            onDocsClick != null ||
+            onSourceClick != null ||
+            onIssueClick != null ||
+            onTermsClick != null ||
+            onPrivacyClick != null ||
+            onLicensesClick != null
+    var moreMenuExpanded by remember(hasMoreMenuItems) { mutableStateOf(false) }
     TopAppBar(
         windowInsets = AppBarDefaults.topAppBarWindowInsets,
         title = { Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -68,42 +76,25 @@ fun CatalogTopAppBar(
                             contentDescription = null,
                         )
                     }
-                    IconButton(onClick = { moreMenuExpanded = true }) {
-                        Icon(imageVector = Icons.Default.MoreVert, contentDescription = null)
+                    if (hasMoreMenuItems) {
+                        IconButton(onClick = { moreMenuExpanded = true }) {
+                            Icon(imageVector = Icons.Default.MoreVert, contentDescription = null)
+                        }
                     }
                 }
-                MoreMenu(
-                    expanded = moreMenuExpanded,
-                    onDismissRequest = { moreMenuExpanded = false },
-                    onGuidelinesClick = {
-                        onGuidelinesClick()
-                        moreMenuExpanded = false
-                    },
-                    onDocsClick = {
-                        onDocsClick()
-                        moreMenuExpanded = false
-                    },
-                    onSourceClick = {
-                        onSourceClick()
-                        moreMenuExpanded = false
-                    },
-                    onIssueClick = {
-                        onIssueClick()
-                        moreMenuExpanded = false
-                    },
-                    onTermsClick = {
-                        onTermsClick()
-                        moreMenuExpanded = false
-                    },
-                    onPrivacyClick = {
-                        onPrivacyClick()
-                        moreMenuExpanded = false
-                    },
-                    onLicensesClick = {
-                        onLicensesClick()
-                        moreMenuExpanded = false
-                    },
-                )
+                if (hasMoreMenuItems) {
+                    MoreMenu(
+                        expanded = moreMenuExpanded,
+                        onDismissRequest = { moreMenuExpanded = false },
+                        onGuidelinesClick = onGuidelinesClick,
+                        onDocsClick = onDocsClick,
+                        onSourceClick = onSourceClick,
+                        onIssueClick = onIssueClick,
+                        onTermsClick = onTermsClick,
+                        onPrivacyClick = onPrivacyClick,
+                        onLicensesClick = onLicensesClick,
+                    )
+                }
             }
         },
         navigationIcon =
@@ -126,37 +117,95 @@ fun CatalogTopAppBar(
 private fun MoreMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
-    onGuidelinesClick: () -> Unit,
-    onDocsClick: () -> Unit,
-    onSourceClick: () -> Unit,
-    onIssueClick: () -> Unit,
-    onTermsClick: () -> Unit,
-    onPrivacyClick: () -> Unit,
-    onLicensesClick: () -> Unit,
+    onGuidelinesClick: (() -> Unit)?,
+    onDocsClick: (() -> Unit)?,
+    onSourceClick: (() -> Unit)?,
+    onIssueClick: (() -> Unit)?,
+    onTermsClick: (() -> Unit)?,
+    onPrivacyClick: (() -> Unit)?,
+    onLicensesClick: (() -> Unit)?,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest) {
-        DropdownMenuItem(onClick = onGuidelinesClick) {
-            Text(stringResource(id = R.string.view_design_guidelines))
+        val hasComponentItems =
+            onGuidelinesClick != null || onDocsClick != null || onSourceClick != null
+        val hasIssueItem = onIssueClick != null
+        val hasLegalItems =
+            onTermsClick != null || onPrivacyClick != null || onLicensesClick != null
+        if (onGuidelinesClick != null) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onGuidelinesClick()
+                }
+            ) {
+                Text(stringResource(id = R.string.view_design_guidelines))
+            }
         }
-        DropdownMenuItem(onClick = onDocsClick) {
-            Text(stringResource(id = R.string.view_developer_docs))
+        if (onDocsClick != null) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onDocsClick()
+                }
+            ) {
+                Text(stringResource(id = R.string.view_developer_docs))
+            }
         }
-        DropdownMenuItem(onClick = onSourceClick) {
-            Text(stringResource(id = R.string.view_source_code))
+        if (onSourceClick != null) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onSourceClick()
+                }
+            ) {
+                Text(stringResource(id = R.string.view_source_code))
+            }
         }
-        Divider()
-        DropdownMenuItem(onClick = onIssueClick) {
-            Text(stringResource(id = R.string.report_an_issue))
+        if (hasComponentItems && (hasIssueItem || hasLegalItems)) {
+            Divider()
         }
-        Divider()
-        DropdownMenuItem(onClick = onTermsClick) {
-            Text(stringResource(id = R.string.terms_of_service))
+        if (onIssueClick != null) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onIssueClick()
+                }
+            ) {
+                Text(stringResource(id = R.string.report_an_issue))
+            }
         }
-        DropdownMenuItem(onClick = onPrivacyClick) {
-            Text(stringResource(id = R.string.privacy_policy))
+        if (hasIssueItem && hasLegalItems) {
+            Divider()
         }
-        DropdownMenuItem(onClick = onLicensesClick) {
-            Text(stringResource(id = R.string.open_source_licenses))
+        if (onTermsClick != null) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onTermsClick()
+                }
+            ) {
+                Text(stringResource(id = R.string.terms_of_service))
+            }
+        }
+        if (onPrivacyClick != null) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onPrivacyClick()
+                }
+            ) {
+                Text(stringResource(id = R.string.privacy_policy))
+            }
+        }
+        if (onLicensesClick != null) {
+            DropdownMenuItem(
+                onClick = {
+                    onDismissRequest()
+                    onLicensesClick()
+                }
+            ) {
+                Text(stringResource(id = R.string.open_source_licenses))
+            }
         }
     }
 }
