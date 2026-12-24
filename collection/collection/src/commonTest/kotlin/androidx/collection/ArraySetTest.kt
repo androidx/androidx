@@ -218,4 +218,21 @@ internal class ArraySetTest {
         assertTrue(asCollection.removeAll(listOf(4)))
         assertEquals(ArraySet(listOf(2)), set)
     }
+
+    @Test
+    fun removeAllSelf() {
+        val set = ArraySet(listOf(1, 2, 3, 4))
+        assertTrue(set.removeAll(set))
+        assertTrue(set.isEmpty())
+        assertFalse(set.removeAll(set))
+    }
+
+    @Test
+    fun removeAllSelfAsCollection() {
+        val set = ArraySet(listOf(1, 2, 3, 4))
+        val asCollection: MutableCollection<Int> = set
+        assertTrue(asCollection.removeAll(set))
+        assertTrue(set.isEmpty())
+        assertFalse(asCollection.removeAll(set))
+    }
 }

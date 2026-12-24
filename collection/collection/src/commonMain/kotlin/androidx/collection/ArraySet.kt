@@ -507,6 +507,10 @@ internal inline fun <E> ArraySet<E>.removeAllInternal(array: ArraySet<out E>): B
     // Note: ArraySet does not make thread-safety guarantees. So instead of OR-ing together all
     //       the single results, compare size before and after.
     val originalSize = _size
+    if (array === this) {
+        clear()
+        return originalSize != 0
+    }
     for (i in 0 until n) {
         remove(array.valueAt(i))
     }
@@ -595,6 +599,11 @@ internal inline fun <E> ArraySet<E>.addAllInternal(elements: Collection<E>): Boo
 
 @Suppress("NOTHING_TO_INLINE")
 internal inline fun <E> ArraySet<E>.removeAllInternal(elements: Collection<E>): Boolean {
+    if (elements === this) {
+        val originalSize = _size
+        clear()
+        return originalSize != 0
+    }
     var removed = false
     for (value in elements) {
         removed = removed or remove(value)
