@@ -23,8 +23,8 @@ import com.android.tools.lint.model.LintModelLibrary
 import com.android.tools.lint.model.LintModelMavenName
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
+import java.io.File
 import org.jetbrains.kotlin.asJava.namedUnwrappedElement
-import org.jetbrains.kotlin.konan.file.File
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 
 /*
