@@ -2490,6 +2490,66 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
+    fun performBackupLocalWithTimeoutLongerThanDefaultShellTimeoutIsNotCutShort() = runTest {
+        onHealthyDevice()
+        device.hangOn { it == "bmgr backupnow @pm@ $PACKAGE" }
+
+        val e = assertFailsWith<IOException> { controller.performBackup(LOCAL, outputDir()) }
+
+        assertEquals("Backup (LOCAL) timed out after 5m", e.message)
+        assertEquals(Duration.ofMinutes(5).toMillis(), currentTime)
+        assertEquals("am force-stop $PACKAGE", device.commands.last())
+        assertEquals(emptyList(), device.runningCommands)
+    }
+
+    @Test
+    fun performRestoreLocalWithTimeoutLongerThanDefaultShellTimeoutIsNotCutShort() = runTest {
+        onHealthyDevice()
+        device.hangOn { it == "bmgr restore 1 $PACKAGE" }
+        val archive = localArchive()
+
+        val e = assertFailsWith<BackupRestoreException> { controller.performRestore(archive) }
+
+        assertEquals("Restore timed out after 5m", e.message)
+        assertEquals(BackupErrorCode.RESTORE_POLL_TIMEOUT, e.errorCode)
+        assertEquals(Duration.ofMinutes(5).toMillis(), currentTime)
+        assertEquals("am force-stop $PACKAGE", device.commands.last())
+        assertEquals(emptyList(), device.runningCommands)
+    }
+
+    @Test
+    fun performBackupAndRestoreLocalAtDefaultShellTimeoutStopApp() = runTest {
+        onHealthyDevice()
+        device.hangOn { it == "bmgr backupnow @pm@ $PACKAGE" || it == "bmgr restore 1 $PACKAGE" }
+        val boundary = Duration.ofMinutes(2)
+
+        val backupError =
+            assertFailsWith<IOException> { controller.performBackup(LOCAL, outputDir(), boundary) }
+        assertEquals("Backup (LOCAL) timed out after 2m", backupError.message)
+        assertEquals(boundary.toMillis(), currentTime)
+        assertEquals("am force-stop $PACKAGE", device.commands.last())
+
+        val restoreError =
+            assertFailsWith<BackupRestoreException> {
+                controller.performRestore(localArchive(), boundary)
+            }
+        assertEquals("Restore timed out after 2m", restoreError.message)
+        assertEquals(BackupErrorCode.RESTORE_POLL_TIMEOUT, restoreError.errorCode)
+        assertEquals(boundary.toMillis() * 2, currentTime)
+        assertEquals("am force-stop $PACKAGE", device.commands.last())
+        assertEquals(emptyList(), device.runningCommands)
+    }
+
+    @Test
+    fun performBackupAndRestoreLocalHandleMaxDurationWithoutOverflow() = runTest {
+        onHealthyDevice()
+        val maxDuration = Duration.ofSeconds(Long.MAX_VALUE, 999_999_999)
+
+        val archive = controller.performBackup(LOCAL, outputDir(), maxDuration)
+        controller.performRestore(archive, maxDuration)
+    }
+
+    @Test
     fun runOnDeviceDoesNotReportCancellationAsATimeout() = runTest {
         device.hangOn { it.startsWith("am instrument") }
         var result: BackupActionResult? = null

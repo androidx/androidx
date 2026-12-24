@@ -55,7 +55,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param taskRemovalSettleTime how long after a data clear that removes a task of the app the
  *   device can still kill the processes of the app
  * @param taskRemovalTimeout how long after such a data clear to wait for the task to go, at most
- * @param defaultCommandTimeout default time limit for a shell command or file transfer
+ * @property defaultCommandTimeout default time limit for a shell command or file transfer
  * @param installTimeout time limit for pushing and installing an APK
  * @param timeSource measures elapsed time for the boot, user-unlock, and task-removal waits
  */
@@ -64,7 +64,7 @@ internal class BackupDeviceShell(
     val serialNumber: String,
     private val taskRemovalSettleTime: KotlinDuration = TASK_REMOVAL_SETTLE_TIME,
     private val taskRemovalTimeout: KotlinDuration = TASK_REMOVAL_TIMEOUT,
-    private val defaultCommandTimeout: KotlinDuration = DEFAULT_COMMAND_TIMEOUT,
+    internal val defaultCommandTimeout: KotlinDuration = DEFAULT_COMMAND_TIMEOUT,
     private val installTimeout: KotlinDuration = INSTALL_TIMEOUT,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {

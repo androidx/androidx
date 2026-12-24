@@ -35,6 +35,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -727,6 +728,117 @@ class BackupLocalTransportTest {
 
         assertEquals(500L, currentTime - start)
         assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+    }
+
+    @Test
+    fun backupForwardsCommandTimeoutToBmgrBackupNow() = runTest {
+        onDevice(GMS_SELECTED)
+        device.hangOn { it == "bmgr backupnow @pm@ $PACKAGE" }
+
+        val e =
+            assertFailsWith<IOException> {
+                transport.backup(archive(), commandTimeout = 3.minutes)
+            }
+
+        assertEquals(
+            "Command 'bmgr backupnow @pm@ $PACKAGE' on $FAKE_SERIAL timed out after 3m",
+            e.message,
+        )
+        assertEquals(3.minutes.inWholeMilliseconds, currentTime)
+        assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+    }
+
+    @Test
+    fun restoreForwardsCommandTimeoutToBmgrRestore() = runTest {
+        onDevice(GMS_SELECTED)
+        device.hangOn { it == "bmgr restore 1 $PACKAGE" }
+
+        val e =
+            assertFailsWith<IOException> {
+                transport.restore(
+                    archive().toPath(),
+                    BackupLocalTransport.LocalBackup(PACKAGE, FAKE_SERIAL),
+                    commandTimeout = 3.minutes,
+                )
+            }
+
+        assertEquals(
+            "Command 'bmgr restore 1 $PACKAGE' on $FAKE_SERIAL timed out after 3m",
+            e.message,
+        )
+        assertEquals(3.minutes.inWholeMilliseconds, currentTime)
+        assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+    }
+
+    @Test
+    fun backupAndRestoreUseDefaultCommandTimeoutWhenOmitted() = runTest {
+        onDevice(GMS_SELECTED)
+        device.hangOn { it == "bmgr backupnow @pm@ $PACKAGE" || it == "bmgr restore 1 $PACKAGE" }
+
+        val backupError = assertFailsWith<IOException> { transport.backup(archive()) }
+        assertEquals(
+            "Command 'bmgr backupnow @pm@ $PACKAGE' on $FAKE_SERIAL timed out after 2m",
+            backupError.message,
+        )
+        assertEquals(BackupDeviceShell.DEFAULT_COMMAND_TIMEOUT.inWholeMilliseconds, currentTime)
+
+        val restoreError = assertFailsWith<IOException> { transport.restore() }
+        assertEquals(
+            "Command 'bmgr restore 1 $PACKAGE' on $FAKE_SERIAL timed out after 2m",
+            restoreError.message,
+        )
+        assertEquals(BackupDeviceShell.DEFAULT_COMMAND_TIMEOUT.inWholeMilliseconds * 2, currentTime)
+        assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+    }
+
+    @Test
+    fun bmgrCommandsUseShellDefaultCommandTimeout() = runTest {
+        val shortTransport =
+            BackupLocalTransport(
+                BackupDeviceShell(
+                    device.session,
+                    FAKE_SERIAL,
+                    defaultCommandTimeout = 50.milliseconds,
+                ),
+                PACKAGE,
+            )
+
+        onDevice(GMS_SELECTED)
+        device.hangOn { it == "bmgr transport '$LOCAL_TRANSPORT'" }
+        val transportError = assertFailsWith<IOException> { shortTransport.backup(archive()) }
+        assertEquals(
+            "Command 'bmgr transport '$LOCAL_TRANSPORT'' on $FAKE_SERIAL timed out after 50ms",
+            transportError.message,
+        )
+        assertEquals(50L, currentTime)
+        assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+
+        onDevice(backupDump(enabled = false, GMS_TRANSPORT))
+        device.hangOn { it == "bmgr enable true" }
+        val enableError = assertFailsWith<IOException> { shortTransport.backup(archive()) }
+        assertEquals(
+            "Command 'bmgr enable true' on $FAKE_SERIAL timed out after 50ms",
+            enableError.message,
+        )
+        assertEquals(100L, currentTime)
+
+        onDevice(GMS_SELECTED)
+        device.hangOn { it == "bmgr backupnow @pm@ $PACKAGE" || it == "bmgr restore 1 $PACKAGE" }
+        val backupError = assertFailsWith<IOException> { shortTransport.backup(archive()) }
+        assertEquals(
+            "Command 'bmgr backupnow @pm@ $PACKAGE' on $FAKE_SERIAL timed out after 50ms",
+            backupError.message,
+        )
+        assertEquals(150L, currentTime)
+
+        val restoreError = assertFailsWith<IOException> { shortTransport.restore() }
+        assertEquals(
+            "Command 'bmgr restore 1 $PACKAGE' on $FAKE_SERIAL timed out after 50ms",
+            restoreError.message,
+        )
+        assertEquals(200L, currentTime)
+        assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+        assertEquals(emptyList(), device.runningCommands)
     }
 
     /** `bmgr restore` waits for the restore to finish, so nothing runs after it but cleanup. */

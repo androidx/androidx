@@ -750,14 +750,21 @@ internal class BackupRestoreControllerImpl(
             beforeRun = { it.markBackupStarted(serialNumber, mode) },
             afterStepRecorded = { cap, path -> recordBackupArchive(cap, mode, path) },
         ) {
-            withinTimeout(timeout) { backup(mode, outputDir) }
-                ?: throw IOException("Backup ($mode) timed out after ${timeout.toKotlinDuration()}")
+            withinTimeout(timeout) {
+                // Give `bmgr backupnow` headroom so withinTimeout enforces the deadline and stops
+                // the app without racing the inner shell timeout.
+                backup(mode, outputDir, timeout.toKotlinDuration() + INSTRUMENT_TIMEOUT_HEADROOM)
+            } ?: throw IOException("Backup ($mode) timed out after ${timeout.toKotlinDuration()}")
         }
 
-    private suspend fun backup(mode: BackupTransportMode, outputDir: Path): Path {
+    private suspend fun backup(
+        mode: BackupTransportMode,
+        outputDir: Path,
+        commandTimeout: KotlinDuration,
+    ): Path {
         if (mode == BackupTransportMode.LOCAL) {
             val archive = prepareBackupFile(outputDir, mode)
-            localTransport.backup(archive)
+            localTransport.backup(archive, commandTimeout)
             return archive.toPath()
         }
         val serviceType =
@@ -901,7 +908,11 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { "Restore" },
             callLabel = "performRestore(backupFile)",
         ) {
-            withinTimeout(timeout) { restore(backupFile) }
+            withinTimeout(timeout) {
+                // Give `bmgr restore` headroom so withinTimeout enforces the deadline and stops the
+                // app without racing the inner shell timeout.
+                restore(backupFile, timeout.toKotlinDuration() + INSTRUMENT_TIMEOUT_HEADROOM)
+            }
                 ?: throw BackupRestoreException(
                     BackupErrorCode.RESTORE_POLL_TIMEOUT,
                     "Restore timed out after ${timeout.toKotlinDuration()}",
@@ -909,7 +920,7 @@ internal class BackupRestoreControllerImpl(
             this
         }
 
-    private suspend fun restore(backupFile: Path) {
+    private suspend fun restore(backupFile: Path, commandTimeout: KotlinDuration) {
         lastRestoreCredentialLogLines = emptyList()
         lastRestoreHadArchiveCredential = false
         val localBackup = BackupLocalTransport.localBackupOf(backupFile)
@@ -919,7 +930,7 @@ internal class BackupRestoreControllerImpl(
             activeCapture?.markRestoreStarted(serialNumber, BackupTransportMode.LOCAL)
             val restoreStart = deviceTimeOrNull()
             try {
-                localTransport.restore(backupFile, localBackup)
+                localTransport.restore(backupFile, localBackup, commandTimeout)
             } catch (e: BackupRestoreException) {
                 if (e.errorCode == BackupErrorCode.RESTORE_FAILED) {
                     val skipReason =
