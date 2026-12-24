@@ -24,6 +24,7 @@ import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraEffect.PREVIEW
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
+import androidx.camera.core.impl.ImageOutputConfig.OPTION_SUPPORTED_RESOLUTIONS
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.utils.AspectRatioUtil
@@ -33,6 +34,8 @@ import androidx.camera.core.impl.utils.TransformUtils.rectToSize
 import androidx.camera.core.impl.utils.TransformUtils.sizeToRect
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.internal.SupportedOutputSizesSorter
+import androidx.camera.core.processing.util.GlSurfaceLimits
+import androidx.camera.core.processing.util.GlSurfaceLimits.MAX_SURFACE_DIMENSION_UNKNOWN
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -44,11 +47,14 @@ import androidx.camera.core.streamsharing.ResolutionsMerger.getCropRectOfReferen
 import androidx.camera.core.streamsharing.ResolutionsMerger.getParentSizesThatAreTooLarge
 import androidx.camera.core.streamsharing.ResolutionsMerger.hasUpscaling
 import androidx.camera.core.streamsharing.ResolutionsMerger.reverseRect
+import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeSurfaceProcessorInternal
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfig
 import androidx.core.util.Predicate
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -60,6 +66,16 @@ import org.robolectric.annotation.internal.DoNotInstrument
 @DoNotInstrument
 @Config(sdk = [Config.ALL_SDKS])
 class ResolutionsMergerTest {
+
+    @Before
+    fun setUp() {
+        GlSurfaceLimits.resetMaxSurfaceDimensionCacheForTesting()
+    }
+
+    @After
+    fun tearDown() {
+        GlSurfaceLimits.resetMaxSurfaceDimensionCacheForTesting()
+    }
 
     @Test
     fun getMergedResolutions_whenNoSupportedChildSize_returnEmptyList() {
@@ -1852,6 +1868,401 @@ class ResolutionsMergerTest {
             .isEqualTo(SIZE_2560_1440)
     }
 
+    @Test
+    fun getMergedResolutions_withMaxGlSurfaceDimension_prioritizesGlSupportedOverOversized() {
+        // Arrange: Simulate a 4160x3120 sensor on a GPU with max surface dimension 4096
+        // (e.g. PowerVR GE8300) with Preview + ImageCapture + VideoCapture.
+        val cameraInfo =
+            createCameraInfo(
+                supportedResolutions =
+                    listOf(
+                        SIZE_4160_3120,
+                        SIZE_4160_1872,
+                        SIZE_3264_2448,
+                        SIZE_2560_1920,
+                        SIZE_1920_1440,
+                        SIZE_1920_1080,
+                        SIZE_1280_960,
+                        SIZE_1280_720,
+                    )
+            )
+        val previewConfig = createUseCaseConfig()
+        val imageCaptureConfig = createUseCaseConfig()
+        val videoCaptureConfig = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(
+                    previewConfig to
+                        listOf(
+                            SIZE_1920_1440,
+                            SIZE_1280_960,
+                            SIZE_1920_1080,
+                            SIZE_1280_720,
+                            SIZE_4160_1872,
+                        ),
+                    imageCaptureConfig to
+                        listOf(
+                            SIZE_4160_3120,
+                            SIZE_3264_2448,
+                            SIZE_2560_1920,
+                            SIZE_1920_1440,
+                            SIZE_1920_1080,
+                            SIZE_4160_1872,
+                        ),
+                    videoCaptureConfig to listOf(SIZE_1920_1080, SIZE_1280_720, SIZE_4160_1872),
+                )
+            )
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger =
+            ResolutionsMerger(
+                SIZE_4160_3120,
+                cameraInfo,
+                setOf(previewConfig, imageCaptureConfig, videoCaptureConfig),
+                sorter,
+            )
+
+        // Act.
+        val mergedResolutions = merger.getMergedResolutions(MutableOptionsBundle.create())
+
+        // Assert: All <= 4096 resolutions across aspect-ratio buckets are prioritized ahead of
+        // oversized 4160x3120 and 4160x1872 while preserving relative aspect-ratio order.
+        assertThat(mergedResolutions)
+            .containsExactly(
+                SIZE_3264_2448,
+                SIZE_2560_1920,
+                SIZE_1920_1440,
+                SIZE_1920_1080,
+                SIZE_4160_3120,
+                SIZE_4160_1872,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_withMaxGlSurfaceDimension_prioritizesGlSupportedAcrossAspectRatios() {
+        // Arrange: Sensor aspect-ratio (4:3) bucket only yields oversized 4160x3120 (smaller 4:3
+        // 3264x2448 is too small for both child candidates), while fallback 16:9 bucket has
+        // GL-supported 3840x2160. Cross-aspect-ratio prioritization must place 3840x2160 first.
+        val supportedSizes = listOf(SIZE_4160_3120, SIZE_3264_2448, SIZE_3840_2160, SIZE_1920_1080)
+        val cameraInfo = createCameraInfo(supportedResolutions = supportedSizes)
+        val child1 = createUseCaseConfig()
+        val child2 = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(
+                    child1 to listOf(SIZE_4160_3120, SIZE_3840_2160),
+                    child2 to listOf(SIZE_3840_2160, SIZE_1920_1080),
+                )
+            )
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger = ResolutionsMerger(SIZE_4160_3120, cameraInfo, setOf(child1, child2), sorter)
+
+        // Act.
+        val mergedResolutions = merger.getMergedResolutions(MutableOptionsBundle.create())
+
+        // Assert: 16:9 3840x2160 (<= 4096) is prioritized ahead of unrenderable 4:3 4160x3120.
+        assertThat(mergedResolutions).containsExactly(SIZE_3840_2160, SIZE_4160_3120).inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_withMaxGlSurfaceDimension_deprioritizesPortraitOversizedSize() {
+        // Arrange: Portrait / height-exceeding 3120x4160 should also be deprioritized below <= 4096
+        // sizes within its aspect-ratio bucket.
+        val portraitSizes = listOf(SIZE_3120_4160, SIZE_2448_3264, SIZE_1440_1920)
+        val cameraInfo = createCameraInfo(supportedResolutions = portraitSizes)
+        val childConfig = createUseCaseConfig()
+        val sorter = FakeSupportedOutputSizesSorter(mapOf(childConfig to portraitSizes))
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger = ResolutionsMerger(SIZE_3120_4160, cameraInfo, setOf(childConfig), sorter)
+
+        // Act.
+        val mergedResolutions = merger.getMergedResolutions(MutableOptionsBundle.create())
+
+        // Assert.
+        assertThat(mergedResolutions)
+            .containsExactly(SIZE_2448_3264, SIZE_1440_1920, SIZE_3120_4160)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_withMaxGlSurfaceDimensionAndMultiSizeResolutionFilter_selectsWithinGlLimitFirst() {
+        // Arrange: Child explicitly sets a multi-size ResolutionFilter preferring [4160x3120,
+        // 1920x1080]. GPU max surface dimension prioritization still runs unconditionally.
+        val supportedSizes =
+            listOf(
+                SIZE_4160_3120,
+                SIZE_3264_2448,
+                SIZE_2560_1920,
+                SIZE_1920_1440,
+                SIZE_1920_1080,
+                SIZE_1280_720,
+            )
+        val cameraInfo = createCameraInfo(supportedResolutions = supportedSizes)
+        val filterSelector =
+            ResolutionSelector.Builder()
+                .setResolutionFilter { _, _ -> listOf(SIZE_4160_3120, SIZE_1920_1080) }
+                .build()
+        val child1 =
+            FakeUseCaseConfig.Builder()
+                .apply {
+                    setSupportedResolutions(
+                        listOf(
+                            Pair.create(
+                                INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                                supportedSizes.toTypedArray(),
+                            )
+                        )
+                    )
+                    setResolutionSelector(filterSelector)
+                }
+                .useCaseConfig
+        val child2 =
+            FakeUseCaseConfig.Builder()
+                .apply {
+                    setSupportedResolutions(
+                        listOf(
+                            Pair.create(
+                                INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                                supportedSizes.toTypedArray(),
+                            )
+                        )
+                    )
+                }
+                .useCaseConfig
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger =
+            ResolutionsMerger(
+                SIZE_4160_3120,
+                cameraInfo,
+                setOf(child1, child2),
+                SupportedOutputSizesSorter(cameraInfo, SIZE_4160_3120),
+            )
+
+        // Act.
+        val mergedResolutions = merger.getMergedResolutions(MutableOptionsBundle.create())
+
+        // Assert: <= 4096 parent sizes move ahead of 4160x3120.
+        assertThat(mergedResolutions.first()).isEqualTo(SIZE_3264_2448)
+        assertThat(mergedResolutions.indexOf(SIZE_3264_2448))
+            .isLessThan(mergedResolutions.indexOf(SIZE_4160_3120))
+        assertThat(merger.getPreferredChildSize(SIZE_3264_2448, child1)).isEqualTo(SIZE_1920_1080)
+    }
+
+    @Test
+    fun getMergedResolutions_withMaxGlSurfaceDimensionAndStrictOversizedFilter_preservesOversized() {
+        // Arrange: Child strictly requires only 4160x3120 via FALLBACK_RULE_NONE.
+        val supportedSizes =
+            listOf(SIZE_4160_3120, SIZE_3264_2448, SIZE_2560_1920, SIZE_1920_1440, SIZE_1280_960)
+        val cameraInfo = createCameraInfo(supportedResolutions = supportedSizes)
+        val strictSelector =
+            ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy(SIZE_4160_3120, FALLBACK_RULE_NONE))
+                .build()
+        val strictChild =
+            FakeUseCaseConfig.Builder()
+                .apply {
+                    setSupportedResolutions(
+                        listOf(
+                            Pair.create(
+                                INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                                supportedSizes.toTypedArray(),
+                            )
+                        )
+                    )
+                    setResolutionSelector(strictSelector)
+                }
+                .useCaseConfig
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger =
+            ResolutionsMerger(
+                SIZE_4160_3120,
+                cameraInfo,
+                setOf(strictChild),
+                SupportedOutputSizesSorter(cameraInfo, SIZE_4160_3120),
+            )
+
+        // Act.
+        val mergedResolutions = merger.getMergedResolutions(MutableOptionsBundle.create())
+
+        // Assert: Single oversized candidate is preserved (not dropped to empty).
+        assertThat(mergedResolutions).containsExactly(SIZE_4160_3120)
+    }
+
+    @Test
+    fun getMergedResolutions_whenAllSizesExceedGlLimitOrLimitUnknown_leavesOrderingUnchanged() {
+        // Arrange.
+        val supportedSizes = listOf(SIZE_4160_3120, SIZE_3264_2448, SIZE_2560_1920, SIZE_1920_1440)
+        val cameraInfo = createCameraInfo(supportedResolutions = supportedSizes)
+        val childConfig = createUseCaseConfig()
+        val sorter = FakeSupportedOutputSizesSorter(mapOf(childConfig to supportedSizes))
+        val merger = ResolutionsMerger(SIZE_4160_3120, cameraInfo, setOf(childConfig), sorter)
+
+        // Act & Assert: All sizes exceeding the GL limit or an unknown limit leave order unchanged.
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(64)
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactlyElementsIn(supportedSizes)
+            .inOrder()
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(MAX_SURFACE_DIMENSION_UNKNOWN)
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactlyElementsIn(supportedSizes)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_withBothEffectValidatorAndMaxGlSurfaceDimension_tiersOrderingCorrectly() {
+        // Arrange: Effect validator allows <= 2000; GPU allows <= 4096.
+        // Candidates include <= 2000 (both), 2001..4096 (GPU-only), and > 4096 (oversized).
+        val supportedSizes =
+            listOf(SIZE_4160_3120, SIZE_3264_2448, SIZE_2560_1920, SIZE_1920_1440, SIZE_1280_960)
+        val cameraInfo = createCameraInfo(supportedResolutions = supportedSizes)
+        val child1 = createUseCaseConfig()
+        val child2 = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(child1 to supportedSizes, child2 to listOf(SIZE_1920_1440, SIZE_1280_960))
+            )
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger = ResolutionsMerger(SIZE_4160_3120, cameraInfo, setOf(child1, child2), sorter)
+
+        // Act.
+        val mergedResolutions = merger.getMergedResolutions(createParentConfigWithValidator())
+
+        // Assert: Sizes satisfying both GPU and effect come first, then GPU-only, then oversized.
+        assertThat(mergedResolutions)
+            .containsExactly(
+                SIZE_1920_1440,
+                SIZE_1280_960,
+                SIZE_3264_2448,
+                SIZE_2560_1920,
+                SIZE_4160_3120,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_productionConstructor_resolvesMaxGlSurfaceDimensionLazily() {
+        // Arrange: Verify the CameraInternal constructor does not snapshot GlSurfaceLimits
+        // eagerly, so a reused StreamSharing picks up limits warmed later by OpenGlRenderer.init().
+        val supportedSizes = listOf(SIZE_4160_3120, SIZE_3264_2448, SIZE_1920_1440)
+        val cameraInfo = createCameraInfo(supportedResolutions = supportedSizes)
+        val childConfig =
+            FakeUseCaseConfig.Builder()
+                .apply {
+                    setSupportedResolutions(
+                        listOf(
+                            Pair.create(
+                                INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                                supportedSizes.toTypedArray(),
+                            )
+                        )
+                    )
+                }
+                .useCaseConfig
+
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(MAX_SURFACE_DIMENSION_UNKNOWN)
+        val merger = ResolutionsMerger(FakeCamera(cameraInfo), setOf(childConfig))
+
+        // Initially UNKNOWN -> ordering unchanged.
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(SIZE_4160_3120, SIZE_3264_2448, SIZE_1920_1440)
+            .inOrder()
+
+        // Simulate OpenGlRenderer.init() warming the cache to 4096 later.
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+
+        // Act & Assert: Same merger now prioritizes <= 4096 sizes.
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(SIZE_3264_2448, SIZE_1920_1440, SIZE_4160_3120)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_withHighResAndParentSupportedSizes_prioritizesWithinGlLimit() {
+        // Arrange: High-res stream (4160x3120) exceeds 4096 while normal streams fit <= 4096.
+        val normalSizes = listOf(SIZE_3264_2448, SIZE_1920_1440)
+        val highResSizes = listOf(SIZE_4160_3120)
+        val cameraInfo =
+            createCameraInfo(
+                supportedResolutions = normalSizes,
+                supportedHighResolutions = highResSizes,
+            )
+        val highResSelector =
+            ResolutionSelector.Builder()
+                .setAllowedResolutionMode(PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE)
+                .build()
+        val childConfig =
+            FakeUseCaseConfig.Builder()
+                .apply {
+                    setSupportedResolutions(
+                        listOf(
+                            Pair.create(
+                                INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                                (highResSizes + normalSizes).toTypedArray(),
+                            )
+                        )
+                    )
+                    setResolutionSelector(highResSelector)
+                }
+                .useCaseConfig
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger =
+            ResolutionsMerger(
+                SIZE_4160_3120,
+                cameraInfo,
+                setOf(childConfig),
+                SupportedOutputSizesSorter(cameraInfo, SIZE_4160_3120),
+            )
+
+        // Act & Assert (high-resolution path).
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(SIZE_3264_2448, SIZE_1920_1440, SIZE_4160_3120)
+            .inOrder()
+
+        // Act & Assert (Extensions parent OPTION_SUPPORTED_RESOLUTIONS path).
+        val parentConfig =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    OPTION_SUPPORTED_RESOLUTIONS,
+                    listOf(
+                        Pair.create(
+                            INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                            arrayOf(SIZE_4160_3120, SIZE_3264_2448),
+                        )
+                    ),
+                )
+            }
+        assertThat(merger.getMergedResolutions(parentConfig))
+            .containsExactly(SIZE_3264_2448, SIZE_4160_3120)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCameraWithOversizedPrimary_prioritizesGlSupportedFallback() {
+        // Arrange: LEGACY camera where primary resolution exceeds GL limit (4160x3120 > 4096) and
+        // a smaller fallback (640x480) is appended for LEGACY surface combination compatibility.
+        val supportedSizes = listOf(SIZE_4160_3120, SIZE_640_480)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = supportedSizes,
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val child1 = createUseCaseConfig()
+        val child2 = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(child1 to listOf(SIZE_4160_3120), child2 to listOf(SIZE_4160_3120))
+            )
+        GlSurfaceLimits.setMaxSurfaceDimensionForTesting(4096)
+        val merger =
+            ResolutionsMerger(SIZE_4160_3120, legacyCameraInfo, setOf(child1, child2), sorter)
+
+        // Act.
+        val mergedResolutions = merger.getMergedResolutions(MutableOptionsBundle.create())
+
+        // Assert: GL-supported LEGACY fallback is prioritized ahead of the oversized primary size.
+        assertThat(mergedResolutions).containsExactly(SIZE_640_480, SIZE_4160_3120).inOrder()
+    }
+
     private fun createMergerWithCustomOrderedChild(
         customOrderedResolutions: List<Size>
     ): kotlin.Pair<ResolutionsMerger, UseCaseConfig<*>> {
@@ -1904,6 +2315,7 @@ class ResolutionsMergerTest {
         private val VALIDATOR_HEIGHT_UP_TO_1000 = Predicate<Size> { size -> size.height <= 1000 }
 
         // 4:3 resolutions.
+        private val SIZE_4160_3120 = Size(4160, 3120)
         private val SIZE_3264_2448 = Size(3264, 2448)
         private val SIZE_2560_1920 = Size(2560, 1920)
         private val SIZE_1920_1440 = Size(1920, 1440)
@@ -1940,6 +2352,10 @@ class ResolutionsMergerTest {
             )
 
         // Other aspect-ratio resolutions.
+        private val SIZE_4160_1872 = Size(4160, 1872)
+        private val SIZE_3120_4160 = Size(3120, 4160)
+        private val SIZE_2448_3264 = Size(2448, 3264)
+        private val SIZE_1440_1920 = Size(1440, 1920)
         private val SIZE_3840_2000 = Size(3840, 2000)
         private val SIZE_3840_1920 = Size(3840, 1920)
         private val SIZE_2560_1280 = Size(2560, 1280)

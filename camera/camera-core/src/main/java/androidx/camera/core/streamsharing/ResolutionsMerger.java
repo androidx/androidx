@@ -48,6 +48,7 @@ import androidx.camera.core.impl.UseCaseConfig;
 import androidx.camera.core.impl.utils.CompareSizesByArea;
 import androidx.camera.core.internal.SupportedOutputSizesSorter;
 import androidx.camera.core.internal.utils.SizeUtil;
+import androidx.camera.core.processing.util.GlSurfaceLimits;
 import androidx.camera.core.resolutionselector.ResolutionFilter;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import androidx.camera.core.resolutionselector.ResolutionStrategy;
@@ -477,6 +478,21 @@ public class ResolutionsMerger {
 
         if (!result.isEmpty() && isLegacyCamera()) {
             appendSmallerFallbackResolutionsForLegacy(result, candidateParentResolutions);
+        }
+
+        // Unconditionally prioritize parent resolutions within the GPU's OpenGL ES texture,
+        // renderbuffer, and viewport limits across all aspect-ratio buckets so StreamSharing's GL
+        // pipeline does not fail binding oversized frames, while keeping oversized sizes as
+        // fallbacks when no smaller size fits. Resolved lazily here (and skipped when <= 1
+        // candidate or all candidates fit the baseline GPU floor) so secondary/reused mergers and
+        // small-stream dry-run queries avoid unnecessary EGL probing.
+        if (result.size() > 1) {
+            int maxGlSurfaceDimension = GlSurfaceLimits.getMaxSurfaceDimensionForSizes(result);
+            if (maxGlSurfaceDimension > GlSurfaceLimits.MAX_SURFACE_DIMENSION_UNKNOWN) {
+                result = SupportedOutputSizesSorter.prioritizeSupportedResolutions(
+                        result,
+                        size -> GlSurfaceLimits.isSizeSupported(size, maxGlSurfaceDimension));
+            }
         }
 
         Logger.d(TAG, "Parent resolutions: " + result);

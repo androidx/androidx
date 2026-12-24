@@ -66,6 +66,7 @@ import androidx.camera.core.internal.utils.ImageUtil;
 import androidx.camera.core.processing.util.GLUtils.InputFormat;
 import androidx.camera.core.processing.util.GLUtils.Program2D;
 import androidx.camera.core.processing.util.GLUtils.SamplerShaderProgram;
+import androidx.camera.core.processing.util.GlSurfaceLimits;
 import androidx.camera.core.processing.util.GraphicDeviceInfo;
 import androidx.camera.core.processing.util.OutputSurface;
 import androidx.core.util.Pair;
@@ -206,6 +207,7 @@ public class OpenGlRenderer {
             createEglContext(dynamicRange, infoBuilder);
             createTempSurface();
             makeCurrent(mTempSurface);
+            GlSurfaceLimits.cacheMaxSurfaceDimensionFromCurrentContext();
             if (mEglExtensions.isEmpty()) {
                 String eglExtensions = EGL14.eglQueryString(mEglDisplay, EGL14.EGL_EXTENSIONS);
                 mEglExtensions = eglExtensions != null ? eglExtensions : "";
