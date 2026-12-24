@@ -33,7 +33,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -880,81 +879,74 @@ constructor(
      * enclosing activity space root, identifies the rendered foreground pixels, and extracts the
      * cropped bitmap.
      *
-     * @param bitmap The full-screen or source [Bitmap] to crop.
-     * @param padding Optional margin in pixels added around the cropped foreground bounds.
-     * @return A cropped [Bitmap] isolating this space.
+     * @param bitmap full-screen or source [Bitmap] to crop
+     * @param padding extra padding in pixels preserved around the cropped foreground bounds
+     * @return cropped [Bitmap] isolating this space
+     * @throws IllegalArgumentException if [padding] is negative
      */
     @JvmOverloads
     public fun crop(
         bitmap: Bitmap,
         padding: Int = 0,
     ): Bitmap {
+        require(padding >= 0) { "padding must be non-negative, was $padding" }
         val softwareBitmap = toSoftwareBitmap(bitmap)
-        val width = softwareBitmap.width
-        val height = softwareBitmap.height
-        val pixels = toPixelArray(softwareBitmap)
-        val bgColor = detectBackgroundColor(pixels, width, height)
-        val fullBounds = Rect(0, 0, width, height)
-        val overallBounds =
-            findForegroundBounds(pixels, width, height, fullBounds, bgColor)
-                ?: return softwareBitmap
+        // Recycle the temporary software copy, but never the caller-owned bitmap.
+        return softwareBitmap.transformAndMaybeRecycle(recycleSource = softwareBitmap !== bitmap) {
+            sw ->
+            val width = sw.width
+            val height = sw.height
+            val pixels = toPixelArray(sw)
+            val bgColor = detectBackgroundColor(pixels, width, height)
+            val fullBounds = Rect(0, 0, width, height)
+            val overallBounds =
+                findForegroundBounds(pixels, width, height, fullBounds, bgColor)
+                    ?: return@transformAndMaybeRecycle sw
 
-        val fraction = computeRelativeNodeBoundsFraction(this)
-        val isFullFraction =
-            fraction.left <= 0.001f &&
-                fraction.top <= 0.001f &&
-                fraction.right >= 0.999f &&
-                fraction.bottom >= 0.999f
-        val tightBounds =
-            if (isFullFraction) {
-                overallBounds
-            } else {
-                val w = overallBounds.width()
-                val h = overallBounds.height()
-                val searchBounds =
-                    Rect(
-                        (overallBounds.left + (fraction.left * w).toInt()).coerceAtLeast(
-                            overallBounds.left
-                        ),
-                        (overallBounds.top + (fraction.top * h).toInt()).coerceAtLeast(
-                            overallBounds.top
-                        ),
-                        (overallBounds.left + ceil((fraction.right * w).toDouble()).toInt())
-                            .coerceAtMost(overallBounds.right),
-                        (overallBounds.top + ceil((fraction.bottom * h).toDouble()).toInt())
-                            .coerceAtMost(overallBounds.bottom),
-                    )
-                findForegroundBounds(
-                    pixels,
-                    width,
-                    height,
-                    searchBounds,
-                    bgColor,
-                ) ?: searchBounds
-            }
-
-        val safePadding = max(0, padding)
-        val finalBounds =
-            Rect(
-                (tightBounds.left - safePadding).coerceAtLeast(0),
-                (tightBounds.top - safePadding).coerceAtLeast(0),
-                (tightBounds.right + safePadding).coerceAtMost(width),
-                (tightBounds.bottom + safePadding).coerceAtMost(height),
-            )
-
-        val cropped =
-            try {
-                androidx.xr.testutils.crop(softwareBitmap, finalBounds)
-            } catch (t: Throwable) {
-                if (softwareBitmap !== bitmap && !softwareBitmap.isRecycled) {
-                    softwareBitmap.recycle()
+            val fraction = computeRelativeNodeBoundsFraction(this)
+            val isFullFraction =
+                fraction.left <= 0.001f &&
+                    fraction.top <= 0.001f &&
+                    fraction.right >= 0.999f &&
+                    fraction.bottom >= 0.999f
+            val tightBounds =
+                if (isFullFraction) {
+                    overallBounds
+                } else {
+                    val w = overallBounds.width()
+                    val h = overallBounds.height()
+                    val searchBounds =
+                        Rect(
+                            (overallBounds.left + (fraction.left * w).toInt()).coerceAtLeast(
+                                overallBounds.left
+                            ),
+                            (overallBounds.top + (fraction.top * h).toInt()).coerceAtLeast(
+                                overallBounds.top
+                            ),
+                            (overallBounds.left + ceil((fraction.right * w).toDouble()).toInt())
+                                .coerceAtMost(overallBounds.right),
+                            (overallBounds.top + ceil((fraction.bottom * h).toDouble()).toInt())
+                                .coerceAtMost(overallBounds.bottom),
+                        )
+                    findForegroundBounds(
+                        pixels,
+                        width,
+                        height,
+                        searchBounds,
+                        bgColor,
+                    ) ?: searchBounds
                 }
-                throw t
-            }
-        if (cropped !== softwareBitmap && softwareBitmap !== bitmap && !softwareBitmap.isRecycled) {
-            softwareBitmap.recycle()
+
+            val finalBounds =
+                Rect(
+                    (tightBounds.left - padding).coerceAtLeast(0),
+                    (tightBounds.top - padding).coerceAtLeast(0),
+                    (tightBounds.right + padding).coerceAtMost(width),
+                    (tightBounds.bottom + padding).coerceAtMost(height),
+                )
+
+            sw.crop(finalBounds)
         }
-        return cropped
     }
 
     /**
@@ -962,32 +954,35 @@ constructor(
      * bounds of this [SnapshotXrSpace], accounting for its position relative to the user's head
      * pose.
      *
-     * @param padding Extra padding in pixels to preserve around the cropped content bounds.
-     * @param timeout Maximum duration to wait for consecutive frames to stabilize.
-     * @param pollInterval Delay between successive compositor captures.
-     * @param uiAutomation The [UiAutomation] instance used to capture the compositor frame.
-     * @return A cropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller.
-     * @throws AssertionError if no screenshot could be captured within [timeout].
+     * @param padding extra padding in pixels preserved around the cropped content bounds
+     * @param timeout maximum duration to wait for consecutive frames to stabilize
+     * @param pollInterval delay between successive compositor captures
+     * @param uiAutomation [UiAutomation] instance used to capture the compositor frame
+     * @return cropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller
+     * @throws IllegalArgumentException if [padding] is negative
+     * @throws AssertionError if no screenshot could be captured within [timeout]
      */
     @JvmOverloads
     public fun captureToBitmap(
         padding: Int = 0,
         timeout: Duration = 5.seconds,
-        pollInterval: Duration = 100.milliseconds,
+        pollInterval: Duration = DEFAULT_SCREENSHOT_POLL_INTERVAL,
         uiAutomation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
-    ): Bitmap =
-        captureToBitmapInternal(
+    ): Bitmap {
+        require(padding >= 0) { "padding must be non-negative, was $padding" }
+        return captureToBitmapInternal(
             padding = padding,
             timeout = timeout,
             pollInterval = pollInterval,
             uiAutomation = uiAutomation,
             pollScene = true,
         )
+    }
 
     internal fun captureToBitmapInternal(
         padding: Int = 0,
         timeout: Duration = 5.seconds,
-        pollInterval: Duration = 100.milliseconds,
+        pollInterval: Duration = DEFAULT_SCREENSHOT_POLL_INTERVAL,
         uiAutomation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
         pollScene: Boolean = true,
     ): Bitmap {
@@ -1001,20 +996,9 @@ constructor(
             )
         }
         val settledBitmap = waitForSettledSoftwareScreenshot(uiAutomation, timeout, pollInterval)
-        val processed =
-            try {
-                crop(
-                    bitmap = settledBitmap,
-                    padding = padding,
-                )
-            } catch (t: Throwable) {
-                settledBitmap.recycle()
-                throw t
-            }
-        if (processed !== settledBitmap && !settledBitmap.isRecycled) {
-            settledBitmap.recycle()
+        return settledBitmap.transformAndMaybeRecycle(recycleSource = true) {
+            crop(bitmap = it, padding = padding)
         }
-        return processed
     }
 
     internal companion object {

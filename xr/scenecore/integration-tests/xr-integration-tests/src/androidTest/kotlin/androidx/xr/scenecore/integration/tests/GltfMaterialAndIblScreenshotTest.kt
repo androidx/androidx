@@ -34,6 +34,7 @@ import androidx.xr.testutils.XrSessionRule
 import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.captureSpatialScene
 import androidx.xr.testutils.createXrSessionRule
+import androidx.xr.testutils.trimUniformBackground
 import androidx.xr.testutils.waitUntil
 import java.nio.file.Paths
 import org.junit.Before
@@ -52,7 +53,8 @@ import org.junit.runner.RunWith
  *    preference, and hidden 2D main panel).
  * 2. Waits for async environment/passthrough state via [waitForSpatialEnvironmentSettled] and scene
  *    graph readiness via [waitUntil] + [captureSpatialScene], then captures the stabilized 3D
- *    compositor viewport via [XrSessionRule.captureToBitmap].
+ *    compositor viewport via [XrSessionRule.captureToBitmap] and trims the uniform background via
+ *    [trimUniformBackground].
  * 3. Asserts the captured bitmap against the golden image using [assertAgainstGolden] with
  *    [XrScreenshotTestRule] (defaulting to [androidx.xr.testutils.XrSsimMatcher]).
  */
@@ -114,7 +116,8 @@ class GltfMaterialAndIblScreenshotTest {
                 task.subspaceNodes.count { it.isVisible } == 1
         }
         sessionRule
-            .captureToBitmap(autoCrop = true)
+            .captureToBitmap()
+            .trimUniformBackground()
             .assertAgainstGolden(
                 screenshotRule,
                 "gltf_dragon_studio_lighting_ibl",
@@ -159,7 +162,8 @@ class GltfMaterialAndIblScreenshotTest {
                 task.subspaceNodes.count { it.isVisible } == 1
         }
         sessionRule
-            .captureToBitmap(autoCrop = true)
+            .captureToBitmap()
+            .trimUniformBackground()
             .assertAgainstGolden(
                 screenshotRule,
                 "gltf_dragon_pbr_material_override",

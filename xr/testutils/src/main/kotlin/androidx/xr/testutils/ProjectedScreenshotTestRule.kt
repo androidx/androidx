@@ -21,7 +21,6 @@ import android.companion.virtual.VirtualDeviceManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Looper
@@ -175,51 +174,43 @@ internal constructor(
 
 /**
  * Captures the paired Projected virtual display (`ProjectionDisplay`) from SurfaceFlinger via
- * `screencap -d <sf_display_id> -p`, waits for consecutive frames to stabilize, optionally crops to
- * [cropBounds] (or foreground content when [autoCrop] is `true`), and returns a software-backed
- * [Bitmap.Config.ARGB_8888] [Bitmap] for assertion with [ProjectedScreenshotTestRule].
+ * `screencap -d <sf_display_id> -p`, waits for consecutive frames to stabilize, and returns a full
+ * uncropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] for assertion with
+ * [ProjectedScreenshotTestRule].
  *
  * Unlike zero-arg [UiAutomation.takeScreenshot] (which captures the host phone's default display,
  * `displayId = 0`), targeting `ProjectionDisplay`'s SurfaceFlinger display ID captures the full
  * projected display composition, including dialogs, popups, and `SurfaceView` layers.
  *
+ * Compose with [Bitmap.crop] or [Bitmap.trimUniformBackground] to narrow the captured frame:
+ * ```
+ * captureProjectedDisplayToBitmap().crop(bounds)
+ * captureProjectedDisplayToBitmap().trimUniformBackground(padding = 16)
+ * ```
+ *
  * The caller owns the returned [Bitmap] (call [Bitmap.recycle] if releasing eagerly).
  *
- * @param cropBounds Optional [Rect] in display pixel coordinates to crop from the captured frame.
- * @param padding Extra padding in pixels to preserve around cropped foreground bounds when
- *   [cropBounds] is `null` and [autoCrop] is `true`.
- * @param autoCrop When `true` and [cropBounds] is `null`, automatically crops out the background
- *   via [cropForeground]. Defaults to `false` so the full `ProjectionDisplay` viewport is asserted.
  * @param timeout Maximum duration to wait for `ProjectionDisplay` to appear and consecutive frames
  *   to stabilize. If frames do not stabilize before [timeout], the latest frame is returned and a
  *   warning is logged.
  * @param pollInterval Delay between successive display captures.
  * @param uiAutomation The [UiAutomation] instance used to execute SurfaceFlinger and `screencap`
  *   shell commands.
- * @return A software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller.
- * @throws IllegalArgumentException if [padding] is negative or [cropBounds] does not overlap the
- *   captured bitmap.
+ * @return A full uncropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller.
  * @throws AssertionError if `ProjectionDisplay` cannot be found or no frame could be captured
  *   within [timeout].
  */
 @JvmOverloads
 public fun captureProjectedDisplayToBitmap(
-    cropBounds: Rect? = null,
-    padding: Int = 0,
-    autoCrop: Boolean = false,
     timeout: Duration = 5.seconds,
-    pollInterval: Duration = 100.milliseconds,
+    pollInterval: Duration = DEFAULT_SCREENSHOT_POLL_INTERVAL,
     uiAutomation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
 ): Bitmap {
-    require(padding >= 0) { "padding must be non-negative, was $padding" }
     if (Looper.myLooper() != Looper.getMainLooper()) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
     var lastCaptureError: Throwable? = null
     return captureProjectedDisplayToBitmap(
-        cropBounds = cropBounds,
-        padding = padding,
-        autoCrop = autoCrop,
         timeout = timeout,
         pollInterval = pollInterval,
         displayIdDumpProvider = {
@@ -238,64 +229,58 @@ public fun captureProjectedDisplayToBitmap(
 }
 
 internal fun captureProjectedDisplayToBitmap(
-    cropBounds: Rect? = null,
-    padding: Int = 0,
-    autoCrop: Boolean = false,
     timeout: Duration = 5.seconds,
-    pollInterval: Duration = 100.milliseconds,
+    pollInterval: Duration = DEFAULT_SCREENSHOT_POLL_INTERVAL,
     displayIdDumpProvider: () -> String,
     frameProvider: (String) -> Bitmap?,
     sleeper: (Long) -> Unit = SystemClock::sleep,
     timeSource: TimeSource = TimeSource.Monotonic,
     failureCause: () -> Throwable? = { null },
 ): Bitmap {
-    require(padding >= 0) { "padding must be non-negative, was $padding" }
     var cachedDisplayId: String? = null
     var lastResolvedDisplayId: String? = null
     var lastDisplayDump = ""
-    val settledBitmap =
-        waitForSettledSoftwareScreenshot(
-            screenshotProvider = {
-                val displayId =
-                    cachedDisplayId
-                        ?: run {
-                            val dump = displayIdDumpProvider()
-                            lastDisplayDump = dump
-                            parseProjectedSurfaceFlingerDisplayId(dump).also {
-                                cachedDisplayId = it
-                                lastResolvedDisplayId = it
-                            }
+    return waitForSettledSoftwareScreenshot(
+        screenshotProvider = {
+            val displayId =
+                cachedDisplayId
+                    ?: run {
+                        val dump = displayIdDumpProvider()
+                        lastDisplayDump = dump
+                        parseProjectedSurfaceFlingerDisplayId(dump).also {
+                            cachedDisplayId = it
+                            lastResolvedDisplayId = it
                         }
-                if (displayId == null) {
-                    null
-                } else {
-                    val bitmap = frameProvider(displayId)
-                    if (bitmap == null) {
-                        // Re-query SurfaceFlinger on the next poll in case the virtual display was
-                        // recreated with a new display ID.
-                        cachedDisplayId = null
                     }
-                    bitmap
+            if (displayId == null) {
+                null
+            } else {
+                val bitmap = frameProvider(displayId)
+                if (bitmap == null) {
+                    // Re-query SurfaceFlinger on the next poll in case the virtual display was
+                    // recreated with a new display ID.
+                    cachedDisplayId = null
                 }
-            },
-            timeout = timeout,
-            pollInterval = pollInterval,
-            timeSource = timeSource,
-            sleepMillis = sleeper,
-            failureMessage = {
-                val displayId = lastResolvedDisplayId
-                if (displayId == null) {
-                    "Timed out after $timeout waiting for SurfaceFlinger display " +
-                        "\"$PROJECTED_DISPLAY_NAME\" in '$DUMPSYS_SURFACEFLINGER_DISPLAY_ID_CMD' " +
-                        "output:\n$lastDisplayDump"
-                } else {
-                    "Timed out after $timeout waiting for 'screencap -d $displayId -p' on " +
-                        "\"$PROJECTED_DISPLAY_NAME\" to return a non-null Bitmap"
-                }
-            },
-            failureCause = failureCause,
-        )
-    return applyScreenshotCrop(settledBitmap, cropBounds, padding, autoCrop)
+                bitmap
+            }
+        },
+        timeout = timeout,
+        pollInterval = pollInterval,
+        timeSource = timeSource,
+        sleepMillis = sleeper,
+        failureMessage = {
+            val displayId = lastResolvedDisplayId
+            if (displayId == null) {
+                "Timed out after $timeout waiting for SurfaceFlinger display " +
+                    "\"$PROJECTED_DISPLAY_NAME\" in '$DUMPSYS_SURFACEFLINGER_DISPLAY_ID_CMD' " +
+                    "output:\n$lastDisplayDump"
+            } else {
+                "Timed out after $timeout waiting for 'screencap -d $displayId -p' on " +
+                    "\"$PROJECTED_DISPLAY_NAME\" to return a non-null Bitmap"
+            }
+        },
+        failureCause = failureCause,
+    )
 }
 
 /**

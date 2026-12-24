@@ -29,12 +29,16 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
 import kotlin.math.abs
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 private const val SCENE_CAPTURE_TAG = "SpatialSceneHelper"
 internal const val MIN_SCREENSHOT_SCENE_SETTLE_WAIT_MS = 5000L
 private const val FRAME_STABILITY_MSSIM_THRESHOLD: Double = 0.999
 private const val REQUIRED_CONSECUTIVE_MATCHES = 2
+
+/** Default delay between successive compositor captures while waiting for stable frames. */
+internal val DEFAULT_SCREENSHOT_POLL_INTERVAL: Duration = 100.milliseconds
 
 /**
  * Recursively traverses [root] to find all visible, non-system-UI [SnapshotXrSpace] entities that
@@ -293,44 +297,4 @@ internal fun waitForSettledSoftwareScreenshot(
         }
         throw t
     }
-}
-
-/**
- * Applies optional [cropBounds] or [autoCrop] to [settledBitmap], recycling [settledBitmap] if a
- * distinct cropped [Bitmap] is produced or if cropping throws.
- */
-internal fun applyScreenshotCrop(
-    settledBitmap: Bitmap,
-    cropBounds: Rect?,
-    padding: Int,
-    autoCrop: Boolean,
-): Bitmap {
-    if (cropBounds != null) {
-        val cropped =
-            try {
-                crop(settledBitmap, cropBounds)
-            } catch (t: Throwable) {
-                settledBitmap.recycle()
-                throw t
-            }
-        // createBitmap returns the source itself when the crop covers the whole bitmap.
-        if (cropped !== settledBitmap) {
-            settledBitmap.recycle()
-        }
-        return cropped
-    }
-    if (autoCrop) {
-        val cropped =
-            try {
-                cropForeground(settledBitmap, padding = padding)
-            } catch (t: Throwable) {
-                settledBitmap.recycle()
-                throw t
-            }
-        if (cropped !== settledBitmap) {
-            settledBitmap.recycle()
-        }
-        return cropped
-    }
-    return settledBitmap
 }

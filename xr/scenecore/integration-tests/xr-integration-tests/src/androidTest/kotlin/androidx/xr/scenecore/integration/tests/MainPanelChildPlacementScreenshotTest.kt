@@ -38,6 +38,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.XrScreenshotTestRule
 import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.createXrSessionRule
+import androidx.xr.testutils.trimUniformBackground
 import androidx.xr.testutils.waitForSettledSpatialTask
 import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
@@ -171,7 +172,8 @@ class MainPanelChildPlacementScreenshotTest {
 
     private fun assertMatchesGolden(goldenIdentifier: String) {
         sessionRule
-            .captureToBitmap(padding = 16, autoCrop = true)
+            .captureToBitmap()
+            .trimUniformBackground(padding = 16)
             .assertAgainstGolden(screenshotRule, goldenIdentifier)
     }
 

@@ -72,6 +72,7 @@ import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.captureSceneToBitmap
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
+import androidx.xr.testutils.trimUniformBackground
 import androidx.xr.testutils.waitForSpatialScene
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
@@ -185,7 +186,8 @@ class BackHandlingSpatialPanelsScreenshotTest {
         composeTestRule.onNodeWithText("Spatial Dialog Content").assertIsDisplayed()
         awaitVisiblePanels(expectedCount = 3)
 
-        captureSceneToBitmap(padding = 16, autoCrop = true)
+        captureSceneToBitmap()
+            .trimUniformBackground(padding = 16)
             .assertAgainstGolden(
                 composeTestRule.screenshotRule,
                 "compose_back_handling_spatial_dialog_open",
@@ -400,7 +402,8 @@ class BackHandlingSpatialPanelsScreenshotTest {
                 panels.firstOrNull { it.isActivityWindowLeash }
                     ?: panels.maxByOrNull { it.position.x }!!
 
-            captureSceneToBitmap(padding = 16, autoCrop = true)
+            captureSceneToBitmap()
+                .trimUniformBackground(padding = 16)
                 .assertAgainstGolden(
                     composeTestRule.screenshotRule,
                     "compose_back_handling_activity_panel_visible",

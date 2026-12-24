@@ -19,16 +19,10 @@
 package androidx.xr.testutils
 
 import android.app.Activity
-import android.app.UiAutomation
-import android.graphics.Bitmap
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.xr.runtime.math.Pose
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.roundToLong
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Holds attached tree counts and summed buffer pixel area for a [SnapshotXrScene].
@@ -204,52 +198,6 @@ constructor(
             if (parent != null && parent.name != "Root") parent.pose else transformNode.pose
         }
     }
-
-    /**
-     * Crops [bitmap] to the foreground content of this scene (plus optional [padding]), cropping
-     * out the surrounding black environment background.
-     *
-     * Delegates to [cropForeground].
-     *
-     * @param bitmap Source [Bitmap] from the XR compositor.
-     * @param padding Extra padding in pixels to preserve around the cropped content bounds.
-     * @return A software-backed [Bitmap.Config.ARGB_8888] [Bitmap] containing the cropped
-     *   foreground.
-     */
-    @JvmOverloads
-    public fun crop(
-        bitmap: Bitmap,
-        padding: Int = 0,
-    ): Bitmap = cropForeground(bitmap, padding)
-
-    /**
-     * Captures the 3D XR compositor output and automatically crops the screenshot to the rendered
-     * foreground content of the entire scene, cropping out the surrounding black background.
-     *
-     * This is particularly useful for scenes containing 3D entities (such as GLTF models) that do
-     * not have 2D surface bounds in CPM.
-     *
-     * @param padding Extra padding in pixels to preserve around the cropped content bounds.
-     * @param timeout Maximum duration to wait for consecutive frames to stabilize.
-     * @param pollInterval Delay between successive compositor captures.
-     * @param uiAutomation The [UiAutomation] instance used to capture the compositor frame.
-     * @return A cropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller.
-     * @throws AssertionError if no screenshot could be captured within [timeout].
-     */
-    @JvmOverloads
-    public fun captureToBitmap(
-        padding: Int = 0,
-        timeout: Duration = 5.seconds,
-        pollInterval: Duration = 100.milliseconds,
-        uiAutomation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
-    ): Bitmap =
-        captureSceneToBitmap(
-            cropBounds = null,
-            padding = padding,
-            timeout = timeout,
-            pollInterval = pollInterval,
-            uiAutomation = uiAutomation,
-        )
 
     override fun toString(): String = "SnapshotXrScene(tasks=$tasks, rootNodes=${rootNodes.size})"
 }
