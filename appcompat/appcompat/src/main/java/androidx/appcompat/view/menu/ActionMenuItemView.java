@@ -300,6 +300,16 @@ public class ActionMenuItemView extends AppCompatTextView
     }
 
     private class ActionMenuItemForwardingListener extends ForwardingListener {
+        private boolean mInvokedWithoutPopup;
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                mInvokedWithoutPopup = false;
+            }
+            return super.onTouch(v, event);
+        }
+
         public ActionMenuItemForwardingListener() {
             super(ActionMenuItemView.this);
         }
@@ -314,12 +324,15 @@ public class ActionMenuItemView extends AppCompatTextView
 
         @Override
         protected boolean onForwardingStarted() {
-            // Call the invoker, then check if the expected popup is showing.
-            if (mItemInvoker != null && mItemInvoker.invokeItem(mItemData)) {
-                final ShowableListMenu popup = getPopup();
-                return popup != null && popup.isShowing();
+            // A handled action can leave no popup to forward to. In that case subsequent
+            // moves are still observed, but must not invoke the item again in this gesture.
+            if (mInvokedWithoutPopup || mItemInvoker == null
+                    || !mItemInvoker.invokeItem(mItemData)) {
+                return false;
             }
-            return false;
+            final ShowableListMenu popup = getPopup();
+            mInvokedWithoutPopup = popup == null || !popup.isShowing();
+            return !mInvokedWithoutPopup;
         }
 
         // Do not backport the framework impl here.
