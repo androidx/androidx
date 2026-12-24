@@ -23,26 +23,46 @@ import java.util.Locale
 
 /**
  * QuirkSummary
- * - Bug Id: 599941345
+ * - Bug Id: 599941345, 599580398
  * - Description: Quirk denotes that video recording fails when VideoCapture outputs to the encoder
  *   surface together with an ImageAnalysis YUV stream, e.g. binding ImageAnalysis and VideoCapture
  *   without a Preview. On the Qualcomm devices, the camera provider crashes in
- *   ChiFeature2Base::CreateSession when configuring the streams. On the Exynos device, the HAL
- *   fails to register the encoder surface buffers, so no frame is output to the encoder. The issue
+ *   ChiFeature2Base::CreateSession when configuring the streams (Redmi Note 12 4G, Redmi Note 13
+ *   4G, Galaxy A05s) or CamX configure_streams() fails with max_buffers=0 / codec timeout (Honor
+ *   90). On the Exynos 7870 devices (Galaxy J7 Neo, Galaxy J7 Prime, Galaxy J6), the HAL fails to
+ *   allocate or deliver encoder surface buffers, so no frame is output to the encoder. The issue
  *   doesn't happen when the camera outputs to a SurfaceTexture instead of the encoder surface.
- * - Device(s): Redmi Note 12 4G (tapas), Samsung Galaxy A05s (SM-A057), Samsung Galaxy J7 Neo
- *   (j7velte).
+ * - Device(s): Honor 90 (REA-NX9), Redmi Note 12 4G (tapas), Redmi Note 13 4G (sapphire), Samsung
+ *   Galaxy A05s (SM-A057), Samsung Galaxy J6 (j6lte), Samsung Galaxy J7 Neo (j7velte), Samsung
+ *   Galaxy J7 Prime (on7xelte).
  *
  * @see androidx.camera.core.internal.compat.workaround.VideoEncoderSurfaceWithYuvStreamWorkaround
  */
 @SuppressLint("CameraXQuirksClassDetector")
 public object VideoEncoderSurfaceWithYuvStreamFailureQuirk : Quirk {
 
-    @JvmStatic public fun load(): Boolean = isRedmiNote12 || isSamsungA05s || isSamsungJ7Neo
+    @JvmStatic
+    public fun load(): Boolean =
+        isHonor90 ||
+            isRedmiNote12 ||
+            isRedmiNote13 ||
+            isSamsungA05s ||
+            isSamsungJ6 ||
+            isSamsungJ7Neo ||
+            isSamsungJ7Prime
+
+    // Match Build.MODEL ("REA-NX9") rather than Build.DEVICE ("HNREA") so untested sibling SKUs
+    // (e.g. REA-AN00) are not included prematurely (consistent with ZslDisablerQuirk).
+    private val isHonor90: Boolean
+        get() = isDeviceFrom("honor") && "REA-NX9".equals(Build.MODEL, ignoreCase = true)
 
     // Redmi Note 12 4G non-NFC SKUs (e.g. 23028RA60L) use the "tapas" device name.
     private val isRedmiNote12: Boolean
         get() = (isDeviceFrom("xiaomi") || isDeviceFrom("redmi")) && isDevice("tapas")
+
+    // Redmi Note 13 4G non-NFC SKUs (e.g. 23129RA5FL) use the "sapphire" device name.
+    private val isRedmiNote13: Boolean
+        get() = (isDeviceFrom("xiaomi") || isDeviceFrom("redmi")) && isDevice("sapphire")
 
     // The "a05s" device name is also used by the Galaxy F14 series with a different chipset, so
     // the model name is checked as well.
@@ -52,8 +72,14 @@ public object VideoEncoderSurfaceWithYuvStreamFailureQuirk : Quirk {
                 isDevice("a05s") &&
                 Build.MODEL.uppercase(Locale.US).contains("SM-A057")
 
+    private val isSamsungJ6: Boolean
+        get() = isDeviceFrom("samsung") && isDevice("j6lte")
+
     private val isSamsungJ7Neo: Boolean
         get() = isDeviceFrom("samsung") && isDevice("j7velte")
+
+    private val isSamsungJ7Prime: Boolean
+        get() = isDeviceFrom("samsung") && isDevice("on7xelte")
 
     private fun isDevice(device: String): Boolean = device.equals(Build.DEVICE, ignoreCase = true)
 

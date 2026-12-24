@@ -46,6 +46,13 @@ class VideoEncoderSurfaceWithYuvStreamWorkaroundTest {
     private val video = videoCapture()
 
     @Test
+    fun quirkLoaded_onHonor90() {
+        setDevice(brand = "HONOR", manufacturer = "HONOR", device = "HNREA", model = "REA-NX9")
+
+        assertThat(isQuirkLoaded()).isTrue()
+    }
+
+    @Test
     fun quirkLoaded_onRedmiNote12() {
         setDevice(brand = "Redmi", manufacturer = "Xiaomi", device = "tapas", model = "23028RA60L")
 
@@ -53,8 +60,27 @@ class VideoEncoderSurfaceWithYuvStreamWorkaroundTest {
     }
 
     @Test
+    fun quirkLoaded_onRedmiNote13() {
+        setDevice(
+            brand = "Redmi",
+            manufacturer = "Xiaomi",
+            device = "sapphire",
+            model = "23129RA5FL",
+        )
+
+        assertThat(isQuirkLoaded()).isTrue()
+    }
+
+    @Test
     fun quirkLoaded_onSamsungA05s() {
         setDevice(brand = "samsung", manufacturer = "samsung", device = "a05s", model = "SM-A057F")
+
+        assertThat(isQuirkLoaded()).isTrue()
+    }
+
+    @Test
+    fun quirkLoaded_onSamsungJ6() {
+        setDevice(brand = "samsung", manufacturer = "samsung", device = "j6lte", model = "SM-J600G")
 
         assertThat(isQuirkLoaded()).isTrue()
     }
@@ -72,6 +98,25 @@ class VideoEncoderSurfaceWithYuvStreamWorkaroundTest {
     }
 
     @Test
+    fun quirkLoaded_onSamsungJ7Prime() {
+        setDevice(
+            brand = "samsung",
+            manufacturer = "samsung",
+            device = "on7xelte",
+            model = "SM-G610F",
+        )
+
+        assertThat(isQuirkLoaded()).isTrue()
+    }
+
+    @Test
+    fun quirkNotLoaded_onOtherHonorModel() {
+        setDevice(brand = "HONOR", manufacturer = "HONOR", device = "HNREA", model = "REA-AN00")
+
+        assertThat(isQuirkLoaded()).isFalse()
+    }
+
+    @Test
     fun quirkNotLoaded_onSamsungF14WithSameDeviceName() {
         setDevice(brand = "samsung", manufacturer = "samsung", device = "a05s", model = "SM-E145F")
 
@@ -80,11 +125,13 @@ class VideoEncoderSurfaceWithYuvStreamWorkaroundTest {
 
     @Test
     fun quirkNotLoaded_onOtherBrandWithSameDeviceName() {
-        listOf("tapas", "a05s", "j7velte").forEach { device ->
+        listOf("tapas", "sapphire", "a05s", "j6lte", "j7velte", "on7xelte").forEach { device ->
             setDevice(brand = "other", manufacturer = "other", device = device, model = "SM-A057F")
 
             assertThat(isQuirkLoaded()).isFalse()
         }
+        setDevice(brand = "other", manufacturer = "other", device = "HNREA", model = "REA-NX9")
+        assertThat(isQuirkLoaded()).isFalse()
     }
 
     @Test
