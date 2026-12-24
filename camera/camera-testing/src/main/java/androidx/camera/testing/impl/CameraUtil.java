@@ -109,6 +109,9 @@ public final class CameraUtil {
     /** Amount of time to wait before timing out when trying to open a {@link CameraDevice}. */
     private static final int CAMERA_OPEN_TIMEOUT_SECONDS = 2;
 
+    /** Amount of time to wait before timing out when closing a {@link CameraDevice}. */
+    private static final long CAMERA_CLOSE_TIMEOUT_SECONDS = 10L;
+
     /** The device debug property key for the tests to enable the camera pretest. */
     private static final String PRETEST_CAMERA_TAG = "PreTestCamera";
 
@@ -214,11 +217,41 @@ public final class CameraUtil {
             mHandlerThread.start();
             mHandler = new Handler(mHandlerThread.getLooper());
 
-            ListenableFuture<Void> cameraOpenFuture = openCamera(cameraManager, cameraId,
-                    stateCallback);
+            ListenableFuture<Void> cameraOpenFuture = null;
+            try {
+                cameraOpenFuture = openCamera(cameraManager, cameraId, stateCallback);
 
-            // Wait for the open future to complete before continuing.
-            cameraOpenFuture.get(CAMERA_OPEN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                // Wait for the open future to complete before continuing.
+                cameraOpenFuture.get(CAMERA_OPEN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (Throwable t) {
+                cleanupOnOpenFailure(cameraOpenFuture);
+                throw t;
+            }
+        }
+
+        private void cleanupOnOpenFailure(@Nullable ListenableFuture<Void> cameraOpenFuture) {
+            if (cameraOpenFuture != null) {
+                cameraOpenFuture.cancel(false);
+            }
+            CameraDevice cameraDevice;
+            synchronized (mLock) {
+                cameraDevice = mCameraDevice;
+                mCameraDevice = null;
+                mCameraCaptureSessionHolder = null;
+            }
+            if (cameraDevice != null) {
+                cameraDevice.close();
+            }
+            if (mCloseFuture == null || mCloseFuture.isDone()) {
+                // Post quitSafely so any callback already queued on mHandler drains first.
+                mHandler.post(mHandlerThread::quitSafely);
+            } else {
+                // Keep mHandlerThread alive so a late onOpened/onClosed can close the device and
+                // quit the thread, with a bounded fallback in case the HAL never calls back.
+                mHandler.postDelayed(
+                        mHandlerThread::quitSafely,
+                        TimeUnit.SECONDS.toMillis(CAMERA_CLOSE_TIMEOUT_SECONDS));
+            }
         }
 
         @RequiresPermission(Manifest.permission.CAMERA)
@@ -227,12 +260,23 @@ public final class CameraUtil {
                 @NonNull String cameraId,
                 CameraDevice.@Nullable StateCallback extraStateCallback) {
             return CallbackToFutureAdapter.getFuture(openCompleter -> {
+                // Create mCloseFuture before calling openCamera so synchronous throws fail
+                // openCompleter instead of being swallowed by mCloseFuture's adapter.
+                AtomicReference<Completer<Void>> closeCompleterRef = new AtomicReference<>();
                 mCloseFuture = CallbackToFutureAdapter.getFuture(closeCompleter -> {
+                    closeCompleterRef.set(closeCompleter);
+                    return "Close[cameraId=" + cameraId + "]";
+                });
+                Completer<Void> closeCompleter =
+                        Preconditions.checkNotNull(closeCompleterRef.get());
+                try {
                     cameraManager.openCamera(cameraId,
                             new DeviceStateCallbackImpl(openCompleter, closeCompleter,
                                     extraStateCallback), mHandler);
-                    return "Close[cameraId=" + cameraId + "]";
-                });
+                } catch (Throwable t) {
+                    closeCompleter.set(null);
+                    throw t;
+                }
                 return "Open[cameraId=" + cameraId + "]";
             });
         }
@@ -262,7 +306,20 @@ public final class CameraUtil {
                 if (mExtraStateCallback != null) {
                     mExtraStateCallback.onOpened(cameraDevice);
                 }
-                mOpenCompleter.set(null);
+                if (!mOpenCompleter.set(null)) {
+                    // Constructor already timed out or was interrupted; close the late device.
+                    boolean shouldClose = false;
+                    synchronized (mLock) {
+                        if (mCameraDevice == cameraDevice) {
+                            mCameraDevice = null;
+                            mCameraCaptureSessionHolder = null;
+                            shouldClose = true;
+                        }
+                    }
+                    if (shouldClose) {
+                        cameraDevice.close();
+                    }
+                }
             }
 
             @Override
@@ -276,7 +333,9 @@ public final class CameraUtil {
 
             @Override
             public void onDisconnected(@NonNull CameraDevice cameraDevice) {
+                boolean notifyOpenFailed;
                 synchronized (mLock) {
+                    notifyOpenFailed = (mCameraDevice == null);
                     mCameraDevice = null;
                     mCameraCaptureSessionHolder = null;
                 }
@@ -284,6 +343,10 @@ public final class CameraUtil {
                     mExtraStateCallback.onDisconnected(cameraDevice);
                 }
                 cameraDevice.close();
+                if (notifyOpenFailed) {
+                    mOpenCompleter.setException(
+                            new RuntimeException("Camera device disconnected before opening."));
+                }
             }
 
             @Override
@@ -325,7 +388,7 @@ public final class CameraUtil {
                 cameraDevice.close();
             }
 
-            mCloseFuture.get(10L, TimeUnit.SECONDS);
+            mCloseFuture.get(CAMERA_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         }
 
         /**
@@ -1360,6 +1423,7 @@ public final class CameraUtil {
                 TimeUnit.SECONDS.sleep(1);
             }
         } catch (Exception e) {
+            Logger.e(LOG_TAG, "Cannot open cameraDevice with id: " + cameraId, e);
             ret = false;
         } finally {
             if (deviceHolder != null) {
