@@ -73,6 +73,20 @@ public interface WorkSpecDao {
     )
     public fun getWorkSpecIdAndStatesForName(name: String): List<WorkSpec.IdAndState>
 
+    /**
+     * Same as [getWorkSpecIdAndStatesForName], but only returns the [WorkSpec]s that no other
+     * [WorkSpec] depends on. New work is appended after these.
+     *
+     * @param name The work graph name
+     * @return The leaves of the graph labelled with the given name
+     */
+    @Query(
+        "SELECT id, state FROM workspec WHERE id IN " +
+            "(SELECT work_spec_id FROM workname WHERE name=:name AND NOT EXISTS " +
+            "(SELECT 1 FROM dependency WHERE prerequisite_id=workname.work_spec_id))"
+    )
+    public fun getLeafWorkSpecIdAndStatesForName(name: String): List<WorkSpec.IdAndState>
+
     /** @return All WorkSpec ids in the database. */
     @Query("SELECT id FROM workspec") public fun getAllWorkSpecIds(): List<String>
 
