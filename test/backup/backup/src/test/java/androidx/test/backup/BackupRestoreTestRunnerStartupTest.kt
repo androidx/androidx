@@ -92,6 +92,25 @@ class BackupRestoreTestRunnerStartupTest {
         assertFalse(resultJson.getBoolean("isSuccess"))
         assertTrue(resultJson.getString("errorMessage").startsWith("Did not run "))
     }
+
+    /** The end of the run ends the process too. */
+    @Test
+    fun onStartSavesCoverageAfterTheActionAndBeforeTheEndOfTheRun() {
+        val runner = BackupRestoreTestRunner()
+        val shadow = Shadow.extract<RecordingShadowInstrumentation>(runner)
+        RecordingStartupAction.onExecute = { shadow.events += "execute" }
+        runner.saveCoverage = { shadow.events += "saveCoverage" }
+
+        runner.onCreate(
+            Bundle().apply { putString("actionClass", RecordingStartupAction::class.java.name) }
+        )
+        runner.onStart()
+
+        assertEquals(
+            listOf("execute", "saveCoverage", "finish:${Activity.RESULT_OK}"),
+            shadow.events.takeLast(3),
+        )
+    }
 }
 
 /** Action recording construction and execution order for [BackupRestoreTestRunnerStartupTest]. */
