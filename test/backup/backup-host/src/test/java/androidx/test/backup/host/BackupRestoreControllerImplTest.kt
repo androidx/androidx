@@ -1853,6 +1853,35 @@ class BackupRestoreControllerImplTest {
         assertEquals(BackupErrorCode.GMSCORE_OUTDATED_OR_MISSING, e.errorCode)
     }
 
+    @Test
+    fun performRestoreThrowsWhenGooglePlayServicesIsTooOldOnApi36ViaSdkFull() {
+        for ((index, sdkFull) in listOf("36.1", "  36.1 ", "37.0").withIndex()) {
+            val controller = controllerOnApi(36)
+            var serviceRestores = 0
+            onServiceRestore = { serviceRestores++ }
+            device.onShell(gmsAnswers(gmsVersionCode = 263238038, sdkFull = sdkFull))
+            val archive = tempFolder.newFile("backup_cloud_encrypted_sdkfull_$index.zip").toPath()
+            val before = device.commands.size
+
+            val e =
+                assertFailsWith<BackupRestoreException> {
+                    runBlocking { controller.performRestore(archive) }
+                }
+
+            val iterCommands = device.commands.drop(before)
+            assertEquals(BackupErrorCode.GMSCORE_OUTDATED_OR_MISSING, e.errorCode, "sdk='$sdkFull'")
+            assertEquals(0, serviceRestores, "sdk_full='$sdkFull'")
+            assertEquals(
+                listOf(
+                    "getprop ro.build.version.sdk_full",
+                    "pm list packages --show-versioncode com.google.android.gms",
+                ),
+                iterCommands,
+                "sdk_full='$sdkFull'",
+            )
+        }
+    }
+
     /** Android 15 (API level 35) restores without probing the minor SDK or Play services. */
     @Test
     fun performRestoreDoesNotCheckTheGooglePlayServicesVersionOnApi35() = runBlocking {
@@ -1864,6 +1893,7 @@ class BackupRestoreControllerImplTest {
 
         assertSame(controller, controller.performRestore(archive))
         assertEquals(1, serviceRestores)
+        assertTrue(device.commands.none { it == "getprop ro.build.version.sdk_full" })
         assertTrue(device.commands.none { it == "getprop ro.build.version.sdk_minor" })
         assertTrue(device.commands.none { it.startsWith("pm list packages") }, "${device.commands}")
     }
@@ -1910,6 +1940,91 @@ class BackupRestoreControllerImplTest {
         assertTrue(
             device.commands.contains("pm list packages --show-versioncode com.google.android.gms")
         )
+    }
+
+    /** Valid `sdk_full` below 36.1 takes precedence over `sdk_minor` without checking it. */
+    @Test
+    fun performRestoreDoesNotCheckGmsOnApi36WhenSdkFullIsBelow36Point1() = runBlocking {
+        val cases = listOf("36.0" to "", "36.0" to "1", "36" to "")
+        for ((index, case) in cases.withIndex()) {
+            val (sdkFull, sdkMinor) = case
+            val controller = controllerOnApi(36)
+            var serviceRestores = 0
+            onServiceRestore = { serviceRestores++ }
+            device.onShell(
+                gmsAnswers(gmsVersionCode = 263238038, sdkMinor = sdkMinor, sdkFull = sdkFull)
+            )
+            val archive =
+                tempFolder.newFile("backup_cloud_encrypted_sdkfull_low_$index.zip").toPath()
+            val before = device.commands.size
+
+            assertSame(controller, controller.performRestore(archive))
+            val iterCommands = device.commands.drop(before)
+            assertEquals(1, serviceRestores, "sdk_full='$sdkFull' sdk_minor='$sdkMinor'")
+            assertTrue(
+                iterCommands.contains("getprop ro.build.version.sdk_full"),
+                "sdk_full='$sdkFull': $iterCommands",
+            )
+            assertTrue(
+                iterCommands.none { it == "getprop ro.build.version.sdk_minor" },
+                "sdk_full='$sdkFull': $iterCommands",
+            )
+            assertTrue(
+                iterCommands.none { it.startsWith("pm list packages") },
+                "sdk_full='$sdkFull': $iterCommands",
+            )
+        }
+    }
+
+    @Test
+    fun performRestoreGoesAheadOnApi36WhenSdkFullIs36Point1AndGmsIsRecentEnough() = runBlocking {
+        val controller = controllerOnApi(36)
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
+        device.onShell(gmsAnswers(gmsVersionCode = 263330038, sdkFull = "36.1"))
+        val archive = tempFolder.newFile("backup_cloud_encrypted_device.zip").toPath()
+
+        assertSame(controller, controller.performRestore(archive))
+        assertEquals(1, serviceRestores)
+        assertTrue(device.commands.contains("getprop ro.build.version.sdk_full"))
+        assertTrue(device.commands.none { it == "getprop ro.build.version.sdk_minor" })
+        assertTrue(
+            device.commands.contains("pm list packages --show-versioncode com.google.android.gms")
+        )
+    }
+
+    @Test
+    fun performRestoreFallsBackToSdkMinorWhenSdkFullIsMalformed() = runBlocking {
+        val malformedValues = listOf("36.1.0", "abc", "36.abc", "36.", ".1", "36.-1")
+        for ((index, sdkFull) in malformedValues.withIndex()) {
+            val controller = controllerOnApi(36)
+            device.onShell(
+                gmsAnswers(gmsVersionCode = 263238038, sdkMinor = "1", sdkFull = sdkFull)
+            )
+            val archive =
+                tempFolder.newFile("backup_cloud_encrypted_sdkfull_bad_$index.zip").toPath()
+            val before = device.commands.size
+
+            val e = assertFailsWith<BackupRestoreException> { controller.performRestore(archive) }
+            val iterCommands = device.commands.drop(before)
+            assertEquals(BackupErrorCode.GMSCORE_OUTDATED_OR_MISSING, e.errorCode, "sdk='$sdkFull'")
+            assertTrue(
+                iterCommands.contains("getprop ro.build.version.sdk_minor"),
+                "sdk_full='$sdkFull': $iterCommands",
+            )
+        }
+        val controller = controllerOnApi(36)
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
+        device.onShell(gmsAnswers(gmsVersionCode = 263238038, sdkMinor = "0", sdkFull = "36.1.0"))
+        val archive = tempFolder.newFile("backup_cloud_encrypted_sdkfull_bad_zero.zip").toPath()
+        val before = device.commands.size
+
+        assertSame(controller, controller.performRestore(archive))
+        val iterCommands = device.commands.drop(before)
+        assertEquals(1, serviceRestores)
+        assertTrue(iterCommands.contains("getprop ro.build.version.sdk_minor"), "$iterCommands")
+        assertTrue(iterCommands.none { it.startsWith("pm list packages") }, "$iterCommands")
     }
 
     @Test
@@ -4303,15 +4418,17 @@ class BackupRestoreControllerImplTest {
         )
 
     /**
-     * Returns a shell handler that reports the minor API level as [sdkMinor] and Google Play
-     * services as installed with [gmsVersionCode], or as not installed when it is null, and leaves
-     * other commands to the default output.
+     * Returns a shell handler that reports the full and minor API levels as [sdkFull] and
+     * [sdkMinor] and Google Play services as installed with [gmsVersionCode], or as not installed
+     * when it is null, and leaves other commands to the default output.
      */
     private fun gmsAnswers(
         gmsVersionCode: Long?,
         sdkMinor: String = "",
+        sdkFull: String = "",
     ): (String) -> ShellCommandOutput? = { command ->
         when (command) {
+            "getprop ro.build.version.sdk_full" -> shellOutput("$sdkFull\n")
             "getprop ro.build.version.sdk_minor" -> shellOutput("$sdkMinor\n")
             "pm list packages --show-versioncode com.google.android.gms" ->
                 shellOutput(
