@@ -53,7 +53,6 @@ import androidx.camera.core.impl.utils.futures.FutureCallback;
 import androidx.camera.core.impl.utils.futures.Futures;
 import androidx.camera.core.processing.Edge;
 import androidx.camera.core.processing.Node;
-import androidx.core.util.Consumer;
 
 import com.google.auto.value.AutoValue;
 
@@ -104,10 +103,14 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
         int format = inputEdge.getInputFormat();
 
         // Create and configure ImageReader.
-        Consumer<ProcessingRequest> requestConsumer;
         ImageReaderProxy wrappedImageReader;
         ImageReaderProxy secondaryWrappedImageReader = null;
-        boolean hasMetadata = !inputEdge.isVirtualCamera();
+        // Extensions use NoMetadataImageReader because extension sessions can deliver a retried
+        // multi-frame output image whose timestamp differs from an earlier
+        // onCaptureResultAvailable callback (e.g. Pixel Night Sight internal retry), or omit
+        // SENSOR_TIMESTAMP / onCaptureResultAvailable altogether. Avoid strict
+        // MetadataImageReader timestamp-equality matching for Extensions.
+        boolean hasMetadata = !inputEdge.isVirtualCamera() && !inputEdge.isExtensionEnabled();
         CameraCaptureCallback progressCallback = new CameraCaptureCallback() {
             @Override
             public void onCaptureStarted(int captureConfigId) {
@@ -177,23 +180,18 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
                                 progressCallback, metadataImageReader.getCameraCaptureCallback());
                 wrappedImageReader = metadataImageReader;
             }
-
-            requestConsumer = this::onRequestAvailable;
         } else {
-            cameraCaptureCallbacks = progressCallback;
-            // Use NoMetadataImageReader if the input edge does not expect metadata.
+            // Use NoMetadataImageReader if the input edge does not expect timestamp-matched
+            // metadata.
             mNoMetadataImageReader = new NoMetadataImageReader(
                     createImageReaderProxy(inputEdge.getImageReaderProxyProvider(),
                             size.getWidth(), size.getHeight(), format));
             if (!isRawFormats(format)) {
                 mNoMetadataImageReader.setColorSpace(inputEdge.getColorSpace());
             }
+            cameraCaptureCallbacks = CameraCaptureCallbacks.createComboCallback(
+                    progressCallback, mNoMetadataImageReader.getCameraCaptureCallback());
             wrappedImageReader = mNoMetadataImageReader;
-            // Forward the request to the NoMetadataImageReader to create fake metadata.
-            requestConsumer = request -> {
-                onRequestAvailable(request);
-                mNoMetadataImageReader.acceptProcessingRequest(request);
-            };
         }
         inputEdge.setCameraCaptureCallback(cameraCaptureCallbacks);
         if (isSimultaneousCaptureEnabled && secondaryCameraCaptureCallback != null) {
@@ -239,7 +237,7 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
             setOnImageAvailableListener(mSecondarySafeCloseImageReaderProxy);
         }
 
-        inputEdge.getRequestEdge().setListener(requestConsumer);
+        inputEdge.getRequestEdge().setListener(this::onRequestAvailable);
         inputEdge.getErrorEdge().setListener(this::sendCaptureError);
 
         mOutputEdge = ProcessingNode.In.of(
@@ -387,8 +385,13 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
         checkState(getCapacity() > 0,
                 "Too many acquire images. Close image to be able to process next.");
 
-        // Track the request and its stage IDs.
+        // Track the request and its stage IDs. Register with NoMetadataImageReader before
+        // attaching the captureFuture callback so a synchronously-failed future clears
+        // mPendingRequest rather than leaking it into the next capture.
         mCurrentRequest = request;
+        if (mNoMetadataImageReader != null) {
+            mNoMetadataImageReader.acceptProcessingRequest(request);
+        }
 
         Futures.addCallback(request.getCaptureFuture(), new FutureCallback<Void>() {
             @Override
@@ -399,11 +402,11 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
             @Override
             public void onFailure(@NonNull Throwable t) {
                 checkMainThread();
+                if (mNoMetadataImageReader != null) {
+                    mNoMetadataImageReader.clearProcessingRequest(request);
+                }
                 if (request == mCurrentRequest) {
                     Logger.w(TAG, "request aborted, id=" + mCurrentRequest.getRequestId());
-                    if (mNoMetadataImageReader != null) {
-                        mNoMetadataImageReader.clearProcessingRequest();
-                    }
                     mCurrentRequest = null;
                 }
             }
@@ -421,7 +424,7 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
             // the next request before CaptureNode's failure callback runs, and in simultaneous
             // capture mCaptureFuture may already be completed after the first format arrives.
             if (mNoMetadataImageReader != null) {
-                mNoMetadataImageReader.clearProcessingRequest();
+                mNoMetadataImageReader.clearProcessingRequest(request);
             }
             mCurrentRequest = null;
             request.onCaptureFailure(error.getImageCaptureException());
@@ -538,6 +541,11 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
          * Whether the pipeline is connected to a virtual camera.
          */
         abstract boolean isVirtualCamera();
+
+        /**
+         * Whether a Camera2 Extension mode is enabled on the attached camera.
+         */
+        abstract boolean isExtensionEnabled();
 
         /**
          * The {@link ImageReaderProxyProvider} associated with the node. When the value exists,
@@ -662,9 +670,23 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
                 @Nullable ImageReaderProxyProvider imageReaderProxyProvider,
                 @Nullable PostviewSettings postviewSettings,
                 androidx.camera.core.@NonNull ColorSpace colorSpace) {
+            return of(size, inputFormat, outputFormats, isVirtualCamera,
+                    /* isExtensionEnabled= */ false, imageReaderProxyProvider, postviewSettings,
+                    colorSpace);
+        }
+
+        static @NonNull In of(
+                @NonNull Size size,
+                int inputFormat,
+                @NonNull List<Integer> outputFormats,
+                boolean isVirtualCamera,
+                boolean isExtensionEnabled,
+                @Nullable ImageReaderProxyProvider imageReaderProxyProvider,
+                @Nullable PostviewSettings postviewSettings,
+                androidx.camera.core.@NonNull ColorSpace colorSpace) {
             return new AutoValue_CaptureNode_In(size, inputFormat, outputFormats, isVirtualCamera,
-                    imageReaderProxyProvider, postviewSettings, colorSpace, new Edge<>(),
-                    new Edge<>());
+                    isExtensionEnabled, imageReaderProxyProvider, postviewSettings, colorSpace,
+                    new Edge<>(), new Edge<>());
         }
     }
 }

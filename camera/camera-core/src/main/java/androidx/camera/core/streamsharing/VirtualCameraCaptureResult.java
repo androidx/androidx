@@ -19,6 +19,7 @@ package androidx.camera.core.streamsharing;
 import androidx.camera.core.impl.CameraCaptureMetaData;
 import androidx.camera.core.impl.CameraCaptureResult;
 import androidx.camera.core.impl.TagBundle;
+import androidx.camera.core.impl.utils.ExifData;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -38,13 +39,13 @@ public class VirtualCameraCaptureResult implements CameraCaptureResult {
     /**
      * Creates an instance based on another {@link CameraCaptureResult}.
      *
-     * @param baseCameraCaptureResult Most of the fields return the value of the base instance.
      * @param tagBundle               the overridden value for the {@link #getTagBundle()} field.
+     * @param baseCameraCaptureResult Most of the fields return the value of the base instance.
      */
     public VirtualCameraCaptureResult(
             @NonNull TagBundle tagBundle,
             @Nullable CameraCaptureResult baseCameraCaptureResult) {
-        this(baseCameraCaptureResult, tagBundle, INVALID_TIMESTAMP);
+        this(tagBundle, baseCameraCaptureResult, INVALID_TIMESTAMP);
     }
 
     /**
@@ -56,12 +57,23 @@ public class VirtualCameraCaptureResult implements CameraCaptureResult {
     public VirtualCameraCaptureResult(
             @NonNull TagBundle tagBundle,
             long timestamp) {
-        this(/*baseCameraCaptureResult*/null, tagBundle, timestamp);
+        this(tagBundle, /*baseCameraCaptureResult*/ null, timestamp);
     }
 
-    private VirtualCameraCaptureResult(
-            @Nullable CameraCaptureResult baseCameraCaptureResult,
+    /**
+     * Creates an instance based on another {@link CameraCaptureResult} with both the
+     * {@link TagBundle} and timestamp overridden.
+     *
+     * @param tagBundle               the overridden value for the {@link #getTagBundle()} field.
+     * @param baseCameraCaptureResult Most of the fields return the value of the base instance.
+     * @param timestamp               the overridden value for the {@link #getTimestamp()} field;
+     *                                passing {@code -1L} falls back to
+     *                                {@code baseCameraCaptureResult.getTimestamp()} (or throws
+     *                                {@link IllegalStateException} if no base result is present).
+     */
+    public VirtualCameraCaptureResult(
             @NonNull TagBundle tagBundle,
+            @Nullable CameraCaptureResult baseCameraCaptureResult,
             long timestamp) {
         mBaseCameraCaptureResult = baseCameraCaptureResult;
         mTagBundle = tagBundle;
@@ -118,11 +130,20 @@ public class VirtualCameraCaptureResult implements CameraCaptureResult {
 
     @Override
     public long getTimestamp() {
-        if (mBaseCameraCaptureResult != null) {
-            return mBaseCameraCaptureResult.getTimestamp();
-        } else if (mTimestamp != INVALID_TIMESTAMP) {
+        if (mTimestamp != INVALID_TIMESTAMP) {
             return mTimestamp;
+        } else if (mBaseCameraCaptureResult != null) {
+            return mBaseCameraCaptureResult.getTimestamp();
         }
         throw new IllegalStateException("No timestamp is available.");
+    }
+
+    @Override
+    public void populateExifData(ExifData.@NonNull Builder exifBuilder) {
+        if (mBaseCameraCaptureResult != null) {
+            mBaseCameraCaptureResult.populateExifData(exifBuilder);
+        } else {
+            CameraCaptureResult.super.populateExifData(exifBuilder);
+        }
     }
 }

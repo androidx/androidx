@@ -18,7 +18,9 @@ package androidx.camera.core.streamsharing
 
 import android.util.Pair
 import androidx.camera.core.impl.CameraCaptureMetaData
+import androidx.camera.core.impl.CameraCaptureResult
 import androidx.camera.core.impl.TagBundle
+import androidx.camera.core.impl.utils.ExifData
 import androidx.camera.testing.fakes.FakeCameraCaptureResult
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -79,5 +81,54 @@ class VirtualCameraCaptureResultTest {
         assertThat(result.afMode).isEqualTo(baseCameraCaptureResult.afMode)
         assertThat(result.aeMode).isEqualTo(baseCameraCaptureResult.aeMode)
         assertThat(result.awbMode).isEqualTo(baseCameraCaptureResult.awbMode)
+    }
+
+    @Test
+    fun metadataWithBaseValueAndTimestampOverride_prefersOverriddenTimestamp() {
+        // Arrange.
+        val baseCameraCaptureResult =
+            FakeCameraCaptureResult().apply {
+                timestamp = 2L
+                flashState = CameraCaptureMetaData.FlashState.FIRED
+                aeState = CameraCaptureMetaData.AeState.CONVERGED
+            }
+
+        // Act.
+        val result = VirtualCameraCaptureResult(TAG_BUNDLE, baseCameraCaptureResult, 99L)
+
+        // Assert: explicit timestamp overrides base timestamp while preserving base metadata.
+        assertThat(result.timestamp).isEqualTo(99L)
+        assertThat(result.tagBundle).isEqualTo(TAG_BUNDLE)
+        assertThat(result.flashState).isEqualTo(CameraCaptureMetaData.FlashState.FIRED)
+        assertThat(result.aeState).isEqualTo(CameraCaptureMetaData.AeState.CONVERGED)
+    }
+
+    @Test
+    fun populateExifData_delegatesToBaseCameraCaptureResult() {
+        var delegated = false
+        val baseCameraCaptureResult =
+            object : CameraCaptureResult by FakeCameraCaptureResult() {
+                override fun populateExifData(exifBuilder: ExifData.Builder) {
+                    delegated = true
+                    exifBuilder.setFlashState(CameraCaptureMetaData.FlashState.FIRED)
+                }
+            }
+        val result = VirtualCameraCaptureResult(TAG_BUNDLE, baseCameraCaptureResult, 99L)
+        val exifBuilder = ExifData.builderForDevice()
+
+        result.populateExifData(exifBuilder)
+
+        assertThat(delegated).isTrue()
+        assertThat(exifBuilder.build().getAttribute("Flash")).isEqualTo("1")
+    }
+
+    @Test
+    fun populateExifData_withoutBase_usesDefaultBehavior() {
+        val result = VirtualCameraCaptureResult(TAG_BUNDLE, 99L)
+        val exifBuilder = ExifData.builderForDevice()
+
+        result.populateExifData(exifBuilder)
+
+        assertThat(exifBuilder.build().getAttribute("Flash")).isNull()
     }
 }

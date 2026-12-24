@@ -300,9 +300,10 @@ public class TakePictureManagerImpl implements TakePictureManager, OnImageCloseL
         }
     }
 
-    @VisibleForTesting
+    @MainThread
     @Override
     public boolean hasCapturingRequest() {
+        checkMainThread();
         return mCapturingRequest != null;
     }
 

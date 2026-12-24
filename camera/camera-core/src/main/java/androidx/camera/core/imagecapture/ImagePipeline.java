@@ -127,7 +127,7 @@ public class ImagePipeline {
             @Nullable String physicalCameraId) {
         this(useCaseConfig, cameraSurfaceSize, cameraCharacteristics, cameraEffect,
                 isVirtualCamera, postviewSettings, physicalCameraId,
-                androidx.camera.core.ColorSpace.UNSPECIFIED);
+                androidx.camera.core.ColorSpace.UNSPECIFIED, /* isExtensionEnabled= */ false);
     }
 
     @MainThread
@@ -139,7 +139,8 @@ public class ImagePipeline {
             boolean isVirtualCamera,
             @Nullable PostviewSettings postviewSettings,
             @Nullable String physicalCameraId,
-            androidx.camera.core.@NonNull ColorSpace colorSpace) {
+            androidx.camera.core.@NonNull ColorSpace colorSpace,
+            boolean isExtensionEnabled) {
         checkMainThread();
         mUseCaseConfig = useCaseConfig;
         mCaptureConfig = CaptureConfig.Builder.createFrom(useCaseConfig).build();
@@ -171,6 +172,7 @@ public class ImagePipeline {
                 mUseCaseConfig.getInputFormat(),
                 outputFormats,
                 isVirtualCamera,
+                isExtensionEnabled,
                 mUseCaseConfig.getImageReaderProxyProvider(),
                 postviewSettings,
                 colorSpace);

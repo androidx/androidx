@@ -417,13 +417,17 @@ public final class ImageCapture extends UseCase {
         }
     }
 
-    private boolean isExtensionEnabledInCurrentCamera() {
-        if (getCamera() == null) {
-            return false;
+    private static @NonNull CameraConfig getCameraConfig(@NonNull CameraInternal camera) {
+        CameraInfo cameraInfo = camera.getCameraInfo();
+        if (cameraInfo instanceof AdapterCameraInfo) {
+            return ((AdapterCameraInfo) cameraInfo).getCameraConfig();
         }
+        return camera.getExtendedConfig();
+    }
 
-        CameraConfig cameraConfig = getCamera().getExtendedConfig();
-        return cameraConfig.isExtensionEnabled();
+    private boolean isExtensionEnabledInCurrentCamera() {
+        CameraInternal camera = getCamera();
+        return camera != null && getCameraConfig(camera).isExtensionEnabled();
     }
 
     /**
@@ -1246,6 +1250,26 @@ public final class ImageCapture extends UseCase {
     @Override
     @MainThread
     public void onSessionStop() {
+        boolean hadCapturingRequest =
+                mTakePictureManager != null && mTakePictureManager.hasCapturingRequest();
+        // Extensions use NoMetadataImageReader (matching incoming images to the currently pending
+        // request rather than by CaptureResult timestamp). Recreate the pipeline before aborting
+        // in-flight requests so: (1) late output buffers from the previous session land on the
+        // detached/closing reader instead of being attributed to a subsequent request after resume,
+        // and (2) any synchronous re-entrant takePicture() issued inside onError targets the newly
+        // installed pipeline rather than the detached/closing one.
+        if (hadCapturingRequest
+                && isExtensionEnabledInCurrentCamera()
+                && mImagePipeline != null
+                && getCamera() != null
+                && getCamera().getHasTransform()
+                && getAttachedStreamSpec() != null) {
+            clearPipeline(/* keepTakePictureManager= */ true);
+            mSessionConfigBuilder = createPipeline(getCameraId(),
+                    (ImageCaptureConfig) getCurrentConfig(),
+                    requireNonNull(getAttachedStreamSpec()));
+            updateSessionConfig(List.of(mSessionConfigBuilder.build()));
+        }
         abortImageCaptureRequests();
     }
 
@@ -1506,7 +1530,7 @@ public final class ImageCapture extends UseCase {
 
         mImagePipeline = new ImagePipeline(config, resolution, cameraCharacteristics, getEffect(),
                 isVirtualCamera, postviewSettings, getPhysicalCameraId(),
-                streamSpec.getColorSpace());
+                streamSpec.getColorSpace(), isExtensionEnabledInCurrentCamera());
 
         if (mTakePictureManager == null) {
             // mTakePictureManager is reused when the Surface is reset.
@@ -1562,7 +1586,7 @@ public final class ImageCapture extends UseCase {
      */
     private @Nullable PostviewSettings calculatePostviewSettings(int stillImageFormat,
             @NonNull Size targetResolution) {
-        CameraConfig cameraConfig = getCamera().getExtendedConfig();
+        CameraConfig cameraConfig = getCameraConfig(requireNonNull(getCamera()));
         Map<Integer, List<Size>> formatSizesMap = null;
         if (cameraConfig.isExtensionEnabled() && cameraConfig.isPostviewSupported()) {
             CameraExtensionCapabilities capabilities =
@@ -1593,7 +1617,7 @@ public final class ImageCapture extends UseCase {
         }
 
         if (!supportedPostviewFormats.isEmpty()) {
-            format = getCamera().getExtendedConfig().getPostviewFormatSelector().select(
+            format = cameraConfig.getPostviewFormatSelector().select(
                     stillImageFormat, supportedPostviewFormats);
         }
 
