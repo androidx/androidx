@@ -1318,6 +1318,9 @@ public class MutableObjectList<E>(initialCapacity: Int = 16) : ObjectList<E>(ini
         }
 
         override fun next(): T {
+            if (!hasNext()) {
+                throw NoSuchElementException()
+            }
             return list[++prevIndex]
         }
 
@@ -1335,6 +1338,9 @@ public class MutableObjectList<E>(initialCapacity: Int = 16) : ObjectList<E>(ini
         }
 
         override fun previous(): T {
+            if (!hasPrevious()) {
+                throw NoSuchElementException()
+            }
             return list[prevIndex--]
         }
 

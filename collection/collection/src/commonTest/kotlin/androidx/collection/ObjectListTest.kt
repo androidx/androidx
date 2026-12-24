@@ -906,6 +906,22 @@ class ObjectListTest {
     }
 
     @Test
+    fun listIteratorNextPastEnd() {
+        val iterator = list.asMutableList().listIterator(list.size)
+        assertFailsWith<NoSuchElementException> { iterator.next() }
+        assertEquals(list.size, iterator.nextIndex())
+        assertEquals(5, iterator.previous())
+    }
+
+    @Test
+    fun listIteratorPreviousBeforeStart() {
+        val iterator = list.asMutableList().listIterator()
+        assertFailsWith<NoSuchElementException> { iterator.previous() }
+        assertEquals(0, iterator.nextIndex())
+        assertEquals(1, iterator.next())
+    }
+
+    @Test
     fun sortList() {
         val list = mutableObjectListOf("0", "11", "33333", "2222")
         list.asMutableList().sortWith { o1, o2 -> o1.length - o2.length }
