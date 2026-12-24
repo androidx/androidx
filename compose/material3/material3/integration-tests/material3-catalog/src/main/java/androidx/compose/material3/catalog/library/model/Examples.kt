@@ -353,7 +353,7 @@ data class Example(
 )
 
 private const val AdaptiveExampleDescription = "Adaptive examples"
-private const val AdaptiveExampleSourceUrl = "$AdaptiveSampleSourceUrl/ThreePaneScaffoldSamples.kt"
+private const val AdaptiveExampleSourceUrl = "$AdaptiveSampleSourceUrl/ThreePaneScaffoldSample.kt"
 val AdaptiveExamples =
     listOf(
         Example(
@@ -1111,7 +1111,7 @@ val TopAppBarExamples =
         Example(
             name = "SimpleTopAppBarWithAdaptiveActions",
             description = TopAppBarExampleDescription,
-            sourceUrl = TopAppBarExampleDescription,
+            sourceUrl = TopAppBarExampleSourceUrl,
             isExpressive = false,
         ) {
             SimpleTopAppBarWithAdaptiveActions()
@@ -1818,6 +1818,8 @@ val LoadingIndicatorsExamples =
 
 private const val MenusExampleDescription = "Menus examples"
 private const val MenusExampleSourceUrl = "$SampleSourceUrl/MenuSamples.kt"
+private const val ExposedDropdownMenuExampleSourceUrl =
+    "$SampleSourceUrl/ExposedDropdownMenuSamples.kt"
 val MenusExamples =
     listOf(
         Example(
@@ -1855,7 +1857,7 @@ val MenusExamples =
         Example(
             name = "ExposedDropdownMenuSample",
             description = MenusExampleDescription,
-            sourceUrl = MenusExampleSourceUrl,
+            sourceUrl = ExposedDropdownMenuExampleSourceUrl,
             isExpressive = true,
         ) {
             ExposedDropdownMenuSample()
@@ -1863,7 +1865,7 @@ val MenusExamples =
         Example(
             name = "EditableExposedDropdownMenuSample",
             description = MenusExampleDescription,
-            sourceUrl = MenusExampleSourceUrl,
+            sourceUrl = ExposedDropdownMenuExampleSourceUrl,
             isExpressive = false,
         ) {
             EditableExposedDropdownMenuSample()
@@ -1871,7 +1873,7 @@ val MenusExamples =
         Example(
             name = "MultiAutocompleteExposedDropdownMenuSample",
             description = MenusExampleDescription,
-            sourceUrl = MenusExampleSourceUrl,
+            sourceUrl = ExposedDropdownMenuExampleSourceUrl,
             isExpressive = false,
         ) {
             MultiAutocompleteExposedDropdownMenuSample()
@@ -2737,7 +2739,7 @@ val TabsExamples =
     )
 
 private const val TimePickerDescription = "Time Picker examples"
-private const val TimePickerSourceUrl = "$SampleSourceUrl/TimePicker.kt"
+private const val TimePickerSourceUrl = "$SampleSourceUrl/TimePickerSamples.kt"
 val TimePickerExamples =
     listOf(
         Example(

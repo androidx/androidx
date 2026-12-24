@@ -43,7 +43,7 @@ private val AppBarsBottom =
                 "screens.",
         icon = R.drawable.ic_app_bars_bottom,
         guidelinesUrl = "$ComponentGuidelinesUrl/app-bars-bottom",
-        docsUrl = "$DocsUrl#bottomappbar",
+        docsUrl = "$DocsUrl/BottomAppBar.composable",
         sourceUrl = "$MaterialSourceUrl/AppBar.kt",
         examples = AppBarsBottomExamples,
     )
@@ -56,7 +56,7 @@ private val AppBarsTop =
             "The top app bar displays information and actions relating to the current " + "screen.",
         icon = R.drawable.ic_app_bars_top,
         guidelinesUrl = "$ComponentGuidelinesUrl/app-bars-top",
-        docsUrl = "$DocsUrl#topappbar",
+        docsUrl = "$DocsUrl/TopAppBar.composable",
         sourceUrl = "$MaterialSourceUrl/AppBar.kt",
         examples = AppBarsTopExamples,
     )
@@ -71,7 +71,7 @@ private val Backdrop =
         // No backdrop icon
         tintIcon = true,
         guidelinesUrl = "$ComponentGuidelinesUrl/backdrop",
-        docsUrl = "$DocsUrl#backdropscaffold",
+        docsUrl = "$DocsUrl/BackdropScaffold.composable",
         sourceUrl = "$MaterialSourceUrl/BackdropScaffold.kt",
         examples = BackdropExamples,
     )
@@ -87,7 +87,7 @@ private val Badge =
         // No badge icon
         tintIcon = true,
         guidelinesUrl = "$ComponentGuidelinesUrl/bottom-navigation#behavior",
-        docsUrl = "$DocsUrl#badgebox",
+        docsUrl = "$DocsUrl/BadgedBox.composable",
         sourceUrl = "$MaterialSourceUrl/Badge.kt",
         examples = BadgeExamples,
     )
@@ -101,7 +101,7 @@ private val NavigationRail =
                 "destinations in an app.",
         icon = R.drawable.ic_navigation_rail,
         guidelinesUrl = "$ComponentGuidelinesUrl/navigation-rail",
-        docsUrl = "$DocsUrl#navigationrail",
+        docsUrl = "$DocsUrl/NavigationRail.composable",
         sourceUrl = "$MaterialSourceUrl/NavigationRail.kt",
         examples = NavigationRailExamples,
     )
@@ -114,7 +114,7 @@ private val BottomNavigation =
             "Bottom navigation bars allow movement between primary destinations in an app.",
         icon = R.drawable.ic_bottom_navigation,
         guidelinesUrl = "$ComponentGuidelinesUrl/bottom-navigation",
-        docsUrl = "$DocsUrl#bottomnavigation",
+        docsUrl = "$DocsUrl/BottomNavigation.composable",
         sourceUrl = "$MaterialSourceUrl/BottomNavigation.kt",
         examples = BottomNavigationExamples,
     )
@@ -126,8 +126,8 @@ private val Buttons =
         description = "Buttons allow users to take actions, and make choices, with a single tap.",
         icon = R.drawable.ic_buttons,
         guidelinesUrl = "$ComponentGuidelinesUrl/buttons",
-        docsUrl = "$DocsUrl#backdropscaffold",
-        sourceUrl = "$MaterialSourceUrl/BackdropScaffold.kt",
+        docsUrl = "$DocsUrl/Button.composable",
+        sourceUrl = "$MaterialSourceUrl/Button.kt",
         examples = ButtonsExamples,
     )
 
@@ -138,7 +138,7 @@ private val ButtonsFloatingActionButton =
         description = "A floating action button (FAB) represents the primary action of a screen.",
         icon = R.drawable.ic_buttons_floating_action_button,
         guidelinesUrl = "$ComponentGuidelinesUrl/buttons-floating-action-button",
-        docsUrl = "$DocsUrl#floatingactionbutton",
+        docsUrl = "$DocsUrl/FloatingActionButton.composable",
         sourceUrl = "$MaterialSourceUrl/FloatingActionButton.kt",
         examples = ButtonsFloatingActionButtonExamples,
     )
@@ -150,7 +150,7 @@ private val Cards =
         description = "Cards contain content and actions about a single subject.",
         icon = R.drawable.ic_cards,
         guidelinesUrl = "$ComponentGuidelinesUrl/cards",
-        docsUrl = "$DocsUrl#card",
+        docsUrl = "$DocsUrl/Card.composable",
         sourceUrl = "$MaterialSourceUrl/Card.kt",
         examples = CardsExamples,
     )
@@ -164,7 +164,7 @@ private val Checkboxes =
                 "option on or off.",
         icon = R.drawable.ic_checkboxes,
         guidelinesUrl = "$ComponentGuidelinesUrl/checkboxes",
-        docsUrl = "$DocsUrl#checkbox",
+        docsUrl = "$DocsUrl/Checkbox.composable",
         sourceUrl = "$MaterialSourceUrl/Checkbox.kt",
         examples = CheckboxesExamples,
     )
@@ -178,7 +178,7 @@ private val Chips =
                 " trigger actions.",
         icon = R.drawable.ic_chips,
         guidelinesUrl = "$ComponentGuidelinesUrl/chips",
-        docsUrl = "$DocsUrl#chip",
+        docsUrl = "$DocsUrl/Chip.composable",
         sourceUrl = "$MaterialSourceUrl/Chip.kt",
         examples = ChipsExamples,
     )
@@ -192,7 +192,7 @@ private val Dialogs =
                 "require decisions, or involve multiple tasks.",
         icon = R.drawable.ic_dialogs,
         guidelinesUrl = "$ComponentGuidelinesUrl/dialogs",
-        docsUrl = "$DocsUrl#alertdialog",
+        docsUrl = "$DocsUrl/AlertDialog.composable",
         sourceUrl = "$MaterialSourceUrl/AlertDialog.kt",
         examples = DialogsExamples,
     )
@@ -205,7 +205,7 @@ private val Dividers =
         // No dividers icon
         tintIcon = true,
         guidelinesUrl = "$ComponentGuidelinesUrl/dividers",
-        docsUrl = "$DocsUrl#divider",
+        docsUrl = "$DocsUrl/Divider.composable",
         sourceUrl = "$MaterialSourceUrl/Divider.kt",
         examples = DividersExamples,
     )
@@ -217,7 +217,7 @@ private val Lists =
         description = "Lists are continuous, vertical indexes of text or images.",
         icon = R.drawable.ic_lists,
         guidelinesUrl = "$ComponentGuidelinesUrl/lists",
-        docsUrl = "$DocsUrl#listitem",
+        docsUrl = "$DocsUrl/ListItem.composable",
         sourceUrl = "$MaterialSourceUrl/ListItem.kt",
         examples = ListsExamples,
     )
@@ -229,7 +229,7 @@ private val Menus =
         description = "Menus display a list of choices on temporary surfaces.",
         icon = R.drawable.ic_menus,
         guidelinesUrl = "$ComponentGuidelinesUrl/menus",
-        docsUrl = "$DocsUrl#dropdownmenu",
+        docsUrl = "$DocsUrl/DropdownMenu.composable",
         sourceUrl = "$MaterialSourceUrl/Menu.kt",
         examples = MenusExamples,
     )
@@ -241,7 +241,7 @@ private val NavigationDrawer =
         description = "Navigation drawers provide access to destinations in your app.",
         icon = R.drawable.ic_navigation_drawer,
         guidelinesUrl = "$ComponentGuidelinesUrl/navigation-drawer",
-        docsUrl = "$DocsUrl#modaldrawer",
+        docsUrl = "$DocsUrl/ModalDrawer.composable",
         sourceUrl = "$MaterialSourceUrl/Drawer.kt",
         examples = NavigationDrawerExamples,
     )
@@ -255,7 +255,7 @@ private val ProgressIndicators =
                 "a process.",
         icon = R.drawable.ic_progress_indicators,
         guidelinesUrl = "$ComponentGuidelinesUrl/progress-indicators",
-        docsUrl = "$DocsUrl#circularprogressindicator",
+        docsUrl = "$DocsUrl/CircularProgressIndicator.composable",
         sourceUrl = "$MaterialSourceUrl/ProgressIndicator.kt",
         examples = ProgressIndicatorsExamples,
     )
@@ -267,7 +267,7 @@ private val RadioButtons =
         description = "Radio buttons allow the user to select one option from a set.",
         icon = R.drawable.ic_radio_buttons,
         guidelinesUrl = "$ComponentGuidelinesUrl/radio-buttons",
-        docsUrl = "$DocsUrl#radiobutton",
+        docsUrl = "$DocsUrl/RadioButton.composable",
         sourceUrl = "$MaterialSourceUrl/RadioButton.kt",
         examples = RadioButtonsExamples,
     )
@@ -281,7 +281,7 @@ private val SheetsBottom =
                 "to the bottom of the screen.",
         icon = R.drawable.ic_sheets_bottom,
         guidelinesUrl = "$ComponentGuidelinesUrl/sheets-bottom",
-        docsUrl = "$DocsUrl#bottomsheetscaffold",
+        docsUrl = "$DocsUrl/BottomSheetScaffold.composable",
         sourceUrl = "$MaterialSourceUrl/BottomSheetScaffold.kt",
         examples = SheetsBottomExamples,
     )
@@ -293,7 +293,7 @@ private val Sliders =
         description = "Sliders allow users to make selections from a range of values.",
         icon = R.drawable.ic_sliders,
         guidelinesUrl = "$ComponentGuidelinesUrl/sliders",
-        docsUrl = "$DocsUrl#slider",
+        docsUrl = "$DocsUrl/Slider.composable",
         sourceUrl = "$MaterialSourceUrl/Slider.kt",
         examples = SlidersExamples,
     )
@@ -307,7 +307,7 @@ private val Snackbars =
                 "screen.",
         icon = R.drawable.ic_snackbars,
         guidelinesUrl = "$ComponentGuidelinesUrl/snackbars",
-        docsUrl = "$DocsUrl#snackbar",
+        docsUrl = "$DocsUrl/Snackbar.composable",
         sourceUrl = "$MaterialSourceUrl/Snackbar.kt",
         examples = SnackbarsExamples,
     )
@@ -319,7 +319,7 @@ private val Switches =
         description = "Switches toggle the state of a single setting on or off.",
         icon = R.drawable.ic_switches,
         guidelinesUrl = "$ComponentGuidelinesUrl/switches",
-        docsUrl = "$DocsUrl#switch",
+        docsUrl = "$DocsUrl/Switch.composable",
         sourceUrl = "$MaterialSourceUrl/Switch.kt",
         examples = SwitchesExamples,
     )
@@ -333,7 +333,7 @@ private val Tabs =
                 "interactions.",
         icon = R.drawable.ic_tabs,
         guidelinesUrl = "$ComponentGuidelinesUrl/tabs",
-        docsUrl = "$DocsUrl#tab",
+        docsUrl = "$DocsUrl/Tab.composable",
         sourceUrl = "$MaterialSourceUrl/Tab.kt",
         examples = TabsExamples,
     )
@@ -345,7 +345,7 @@ private val TextFields =
         description = "Text fields let users enter and edit text.",
         icon = R.drawable.ic_text_fields,
         guidelinesUrl = "$ComponentGuidelinesUrl/text-fields",
-        docsUrl = "$DocsUrl#textfield",
+        docsUrl = "$DocsUrl/TextField.composable",
         sourceUrl = "$MaterialSourceUrl/TextField.kt",
         examples = TextFieldsExamples,
     )

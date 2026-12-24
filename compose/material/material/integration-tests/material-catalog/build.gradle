@@ -36,6 +36,9 @@ dependencies {
     implementation(project(":compose:material:material"))
     implementation(project(":compose:material:material:material-samples"))
     implementation(project(":navigation:navigation-compose"))
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
 }
 
 androidx {
