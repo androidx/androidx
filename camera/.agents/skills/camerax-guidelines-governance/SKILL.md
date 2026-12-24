@@ -532,7 +532,8 @@ local workstation rules last resort):
   the `3-Tier Signal Filter`, `1-Year Litmus Test`, `Modular Size Budgets`
   (`camera/AGENTS.md < 24,000 bytes`, `SKILL.md < 45,000 bytes` raw /
   `<= 46,080` wire bytes / `<= 780 lines`), and `5-Stage Update Checklist`
-  (Zero-Knowledge-Loss split/move into sibling skills or `references/`).
+  (Zero-Knowledge-Loss split/move into sibling skills or `references/`, plus
+  behavioral scenario dry-runs when agent behavior or routing changes).
 
 ---
 
