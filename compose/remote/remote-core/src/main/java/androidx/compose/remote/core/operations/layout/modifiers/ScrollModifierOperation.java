@@ -361,7 +361,9 @@ public class ScrollModifierOperation extends ListActionsOperation
         if (mEdgeEffectB != null) {
             mEdgeEffectB.release();
         }
-        component.invalidateMeasure();
+        if (handled || mEdgeEffectA != null || mEdgeEffectB != null) {
+            context.needsRepaint();
+        }
         return handled;
     }
 
@@ -413,7 +415,7 @@ public class ScrollModifierOperation extends ListActionsOperation
                 mEdgeEffectB.pull(edx, component.getWidth());
             }
         }
-        component.invalidateMeasure();
+        context.needsRepaint();
         return true;
     }
 

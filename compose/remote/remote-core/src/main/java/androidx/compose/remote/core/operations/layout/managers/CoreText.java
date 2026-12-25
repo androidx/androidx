@@ -50,7 +50,9 @@ import androidx.compose.remote.core.serialize.MapSerializer;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 
@@ -135,8 +137,15 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
 
     private final Size mCachedSize = new Size(0f, 0f);
 
+    private @Nullable TextStyle mAppliedTextStyle;
+
     /** Apply the style to the component */
     public void applyStyle(@NonNull TextStyle style) {
+        if (style == mAppliedTextStyle) {
+            return;
+        }
+        mAppliedTextStyle = style;
+        mCachedLayoutString = null;
         if (TextStyle.PARAMETERS.isDefault(TextStyle.P_COLOR, mColor) && style.mColor != null) {
             mColor = style.mColor;
         }
@@ -530,15 +539,9 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         mPaint.setColor(mColorValue);
         mPaint.setTextSize(mMeasureFontSize);
         mPaint.setTextStyle(mType, (int) mFontWeightValue, mFontStyle == 1);
-        if (mFontAxis != null && mFontAxis.length > 0) {
-            float[] values = new float[mFontAxis.length];
-            for (int i = 0; i < mFontAxis.length; i++) {
-                values[i] = mFontAxisValues[i];
-                if (Utils.isVariable(values[i])) {
-                    values[i] = context.getContext().getFloat(Utils.idFromNan(values[i]));
-                }
-            }
-            mPaint.setTextAxis(mFontAxis, values);
+        float[] axisValues = resolveFontAxisValues(remoteContext);
+        if (axisValues != null) {
+            mPaint.setTextAxis(mFontAxis, axisValues);
         }
         context.replacePaint(mPaint);
         if (mCachedString == null) {
@@ -693,6 +696,94 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
     private float mMeasureFontSize = TextStyle.DEFAULT_FONT_SIZE;
     private float mMeasureFontWeight = TextStyle.DEFAULT_FONT_WEIGHT;
 
+    // Reusable scratch buffers and memoized layout key to avoid rebuilding StaticLayout on
+    // repeated measure passes with unchanged text, style, and constraints.
+    private final float @NonNull [] mBounds = new float[4];
+    private float @Nullable [] mResolvedFontAxisValues;
+    private @Nullable WeakReference<PaintContext> mCachedPaintContext;
+    private @Nullable String mCachedLayoutString;
+    private int mCachedTextLayoutVersion = -1;
+    private int mCachedMeasureVersion = -1;
+    private float mCachedDensity = Float.NaN;
+    private float mCachedMaxWidth = Float.NaN;
+    private float mCachedMaxHeight = Float.NaN;
+    private float mCachedFontSize = Float.NaN;
+    private float mCachedFontWeight = Float.NaN;
+    private int mCachedFontType = -1;
+    private int mCachedColor = 0;
+    private float mCachedMeasureFontSize = TextStyle.DEFAULT_FONT_SIZE;
+    private float @Nullable [] mCachedFontAxisValues;
+
+    private float @Nullable [] resolveFontAxisValues(@Nullable RemoteContext remoteContext) {
+        if (mFontAxis == null || mFontAxis.length == 0 || mFontAxisValues == null) {
+            return null;
+        }
+        if (mResolvedFontAxisValues == null
+                || mResolvedFontAxisValues.length != mFontAxis.length) {
+            mResolvedFontAxisValues = new float[mFontAxis.length];
+        }
+        for (int i = 0; i < mFontAxis.length; i++) {
+            float value = mFontAxisValues[i];
+            if (Utils.isVariable(value) && remoteContext != null) {
+                value = remoteContext.getFloat(Utils.idFromNan(value));
+            }
+            mResolvedFontAxisValues[i] = value;
+        }
+        return mResolvedFontAxisValues;
+    }
+
+    private boolean canReuseLayoutCache(
+            @NonNull PaintContext context,
+            @NonNull String effectiveText,
+            float maxWidth,
+            float maxHeight,
+            int fontType,
+            float @Nullable [] resolvedAxisValues) {
+        return mCachedLayoutString != null
+                && mCachedPaintContext != null
+                && mCachedPaintContext.get() == context
+                && mCachedTextLayoutVersion == context.getTextLayoutVersion()
+                && mCachedMeasureVersion == context.getMeasureVersion()
+                && Float.compare(mCachedDensity, context.getDensity()) == 0
+                && Float.compare(mCachedMaxWidth, maxWidth) == 0
+                && Float.compare(mCachedMaxHeight, maxHeight) == 0
+                && Float.compare(mCachedFontSize, mFontSizeValue) == 0
+                && Float.compare(mCachedFontWeight, mFontWeightValue) == 0
+                && mCachedFontType == fontType
+                && mCachedColor == mColorValue
+                && effectiveText.equals(mCachedLayoutString)
+                && mCachedString.equals(mCachedLayoutString)
+                && Arrays.equals(mCachedFontAxisValues, resolvedAxisValues);
+    }
+
+    private void updateLayoutCache(
+            @NonNull PaintContext context,
+            @NonNull String effectiveText,
+            float maxWidth,
+            float maxHeight,
+            int fontType,
+            float @Nullable [] resolvedAxisValues) {
+        if (maxWidth < 0f || maxHeight < 0f) {
+            mCachedLayoutString = null;
+            return;
+        }
+        if (mCachedPaintContext == null || mCachedPaintContext.get() != context) {
+            mCachedPaintContext = new WeakReference<>(context);
+        }
+        mCachedLayoutString = effectiveText;
+        mCachedTextLayoutVersion = context.getTextLayoutVersion();
+        mCachedMeasureVersion = context.getMeasureVersion();
+        mCachedDensity = context.getDensity();
+        mCachedMaxWidth = maxWidth;
+        mCachedMaxHeight = maxHeight;
+        mCachedFontSize = mFontSizeValue;
+        mCachedFontWeight = mFontWeightValue;
+        mCachedFontType = fontType;
+        mCachedColor = mColorValue;
+        mCachedMeasureFontSize = mMeasureFontSize;
+        mCachedFontAxisValues = resolvedAxisValues != null ? resolvedAxisValues.clone() : null;
+    }
+
     @Override
     public void computeWrapSize(
             @NonNull PaintContext context,
@@ -704,34 +795,42 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             boolean verticalWrap,
             @NonNull MeasurePass measure,
             @NonNull Size size) {
+        if (mNewString != null && !mNewString.equals(mCachedString)) {
+            mCachedString = mNewString;
+        }
+        if (mCachedString == null) {
+            return;
+        }
+        RemoteContext remoteContext = context.getContext();
+        String contextText = remoteContext != null ? remoteContext.getText(mTextId) : null;
+        String effectiveText = contextText != null ? contextText : mCachedString;
+        int fontType = mType == -1 ? 0 : mType;
+        float[] resolvedAxisValues = resolveFontAxisValues(remoteContext);
+        if (canReuseLayoutCache(
+                context, effectiveText, maxWidth, maxHeight, fontType, resolvedAxisValues)) {
+            mMeasureFontSize = mCachedMeasureFontSize;
+            mMeasureFontWeight = mFontWeightValue;
+            size.setWidth(Math.min(maxWidth, mTextW));
+            size.setHeight(Math.min(maxHeight, mTextH));
+            return;
+        }
+
         mMeasureFontSize = mFontSizeValue;
         mMeasureFontWeight = mFontWeightValue;
         context.savePaint();
         mPaint.reset();
         mPaint.setTextSize(mMeasureFontSize);
-        mPaint.setTextStyle(mType == -1 ? 0 : mType, (int) mMeasureFontWeight, mFontStyle == 1);
-        if (mFontAxis != null && mFontAxis.length > 0) {
-            float[] values = new float[mFontAxis.length];
-            for (int i = 0; i < mFontAxis.length; i++) {
-                values[i] = mFontAxisValues[i];
-                if (Utils.isVariable(values[i])) {
-                    values[i] = context.getContext().getFloat(Utils.idFromNan(values[i]));
-                }
-            }
-            mPaint.setTextAxis(mFontAxis, mFontAxisValues);
+        mPaint.setTextStyle(fontType, (int) mMeasureFontWeight, mFontStyle == 1);
+        if (resolvedAxisValues != null) {
+            mPaint.setTextAxis(mFontAxis, resolvedAxisValues);
         }
         mPaint.setColor(mColorValue);
         context.replacePaint(mPaint);
-        float[] bounds = new float[4];
-        if (mNewString != null && !mNewString.equals(mCachedString)) {
-            mCachedString = mNewString;
-        }
-        if (mCachedString == null) {
-            if (LayoutManager.isCompositionalMeasure(context)) {
-                context.restorePaint();
-            }
-            return;
-        }
+        float[] bounds = mBounds;
+        bounds[0] = 0f;
+        bounds[1] = 0f;
+        bounds[2] = 0f;
+        bounds[3] = 0f;
 
         if (mAutosize) {
             float stepSize = 0.5f;
@@ -771,6 +870,8 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         mTextY = -bounds[1];
         mTextW = w;
         mTextH = h;
+        updateLayoutCache(
+                context, effectiveText, maxWidth, maxHeight, fontType, resolvedAxisValues);
     }
 
     /**

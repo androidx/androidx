@@ -24,6 +24,8 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -43,6 +45,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -550,5 +553,187 @@ public class AndroidPaintContextTest {
         int lineCount = staticLayout.getLineCount();
         assertTrue("Expected <= 7 lines, got " + lineCount, lineCount <= 7);
         assertEquals(0, staticLayout.getEllipsisCount(lineCount - 1));
+    }
+
+    @Test
+    @Config(sdk = 35)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void testSaveAndRestorePaint_doesNotLeakNativeColorFilterAfterClear() {
+        Bitmap bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        AndroidPaintContext paintContext = new AndroidPaintContext(mRemoteContext, canvas);
+
+        // Prime save/restore once so any pool has a recycled Paint.
+        paintContext.savePaint();
+        paintContext.restorePaint();
+
+        // 1. Draw with a PorterDuffColorFilter (like RemoteIcon / RemoteVectorGlyph tinting).
+        paintContext.mPaint.setColor(0xFFFFFFFF);
+        paintContext.mPaint.setColorFilter(
+                new PorterDuffColorFilter(0xFF6750A4, PorterDuff.Mode.SRC_IN));
+        paintContext.drawRect(0f, 0f, 10f, 10f);
+        assertEquals(0xFF6750A4, bitmap.getPixel(5, 5));
+
+        // 2. Clear ColorFilter (lazy native update), then save/restore before drawing, AND also
+        // test save/restore while ColorFilter is active followed by clearing ColorFilter.
+        paintContext.savePaint();
+        paintContext.mPaint.reset();
+        paintContext.mPaint.setColor(0xFF0000FF);
+        paintContext.drawRect(10f, 0f, 20f, 10f);
+        paintContext.restorePaint();
+
+        // Clear ColorFilter and draw a new solid rect — must NOT retain the previous purple tint.
+        paintContext.mPaint.setColorFilter(null);
+        paintContext.mPaint.setColor(0xFFE0F3FF);
+        paintContext.drawRect(0f, 10f, 10f, 20f);
+        assertEquals(
+                "Cleared ColorFilter must not leak after savePaint/restorePaint",
+                0xFFE0F3FF,
+                bitmap.getPixel(5, 15));
+
+        // Now test clearing ColorFilter BEFORE savePaint/restorePaint (deferred native flush).
+        paintContext.mPaint.setColor(0xFFFFFFFF);
+        paintContext.mPaint.setColorFilter(
+                new PorterDuffColorFilter(0xFF49454F, PorterDuff.Mode.SRC_IN));
+        paintContext.drawRect(0f, 0f, 10f, 10f);
+        assertEquals(0xFF49454F, bitmap.getPixel(5, 5));
+
+        paintContext.mPaint.setColorFilter(null);
+        paintContext.savePaint();
+        paintContext.mPaint.reset();
+        paintContext.mPaint.setColor(0xFF00FF00);
+        paintContext.restorePaint();
+
+        paintContext.mPaint.setColor(0xFFE0F3FF);
+        paintContext.drawRect(10f, 10f, 20f, 20f);
+        assertEquals(
+                "Deferred clear ColorFilter must not leak across savePaint/restorePaint",
+                0xFFE0F3FF,
+                bitmap.getPixel(15, 15));
+    }
+
+    @Test
+    @Config(sdk = 35)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void testLayoutComplexText_autosizeReusesScratchPaint_nonAutosizeStaysIndependent() {
+        int textId = 84;
+        String text = "Hello Remote Compose";
+        mRemoteContext.loadText(textId, text);
+
+        mPaintContext.mPaint.setColor(0xFF111111);
+        mPaintContext.mPaint.setTextSize(18f);
+        AndroidComputedTextLayout probe1 =
+                (AndroidComputedTextLayout)
+                        mPaintContext.layoutComplexText(
+                                textId,
+                                0,
+                                text.length(),
+                                CoreText.TEXT_ALIGN_START,
+                                CoreText.OVERFLOW_CLIP,
+                                2,
+                                300f,
+                                100f,
+                                0f,
+                                Float.NaN,
+                                Float.NaN,
+                                0,
+                                0,
+                                0,
+                                false,
+                                false,
+                                PaintContext.TEXT_COMPLEX | PaintContext.TEXT_MEASURE_AUTOSIZE);
+
+        mPaintContext.mPaint.setTextSize(26f);
+        AndroidComputedTextLayout probe2 =
+                (AndroidComputedTextLayout)
+                        mPaintContext.layoutComplexText(
+                                textId,
+                                0,
+                                text.length(),
+                                CoreText.TEXT_ALIGN_START,
+                                CoreText.OVERFLOW_CLIP,
+                                2,
+                                300f,
+                                100f,
+                                0f,
+                                Float.NaN,
+                                Float.NaN,
+                                0,
+                                0,
+                                0,
+                                false,
+                                false,
+                                PaintContext.TEXT_COMPLEX | PaintContext.TEXT_MEASURE_AUTOSIZE);
+
+        assertNotNull(probe1);
+        assertNotNull(probe2);
+        assertTrue(
+                "Autosize probes should share a scratch TextPaint",
+                probe1.get().getPaint() == probe2.get().getPaint());
+
+        // Non-autosize drawable layouts must keep independent TextPaints so a later text layout
+        // does not mutate an earlier cached StaticLayout's paint.
+        mPaintContext.mPaint.setColor(0xFFFF0000);
+        mPaintContext.mPaint.setTextSize(14f);
+        AndroidComputedTextLayout layout1 =
+                (AndroidComputedTextLayout)
+                        mPaintContext.layoutComplexText(
+                                textId,
+                                0,
+                                text.length(),
+                                CoreText.TEXT_ALIGN_START,
+                                CoreText.OVERFLOW_ELLIPSIS,
+                                2,
+                                300f,
+                                100f,
+                                0f,
+                                Float.NaN,
+                                Float.NaN,
+                                0,
+                                0,
+                                0,
+                                false,
+                                false,
+                                PaintContext.TEXT_COMPLEX);
+
+        mPaintContext.mPaint.setColor(0xFF0000FF);
+        mPaintContext.mPaint.setTextSize(32f);
+        AndroidComputedTextLayout layout2 =
+                (AndroidComputedTextLayout)
+                        mPaintContext.layoutComplexText(
+                                textId,
+                                0,
+                                text.length(),
+                                CoreText.TEXT_ALIGN_START,
+                                CoreText.OVERFLOW_ELLIPSIS,
+                                2,
+                                300f,
+                                100f,
+                                0f,
+                                Float.NaN,
+                                Float.NaN,
+                                0,
+                                0,
+                                0,
+                                false,
+                                false,
+                                PaintContext.TEXT_COMPLEX);
+
+        assertNotNull(layout1);
+        assertNotNull(layout2);
+        assertTrue(
+                "Drawable StaticLayouts must not share a mutable TextPaint",
+                layout1.get().getPaint() != layout2.get().getPaint());
+        assertEquals(0xFFFF0000, layout1.get().getPaint().getColor());
+        assertEquals(14f, layout1.get().getPaint().getTextSize(), 0.001f);
+        assertEquals(0xFF0000FF, layout2.get().getPaint().getColor());
+        assertEquals(32f, layout2.get().getPaint().getTextSize(), 0.001f);
+    }
+
+    @Test
+    public void testSetTypefaceResolver_incrementsTextLayoutVersion() {
+        int initialVersion = mPaintContext.getTextLayoutVersion();
+        mPaintContext.setTypefaceResolver(new DefaultTypefaceResolver(mRemoteContext));
+        assertTrue(mPaintContext.getTextLayoutVersion() > initialVersion);
     }
 }

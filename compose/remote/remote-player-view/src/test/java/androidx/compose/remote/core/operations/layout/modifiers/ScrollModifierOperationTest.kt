@@ -24,17 +24,24 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.RcPlatformServices
+import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteClock
+import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CoreText
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.actions.HostAction
 import androidx.compose.remote.creation.actions.ValueFloatChange
 import androidx.compose.remote.creation.modifiers.RecordingModifier
+import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.RemoteComposePlayer
@@ -1186,6 +1193,191 @@ class ScrollModifierOperationTest(private val unifiedPointerInput: Boolean) {
     }
 
     @Test
+    fun dragAndUp_doesNotInvalidateMeasure() {
+        // Arrange.
+        val player = createPlayer {
+            val scrollPosition = addNamedFloat("scrollPosition", 0f)
+            root {
+                column(
+                    RecordingModifier().size(200, 200).verticalScroll(scrollPosition),
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                ) {
+                    repeat(5) {
+                        box(RecordingModifier().size(200, 100), BoxLayout.START, BoxLayout.TOP) {}
+                    }
+                }
+            }
+        }
+        val coreDoc = player.document.document
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        val downTime = SystemClock.uptimeMillis()
+
+        // Act & Assert.
+        dispatchMotionEvent(player, downTime, downTime, MotionEvent.ACTION_DOWN, 100f, 150f)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+
+        dispatchMotionEvent(player, downTime, downTime + 20L, MotionEvent.ACTION_MOVE, 100f, 130f)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        drawFrame(player)
+
+        dispatchMotionEvent(player, downTime, downTime + 40L, MotionEvent.ACTION_MOVE, 100f, 100f)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        drawFrame(player)
+        assertThat(player.getNamedFloat("scrollPosition")).isGreaterThan(0f)
+
+        dispatchMotionEvent(player, downTime, downTime + 60L, MotionEvent.ACTION_UP, 100f, 100f)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        drawFrame(player)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+    }
+
+    @Test
+    fun dragAndUp_legacyMeasureVersion_doesNotInvalidateMeasure() {
+        // Arrange: MV=4 (ENFORCE_CONSTRAINTS), where invalidateMeasure() triggers
+        // performLegacyPartialLayoutPass / resetSubTreeMeasureState.
+        val player =
+            createPlayer(measureVersion = LayoutManager.ENFORCE_CONSTRAINTS) {
+                val scrollPosition = addNamedFloat("scrollPosition", 0f)
+                root {
+                    column(
+                        RecordingModifier().size(200, 200).verticalScroll(scrollPosition),
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                    ) {
+                        repeat(5) {
+                            box(
+                                RecordingModifier().size(200, 100),
+                                BoxLayout.START,
+                                BoxLayout.TOP,
+                            ) {}
+                        }
+                    }
+                }
+            }
+        val coreDoc = player.document.document
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        val downTime = SystemClock.uptimeMillis()
+
+        // Act & Assert.
+        dispatchMotionEvent(player, downTime, downTime, MotionEvent.ACTION_DOWN, 100f, 150f)
+        dispatchMotionEvent(player, downTime, downTime + 20L, MotionEvent.ACTION_MOVE, 100f, 130f)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        drawFrame(player)
+
+        dispatchMotionEvent(player, downTime, downTime + 40L, MotionEvent.ACTION_MOVE, 100f, 100f)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        drawFrame(player)
+        assertThat(player.getNamedFloat("scrollPosition")).isGreaterThan(0f)
+
+        dispatchMotionEvent(player, downTime, downTime + 60L, MotionEvent.ACTION_UP, 100f, 100f)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+        drawFrame(player)
+        assertThat(coreDoc.needsMeasure()).isFalse()
+    }
+
+    @Test
+    fun dragAndUp_withCoreTextItems_doesNotRebuildStaticLayouts() {
+        for (measureVersion in
+            listOf(LayoutManager.ENFORCE_CONSTRAINTS, LayoutManager.COMPOSITIONAL_MEASURE)) {
+            val player =
+                createPlayer(measureVersion = measureVersion, experimental = true) {
+                    val scrollPosition = addNamedFloat("scrollPosition", 0f)
+                    root {
+                        column(
+                            RecordingModifier().size(200, 200).verticalScroll(scrollPosition),
+                            ColumnLayout.START,
+                            ColumnLayout.TOP,
+                        ) {
+                            repeat(6) { index ->
+                                val textId = addText("Scrollable item $index\nSecond line")
+                                startTextComponent(
+                                    RecordingModifier().size(200, 80),
+                                    textId,
+                                    -1,
+                                    0xFF000000.toInt(),
+                                    -1,
+                                    16f,
+                                    -1f,
+                                    -1f,
+                                    0,
+                                    400f,
+                                    null,
+                                    CoreText.TEXT_ALIGN_START,
+                                    CoreText.OVERFLOW_ELLIPSIS,
+                                    2,
+                                    0f,
+                                    Float.NaN,
+                                    Float.NaN,
+                                    0,
+                                    0,
+                                    0,
+                                    false,
+                                    false,
+                                    null,
+                                    null,
+                                    false,
+                                    0,
+                                )
+                                endTextComponent()
+                            }
+                        }
+                    }
+                }
+
+            val coreDoc = player.document.document
+            val textItems = scrollContainer(player).childrenComponents.filterIsInstance<CoreText>()
+            assertThat(textItems).hasSize(6)
+
+            val layoutField = CoreText::class.java.getDeclaredField("mComputedTextLayout")
+            layoutField.isAccessible = true
+            val initialLayouts = textItems.map { layoutField.get(it) }
+            initialLayouts.forEach { assertThat(it).isNotNull() }
+
+            val downTime = SystemClock.uptimeMillis()
+            dispatchMotionEvent(player, downTime, downTime, MotionEvent.ACTION_DOWN, 100f, 180f)
+            dispatchMotionEvent(
+                player,
+                downTime,
+                downTime + 20L,
+                MotionEvent.ACTION_MOVE,
+                100f,
+                150f,
+            )
+            assertThat(coreDoc.needsMeasure()).isFalse()
+            drawFrame(player)
+
+            dispatchMotionEvent(
+                player,
+                downTime,
+                downTime + 40L,
+                MotionEvent.ACTION_MOVE,
+                100f,
+                100f,
+            )
+            assertThat(coreDoc.needsMeasure()).isFalse()
+            drawFrame(player)
+            assertThat(player.getNamedFloat("scrollPosition")).isGreaterThan(0f)
+
+            dispatchMotionEvent(
+                player,
+                downTime,
+                downTime + 60L,
+                MotionEvent.ACTION_UP,
+                100f,
+                100f,
+            )
+            assertThat(coreDoc.needsMeasure()).isFalse()
+            drawFrame(player)
+
+            // Every CoreText must retain its exact pre-scroll ComputedTextLayout instance.
+            textItems.forEachIndexed { index, text ->
+                assertThat(layoutField.get(text)).isSameInstanceAs(initialLayouts[index])
+            }
+        }
+    }
+
+    @Test
     fun dragBeyondPlatformTouchSlop_scrollsContent() {
         // The legacy touch path has no touch slop: it scrolls from the first move.
         assumeTrue(unifiedPointerInput)
@@ -1236,11 +1428,12 @@ class ScrollModifierOperationTest(private val unifiedPointerInput: Boolean) {
     private fun createPlayer(
         width: Int = 200,
         height: Int = 200,
+        measureVersion: Int? = null,
+        experimental: Boolean = false,
         buildDocument: RemoteComposeWriter.() -> Unit,
     ): RemoteComposePlayer {
-        val writer =
-            RemoteComposeWriter(
-                RcPlatformProfiles.ANDROIDX,
+        val tags =
+            mutableListOf(
                 RemoteComposeWriter.hTag(Header.DOC_WIDTH, width),
                 RemoteComposeWriter.hTag(Header.DOC_HEIGHT, height),
                 RemoteComposeWriter.hTag(
@@ -1248,6 +1441,31 @@ class ScrollModifierOperationTest(private val unifiedPointerInput: Boolean) {
                     if (unifiedPointerInput) 1 else 0,
                 ),
             )
+        if (measureVersion != null) {
+            tags += RemoteComposeWriter.hTag(Header.FEATURE_MEASURE_VERSION, measureVersion)
+        }
+        val writer =
+            if (experimental) {
+                val profileMask = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
+                tags += RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask)
+                val profile =
+                    Profile(
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        profileMask,
+                        RcPlatformServices.None,
+                    ) { displayInfo, p, _ ->
+                        RemoteComposeWriter(
+                            p,
+                            RemoteComposeBuffer(),
+                            RemoteComposeWriter.hTag(Header.DOC_WIDTH, displayInfo.width),
+                            RemoteComposeWriter.hTag(Header.DOC_HEIGHT, displayInfo.height),
+                            RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask),
+                        )
+                    }
+                RemoteComposeWriter(profile, RemoteComposeBuffer(), *tags.toTypedArray())
+            } else {
+                RemoteComposeWriter(RcPlatformProfiles.ANDROIDX, *tags.toTypedArray())
+            }
         writer.buildDocument()
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val parent = FrameLayout(activity)

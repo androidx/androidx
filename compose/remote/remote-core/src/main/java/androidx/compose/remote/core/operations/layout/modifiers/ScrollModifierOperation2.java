@@ -381,7 +381,7 @@ public class ScrollModifierOperation2 extends ListActionsOperation
             case POINTER_SUBTYPE_UP:
                 float velocityX = data.length > 4 ? data[3] : 0f;
                 float velocityY = data.length > 4 ? data[4] : 0f;
-                return onUp(context, component, pointerId, x, y, velocityX, velocityY);
+                return onUp(context, pointerId, x, y, velocityX, velocityY);
             case POINTER_SUBTYPE_CANCEL:
                 return onCancel(context, pointerId, x, y);
             default:
@@ -455,7 +455,6 @@ public class ScrollModifierOperation2 extends ListActionsOperation
 
     private int onUp(
             @NonNull RemoteContext context,
-            @NonNull Component component,
             int pointerId,
             float x,
             float y,
@@ -469,7 +468,9 @@ public class ScrollModifierOperation2 extends ListActionsOperation
             mTouchExpression.onPointerUp(context, x, y, velocityX, velocityY);
         }
         releaseEdgeEffects(context);
-        component.invalidateMeasure();
+        if (wasScrolling) {
+            context.needsRepaint();
+        }
         endGesture();
         return wasScrolling ? POINTER_STATUS_CONSUMED : POINTER_STATUS_NOT_CONSUMED;
     }
@@ -519,7 +520,7 @@ public class ScrollModifierOperation2 extends ListActionsOperation
                 mEdgeEffectB.pull(edx, component.getWidth());
             }
         }
-        component.invalidateMeasure();
+        context.needsRepaint();
     }
 
     private void cancelGesture(@NonNull RemoteContext context, float x, float y) {
