@@ -39,6 +39,7 @@ import android.hardware.camera2.params.SessionConfiguration
 import android.media.Image
 import android.media.ImageReader
 import android.media.ImageWriter
+import android.os.Trace
 import android.util.Range
 import android.util.Size
 import android.view.Surface
@@ -255,6 +256,11 @@ internal object Api29Compat {
     @JvmStatic
     fun imageWriterNewInstance(surface: Surface, maxImages: Int, format: Int): ImageWriter {
         return ImageWriter.newInstance(surface, maxImages, format)
+    }
+
+    @JvmStatic
+    fun isTraceEnabled(): Boolean {
+        return Trace.isEnabled()
     }
 }
 

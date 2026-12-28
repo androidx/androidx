@@ -134,7 +134,7 @@ internal class Camera2CameraExtensionMetadata(
         val lazySizes =
             synchronized(supportedExtensionSizesByClass) {
                 supportedExtensionSizesByClass.getOrPut(klass) {
-                    lazyOrEmptySet("$camera#getExtensionSupportedSizes(${klass.name})") {
+                    lazyOrEmptySet({ "$camera#getExtensionSupportedSizes(${klass.name})" }) {
                         Api31Compat.getExtensionSupportedSizes(
                                 extensionCharacteristics,
                                 cameraExtension,
@@ -155,7 +155,7 @@ internal class Camera2CameraExtensionMetadata(
         val lazySizes =
             synchronized(supportedPostviewSizes) {
                 supportedPostviewSizes.getOrPut(captureSize to format) {
-                    lazyOrEmptySet("$camera#getPostviewSupportedSizes($captureSize, $format)") {
+                    lazyOrEmptySet({ "$camera#getPostviewSupportedSizes($captureSize, $format)" }) {
                         Api34Compat.getPostviewSupportedSizes(
                                 extensionCharacteristics,
                                 cameraExtension,
@@ -176,9 +176,9 @@ internal class Camera2CameraExtensionMetadata(
         val lazyRange =
             synchronized(estimatedCaptureLatencyRangeMillis) {
                 estimatedCaptureLatencyRangeMillis.getOrPut(captureSize to imageFormat) {
-                    lazyOrNull(
+                    lazyOrNull({
                         "$camera#getEstimatedCaptureLatencyRangeMillis($captureSize, $imageFormat)"
-                    ) {
+                    }) {
                         Api31Compat.getEstimatedCaptureLatencyRangeMillis(
                             extensionCharacteristics,
                             cameraExtension,

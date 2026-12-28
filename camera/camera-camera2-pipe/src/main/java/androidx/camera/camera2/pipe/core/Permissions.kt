@@ -51,14 +51,14 @@ constructor(@CameraPipeContext private val cameraPipeContext: Context) {
         // Android's PermissionManagerService kills the app via the onPermissionRevoked callback,
         // allowing the code to avoid re-querying after checkSelfPermission returns true.
         if (!_hasCameraPermission) {
-            Debug.traceStart { "CXCP#checkCameraPermission" }
-            if (
-                cameraPipeContext.checkSelfPermission(Manifest.permission.CAMERA) ==
-                    PERMISSION_GRANTED
-            ) {
-                _hasCameraPermission = true
+            Debug.trace("CXCP#checkCameraPermission") {
+                if (
+                    cameraPipeContext.checkSelfPermission(Manifest.permission.CAMERA) ==
+                        PERMISSION_GRANTED
+                ) {
+                    _hasCameraPermission = true
+                }
             }
-            Debug.traceStop()
         }
         return _hasCameraPermission
     }

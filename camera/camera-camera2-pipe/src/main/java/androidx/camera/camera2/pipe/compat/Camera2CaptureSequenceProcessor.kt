@@ -568,7 +568,7 @@ internal class Camera2CaptureSequenceProcessor(
 
     internal fun disconnect() {
         // Shutdown is responsible for releasing resources that are no longer in use.
-        Debug.trace("$this#disconnect") {
+        Debug.trace({ "$this#disconnect" }) {
             val captureSequence: Camera2CaptureSequence? =
                 synchronized(lock) {
                     if (!disconnected) {

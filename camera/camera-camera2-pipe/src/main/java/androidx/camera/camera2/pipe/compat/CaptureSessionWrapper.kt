@@ -335,7 +335,7 @@ internal open class AndroidCameraCaptureSession(
     /** Utility function to trace, measure, and suppress exceptions for expensive method calls. */
     @Throws(ObjectUnavailableException::class)
     internal inline fun <T> instrumentAndCatch(fnName: String, crossinline block: () -> T) =
-        Debug.instrument("CXCP#$fnName-${device.cameraId.value}") {
+        Debug.instrument({ "CXCP#$fnName-${device.cameraId.value}" }) {
             catchAndReportCameraExceptions(device.cameraId, cameraErrorListener, block)
         }
 }

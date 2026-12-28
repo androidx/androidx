@@ -175,36 +175,36 @@ internal class CaptureSessionState(
 
     override fun onClosed(session: CameraCaptureSessionWrapper) {
         Log.debug { "$this Closed" }
-        Debug.traceStart { "$this#onClosed" }
-        // Mark the attempt as completed first: if the session closes before it is configured,
-        // disconnect() would otherwise wait on a signal that only this call delivers.
-        captureSessionAttemptCompleted.countDown()
-        shutdown()
-        sessionSequencer?.release()
-        Debug.traceStop()
+        Debug.trace({ "$this#onClosed" }) {
+            // Mark the attempt as completed first: if the session closes before it is configured,
+            // disconnect() would otherwise wait on a signal that only this call delivers.
+            captureSessionAttemptCompleted.countDown()
+            shutdown()
+            sessionSequencer?.release()
+        }
     }
 
     override fun onConfigureFailed(session: CameraCaptureSessionWrapper) {
         Log.warn { "$this Configuration Failed" }
-        Debug.traceStart { "$this#onConfigureFailed" }
-        graphListener.onGraphError(
-            GraphState.GraphStateError(CameraError.ERROR_GRAPH_CONFIG, willAttemptRetry = false)
-        )
-        // Mark the attempt as completed first, so disconnect() does not wait on a signal that
-        // only this call delivers, stalling the callback thread for CAPTURE_SESSION_TIMEOUT.
-        captureSessionAttemptCompleted.countDown()
-        shutdown()
-        sessionSequencer?.release()
-        Debug.traceStop()
+        Debug.trace({ "$this#onConfigureFailed" }) {
+            graphListener.onGraphError(
+                GraphState.GraphStateError(CameraError.ERROR_GRAPH_CONFIG, willAttemptRetry = false)
+            )
+            // Mark the attempt as completed first, so disconnect() does not wait on a signal that
+            // only this call delivers, stalling the callback thread for CAPTURE_SESSION_TIMEOUT.
+            captureSessionAttemptCompleted.countDown()
+            shutdown()
+            sessionSequencer?.release()
+        }
     }
 
     override fun onConfigured(session: CameraCaptureSessionWrapper) {
         Log.debug { "$this Configured" }
-        Debug.traceStart { "$this#configure" }
-        configure(session)
-        captureSessionAttemptCompleted.countDown()
-        sessionSequencer?.release()
-        Debug.traceStop()
+        Debug.trace({ "$this#configure" }) {
+            configure(session)
+            captureSessionAttemptCompleted.countDown()
+            sessionSequencer?.release()
+        }
     }
 
     override fun onReady(session: CameraCaptureSessionWrapper) {
@@ -217,30 +217,30 @@ internal class CaptureSessionState(
 
     override fun onSessionDisconnected() {
         Log.debug { "$this session disconnecting" }
-        Debug.traceStart { "$this#onSessionDisconnected" }
-        disconnect()
-        // Important: CaptureSessionState can be disconnected on a separate path, and we may lose
-        // the race if another disconnect call was invoked in parallel. When that happens, we get
-        // an early return, but the winning disconnect call may still be in the process of
-        // disconnecting - notably doing stopRepeating() and abortCaptures(). We wait here such
-        // that we don't prematurely create a new capture session, which would close the capture
-        // session that is still being disconnected. See b/383434693 for details.
-        Debug.trace("$this#onSessionDisconnected Await") { sessionDisconnected.await() }
-        Debug.traceStop()
+        Debug.trace({ "$this#onSessionDisconnected" }) {
+            disconnect()
+            // Important: CaptureSessionState can be disconnected on a separate path, and we may
+            // lose the race if another disconnect call was invoked in parallel. When that happens,
+            // we get an early return, but the winning disconnect call may still be in the process
+            // of disconnecting - notably doing stopRepeating() and abortCaptures(). We wait here
+            // such that we don't prematurely create a new capture session, which would close the
+            // capture session that is still being disconnected. See b/383434693 for details.
+            Debug.trace({ "$this#onSessionDisconnected Await" }) { sessionDisconnected.await() }
+        }
     }
 
     override fun onSessionFinalized() {
         // Only invoke finalizeSession once regardless of the number of times it is invoked.
         if (finalized.compareAndSet(expect = false, update = true)) {
             Log.debug { "$this session finalizing" }
-            Debug.traceStart { "$this#onSessionFinalized" }
-            // It is possible that the session configuration fails before us making the framework
-            // createCaptureSession() call. In such cases, we need to mark the capture session
-            // attempt as completed, too.
-            captureSessionAttemptCompleted.countDown()
-            shutdown()
-            finalizeSession()
-            Debug.traceStop()
+            Debug.trace({ "$this#onSessionFinalized" }) {
+                // It is possible that the session configuration fails before us making the
+                // framework createCaptureSession() call. In such cases, we need to mark the capture
+                // session attempt as completed, too.
+                captureSessionAttemptCompleted.countDown()
+                shutdown()
+                finalizeSession()
+            }
         }
     }
 
@@ -352,9 +352,7 @@ internal class CaptureSessionState(
             }
         }
 
-        Debug.traceStart { "$graphListener#onGraphStopping" }
-        graphListener.onGraphStopping()
-        Debug.traceStop()
+        Debug.trace({ "$graphListener#onGraphStopping" }) { graphListener.onGraphStopping() }
 
         val captureSession = configuredCaptureSession
         if (captureSession != null) {
@@ -370,63 +368,62 @@ internal class CaptureSessionState(
             //
             // WARNING - DO NOT CALL session.close().
             Log.debug { "$this Shutdown" }
-            Debug.traceStart { "$this#shutdown" }
+            Debug.trace({ "$this#shutdown" }) {
+                // On newer API levels, aborting capture allows us to switch to a new capture
+                // session sooner [1]. However, it has been shown during field metrics, that faulty
+                // HAL implementations may block abortCaptures() indefinitely [2]. Hence here we
+                // wrap the framework calls with a timeout.
+                //
+                // [1] b/287020251
+                // [2] b/379855962
+                if (cameraGraphFlags.abortCapturesOnStop) {
+                    threads.runBlockingCheckedOrNull(ABORT_CAPTURES_TIMEOUT) {
+                        Debug.trace({ "$this stopRepeating" }) { graphProcessor.stopRepeating() }
+                        Debug.trace({ "$this abortCaptures" }) { graphProcessor.abortCaptures() }
+                    } ?: Log.error { "Failed to abort captures in $ABORT_CAPTURES_TIMEOUT" }
+                }
 
-            // On newer API levels, aborting capture allows us to switch to a new capture session
-            // sooner [1]. However, it has been shown during field metrics, that faulty HAL
-            // implementations may block abortCaptures() indefinitely [2]. Hence here we wrap the
-            // framework calls with a timeout.
-            //
-            // [1] b/287020251
-            // [2] b/379855962
-            if (cameraGraphFlags.abortCapturesOnStop) {
-                threads.runBlockingCheckedOrNull(ABORT_CAPTURES_TIMEOUT) {
-                    Debug.trace("$this stopRepeating") { graphProcessor.stopRepeating() }
-                    Debug.trace("$this abortCaptures") { graphProcessor.abortCaptures() }
-                } ?: Log.error { "Failed to abort captures in $ABORT_CAPTURES_TIMEOUT" }
-            }
+                // Explicitly release ImageWriter resources for the edge case when two capture
+                // sessions share the same input surface.
+                // b/369203626
+                Debug.trace({ "$this#disconnect" }) {
+                    captureSession.captureSequenceProcessor?.disconnect()
+                }
 
-            // Explicitly release ImageWriter resources for the edge case when two capture sessions
-            // share the same input surface.
-            // b/369203626
-            Debug.traceStart { "$this#disconnect" }
-            captureSession.captureSequenceProcessor?.disconnect()
-            Debug.traceStop()
-
-            // There are rare, extraordinary circumstances where we might need to close the capture
-            // session. It is possible the app might explicitly wait for the captures to be
-            // completely stopped through signals from CameraSurfaceManager, and in which case
-            // closing the capture session would eventually release the Surfaces [1]. Additionally,
-            // on certain devices, we need to close the capture session, or else the camera device
-            // close call might stall indefinitely [2].
-            //
-            // Additional considerations: It seems that on certain devices,
-            // CameraCaptureSession.close() can block for an extended period of time [3]. Hence,
-            // here we wrap the close call with a timeout to prevent us from getting blocked.
-            //
-            // [1] b/277310425
-            // [2] b/277675483
-            // [3] b/307594946 - [ANR] at Camera2CameraController.disconnectSessionAndCamera
-            if (cameraGraphFlags.closeCaptureSessionOnDisconnect) {
-                threads.runBlockingCheckedOrNull(CLOSE_SESSION_TIMEOUT) {
-                    Debug.trace("$this CameraCaptureSessionWrapper#close") {
-                        Log.debug { "Closing capture session for $this" }
-                        captureSession.session.close()
+                // There are rare, extraordinary circumstances where we might need to close the
+                // capture session. It is possible the app might explicitly wait for the captures to
+                // be completely stopped through signals from CameraSurfaceManager, and in which
+                // case closing the capture session would eventually release the Surfaces [1].
+                // Additionally, on certain devices, we need to close the capture session, or else
+                // the camera device close call might stall indefinitely [2].
+                //
+                // Additional considerations: It seems that on certain devices,
+                // CameraCaptureSession.close() can block for an extended period of time [3]. Hence,
+                // here we wrap the close call with a timeout to prevent us from getting blocked.
+                //
+                // [1] b/277310425
+                // [2] b/277675483
+                // [3] b/307594946 - [ANR] at Camera2CameraController.disconnectSessionAndCamera
+                if (cameraGraphFlags.closeCaptureSessionOnDisconnect) {
+                    threads.runBlockingCheckedOrNull(CLOSE_SESSION_TIMEOUT) {
+                        Debug.trace({ "$this CameraCaptureSessionWrapper#close" }) {
+                            Log.debug { "Closing capture session for $this" }
+                            captureSession.session.close()
+                        }
                     }
-                } ?: Log.error { "Failed to close the capture session in $CLOSE_SESSION_TIMEOUT" }
+                        ?: Log.error {
+                            "Failed to close the capture session in $CLOSE_SESSION_TIMEOUT"
+                        }
+                }
+
+                Debug.trace({ "$graphListener#onGraphStopped" }) {
+                    graphListener.onGraphStopped(graphProcessor)
+                }
             }
-
-            Debug.traceStart { "$graphListener#onGraphStopped" }
-            graphListener.onGraphStopped(graphProcessor)
-            Debug.traceStop()
-
-            Debug.traceStop()
         } else {
             // We still need to indicate the stop signal because the graph state would transition to
             // GraphStateStarting when the graph is being started.
-            Debug.traceStart { "$graphListener#onGraphStopped" }
-            graphListener.onGraphStopped(null)
-            Debug.traceStop()
+            Debug.trace({ "$graphListener#onGraphStopped" }) { graphListener.onGraphStopped(null) }
         }
 
         /** Do not remove - see [onSessionDisconnected] for details. */
@@ -517,45 +514,45 @@ internal class CaptureSessionState(
         checkNotNull(pendingOutputs)
         checkNotNull(pendingSurfaces)
 
-        Debug.traceStart { "$this#finalizeOutputConfigurations" }
-        val finalizedStartTime = Timestamps.now(timeSource)
-        for ((streamId, outputConfig) in pendingOutputs) {
-            // TODO: Consider adding support for experimental libraries on older devices.
+        Debug.trace({ "$this#finalizeOutputConfigurations" }) {
+            val finalizedStartTime = Timestamps.now(timeSource)
+            for ((streamId, outputConfig) in pendingOutputs) {
+                // TODO: Consider adding support for experimental libraries on older devices.
 
-            val surface = checkNotNull(pendingSurfaces[streamId])
-            outputConfig.addSurface(surface)
-        }
+                val surface = checkNotNull(pendingSurfaces[streamId])
+                outputConfig.addSurface(surface)
+            }
 
-        // It's possible that more than one stream maps to the same output configuration since
-        // output configurations support multiple surfaces. If this happens, we may have more
-        // deferred outputs than outputConfiguration objects.
-        val distinctOutputs = pendingOutputs.mapTo(mutableSetOf()) { it.value }.toList()
-        captureSession.session.finalizeOutputConfigurations(distinctOutputs)
+            // It's possible that more than one stream maps to the same output configuration since
+            // output configurations support multiple surfaces. If this happens, we may have more
+            // deferred outputs than outputConfiguration objects.
+            val distinctOutputs = pendingOutputs.mapTo(mutableSetOf()) { it.value }.toList()
+            captureSession.session.finalizeOutputConfigurations(distinctOutputs)
 
-        var tryResubmit = false
-        synchronized(lock) {
-            if (state == State.CREATED || state == State.STARTED) {
-                activeStreamSurfaceMap.putAll(pendingSurfaces)
-                for ((streamId, surface) in pendingSurfaces) {
-                    val cameraStream = checkNotNull(streamGraph[streamId])
-                    check(cameraStream.outputs.size == 1) {
-                        "Cannot finalize a multi-output stream!"
+            var tryResubmit = false
+            synchronized(lock) {
+                if (state == State.CREATED || state == State.STARTED) {
+                    activeStreamSurfaceMap.putAll(pendingSurfaces)
+                    for ((streamId, surface) in pendingSurfaces) {
+                        val cameraStream = checkNotNull(streamGraph[streamId])
+                        check(cameraStream.outputs.size == 1) {
+                            "Cannot finalize a multi-output stream!"
+                        }
+                        activeOutputSurfaceMap[cameraStream.outputs.single().id] = surface
                     }
-                    activeOutputSurfaceMap[cameraStream.outputs.single().id] = surface
+                    Log.info {
+                        val finalizationTime = Timestamps.now(timeSource) - finalizedStartTime
+                        "Finalized ${pendingOutputs.map { it.key }} for $this in " +
+                            finalizationTime.formatMs()
+                    }
+                    tryResubmit = true
                 }
-                Log.info {
-                    val finalizationTime = Timestamps.now(timeSource) - finalizedStartTime
-                    "Finalized ${pendingOutputs.map { it.key }} for $this in " +
-                        finalizationTime.formatMs()
-                }
-                tryResubmit = true
+            }
+
+            if (tryResubmit) {
+                graphListener.onGraphModified(captureSession.processor)
             }
         }
-
-        if (tryResubmit) {
-            graphListener.onGraphModified(captureSession.processor)
-        }
-        Debug.traceStop()
     }
 
     private suspend fun tryCreateCaptureSession() {
@@ -592,7 +589,7 @@ internal class CaptureSessionState(
                 Debug.formatSurfaceMap(surfaces!!)
         }
         val result =
-            Debug.trace("CameraDevice-${device?.cameraId?.value}#createCaptureSession") {
+            Debug.trace({ "CameraDevice-${device?.cameraId?.value}#createCaptureSession" }) {
                 captureSessionFactory.create(device!!, surfaces!!, this)
             }
         if (result !is CaptureSessionFactory.Result.Success) {

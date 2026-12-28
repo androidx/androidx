@@ -278,7 +278,7 @@ internal class CameraPipeImpl(private val component: CameraPipeComponent) : Came
 
     @GuardedBy("lock")
     private fun createCameraGraphLocked(config: CameraGraph.Config, cameraGraphId: CameraGraphId) =
-        Debug.trace("CXCP#CameraGraph-${config.camera}") {
+        Debug.trace({ "CXCP#CameraGraph-${config.camera}" }) {
             component
                 .cameraGraphComponentBuilder()
                 .cameraGraphConfigModule(CameraGraphConfigModule(config, cameraGraphId))
@@ -318,7 +318,7 @@ internal class CameraPipeImpl(private val component: CameraPipeComponent) : Came
         frameGraphConfig: FrameGraph.Config,
         cameraGraphId: CameraGraphId,
     ) =
-        Debug.trace("CXCP#CreateFrameGraph-${frameGraphConfig.cameraGraphConfig.camera}") {
+        Debug.trace({ "CXCP#CreateFrameGraph-${frameGraphConfig.cameraGraphConfig.camera}" }) {
             val cameraGraphComponent =
                 component
                     .cameraGraphComponentBuilder()

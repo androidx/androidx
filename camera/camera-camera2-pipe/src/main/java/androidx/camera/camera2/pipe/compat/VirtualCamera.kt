@@ -304,105 +304,108 @@ internal class AndroidCameraState(
         val openedTimestamp = Timestamps.now(timeSource)
         openTimestampNanos = openedTimestamp
 
-        Debug.traceStart { "$cameraId#onOpened" }
-        Log.info {
-            val attemptDuration = openedTimestamp - requestTimestampNanos
-            val totalDuration = openedTimestamp - attemptTimestampNanos
-            if (attemptNumber == 1) {
-                "Opened $cameraId in ${attemptDuration.formatMs()}"
-            } else {
-                "Opened $cameraId in ${attemptDuration.formatMs()} " +
-                    "(${totalDuration.formatMs()} total) after $attemptNumber attempts."
-            }
-        }
-
-        // This checks to see if close() has been invoked, or one of the close methods have been
-        // invoked. If so, call close() on the cameraDevice outside of the synchronized block.
-        val currentCloseInfo =
-            synchronized(lock) {
-                if (pendingClose == null) {
-                    opening = true
+        Debug.trace({ "$cameraId#onOpened" }) {
+            Log.info {
+                val attemptDuration = openedTimestamp - requestTimestampNanos
+                val totalDuration = openedTimestamp - attemptTimestampNanos
+                if (attemptNumber == 1) {
+                    "Opened $cameraId in ${attemptDuration.formatMs()}"
+                } else {
+                    "Opened $cameraId in ${attemptDuration.formatMs()} " +
+                        "(${totalDuration.formatMs()} total) after $attemptNumber attempts."
                 }
-                pendingClose
             }
-        interopCameraDeviceStateCallback?.onOpened(cameraDevice)
-        if (currentCloseInfo != null) {
-            camera2DeviceCloser.closeCamera(
-                cameraDevice = cameraDevice,
-                androidCameraState = this,
-                audioRestrictionController = audioRestrictionController,
-                shouldReopenCamera = false,
-                shouldCreateEmptyCaptureSession = false,
-                shouldWaitForCameraDeviceOnClosed = false,
-            )
-            Debug.traceStop()
-            return
-        }
 
-        // Update _state.value _without_ holding the lock. Capture session creation is dispatched
-        // asynchronously via coroutine collectors, so no capture session can be created on
-        // cameraDevice before onOpened returns.
-        val androidCameraDevice =
-            AndroidCameraDevice(
-                metadata,
-                cameraDevice,
-                cameraId,
-                cameraErrorListener,
-                interopCaptureSessionListener,
-                threads,
-            )
-        audioRestrictionController.addListener(androidCameraDevice)
-        _state.value = CameraStateOpen(androidCameraDevice)
-
-        // Check to see if we received close() or other events in the meantime.
-        val closeInfo =
-            synchronized(lock) {
-                opening = false
-                pendingClose
+            // This checks to see if close() has been invoked, or one of the close methods have been
+            // invoked. If so, call close() on the cameraDevice outside of the synchronized block.
+            val currentCloseInfo =
+                synchronized(lock) {
+                    if (pendingClose == null) {
+                        opening = true
+                    }
+                    pendingClose
+                }
+            interopCameraDeviceStateCallback?.onOpened(cameraDevice)
+            if (currentCloseInfo != null) {
+                camera2DeviceCloser.closeCamera(
+                    cameraDevice = cameraDevice,
+                    androidCameraState = this,
+                    audioRestrictionController = audioRestrictionController,
+                    shouldReopenCamera = false,
+                    shouldCreateEmptyCaptureSession = false,
+                    shouldWaitForCameraDeviceOnClosed = false,
+                )
+                return@trace
             }
-        if (closeInfo != null) {
-            _state.value = CameraStateClosing(closeInfo.errorCode)
-            camera2DeviceCloser.closeCamera(
-                cameraDeviceWrapper = androidCameraDevice,
-                cameraDevice = cameraDevice,
-                androidCameraState = this,
-                audioRestrictionController = audioRestrictionController,
-                shouldReopenCamera = false,
-                shouldCreateEmptyCaptureSession = false,
-                shouldWaitForCameraDeviceOnClosed = false,
-            )
-            _state.value = computeClosedState(closeInfo)
+
+            // Update _state.value _without_ holding the lock. Capture session creation is
+            // dispatched
+            // asynchronously via coroutine collectors, so no capture session can be created on
+            // cameraDevice before onOpened returns.
+            val androidCameraDevice =
+                AndroidCameraDevice(
+                    metadata,
+                    cameraDevice,
+                    cameraId,
+                    cameraErrorListener,
+                    interopCaptureSessionListener,
+                    threads,
+                )
+            audioRestrictionController.addListener(androidCameraDevice)
+            _state.value = CameraStateOpen(androidCameraDevice)
+
+            // Check to see if we received close() or other events in the meantime.
+            val closeInfo =
+                synchronized(lock) {
+                    opening = false
+                    pendingClose
+                }
+            if (closeInfo != null) {
+                _state.value = CameraStateClosing(closeInfo.errorCode)
+                camera2DeviceCloser.closeCamera(
+                    cameraDeviceWrapper = androidCameraDevice,
+                    cameraDevice = cameraDevice,
+                    androidCameraState = this,
+                    audioRestrictionController = audioRestrictionController,
+                    shouldReopenCamera = false,
+                    shouldCreateEmptyCaptureSession = false,
+                    shouldWaitForCameraDeviceOnClosed = false,
+                )
+                _state.value = computeClosedState(closeInfo)
+            }
         }
-        Debug.traceStop()
     }
 
     override fun onDisconnected(cameraDevice: CameraDevice) {
         check(cameraDevice.id == cameraId.value)
-        Debug.traceStart { "$cameraId#onDisconnected" }
-        Log.debug { "$cameraId: onDisconnected" }
-        cameraDeviceClosed.countDown()
+        Debug.trace({ "$cameraId#onDisconnected" }) {
+            Log.debug { "$cameraId: onDisconnected" }
+            cameraDeviceClosed.countDown()
 
-        closeWith(
-            cameraDevice,
-            ClosingInfo(
-                ClosedReason.CAMERA2_DISCONNECTED,
-                errorCode = CameraError.ERROR_CAMERA_DISCONNECTED,
-            ),
-        )
-        interopCameraDeviceStateCallback?.onDisconnected(cameraDevice)
-        Debug.traceStop()
+            closeWith(
+                cameraDevice,
+                ClosingInfo(
+                    ClosedReason.CAMERA2_DISCONNECTED,
+                    errorCode = CameraError.ERROR_CAMERA_DISCONNECTED,
+                ),
+            )
+            interopCameraDeviceStateCallback?.onDisconnected(cameraDevice)
+        }
     }
 
     override fun onError(cameraDevice: CameraDevice, errorCode: Int) {
         check(cameraDevice.id == cameraId.value)
-        Debug.traceStart { "$cameraId#onError-$errorCode" }
-        val cameraError = CameraError.from(errorCode)
-        Log.debug { "$cameraId: onError $cameraError" }
-        cameraDeviceClosed.countDown()
+        Debug.trace({ "$cameraId#onError-$errorCode" }) {
+            val cameraError = CameraError.from(errorCode)
+            Log.debug { "$cameraId: onError $cameraError" }
+            cameraDeviceClosed.countDown()
 
-        closeWith(cameraDevice, ClosingInfo(ClosedReason.CAMERA2_ERROR, errorCode = cameraError))
-        interopCameraDeviceStateCallback?.onError(cameraDevice, errorCode)
-        Debug.traceStop()
+            closeWith(
+                cameraDevice,
+                ClosingInfo(ClosedReason.CAMERA2_ERROR, errorCode = cameraError),
+            )
+            interopCameraDeviceStateCallback?.onError(cameraDevice, errorCode)
+        }
     }
 
     override fun onClosed(cameraDevice: CameraDevice) {
@@ -420,16 +423,15 @@ internal class AndroidCameraState(
     }
 
     internal fun onFinalized(cameraDevice: CameraDevice) {
-        Debug.traceStart { "$cameraId#onFinalized" }
-        Log.debug { "$this: onFinalized" }
+        Debug.trace({ "$cameraId#onFinalized" }) {
+            Log.debug { "$this: onFinalized" }
 
-        closeWith(cameraDevice, ClosingInfo(ClosedReason.CAMERA2_CLOSED))
-        interopCameraDeviceStateCallback?.onClosed(cameraDevice)
+            closeWith(cameraDevice, ClosingInfo(ClosedReason.CAMERA2_CLOSED))
+            interopCameraDeviceStateCallback?.onClosed(cameraDevice)
 
-        // Synchronously do any shutdown operations that may be required.
-        camera2SystemState.onCameraClosed(CameraId(cameraDevice.id))
-
-        Debug.traceStop()
+            // Synchronously do any shutdown operations that may be required.
+            camera2SystemState.onCameraClosed(CameraId(cameraDevice.id))
+        }
     }
 
     internal fun closeWith(throwable: Throwable) {
