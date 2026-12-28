@@ -128,9 +128,8 @@ constructor(
             }
 
             if (isRemoteButtonSupported) {
-                if (isRemoteSessionActive) {
-                    closeSession()
-                }
+                removeCallbacks(openSessionRunnable)
+                closeSession()
                 if (newActivity != null) {
                     openSession()
                 }
