@@ -21,7 +21,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import android.widget.RemoteViews
+import androidx.compose.remote.creation.compose.layout.RemoteBox
+import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.background
+import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.glance.adaptive.appwidget.R
+import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
@@ -91,6 +96,46 @@ class TemplateScreenshotsTest {
         assertThat(bitmap.height).isEqualTo((88 * density.density).roundToInt())
         assertThat(capturedNightMode).isTrue()
         assertThat(capturedFontScale).isEqualTo(1.5f)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @Test
+    fun renderRemoteCompose_drawsExactComponentContainerWithBaselinePalette() {
+        val lightBackground =
+            screenshotContext(nightMode = false, fontScale = 1f)
+                .getColor(R.color.glance_adaptive_appwidget_remoteviews_widget_background)
+        val darkBackground =
+            screenshotContext(nightMode = true, fontScale = 1f)
+                .getColor(R.color.glance_adaptive_appwidget_remoteviews_widget_background)
+
+        val lightBitmap =
+            renderRemoteCompose(dimensions = GlanceSurfaceSize(120, 80), nightMode = false) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
+                    RemoteBox(
+                        modifier =
+                            RemoteModifier.fillMaxSize()
+                                .background(RemoteComposePalette.widgetBackground)
+                    )
+                }
+            }
+        val darkBitmap =
+            renderRemoteCompose(dimensions = GlanceSurfaceSize(120, 80), nightMode = true) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
+                    RemoteBox(
+                        modifier =
+                            RemoteModifier.fillMaxSize()
+                                .background(RemoteComposePalette.widgetBackground)
+                    )
+                }
+            }
+
+        val density = screenshotContext(nightMode = false, fontScale = 1f).resources.displayMetrics
+        assertThat(lightBitmap.width).isEqualTo((120 * density.density).roundToInt())
+        assertThat(lightBitmap.height).isEqualTo((80 * density.density).roundToInt())
+        assertThat(lightBitmap.getPixel(lightBitmap.width / 2, lightBitmap.height / 2))
+            .isEqualTo(lightBackground)
+        assertThat(darkBitmap.getPixel(darkBitmap.width / 2, darkBitmap.height / 2))
+            .isEqualTo(darkBackground)
     }
 
     @Test
