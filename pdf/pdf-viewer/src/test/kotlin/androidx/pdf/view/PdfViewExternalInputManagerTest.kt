@@ -37,7 +37,7 @@ class PdfViewExternalInputManagerTest {
 
     @Before
     fun setUp() {
-        externalInputManager = PdfViewExternalInputManager(pdfView)
+        externalInputManager = PdfViewExternalInputManager(pdfView, mock())
     }
 
     @After fun tearDown() {}

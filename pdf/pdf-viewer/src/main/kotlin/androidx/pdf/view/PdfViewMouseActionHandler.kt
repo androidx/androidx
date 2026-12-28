@@ -16,6 +16,7 @@
 
 package androidx.pdf.view
 
+import android.view.GestureDetector
 import android.view.MotionEvent
 
 /**
@@ -23,21 +24,69 @@ import android.view.MotionEvent
  *
  * @param pdfView The view on which the actions are to be taken.
  */
-internal class PdfViewMouseActionHandler(pdfView: PdfView) : PdfViewExternalInputHandler(pdfView) {
+internal class PdfViewMouseActionHandler(
+    pdfView: PdfView,
+    private val gestureHandler: GestureTracker.GestureHandler,
+) : PdfViewExternalInputHandler(pdfView) {
 
     override val horizontalScrollFactor = HORIZONTAL_SCROLL_FACTOR
     override val verticalScrollFactor = VERTICAL_SCROLL_FACTOR
 
-    fun dragSelection(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_DOWN) {
-            pdfView.requestFocus()
-            // Bypass drag selection if a link is present under the pointer, allowing the click
-            // to be handled as a link click.
-            if (pdfView.isLinkAt(event)) {
-                return false
+    var isPrimaryPressInProgress = false
+        private set
+
+    private var isDraggingSelectionHandle = false
+
+    private val clickAndDragDetector by lazy {
+        val listener =
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onScroll(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    distanceX: Float,
+                    distanceY: Float,
+                ): Boolean = pdfView.maybeDragSelection(e2, isSourceMouse = true)
+
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    gestureHandler.onSingleTapConfirmed(e)
+                    return true
+                }
             }
+        GestureDetector(pdfView.context, listener).apply {
+            setIsLongpressEnabled(false)
+            setOnDoubleTapListener(null)
         }
-        return pdfView.maybeDragSelection(event, isSourceMouse = true)
+    }
+
+    fun handlePrimaryButtonEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            isPrimaryPressInProgress = handlePrimaryButtonDown(event)
+        }
+        if (!isPrimaryPressInProgress) return false
+
+        clickAndDragDetector.onTouchEvent(event)
+
+        if (
+            event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            pdfView.maybeDragSelection(event, isSourceMouse = true)
+            isPrimaryPressInProgress = false
+            isDraggingSelectionHandle = false
+        }
+
+        return true
+    }
+
+    private fun handlePrimaryButtonDown(event: MotionEvent): Boolean {
+        pdfView.requestFocus()
+        pdfView.commitFormFillingEditText()
+        if (pdfView.isLinkAt(event) || !pdfView.maybeDragSelection(event, isSourceMouse = true)) {
+            return false
+        }
+        // A handle press preserves the existing selection.
+        isDraggingSelectionHandle = pdfView.currentSelection != null
+        return true
     }
 
     private companion object {

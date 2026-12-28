@@ -870,7 +870,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyle: Int = 0) :
     private val gestureHandler = ZoomScrollGestureHandler()
     private val gestureTracker = GestureTracker(context).apply { delegate = gestureHandler }
 
-    private val externalInputManager = PdfViewExternalInputManager(this)
+    private val externalInputManager = PdfViewExternalInputManager(this, gestureHandler)
 
     private val scroller = RelativeScroller(context)
     private val scrollDelegate = PdfViewScroller(this)
@@ -1412,7 +1412,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyle: Int = 0) :
                 getVisibleAreaInContentCoords(),
             )
 
-        if (event.action == MotionEvent.ACTION_UP) {
+        if (
+            event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
             isAutoScrolling = false
             parent?.requestDisallowInterceptTouchEvent(false)
         }

@@ -27,11 +27,15 @@ import android.view.MotionEvent
  *
  * @param pdfView The view on which the actions are to performed.
  */
-internal class PdfViewExternalInputManager(pdfView: PdfView) {
+internal class PdfViewExternalInputManager(
+    pdfView: PdfView,
+    gestureHandler: GestureTracker.GestureHandler,
+) {
 
     private val keyboardActionHandler: PdfViewKeyboardActionHandler =
         PdfViewKeyboardActionHandler(pdfView)
-    private val mouseActionHandler: PdfViewMouseActionHandler = PdfViewMouseActionHandler(pdfView)
+    private val mouseActionHandler: PdfViewMouseActionHandler =
+        PdfViewMouseActionHandler(pdfView, gestureHandler)
 
     /**
      * Handles a [KeyEvent] and triggers the corresponding action if it's a recognized key press.
@@ -117,13 +121,33 @@ internal class PdfViewExternalInputManager(pdfView: PdfView) {
      */
     fun handleMouseEvent(event: MotionEvent): Boolean {
         if (
+            event.actionMasked == MotionEvent.ACTION_CANCEL &&
+                mouseActionHandler.isPrimaryPressInProgress
+        ) {
+            return mouseActionHandler.handlePrimaryButtonEvent(event)
+        }
+
+        if (
             event.source != InputDevice.SOURCE_MOUSE && event.source != InputDevice.SOURCE_TOUCHPAD
         ) {
             return false
         }
 
-        if (event.buttonState == MotionEvent.BUTTON_PRIMARY) {
-            return mouseActionHandler.dragSelection(event)
+        val isTouchAction =
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN,
+                MotionEvent.ACTION_MOVE,
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> true
+                else -> false
+            }
+
+        if (
+            isTouchAction &&
+                (mouseActionHandler.isPrimaryPressInProgress ||
+                    event.buttonState == MotionEvent.BUTTON_PRIMARY)
+        ) {
+            return mouseActionHandler.handlePrimaryButtonEvent(event)
         }
 
         if (event.action == MotionEvent.ACTION_SCROLL) {
