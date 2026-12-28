@@ -77,6 +77,7 @@ import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -3157,6 +3158,99 @@ class SeekableTransitionStateTest {
         rule.runOnIdle {
             assertTrue(animateOther.isCompleted)
             assertEquals(2000, animatedValue)
+        }
+    }
+
+    @Test
+    fun segmentIsSettledOnlyAfterTransitionFinishes() {
+        val seekableTransitionState = SeekableTransitionState(AnimStates.From)
+        lateinit var transition: Transition<AnimStates>
+        lateinit var coroutineScope: CoroutineScope
+        rule.setContent {
+            LaunchedEffect(seekableTransitionState) {
+                seekableTransitionState.seekTo(0f, targetState = AnimStates.To)
+            }
+            coroutineScope = rememberCoroutineScope()
+            transition = rememberTransition(seekableTransitionState, label = "Test")
+            transition.animateInt(
+                label = "Value",
+                transitionSpec = { tween(easing = LinearEasing) },
+            ) { state ->
+                when (state) {
+                    AnimStates.From -> 0
+                    else -> 1000
+                }
+            }
+        }
+        rule.runOnIdle { runBlocking { seekableTransitionState.seekTo(fraction = 0.5f) } }
+        lateinit var segment: Transition.Segment<AnimStates>
+        rule.runOnIdle {
+            // The segment must not be settled while seeking.
+            segment = transition.segment
+            assertEquals(AnimStates.From, segment.initialState)
+            assertEquals(AnimStates.To, segment.targetState)
+        }
+
+        rule.runOnUiThread { coroutineScope.launch { seekableTransitionState.animateTo() } }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(AnimStates.To, seekableTransitionState.currentState)
+            assertSame(segment, transition.segment)
+            assertEquals(AnimStates.To, segment.initialState)
+            assertEquals(AnimStates.To, segment.targetState)
+        }
+
+        rule.runOnUiThread {
+            coroutineScope.launch { seekableTransitionState.snapTo(AnimStates.Other) }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(AnimStates.Other, seekableTransitionState.currentState)
+            assertEquals(AnimStates.Other, transition.segment.initialState)
+            assertEquals(AnimStates.Other, transition.segment.targetState)
+        }
+
+        // Snapping to the target state mid-seek doesn't create a new segment, so it relies on
+        // onTransitionEnd() settling the existing segment in place.
+        rule.runOnUiThread {
+            coroutineScope.launch { seekableTransitionState.seekTo(0.5f, AnimStates.To) }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            segment = transition.segment
+            assertEquals(AnimStates.Other, segment.initialState)
+            assertEquals(AnimStates.To, segment.targetState)
+        }
+        rule.runOnUiThread {
+            coroutineScope.launch { seekableTransitionState.snapTo(AnimStates.To) }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(AnimStates.To, seekableTransitionState.currentState)
+            assertSame(segment, transition.segment)
+            assertEquals(AnimStates.To, segment.initialState)
+            assertEquals(AnimStates.To, segment.targetState)
+        }
+
+        // Snapping back to the current state mid-seek (e.g. cancelling a predictive back gesture)
+        // doesn't wait for composition before onTransitionEnd().
+        rule.runOnUiThread {
+            coroutineScope.launch { seekableTransitionState.seekTo(0.5f, AnimStates.From) }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(AnimStates.To, transition.segment.initialState)
+            assertEquals(AnimStates.From, transition.segment.targetState)
+        }
+        rule.runOnUiThread {
+            coroutineScope.launch { seekableTransitionState.snapTo(AnimStates.To) }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(AnimStates.To, seekableTransitionState.currentState)
+            assertEquals(AnimStates.To, seekableTransitionState.targetState)
+            assertEquals(AnimStates.To, transition.segment.initialState)
+            assertEquals(AnimStates.To, transition.segment.targetState)
         }
     }
 }
