@@ -83,9 +83,9 @@ class CameraXInitTest(private val implName: String, private val cameraXConfig: C
 
     @After
     fun tearDown() {
-        if (::cameraProvider.isInitialized) {
-            cameraProvider.shutdownAsync()[10, TimeUnit.SECONDS]
-        }
+        // Don't depend on cameraProvider. It's unset if initialization failed or timed out, and
+        // CameraX would stay configured and make the next test fail.
+        ProcessCameraProvider.shutdown()[10, TimeUnit.SECONDS]
     }
 
     @Test
