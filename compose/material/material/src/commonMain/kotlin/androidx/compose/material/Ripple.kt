@@ -196,7 +196,7 @@ public object RippleDefaults {
 }
 
 /**
- * CompositionLocal used for providing [RippleConfiguration] down the tree. This acts as a
+ * `CompositionLocal` used for providing [RippleConfiguration] down the tree. This acts as a
  * tree-local 'override' for ripples used inside components that you cannot directly control, such
  * as to change the color of a specific component's ripple, or disable it entirely by providing
  * `null`.

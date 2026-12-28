@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastFirst
 
 /**
- * A BadgeBox is used to decorate [content] with a [badge] that can contain dynamic information,
+ * A `BadgedBox` is used to decorate [content] with a [badge] that can contain dynamic information,
  * such as the presence of a new notification or a number of pending requests. Badges can be icon
  * only or contain short text.
  *

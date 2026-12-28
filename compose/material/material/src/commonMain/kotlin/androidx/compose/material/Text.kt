@@ -406,9 +406,9 @@ public fun Text(
 }
 
 /**
- * CompositionLocal containing the preferred [TextStyle] that will be used by [Text] components by
- * default. To set the value for this CompositionLocal, see [ProvideTextStyle] which will merge any
- * missing [TextStyle] properties with the existing [TextStyle] set in this CompositionLocal.
+ * `CompositionLocal` containing the preferred [TextStyle] that will be used by [Text] components by
+ * default. To set the value for this `CompositionLocal`, see [ProvideTextStyle] which will merge
+ * any missing [TextStyle] properties with the existing [TextStyle] set in this `CompositionLocal`.
  *
  * @see ProvideTextStyle
  */

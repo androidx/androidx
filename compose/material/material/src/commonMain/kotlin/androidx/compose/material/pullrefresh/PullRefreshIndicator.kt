@@ -60,7 +60,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * The default indicator for Compose pull-to-refresh, based on Android's SwipeRefreshLayout.
+ * The default indicator for Compose pull-to-refresh, based on Android's `SwipeRefreshLayout`.
  *
  * @sample androidx.compose.material.samples.PullRefreshSample
  * @param refreshing A boolean representing whether a refresh is occurring.

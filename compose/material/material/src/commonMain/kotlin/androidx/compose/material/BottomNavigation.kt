@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
  * This particular overload provides ability to specify [WindowInsets]. Recommended value can be
  * found in [BottomNavigationDefaults.windowInsets].
  *
- * BottomNavigation should contain multiple [BottomNavigationItem]s, each representing a singular
+ * [BottomNavigation] should contain multiple [BottomNavigationItem]s, each representing a singular
  * destination.
  *
  * A simple example looks like:
@@ -83,19 +83,19 @@ import kotlin.math.roundToInt
  * @sample androidx.compose.material.samples.BottomNavigationSample
  *
  * See [BottomNavigationItem] for configuration specific to each item, and not the overall
- * BottomNavigation component.
+ * [BottomNavigation] component.
  *
  * For more information, see [Bottom Navigation](https://material.io/components/bottom-navigation/)
  *
  * @param windowInsets a window insets that bottom navigation will respect.
- * @param modifier optional [Modifier] for this BottomNavigation
- * @param backgroundColor The background color for this BottomNavigation
- * @param contentColor The preferred content color provided by this BottomNavigation to its
+ * @param modifier optional [Modifier] for this [BottomNavigation]
+ * @param backgroundColor The background color for this [BottomNavigation]
+ * @param contentColor The preferred content color provided by this [BottomNavigation] to its
  *   children. Defaults to either the matching content color for [backgroundColor], or if
  *   [backgroundColor] is not a color from the theme, this will keep the same value set above this
- *   BottomNavigation.
- * @param elevation elevation for this BottomNavigation
- * @param content destinations inside this BottomNavigation, this should contain multiple
+ *   [BottomNavigation].
+ * @param elevation elevation for this [BottomNavigation]
+ * @param content destinations inside this [BottomNavigation], this should contain multiple
  *   [BottomNavigationItem]s
  */
 @Deprecated(
@@ -139,7 +139,7 @@ public fun BottomNavigation(
  * ![Bottom navigation
  * image](https://developer.android.com/images/reference/androidx/compose/material/bottom-navigation.png)
  *
- * BottomNavigation should contain multiple [BottomNavigationItem]s, each representing a singular
+ * [BottomNavigation] should contain multiple [BottomNavigationItem]s, each representing a singular
  * destination.
  *
  * A simple example looks like:
@@ -147,18 +147,18 @@ public fun BottomNavigation(
  * @sample androidx.compose.material.samples.BottomNavigationSample
  *
  * See [BottomNavigationItem] for configuration specific to each item, and not the overall
- * BottomNavigation component.
+ * [BottomNavigation] component.
  *
  * For more information, see [Bottom Navigation](https://material.io/components/bottom-navigation/)
  *
- * @param modifier optional [Modifier] for this BottomNavigation
- * @param backgroundColor The background color for this BottomNavigation
- * @param contentColor The preferred content color provided by this BottomNavigation to its
+ * @param modifier optional [Modifier] for this [BottomNavigation]
+ * @param backgroundColor The background color for this [BottomNavigation]
+ * @param contentColor The preferred content color provided by this [BottomNavigation] to its
  *   children. Defaults to either the matching content color for [backgroundColor], or if
  *   [backgroundColor] is not a color from the theme, this will keep the same value set above this
- *   BottomNavigation.
- * @param elevation elevation for this BottomNavigation
- * @param content destinations inside this BottomNavigation, this should contain multiple
+ *   [BottomNavigation].
+ * @param elevation elevation for this [BottomNavigation]
+ * @param content destinations inside this [BottomNavigation], this should contain multiple
  *   [BottomNavigationItem]s
  */
 @Deprecated(
@@ -182,7 +182,7 @@ public fun BottomNavigation(
 /**
  * [Material Design bottom navigation](https://material.io/components/bottom-navigation)
  *
- * The recommended configuration for a BottomNavigationItem depends on how many items there are
+ * The recommended configuration for a [BottomNavigationItem] depends on how many items there are
  * inside a [BottomNavigation]:
  * - Three destinations: Display icons and text labels for all destinations.
  * - Four destinations: Active destinations display an icon and text label. Inactive destinations
@@ -190,8 +190,8 @@ public fun BottomNavigation(
  * - Five destinations: Active destinations display an icon and text label. Inactive destinations
  *   use icons, and use text labels if space permits.
  *
- * A BottomNavigationItem always shows text labels (if it exists) when selected. Showing text labels
- * if not selected is controlled by [alwaysShowLabel].
+ * A [BottomNavigationItem] always shows text labels (if it exists) when selected. Showing text
+ * labels if not selected is controlled by [alwaysShowLabel].
  *
  * @param selected whether this item is selected
  * @param onClick the callback to be invoked when this item is selected

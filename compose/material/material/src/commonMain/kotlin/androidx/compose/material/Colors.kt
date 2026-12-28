@@ -313,7 +313,7 @@ public fun darkColors(
     )
 
 /**
- * primarySurface represents the background color of components that are [Colors.primary] in light
+ * [primarySurface] represents the background color of components that are [Colors.primary] in light
  * theme, and [Colors.surface] in dark theme, such as [androidx.compose.material.TabRow] and
  * [androidx.compose.material.TopAppBar]. This is to reduce brightness of large surfaces in dark
  * theme, aiding contrast and readability. See

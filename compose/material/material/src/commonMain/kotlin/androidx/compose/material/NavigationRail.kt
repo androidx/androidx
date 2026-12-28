@@ -76,7 +76,7 @@ import kotlin.math.roundToInt
  * This particular overload provides ability to specify [WindowInsets]. Recommended value can be
  * found in [NavigationRailDefaults.windowInsets].
  *
- * NavigationRail should contain multiple [NavigationRailItem]s, each representing a singular
+ * [NavigationRail] should contain multiple [NavigationRailItem]s, each representing a singular
  * destination.
  *
  * A simple example looks like:
@@ -84,19 +84,20 @@ import kotlin.math.roundToInt
  * @sample androidx.compose.material.samples.NavigationRailSample
  *
  * See [NavigationRailItem] for configuration specific to each item, and not the overall
- * NavigationRail component.
+ * [NavigationRail] component.
  *
  * For more information, see [Navigation Rail](https://material.io/components/navigation-rail/)
  *
  * @param windowInsets a window insets that navigation rail will respect
- * @param modifier optional [Modifier] for this NavigationRail
- * @param backgroundColor The background color for this NavigationRail
- * @param contentColor The preferred content color provided by this NavigationRail to its children.
- *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this NavigationRail.
- * @param elevation elevation for this NavigationRail
+ * @param modifier optional [Modifier] for this [NavigationRail]
+ * @param backgroundColor The background color for this [NavigationRail]
+ * @param contentColor The preferred content color provided by this [NavigationRail] to its
+ *   children. Defaults to either the matching content color for [backgroundColor], or if
+ *   [backgroundColor] is not a color from the theme, this will keep the same value set above this
+ *   [NavigationRail].
+ * @param elevation elevation for this [NavigationRail]
  * @param header an optional header that may hold a [FloatingActionButton] or a logo
- * @param content destinations inside this NavigationRail, this should contain multiple
+ * @param content destinations inside this [NavigationRail], this should contain multiple
  *   [NavigationRailItem]s
  */
 @Deprecated(
@@ -149,7 +150,7 @@ public fun NavigationRail(
  * ![Navigation rail
  * image](https://developer.android.com/images/reference/androidx/compose/material/navigation-rail.png)
  *
- * NavigationRail should contain multiple [NavigationRailItem]s, each representing a singular
+ * [NavigationRail] should contain multiple [NavigationRailItem]s, each representing a singular
  * destination.
  *
  * A simple example looks like:
@@ -157,18 +158,19 @@ public fun NavigationRail(
  * @sample androidx.compose.material.samples.NavigationRailSample
  *
  * See [NavigationRailItem] for configuration specific to each item, and not the overall
- * NavigationRail component.
+ * [NavigationRail] component.
  *
  * For more information, see [Navigation Rail](https://material.io/components/navigation-rail/)
  *
- * @param modifier optional [Modifier] for this NavigationRail
- * @param backgroundColor The background color for this NavigationRail
- * @param contentColor The preferred content color provided by this NavigationRail to its children.
- *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this NavigationRail.
- * @param elevation elevation for this NavigationRail
+ * @param modifier optional [Modifier] for this [NavigationRail]
+ * @param backgroundColor The background color for this [NavigationRail]
+ * @param contentColor The preferred content color provided by this [NavigationRail] to its
+ *   children. Defaults to either the matching content color for [backgroundColor], or if
+ *   [backgroundColor] is not a color from the theme, this will keep the same value set above this
+ *   [NavigationRail].
+ * @param elevation elevation for this [NavigationRail]
  * @param header an optional header that may hold a [FloatingActionButton] or a logo
- * @param content destinations inside this NavigationRail, this should contain multiple
+ * @param content destinations inside this [NavigationRail], this should contain multiple
  *   [NavigationRailItem]s
  */
 @Deprecated(
@@ -193,7 +195,7 @@ public fun NavigationRail(
 /**
  * [Material Design navigation rail](https://material.io/components/navigation-rail)
  *
- * A NavigationRailItem always shows text labels (if it exists) when selected. Showing text labels
+ * A [NavigationRailItem] always shows text labels (if it exists) when selected. Showing text labels
  * if not selected is controlled by [alwaysShowLabel].
  *
  * @param selected whether this item is selected (active)

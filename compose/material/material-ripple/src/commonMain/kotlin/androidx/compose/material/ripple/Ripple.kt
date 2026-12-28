@@ -68,11 +68,12 @@ import kotlinx.coroutines.launch
  * to other [Interaction]s by showing a fixed [StateLayer] with varying alpha values depending on
  * the [Interaction].
  *
- * This Ripple node is a low level building block for building IndicationNodeFactory implementations
- * that use a Ripple - higher level design system libraries such as material and material3 provide
- * [Indication] implementations using this node internally. In most cases you should use those
- * factories directly: this node exists for design system libraries to delegate their Ripple
- * implementation to, after querying any required theme values for customizing the Ripple.
+ * This Ripple node is a low level building block for building
+ * [androidx.compose.foundation.IndicationNodeFactory] implementations that use a Ripple - higher
+ * level design system libraries such as material and material3 provide [Indication] implementations
+ * using this node internally. In most cases you should use those factories directly: this node
+ * exists for design system libraries to delegate their Ripple implementation to, after querying any
+ * required theme values for customizing the Ripple.
  *
  * NOTE: when using this factory with [DelegatingNode.delegate], ensure that the node is created
  * once or [DelegatingNode.undelegate] is called in [Modifier.Node.onDetach]. Repeatedly delegating

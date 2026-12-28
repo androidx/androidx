@@ -119,7 +119,7 @@ internal class MinimumInteractiveModifierNode :
 }
 
 /**
- * CompositionLocal that configures whether Material components that have a visual size that is
+ * `CompositionLocal` that configures whether Material components that have a visual size that is
  * lower than the minimum touch target size for accessibility (such as [Button]) will include extra
  * space outside the component to ensure that they are accessible. If set to false there will be no
  * extra space, and so it is possible that if the component is placed near the edge of a layout /

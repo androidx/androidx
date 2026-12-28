@@ -350,13 +350,13 @@ public object ButtonDefaults {
 
     /**
      * The default min width applied for the [Button]. Note that you can override it by applying
-     * Modifier.widthIn directly on [Button].
+     * [Modifier.widthIn][androidx.compose.foundation.layout.widthIn] directly on [Button].
      */
     public val MinWidth: Dp = 64.dp
 
     /**
      * The default min height applied for the [Button]. Note that you can override it by applying
-     * Modifier.heightIn directly on [Button].
+     * [Modifier.heightIn][androidx.compose.foundation.layout.heightIn] directly on [Button].
      */
     public val MinHeight: Dp = 36.dp
 

@@ -63,24 +63,25 @@ import kotlin.math.sqrt
  * This particular overload provides ability to specify [WindowInsets]. Recommended value can be
  * found in [AppBarDefaults.topAppBarWindowInsets].
  *
- * This TopAppBar has slots for a title, navigation icon, and actions. Note that the [title] slot is
- * inset from the start according to spec - for custom use cases such as horizontally centering the
- * title, use the other TopAppBar overload for a generic TopAppBar with no restriction on content.
+ * This [TopAppBar] has slots for a title, navigation icon, and actions. Note that the [title] slot
+ * is inset from the start according to spec - for custom use cases such as horizontally centering
+ * the title, use the other [TopAppBar] overload for a generic [TopAppBar] with no restriction on
+ * content.
  *
  * @sample androidx.compose.material.samples.SimpleTopAppBar
- * @param title The title to be displayed in the center of the TopAppBar
+ * @param title The title to be displayed in the center of the [TopAppBar]
  * @param windowInsets a window insets that app bar will respect.
- * @param modifier The [Modifier] to be applied to this TopAppBar
- * @param navigationIcon The navigation icon displayed at the start of the TopAppBar. This should
+ * @param modifier The [Modifier] to be applied to this [TopAppBar]
+ * @param navigationIcon The navigation icon displayed at the start of the [TopAppBar]. This should
  *   typically be an [IconButton] or [IconToggleButton].
- * @param actions The actions displayed at the end of the TopAppBar. This should typically be
+ * @param actions The actions displayed at the end of the [TopAppBar]. This should typically be
  *   [IconButton]s. The default layout here is a [Row], so icons inside will be placed horizontally.
- * @param backgroundColor The background color for the TopAppBar. Use [Color.Transparent] to have no
- *   color.
- * @param contentColor The preferred content color provided by this TopAppBar to its children.
+ * @param backgroundColor The background color for the [TopAppBar]. Use [Color.Transparent] to have
+ *   no color.
+ * @param contentColor The preferred content color provided by this [TopAppBar] to its children.
  *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this TopAppBar.
- * @param elevation the elevation of this TopAppBar.
+ *   not a color from the theme, this will keep the same value set above this [TopAppBar].
+ * @param elevation the elevation of this [TopAppBar].
  */
 @Deprecated(
     message =
@@ -148,23 +149,24 @@ public fun TopAppBar(
  * ![App bars: top
  * image](https://developer.android.com/images/reference/androidx/compose/material/app-bars-top.png)
  *
- * This TopAppBar has slots for a title, navigation icon, and actions. Note that the [title] slot is
- * inset from the start according to spec - for custom use cases such as horizontally centering the
- * title, use the other TopAppBar overload for a generic TopAppBar with no restriction on content.
+ * This [TopAppBar] has slots for a title, navigation icon, and actions. Note that the [title] slot
+ * is inset from the start according to spec - for custom use cases such as horizontally centering
+ * the title, use the other [TopAppBar] overload for a generic [TopAppBar] with no restriction on
+ * content.
  *
  * @sample androidx.compose.material.samples.SimpleTopAppBar
- * @param title The title to be displayed in the center of the TopAppBar
- * @param modifier The [Modifier] to be applied to this TopAppBar
- * @param navigationIcon The navigation icon displayed at the start of the TopAppBar. This should
+ * @param title The title to be displayed in the center of the [TopAppBar]
+ * @param modifier The [Modifier] to be applied to this [TopAppBar]
+ * @param navigationIcon The navigation icon displayed at the start of the [TopAppBar]. This should
  *   typically be an [IconButton] or [IconToggleButton].
- * @param actions The actions displayed at the end of the TopAppBar. This should typically be
+ * @param actions The actions displayed at the end of the [TopAppBar]. This should typically be
  *   [IconButton]s. The default layout here is a [Row], so icons inside will be placed horizontally.
- * @param backgroundColor The background color for the TopAppBar. Use [Color.Transparent] to have no
- *   color.
- * @param contentColor The preferred content color provided by this TopAppBar to its children.
+ * @param backgroundColor The background color for the [TopAppBar]. Use [Color.Transparent] to have
+ *   no color.
+ * @param contentColor The preferred content color provided by this [TopAppBar] to its children.
  *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this TopAppBar.
- * @param elevation the elevation of this TopAppBar.
+ *   not a color from the theme, this will keep the same value set above this [TopAppBar].
+ * @param elevation the elevation of this [TopAppBar].
  */
 @Deprecated(
     message =
@@ -206,24 +208,24 @@ public fun TopAppBar(
  * This particular overload provides ability to specify [WindowInsets]. Recommended value can be
  * found in [AppBarDefaults.topAppBarWindowInsets].
  *
- * This TopAppBar has no pre-defined slots for content, allowing you to customize the layout of
- * content inside. See the other TopAppBar overload for a TopAppBar that has opinionated slots for
- * title, navigation icon, and trailing actions.
+ * This [TopAppBar] has no pre-defined slots for content, allowing you to customize the layout of
+ * content inside. See the other [TopAppBar] overload for a [TopAppBar] that has opinionated slots
+ * for title, navigation icon, and trailing actions.
  *
- * The [LocalContentAlpha] inside this TopAppBar is [ContentAlpha.medium] - this is the default for
- * trailing and overflow icons. It is recommended that any text, and leading icons at the start of
- * the TopAppBar use [ContentAlpha.high] instead.
+ * The [LocalContentAlpha] inside this [TopAppBar] is [ContentAlpha.medium] - this is the default
+ * for trailing and overflow icons. It is recommended that any text, and leading icons at the start
+ * of the [TopAppBar] use [ContentAlpha.high] instead.
  *
  * @param windowInsets a window insets that app bar will respect.
- * @param modifier The [Modifier] to be applied to this TopAppBar
- * @param backgroundColor The background color for the TopAppBar. Use [Color.Transparent] to have no
- *   color.
- * @param contentColor The preferred content color provided by this TopAppBar to its children.
+ * @param modifier The [Modifier] to be applied to this [TopAppBar]
+ * @param backgroundColor The background color for the [TopAppBar]. Use [Color.Transparent] to have
+ *   no color.
+ * @param contentColor The preferred content color provided by this [TopAppBar] to its children.
  *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this TopAppBar.
- * @param elevation the elevation of this TopAppBar.
- * @param contentPadding the padding applied to the content of this TopAppBar
- * @param content the content of this TopAppBar.The default layout here is a [Row], so content
+ *   not a color from the theme, this will keep the same value set above this [TopAppBar].
+ * @param elevation the elevation of this [TopAppBar].
+ * @param contentPadding the padding applied to the content of this [TopAppBar]
+ * @param content the content of this [TopAppBar]. The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
 @Deprecated(
@@ -264,23 +266,23 @@ public fun TopAppBar(
  * ![App bars: top
  * image](https://developer.android.com/images/reference/androidx/compose/material/app-bars-top.png)
  *
- * This TopAppBar has no pre-defined slots for content, allowing you to customize the layout of
- * content inside. See the other TopAppBar overload for a TopAppBar that has opinionated slots for
- * title, navigation icon, and trailing actions.
+ * This [TopAppBar] has no pre-defined slots for content, allowing you to customize the layout of
+ * content inside. See the other [TopAppBar] overload for a [TopAppBar] that has opinionated slots
+ * for title, navigation icon, and trailing actions.
  *
- * The [LocalContentAlpha] inside this TopAppBar is [ContentAlpha.medium] - this is the default for
- * trailing and overflow icons. It is recommended that any text, and leading icons at the start of
- * the TopAppBar use [ContentAlpha.high] instead.
+ * The [LocalContentAlpha] inside this [TopAppBar] is [ContentAlpha.medium] - this is the default
+ * for trailing and overflow icons. It is recommended that any text, and leading icons at the start
+ * of the [TopAppBar] use [ContentAlpha.high] instead.
  *
- * @param modifier The [Modifier] to be applied to this TopAppBar
- * @param backgroundColor The background color for the TopAppBar. Use [Color.Transparent] to have no
- *   color.
- * @param contentColor The preferred content color provided by this TopAppBar to its children.
+ * @param modifier The [Modifier] to be applied to this [TopAppBar]
+ * @param backgroundColor The background color for the [TopAppBar]. Use [Color.Transparent] to have
+ *   no color.
+ * @param contentColor The preferred content color provided by this [TopAppBar] to its children.
  *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this TopAppBar.
- * @param elevation the elevation of this TopAppBar.
- * @param contentPadding the padding applied to the content of this TopAppBar
- * @param content the content of this TopAppBar.The default layout here is a [Row], so content
+ *   not a color from the theme, this will keep the same value set above this [TopAppBar].
+ * @param elevation the elevation of this [TopAppBar].
+ * @param contentPadding the padding applied to the content of this [TopAppBar]
+ * @param content the content of this [TopAppBar]. The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
 @Deprecated(
@@ -324,36 +326,36 @@ public fun TopAppBar(
  * found in [AppBarDefaults.bottomAppBarWindowInsets].
  *
  * It can also optionally display a [FloatingActionButton], which is either overlaid on top of the
- * BottomAppBar, or inset, carving a cutout in the BottomAppBar.
+ * [BottomAppBar], or inset, carving a cutout in the [BottomAppBar].
  *
  * See [BottomAppBar anatomy](https://material.io/components/app-bars-bottom/#anatomy) for the
  * recommended content depending on the [FloatingActionButton] position.
  *
- * Note that when you pass a non-null [cutoutShape] this makes the AppBar shape concave. The shadows
- * for such shapes will not be drawn on Android versions less than 10.
+ * Note that when you pass a non-null [cutoutShape] this makes the app bar shape concave. The
+ * shadows for such shapes will not be drawn on Android versions less than 10.
  *
- * The [LocalContentAlpha] inside a BottomAppBar is [ContentAlpha.medium] - this is the default for
- * trailing and overflow icons. It is recommended that any leading icons at the start of the
- * BottomAppBar, such as a menu icon, use [ContentAlpha.high] instead. This is demonstrated in the
+ * The [LocalContentAlpha] inside a [BottomAppBar] is [ContentAlpha.medium] - this is the default
+ * for trailing and overflow icons. It is recommended that any leading icons at the start of the
+ * [BottomAppBar], such as a menu icon, use [ContentAlpha.high] instead. This is demonstrated in the
  * sample below.
  *
  * Also see [BottomNavigation].
  *
  * @sample androidx.compose.material.samples.SimpleBottomAppBar
  * @param windowInsets a window insets that app bar will respect.
- * @param modifier The [Modifier] to be applied to this BottomAppBar
- * @param backgroundColor The background color for the BottomAppBar. Use [Color.Transparent] to have
- *   no color.
- * @param contentColor The preferred content color provided by this BottomAppBar to its children.
+ * @param modifier The [Modifier] to be applied to this [BottomAppBar]
+ * @param backgroundColor The background color for the [BottomAppBar]. Use [Color.Transparent] to
+ *   have no color.
+ * @param contentColor The preferred content color provided by this [BottomAppBar] to its children.
  *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this BottomAppBar.
- * @param cutoutShape the shape of the cutout that will be added to the BottomAppBar - this should
+ *   not a color from the theme, this will keep the same value set above this [BottomAppBar].
+ * @param cutoutShape the shape of the cutout that will be added to the [BottomAppBar] - this should
  *   typically be the same shape used inside the [FloatingActionButton], when [BottomAppBar] and
  *   [FloatingActionButton] are being used together in [Scaffold]. This shape will be drawn with an
  *   offset around all sides. If null, where will be no cutout.
- * @param elevation the elevation of this BottomAppBar.
- * @param contentPadding the padding applied to the content of this BottomAppBar
- * @param content the content of this BottomAppBar. The default layout here is a [Row], so content
+ * @param elevation the elevation of this [BottomAppBar].
+ * @param contentPadding the padding applied to the content of this [BottomAppBar]
+ * @param content the content of this [BottomAppBar]. The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
 @Deprecated(
@@ -403,35 +405,35 @@ public fun BottomAppBar(
  * image](https://developer.android.com/images/reference/androidx/compose/material/app-bars-bottom.png)
  *
  * It can also optionally display a [FloatingActionButton], which is either overlaid on top of the
- * BottomAppBar, or inset, carving a cutout in the BottomAppBar.
+ * [BottomAppBar], or inset, carving a cutout in the [BottomAppBar].
  *
  * See [BottomAppBar anatomy](https://material.io/components/app-bars-bottom/#anatomy) for the
  * recommended content depending on the [FloatingActionButton] position.
  *
- * Note that when you pass a non-null [cutoutShape] this makes the AppBar shape concave. The shadows
- * for such shapes will not be drawn on Android versions less than 10.
+ * Note that when you pass a non-null [cutoutShape] this makes the app bar shape concave. The
+ * shadows for such shapes will not be drawn on Android versions less than 10.
  *
- * The [LocalContentAlpha] inside a BottomAppBar is [ContentAlpha.medium] - this is the default for
- * trailing and overflow icons. It is recommended that any leading icons at the start of the
- * BottomAppBar, such as a menu icon, use [ContentAlpha.high] instead. This is demonstrated in the
+ * The [LocalContentAlpha] inside a [BottomAppBar] is [ContentAlpha.medium] - this is the default
+ * for trailing and overflow icons. It is recommended that any leading icons at the start of the
+ * [BottomAppBar], such as a menu icon, use [ContentAlpha.high] instead. This is demonstrated in the
  * sample below.
  *
  * Also see [BottomNavigation].
  *
  * @sample androidx.compose.material.samples.SimpleBottomAppBar
- * @param modifier The [Modifier] to be applied to this BottomAppBar
- * @param backgroundColor The background color for the BottomAppBar. Use [Color.Transparent] to have
- *   no color.
- * @param contentColor The preferred content color provided by this BottomAppBar to its children.
+ * @param modifier The [Modifier] to be applied to this [BottomAppBar]
+ * @param backgroundColor The background color for the [BottomAppBar]. Use [Color.Transparent] to
+ *   have no color.
+ * @param contentColor The preferred content color provided by this [BottomAppBar] to its children.
  *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
- *   not a color from the theme, this will keep the same value set above this BottomAppBar.
- * @param cutoutShape the shape of the cutout that will be added to the BottomAppBar - this should
+ *   not a color from the theme, this will keep the same value set above this [BottomAppBar].
+ * @param cutoutShape the shape of the cutout that will be added to the [BottomAppBar] - this should
  *   typically be the same shape used inside the [FloatingActionButton], when [BottomAppBar] and
  *   [FloatingActionButton] are being used together in [Scaffold]. This shape will be drawn with an
  *   offset around all sides. If null, where will be no cutout.
- * @param elevation the elevation of this BottomAppBar.
- * @param contentPadding the padding applied to the content of this BottomAppBar
- * @param content the content of this BottomAppBar. The default layout here is a [Row], so content
+ * @param elevation the elevation of this [BottomAppBar].
+ * @param contentPadding the padding applied to the content of this [BottomAppBar]
+ * @param content the content of this [BottomAppBar]. The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
 @Deprecated(

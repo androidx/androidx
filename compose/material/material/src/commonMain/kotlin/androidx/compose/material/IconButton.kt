@@ -31,9 +31,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /**
- * IconButton is a clickable icon, used to represent actions. An IconButton has an overall minimum
- * touch target size of 48 x 48dp, to meet accessibility guidelines. [content] is centered inside
- * the IconButton.
+ * [IconButton] is a clickable icon, used to represent actions. An [IconButton] has an overall
+ * minimum touch target size of 48 x 48dp, to meet accessibility guidelines. [content] is centered
+ * inside the [IconButton].
  *
  * This component is typically used inside an App Bar for the navigation icon / actions. See App Bar
  * documentation for samples of this.
@@ -44,14 +44,15 @@ import androidx.compose.ui.unit.dp
  *
  * @sample androidx.compose.material.samples.IconButtonSample
  * @param onClick the lambda to be invoked when this icon is pressed
- * @param modifier optional [Modifier] for this IconButton
- * @param enabled whether or not this IconButton will handle input events and appear enabled for
+ * @param modifier optional [Modifier] for this [IconButton]
+ * @param enabled whether or not this [IconButton] will handle input events and appear enabled for
  *   semantics purposes
  * @param interactionSource an optional hoisted [MutableInteractionSource] for observing and
- *   emitting [Interaction]s for this IconButton. You can use this to change the IconButton's
- *   appearance or preview the IconButton in different states. Note that if `null` is provided,
+ *   emitting [Interaction]s for this [IconButton]. You can use this to change the [IconButton]'s
+ *   appearance or preview the [IconButton] in different states. Note that if `null` is provided,
  *   interactions will still happen internally.
- * @param content the content (icon) to be drawn inside the IconButton. This is typically an [Icon].
+ * @param content the content (icon) to be drawn inside the [IconButton]. This is typically an
+ *   [Icon].
  */
 @Deprecated(
     message =

@@ -221,13 +221,15 @@ public interface TextFieldColorsWithIcons : TextFieldColors
 public object TextFieldDefaults {
     /**
      * The default min height applied to a [TextField] and [OutlinedTextField]. Note that you can
-     * override it by applying Modifier.heightIn directly on a text field.
+     * override it by applying [Modifier.heightIn][androidx.compose.foundation.layout.heightIn]
+     * directly on a text field.
      */
     public val MinHeight: Dp = 56.dp
 
     /**
      * The default min width applied to a [TextField] and [OutlinedTextField]. Note that you can
-     * override it by applying Modifier.widthIn directly on a text field.
+     * override it by applying [Modifier.widthIn][androidx.compose.foundation.layout.widthIn]
+     * directly on a text field.
      */
     public val MinWidth: Dp = 280.dp
 

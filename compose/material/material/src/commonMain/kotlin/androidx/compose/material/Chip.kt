@@ -449,7 +449,6 @@ public object ChipDefaults {
      * @param disabledBackgroundColor the background color of this chip when not enabled
      * @param disabledContentColor the content color of this chip when not enabled
      * @param disabledLeadingIconContentColor the color of this chip's start icon when not enabled
-     * @para leadingIconContentColor the color of this chip's start icon when enabled
      */
     @Composable
     public fun outlinedChipColors(

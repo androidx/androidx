@@ -121,9 +121,9 @@ public interface RippleTheme {
 }
 
 /**
- * RippleAlpha defines the alpha of the ripple / state layer for different [Interaction]s.
+ * [RippleAlpha] defines the alpha of the ripple / state layer for different [Interaction]s.
  *
- * On Android, because the press ripple is drawn using the framework's RippleDrawable, there are
+ * On Android, because the press ripple is drawn using the framework's `RippleDrawable`, there are
  * constraints / different behaviours for the actual press alpha used on different API versions.
  * Note that this *only* affects [pressedAlpha] - the other values are guaranteed to be consistent,
  * as they do not rely on framework code. Specifically:
