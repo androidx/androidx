@@ -354,6 +354,20 @@ protected constructor(
 }
 
 /**
+ * Ensures that [XTypeName] is initialized.
+ *
+ * [XClassName] extends [XTypeName], and [XTypeName]'s static initializer creates [XClassName]s. If
+ * one thread initializes [XTypeName] while another initializes [XClassName], each waits for the
+ * other's class initialization lock forever. Build tools can run processors in parallel in a shared
+ * class loader, so the base processors call this from their static initializers, before a processor
+ * can use either class.
+ */
+internal fun ensureXTypeNameInitialized() {
+    val xTypeNameClass = XTypeName::class.java
+    Class.forName(xTypeNameClass.name, /* initialize= */ true, xTypeNameClass.classLoader)
+}
+
+/**
  * Creates a [XTypeName] whose JavaPoet name is a primitive name and KotlinPoet is the interop type.
  *
  * This function is useful since [asClassName] only supports creating class names and specifically
