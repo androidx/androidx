@@ -35,7 +35,12 @@ import org.robolectric.shadows.ShadowSystemClock;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(RobolectricTestRunner.class)
 @DoNotInstrument
@@ -281,6 +286,125 @@ public class ExifTest {
         mExif.setOrientation(ExifInterface.ORIENTATION_UNDEFINED);
         mExif.rotate(-270);
         assertThat(mExif.getOrientation()).isEqualTo(ExifInterface.ORIENTATION_ROTATE_90);
+    }
+
+    @Test
+    public void subSecondTimestampsAreZeroPaddedAndRightPadded() throws InterruptedException {
+        ExifInterface exifInterface = mExif.getExifInterface();
+
+        // SystemClock is monotonic from 100 ms in Robolectric; test negative timestamps directly.
+        assertThat(Exif.formatSubSeconds(-995L)).isEqualTo("005");
+        assertThat(Exif.formatSubSeconds(-1000L)).isEqualTo("000");
+        assertThat(Exif.formatSubSeconds(-1L)).isEqualTo("999");
+        assertThat(Exif.formatSubSeconds(Long.MIN_VALUE)).isEqualTo("192");
+
+        // Verify DST fall-back overlap before advancing past 1700000000000L (clock is monotonic),
+        // on a fresh thread so ThreadLocal DATETIME_FORMAT initializes with America/Los_Angeles.
+        TimeZone previous = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"));
+            for (long dstInstant : new long[] {1699173000050L, 1699176600050L}) {
+                assertThat(SystemClock.setCurrentTimeMillis(dstInstant)).isTrue();
+                runOnFreshThread(
+                        () -> {
+                            mExif.attachTimestamp();
+                            assertThat(
+                                            exifInterface.getAttribute(
+                                                    ExifInterface.TAG_SUBSEC_TIME_ORIGINAL))
+                                    .isEqualTo("050");
+                        });
+            }
+        } finally {
+            TimeZone.setDefault(previous);
+        }
+
+        long baseSeconds = 1700000000000L;
+        for (int millis : new int[] {0, 5, 50, 500}) {
+            long expected = baseSeconds + millis;
+            String expectedSubSec = String.format(Locale.US, "%03d", millis);
+            assertThat(SystemClock.setCurrentTimeMillis(expected)).isTrue();
+
+            mExif.attachTimestamp();
+            assertThat(exifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL))
+                    .isEqualTo(expectedSubSec);
+            assertThat(exifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME_DIGITIZED))
+                    .isEqualTo(expectedSubSec);
+            assertThat(mExif.getTimestamp()).isEqualTo(expected);
+
+            try {
+                mExif.save();
+            } catch (IOException e) {
+                // expected for InputStream-backed Exif
+            }
+            assertThat(exifInterface.getAttribute(ExifInterface.TAG_SUBSEC_TIME))
+                    .isEqualTo(expectedSubSec);
+            assertThat(mExif.getLastModifiedTimestamp()).isEqualTo(expected);
+        }
+
+        long parseBaseSeconds = baseSeconds + 1000L;
+        assertThat(SystemClock.setCurrentTimeMillis(parseBaseSeconds)).isTrue();
+        mExif.attachTimestamp();
+        try {
+            mExif.save();
+        } catch (IOException e) {
+            // expected for InputStream-backed Exif
+        }
+        Map<String, Long> cases = new LinkedHashMap<>();
+        cases.put(null, 0L);
+        cases.put("", 0L);
+        cases.put("   ", 0L);
+        cases.put("5", 500L);
+        cases.put(" 5", 500L);
+        cases.put("5 ", 500L);
+        cases.put("05", 50L);
+        cases.put("005", 5L);
+        cases.put("50", 500L);
+        cases.put("1000", 100L);
+        cases.put("123456", 123L);
+        cases.put("123999", 123L);
+        cases.put("99999999999999999999", 999L);
+        cases.put("1 2", 0L);
+        cases.put("-5", 0L);
+        cases.put("+5", 0L);
+        cases.put("abc", 0L);
+        cases.put("12a", 0L);
+        cases.put("123a", 0L);
+        cases.put("\u0661\u0662\u0663", 0L);
+        for (Map.Entry<String, Long> entry : cases.entrySet()) {
+            exifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, entry.getKey());
+            exifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME, entry.getKey());
+            assertWithMessage("subSec=" + entry.getKey())
+                    .that(mExif.getTimestamp())
+                    .isEqualTo(parseBaseSeconds + entry.getValue());
+            assertWithMessage("subSec=" + entry.getKey())
+                    .that(mExif.getLastModifiedTimestamp())
+                    .isEqualTo(parseBaseSeconds + entry.getValue());
+        }
+    }
+
+    private static void runOnFreshThread(Runnable action) throws InterruptedException {
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Thread thread =
+                new Thread(
+                        () -> {
+                            try {
+                                action.run();
+                            } catch (Throwable t) {
+                                failure.set(t);
+                            }
+                        });
+        thread.start();
+        thread.join();
+        Throwable t = failure.get();
+        if (t instanceof Error) {
+            throw (Error) t;
+        }
+        if (t instanceof RuntimeException) {
+            throw (RuntimeException) t;
+        }
+        if (t != null) {
+            throw new AssertionError(t);
+        }
     }
 
     @Test
