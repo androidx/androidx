@@ -21,7 +21,7 @@ import android.os.Build
 import android.util.Log
 import android.view.View
 import android.view.WindowInsets
-import androidx.annotation.MainThread
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocal
 import androidx.compose.runtime.DisposableEffect
@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.utils.WearApiVersionHelper
@@ -126,9 +127,9 @@ private object StatusBarSuppressionElement : ModifierNodeElement<StatusBarSuppre
  *   [StatusBarCoordinatorModifierNode] via [TraversableNode] traversal, incrementing suppression
  *   count on attach and decrementing on detach.
  * - Outside of any scaffold (e.g. standalone dialog windows or tests), falls back to coordinating
- *   the status bar directly on the host window [View] via [StandaloneStatusBarCoordinator], hiding
- *   the status bar while [LocalScreenIsActive] is true and ref-counting across concurrent
- *   standalone callers to preserve the window's initial status bar baseline.
+ *   the status bar directly on the host window [View] via [StatusBarOrchestrator], hiding the
+ *   status bar while [LocalScreenIsActive] is true and sharing [WindowStatusBarOrchestrator] across
+ *   concurrent callers to preserve the window's initial status bar baseline.
  */
 private class StatusBarSuppressionNode :
     Modifier.Node(), CompositionLocalConsumerModifierNode, ObserverModifierNode {
@@ -157,15 +158,22 @@ private class StatusBarSuppressionNode :
             // collapse top padding.
             releaseSuppression = coordinator.attach()
         } else {
+            var view: View? = null
+            var lifecycle: Lifecycle? = null
             observeReads {
-                val isEnabled = currentValueOf(LocalStatusBarEnabled)
-                val isActive = currentValueOf(LocalScreenIsActive)
-                val view = currentValueOf(LocalView)
-                if (isEnabled && isActive) {
-                    val standalone = StandaloneStatusBarCoordinator.getOrCreate(view)
-                    standalone.acquireSuppression()
-                    releaseSuppression = standalone::releaseSuppression
+                if (currentValueOf(LocalStatusBarEnabled) && currentValueOf(LocalScreenIsActive)) {
+                    view = currentValueOf(LocalView)
+                    lifecycle = currentValueOf(LocalLifecycleOwner).lifecycle
                 }
+            }
+            if (view != null) {
+                val orchestrator = StatusBarOrchestrator(view, restoreBaselineOnDetach = true)
+                orchestrator.update(
+                    visible = false,
+                    isScreenActive = true,
+                    lifecycle = lifecycle,
+                )
+                releaseSuppression = orchestrator::restoreInitialStatusBarState
             }
         }
     }
@@ -309,121 +317,41 @@ internal fun rememberStatusBarState(
 internal val EmptyTimeText: @Composable () -> Unit = {}
 
 /**
- * View-scoped coordinator that ref-counts status bar suppression across standalone components
- * sharing the same [View], preserving the window's original status bar visibility baseline.
- */
-@MainThread
-internal class StandaloneStatusBarCoordinator
-private constructor(private val viewRef: WeakReference<View>) {
-    internal val view: View?
-        get() = viewRef.get()
-
-    // Underlying orchestrator directly driving WindowInsetsController for this View's window.
-    private var orchestrator: StatusBarOrchestrator =
-        view?.let { StatusBarOrchestrator(it) } ?: NoOpStatusBarOrchestrator
-
-    // Number of active standalone components currently requesting status bar suppression on this
-    // View.
-    internal var suppressionCount: Int = 0
-        private set
-
-    @MainThread
-    fun acquireSuppression() {
-        suppressionCount++
-        // On transition from 0 to 1, this is the first active suppressor on the window:
-        // capture initial system baseline visibility and hide the physical status bar.
-        if (suppressionCount == 1) {
-            orchestrator.hide()
-        }
-    }
-
-    @MainThread
-    fun releaseSuppression() {
-        if (suppressionCount > 0) {
-            suppressionCount--
-            // When all active suppressors have released their hold (count drops back to 0),
-            // restore the window's original system baseline visibility.
-            if (suppressionCount == 0) {
-                orchestrator.restoreInitialStatusBarState()
-            }
-        }
-    }
-
-    @MainThread
-    fun onAttachedToWindow() {
-        val v = view ?: return
-        // Dispose existing orchestrator and unregister its listeners before re-creating
-        // for the newly attached window hierarchy to capture fresh insets and
-        // WindowInsetsController handles.
-        orchestrator.dispose()
-        orchestrator = StatusBarOrchestrator(v)
-        if (suppressionCount > 0) {
-            orchestrator.hide()
-        }
-    }
-
-    @MainThread
-    fun onDetachedFromWindow() {
-        // Restore window baseline while detached so transient detachments don't leave
-        // the status bar permanently hidden, and unregister view listeners to prevent leaks.
-        if (suppressionCount > 0) {
-            orchestrator.restoreInitialStatusBarState()
-        }
-        orchestrator.dispose()
-    }
-
-    companion object {
-        // Registry of active coordinators keyed by View.
-        private val coordinators = WeakHashMap<View, StandaloneStatusBarCoordinator>()
-
-        @MainThread
-        fun getOrCreate(view: View): StandaloneStatusBarCoordinator =
-            synchronized(coordinators) {
-                coordinators.getOrPut(view) {
-                    val coordinator = StandaloneStatusBarCoordinator(WeakReference(view))
-                    // Listen for window attachment/detachment to restore status bar baselines
-                    // and re-apply suppression across view re-attachments (e.g. view recycling,
-                    // fragment transactions).
-                    view.addOnAttachStateChangeListener(
-                        object : View.OnAttachStateChangeListener {
-                            override fun onViewAttachedToWindow(v: View) {
-                                coordinator.onAttachedToWindow()
-                            }
-
-                            override fun onViewDetachedFromWindow(v: View) {
-                                coordinator.onDetachedFromWindow()
-                            }
-                        }
-                    )
-                    coordinator
-                }
-            }
-    }
-}
-
-/**
  * Drives window status bar suppression for standalone containers (such as [ScreenScaffold],
  * [HorizontalPagerScaffold], [VerticalPagerScaffold], or [Dialog] rendered without an enclosing
  * [AppScaffold]).
  *
  * [isSuppressed] is evaluated only when [LocalStatusBarEnabled] and [LocalScreenIsActive] are both
- * `true`, avoiding unnecessary state reads, coordinator initialization, and recompositions when the
- * system status bar overlay is disabled, the screen is inactive, or suppression is not requested.
+ * `true`, avoiding unnecessary state reads, orchestrator initialization, and recompositions when
+ * the system status bar overlay is disabled, the screen is inactive, or suppression is not
+ * requested. Pass `restoreBaselineOnDispose = false` for transient windows such as [Dialog] so
+ * dismissal disposes the handle without restoring the baseline.
  */
 @Composable
-internal fun StandaloneStatusBarSuppression(isSuppressed: () -> Boolean) {
+internal fun StandaloneStatusBarSuppression(
+    isSuppressed: () -> Boolean,
+    restoreBaselineOnDispose: Boolean = true,
+) {
     if (LocalStatusBarEnabled.current && LocalScreenIsActive.current && isSuppressed()) {
         val view = LocalView.current
-        DisposableEffect(view) {
-            // Retrieve or instantiate the shared view-scoped coordinator for this window and
-            // increment ref-count while the screen is active and requests suppression.
-            val coordinator = StandaloneStatusBarCoordinator.getOrCreate(view)
-            coordinator.acquireSuppression()
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(view, lifecycle, restoreBaselineOnDispose) {
+            val orchestrator =
+                StatusBarOrchestrator(
+                    view = view,
+                    restoreBaselineOnDetach = restoreBaselineOnDispose,
+                )
+            orchestrator.update(
+                visible = false,
+                isScreenActive = true,
+                lifecycle = lifecycle,
+            )
             onDispose {
-                // Screen left composition, became inactive, or became unsuppressed: decrement
-                // ref-count. If no other standalone components are suppressing, this restores
-                // the window status bar.
-                coordinator.releaseSuppression()
+                if (restoreBaselineOnDispose) {
+                    orchestrator.restoreInitialStatusBarState()
+                } else {
+                    orchestrator.dispose()
+                }
             }
         }
     }
@@ -520,9 +448,12 @@ internal interface StatusBarOrchestrator {
     fun isForWindow(view: View): Boolean
 }
 
-internal fun StatusBarOrchestrator(view: View): StatusBarOrchestrator =
+internal fun StatusBarOrchestrator(
+    view: View,
+    restoreBaselineOnDetach: Boolean = false,
+): StatusBarOrchestrator =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        StatusBarOrchestratorHandle(view)
+        StatusBarOrchestratorHandle(view, restoreBaselineOnDetach)
     } else {
         NoOpStatusBarOrchestrator
     }
@@ -538,8 +469,8 @@ internal object NoOpStatusBarOrchestrator : StatusBarOrchestrator {
 }
 
 /**
- * Lightweight caller handle implementing [StatusBarOrchestrator] for a single scaffold or
- * standalone coordinator.
+ * Lightweight caller handle implementing [StatusBarOrchestrator] for a single scaffold, dialog, or
+ * standalone caller.
  *
  * Tracks the caller's [desiredStatusBarVisibility], active/lifecycle state, and view attach/layout
  * listeners, and delegates window baseline capture, precedence resolution, and
@@ -547,10 +478,16 @@ internal object NoOpStatusBarOrchestrator : StatusBarOrchestrator {
  * the host window (`DecorView`).
  */
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
-private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestrator {
+internal class StatusBarOrchestratorHandle(
+    initialView: View,
+    private val restoreBaselineOnDetach: Boolean = false,
+) : StatusBarOrchestrator {
     private val viewRef: WeakReference<View> = WeakReference(initialView)
     internal val view: View?
         get() = viewRef.get()
+
+    private val shouldObserveDetach: Boolean
+        get() = restoreBaselineOnDetach && desiredStatusBarVisibility != null
 
     /**
      * Cached reference to the host window's [WindowStatusBarOrchestrator] once resolved, so that
@@ -672,9 +609,9 @@ private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestr
         }
 
     /**
-     * Attached to an initially unattached [View] so this handle retries binding to its host
-     * window's [WindowStatusBarOrchestrator] as soon as the view attaches to a window
-     * (`DecorView`).
+     * Attached while [view] is unattached to retry binding to its host window's
+     * [WindowStatusBarOrchestrator], and retained while [shouldObserveDetach] is `true` to restore
+     * on transient detachment and re-apply on re-attachment.
      */
     private var onAttachStateChangeListener: View.OnAttachStateChangeListener? = null
 
@@ -690,25 +627,38 @@ private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestr
     }
 
     /**
-     * Registers [onAttachStateChangeListener] (when [v] is not yet attached) and
-     * [onLayoutChangeListener] so this handle retries syncing with [WindowStatusBarOrchestrator]
-     * once window attachment, root insets, and [android.view.WindowInsetsController] are ready.
+     * Registers [onAttachStateChangeListener] (when [v] is unattached or [shouldObserveDetach] is
+     * `true`) and [onLayoutChangeListener] (when [includeLayout] is `true`) to retry syncing with
+     * [WindowStatusBarOrchestrator] and handle transient detachment.
      */
-    private fun ensureListeners(v: View) {
-        if (!v.isAttachedToWindow && onAttachStateChangeListener == null) {
+    private fun ensureListeners(v: View, includeLayout: Boolean = true) {
+        if ((!v.isAttachedToWindow || shouldObserveDetach) && onAttachStateChangeListener == null) {
             val windowAttachListener =
                 object : View.OnAttachStateChangeListener {
                     override fun onViewAttachedToWindow(attachedView: View) {
                         syncWithWindowOrchestrator()
                     }
 
-                    override fun onViewDetachedFromWindow(detachedView: View) {}
+                    override fun onViewDetachedFromWindow(detachedView: View) {
+                        if (!shouldObserveDetach) return
+                        clearListeners(keepAttachListener = true)
+                        clearLifecycleObserver(preserveDestroyed = hasExplicitLifecycle)
+                        hasBeenActive = false
+                        val orchestrator =
+                            windowOrchestrator
+                                ?: WindowStatusBarOrchestrator.getIfAttached(detachedView)
+                        orchestrator?.onHandleUnregistered(
+                            this@StatusBarOrchestratorHandle,
+                            detachedView,
+                        )
+                        windowOrchestrator = null
+                    }
                 }
             onAttachStateChangeListener = windowAttachListener
             v.addOnAttachStateChangeListener(windowAttachListener)
         }
 
-        if (onLayoutChangeListener == null) {
+        if (includeLayout && onLayoutChangeListener == null) {
             val windowLayoutListener =
                 object : View.OnLayoutChangeListener {
                     override fun onLayoutChange(
@@ -730,12 +680,14 @@ private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestr
         }
     }
 
-    /** Unregisters any active attach or layout retry listeners from [view]. */
-    private fun clearListeners() {
+    /** Unregisters any active attach or layout listeners from [view]. */
+    private fun clearListeners(keepAttachListener: Boolean = false) {
         val v = view
-        onAttachStateChangeListener?.let {
-            v?.removeOnAttachStateChangeListener(it)
-            onAttachStateChangeListener = null
+        if (!keepAttachListener) {
+            onAttachStateChangeListener?.let {
+                v?.removeOnAttachStateChangeListener(it)
+                onAttachStateChangeListener = null
+            }
         }
         onLayoutChangeListener?.let {
             v?.removeOnLayoutChangeListener(it)
@@ -747,7 +699,7 @@ private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestr
      * Binds [lifecycleObserver] to the resolved [Lifecycle], using [explicitLifecycle] when
      * [hasExplicitLifecycle] is `true` (e.g. per-destination `NavBackStackEntry` lifecycles from
      * Compose's `LocalLifecycleOwner.current`), and falling back to [v]'s `ViewTreeLifecycleOwner`
-     * only when [hasExplicitLifecycle] is `false` (non-Compose/standalone callers).
+     * only when [hasExplicitLifecycle] is `false` (callers without an explicit lifecycle).
      *
      * Returns `true` if [observedLifecycle] changed to a different [Lifecycle] instance.
      */
@@ -798,11 +750,13 @@ private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestr
     }
 
     /** Unregisters [lifecycleObserver] and resets [lastKnownResumed] to match [isResumed]. */
-    private fun clearLifecycleObserver() {
+    private fun clearLifecycleObserver(preserveDestroyed: Boolean = false) {
         observedLifecycle?.removeObserver(lifecycleObserver)
         observedLifecycleRef = null
-        isObservedLifecycleDestroyed = false
-        lastKnownResumed = true
+        if (!preserveDestroyed) {
+            isObservedLifecycleDestroyed = false
+        }
+        lastKnownResumed = !isObservedLifecycleDestroyed
     }
 
     /**
@@ -849,7 +803,10 @@ private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestr
             else -> orchestrator.onHandleUpdated(this, v)
         }
         if (orchestrator.isReady(v)) {
-            clearListeners()
+            clearListeners(keepAttachListener = shouldObserveDetach)
+            if (shouldObserveDetach) {
+                ensureListeners(v, includeLayout = false)
+            }
         } else {
             ensureListeners(v)
         }
@@ -911,7 +868,7 @@ private class StatusBarOrchestratorHandle(initialView: View) : StatusBarOrchestr
  * [StatusBarOrchestratorHandle] callers sharing the window.
  */
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
-private class WindowStatusBarOrchestrator(initialRootView: View) {
+internal class WindowStatusBarOrchestrator private constructor(initialRootView: View) {
     private val rootViewRef: WeakReference<View> = WeakReference(initialRootView)
     internal val rootView: View?
         get() = rootViewRef.get()
@@ -933,7 +890,9 @@ private class WindowStatusBarOrchestrator(initialRootView: View) {
      * Tracks whether any handle has dispatched a status bar visibility mutation on this window
      * since baseline capture or last full restoration.
      */
-    private var hasMutatedStatusBar: Boolean = false
+    @VisibleForTesting
+    internal var hasMutatedStatusBar: Boolean = false
+        private set
 
     /**
      * Registered caller handles currently requesting status bar visibility on this window, ordered
@@ -941,6 +900,13 @@ private class WindowStatusBarOrchestrator(initialRootView: View) {
      * precedence) at the end of the list.
      */
     private val activeHandles = mutableListOf<StatusBarOrchestratorHandle>()
+
+    @VisibleForTesting
+    internal val activeHandleCount: Int
+        get() {
+            pruneStaleHandles()
+            return activeHandles.size
+        }
 
     /** Removes handles whose host [View] has been garbage-collected. */
     private fun pruneStaleHandles() {
