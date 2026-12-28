@@ -637,6 +637,95 @@ public class LocationButtonTest {
     }
 
     @Test
+    public fun testClickWhileDetachedDoesNotCrash() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN)
+
+        var clickListenerCalled = false
+        var permissionResultCallCount = 0
+        lateinit var button: LocationButton
+        lateinit var parent: FrameLayout
+
+        activityRule.scenario.onActivity { activity ->
+            button =
+                LocationButton(activity).apply {
+                    id = 12345
+                    setOnPermissionResultListener { permissionResultCallCount++ }
+                }
+            assertThat(button.isAttachedToWindow).isFalse()
+            button.performClick()
+            assertThat(permissionResultCallCount).isEqualTo(0)
+
+            parent =
+                FrameLayout(activity).apply {
+                    addView(button)
+                    activity.setContentView(this)
+                }
+            button.setOnClickListener {
+                clickListenerCalled = true
+                parent.removeView(button)
+            }
+        }
+
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ ->
+            assertThat(button.isAttachedToWindow).isTrue()
+            assertThat(button.activityResultLauncher).isNotNull()
+            button.performClick()
+            assertThat(button.isAttachedToWindow).isFalse()
+            assertThat(button.activityResultLauncher).isNull()
+            button.setOnClickListener(null)
+            button.performClick()
+        }
+        instrumentation.waitForIdleSync()
+
+        assertThat(clickListenerCalled).isTrue()
+        assertThat(permissionResultCallCount).isEqualTo(0)
+    }
+
+    @Test
+    public fun testClickListenerDetachingButtonCallsCustomRequestListener() {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN)
+
+        var clickListenerCalled = false
+        var customRequestCallCount = 0
+        var permissionResultCallCount = 0
+        lateinit var button: LocationButton
+        lateinit var parent: FrameLayout
+
+        activityRule.scenario.onActivity { activity ->
+            button =
+                LocationButton(activity).apply {
+                    id = 12345
+                    setOnPermissionResultListener { permissionResultCallCount++ }
+                    setOnRequestPermissionsListener { customRequestCallCount++ }
+                }
+            parent =
+                FrameLayout(activity).apply {
+                    addView(button)
+                    activity.setContentView(this)
+                }
+            button.setOnClickListener {
+                clickListenerCalled = true
+                parent.removeView(button)
+            }
+        }
+
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ ->
+            assertThat(button.isAttachedToWindow).isTrue()
+            button.performClick()
+            assertThat(button.isAttachedToWindow).isFalse()
+        }
+        instrumentation.waitForIdleSync()
+
+        assertThat(clickListenerCalled).isTrue()
+        assertThat(customRequestCallCount).isEqualTo(1)
+        assertThat(permissionResultCallCount).isEqualTo(0)
+    }
+
+    @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public fun testLocationButtonCompositionOrderIsOnTop() {
         val provider = TestLocationButtonProvider.create()

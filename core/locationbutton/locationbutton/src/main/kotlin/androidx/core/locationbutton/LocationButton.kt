@@ -709,6 +709,10 @@ constructor(
     }
 
     private fun handleDefaultPermissionRequest() {
+        // The click listener or caller may have detached the button and unregistered the launcher.
+        if (!isAttachedToWindow) {
+            return
+        }
         val launcher =
             checkNotNull(activityResultLauncher) {
                 "Activity should support ActivityResultRegistry and LocationButton should have an `android:id`."
