@@ -23,7 +23,13 @@ import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.IconButton
 import androidx.glance.adaptive.core.slots.IconTile
 import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.ActionTile
+import androidx.glance.adaptive.core.templates.AdaptiveIcon
+import androidx.glance.adaptive.core.templates.AdaptiveText
+import androidx.glance.adaptive.core.templates.AppHeader
+import androidx.glance.adaptive.core.templates.AppHeaderButton
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.SearchBar
 import androidx.glance.adaptive.core.templates.TemplateIcon
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
@@ -278,11 +284,286 @@ class QuickActionsTemplateScopeTest {
         assertThat(sample("Start a workout").toString()).contains("Start a workout")
     }
 
+    @Test
+    fun quickActionsTemplate_blockDsl_populatesAllSlotsAndBlocks() {
+        val template = quickActionsTemplate {
+            header(HEADER)
+            search(SEARCH)
+            heroTile()
+            tiles {
+                add(GARAGE)
+                add(LIGHTS)
+            }
+        }
+
+        assertThat(template).isInstanceOf(GlanceAdaptiveTemplate::class.java)
+        assertThat(template.templateId).isEqualTo(QuickActionsTemplate.TEMPLATE_ID)
+        assertThat(template.header).isEqualTo(HEADER)
+        assertThat(template.search).isEqualTo(SEARCH)
+        assertThat(template.hasHeroTile).isTrue()
+        assertThat(template.tiles).containsExactly(GARAGE, LIGHTS).inOrder()
+        assertThat(template.actions).isEmpty()
+        assertThat(template.hasHeader).isFalse()
+    }
+
+    @Test
+    fun quickActionsTemplate_tilesOnly_defaultsOptionalBlockSlots() {
+        val template = quickActionsTemplate { tiles { add(GARAGE) } }
+
+        assertThat(template.header).isNull()
+        assertThat(template.search).isNull()
+        assertThat(template.hasHeroTile).isFalse()
+        assertThat(template.tiles).containsExactly(GARAGE)
+        assertThat(template.actions).isEmpty()
+    }
+
+    @Test
+    fun quickActionsTemplate_eightTiles_succeedsAndNineTiles_throws() {
+        val maxTemplate = quickActionsTemplate {
+            tiles {
+                repeat(QuickActionsTemplate.MAX_TILES) {
+                    add(ActionTile(TILE_ICON, AdaptiveText("Device $it")))
+                }
+            }
+        }
+        assertThat(maxTemplate.tiles).hasSize(8)
+
+        val error =
+            assertFailsWith<IllegalArgumentException> {
+                quickActionsTemplate {
+                    tiles { repeat(9) { add(ActionTile(TILE_ICON, AdaptiveText("Device $it"))) } }
+                }
+            }
+        assertThat(error.message)
+            .isEqualTo("QuickActionsTemplate needs 1 to 8 tiles (call tiles { add(...) }).")
+    }
+
+    @Test
+    fun quickActionsTemplate_blockSlotsWithoutTiles_throwsIllegalArgumentException() {
+        val emptyTilesError =
+            assertFailsWith<IllegalArgumentException> { quickActionsTemplate { tiles {} } }
+        assertThat(emptyTilesError.message)
+            .isEqualTo(
+                "The tiles block must contain at least one tile (for example, add(ActionTile(...)))."
+            )
+
+        for (configure in
+            listOf<QuickActionsTemplateScope.() -> Unit>(
+                { header(AppHeader.Default) },
+                { search(SEARCH) },
+                { heroTile() },
+            )) {
+            val error =
+                assertFailsWith<IllegalArgumentException> { quickActionsTemplate(configure) }
+            assertThat(error.message)
+                .isEqualTo("QuickActionsTemplate needs 1 to 8 tiles (call tiles { add(...) }).")
+        }
+    }
+
+    @Test
+    fun quickActionsTemplate_combiningBlockAndLegacySlots_throwsExpectedExceptions() {
+        val actionsThenTiles =
+            assertFailsWith<IllegalStateException> {
+                quickActionsTemplate {
+                    actions { action(RUN_ICON, "Run") }
+                    tiles { add(GARAGE) }
+                }
+            }
+        assertThat(actionsThenTiles.message).isEqualTo("Cannot configure both actions and tiles.")
+
+        val tilesThenActions =
+            assertFailsWith<IllegalStateException> {
+                quickActionsTemplate {
+                    tiles { add(GARAGE) }
+                    actions { action(RUN_ICON, "Run") }
+                }
+            }
+        assertThat(tilesThenActions.message).isEqualTo("Cannot configure both actions and tiles.")
+
+        val legacyHeaderWithTiles =
+            assertFailsWith<IllegalArgumentException> {
+                quickActionsTemplate {
+                    leading { icon(APP_ICON) }
+                    primary { text("Home") }
+                    tiles { add(GARAGE) }
+                }
+            }
+        assertThat(legacyHeaderWithTiles.message).contains("not both")
+
+        val actionsWithHeader =
+            assertFailsWith<IllegalArgumentException> {
+                quickActionsTemplate {
+                    header(HEADER)
+                    actions { action(RUN_ICON, "Run") }
+                }
+            }
+        assertThat(actionsWithHeader.message).contains("not both")
+    }
+
+    @Test
+    fun blockSlots_duplicateAndReentrantCalls_throwIllegalStateException() {
+        val duplicateHeader =
+            assertFailsWith<IllegalStateException> {
+                quickActionsTemplate {
+                    header(HEADER)
+                    header(AppHeader.Default)
+                    tiles { add(GARAGE) }
+                }
+            }
+        assertThat(duplicateHeader.message).isEqualTo("The header slot was already configured.")
+
+        val duplicateSearch =
+            assertFailsWith<IllegalStateException> {
+                quickActionsTemplate {
+                    search(SEARCH)
+                    search(SEARCH)
+                    tiles { add(GARAGE) }
+                }
+            }
+        assertThat(duplicateSearch.message).isEqualTo("The search slot was already configured.")
+
+        val duplicateHero =
+            assertFailsWith<IllegalStateException> {
+                quickActionsTemplate {
+                    heroTile()
+                    heroTile()
+                    tiles { add(GARAGE) }
+                }
+            }
+        assertThat(duplicateHero.message).isEqualTo("The heroTile slot was already configured.")
+
+        var secondRan = false
+        val duplicateAfterEmptyTiles =
+            assertFailsWith<IllegalStateException> {
+                quickActionsTemplate {
+                    tiles {}
+                    tiles {
+                        secondRan = true
+                        add(GARAGE)
+                    }
+                }
+            }
+        assertThat(duplicateAfterEmptyTiles.message)
+            .isEqualTo("The tiles slot was already configured.")
+        assertThat(secondRan).isFalse()
+
+        var reentrantRan = false
+        val reentrantCaught = quickActionsTemplate {
+            tiles {
+                add(GARAGE)
+                val reentrantTiles =
+                    assertFailsWith<IllegalStateException> {
+                        this@quickActionsTemplate.tiles {
+                            reentrantRan = true
+                            add(LIGHTS)
+                        }
+                    }
+                assertThat(reentrantTiles.message)
+                    .isEqualTo("The tiles slot was already configured.")
+                val reentrantActions =
+                    assertFailsWith<IllegalStateException> {
+                        this@quickActionsTemplate.actions { action(RUN_ICON, "Run") }
+                    }
+                assertThat(reentrantActions.message)
+                    .isEqualTo("Cannot configure both actions and tiles.")
+            }
+        }
+        assertThat(reentrantRan).isFalse()
+        assertThat(reentrantCaught.tiles).containsExactly(GARAGE)
+    }
+
+    @Test
+    fun tiles_whenBlockThrows_closesScopeWithoutHalfCommitting() {
+        lateinit var leaked: TilesScope
+        val template = quickActionsTemplate {
+            assertFailsWith<IllegalArgumentException> {
+                tiles {
+                    leaked = this
+                    add(GARAGE)
+                    throw IllegalArgumentException("boom")
+                }
+            }
+            val leakedError = assertFailsWith<IllegalStateException> { leaked.add(LIGHTS) }
+            assertThat(leakedError.message).contains("after")
+            tiles { add(LIGHTS) }
+        }
+
+        assertThat(template.tiles).containsExactly(LIGHTS)
+    }
+
+    @Test
+    fun leakedScopes_throwIllegalStateExceptionAfterBlockCompletes() {
+        lateinit var leakedTemplateScope: QuickActionsTemplateScope
+        lateinit var leakedTilesScope: TilesScope
+
+        val template = quickActionsTemplate {
+            leakedTemplateScope = this
+            tiles {
+                leakedTilesScope = this
+                add(GARAGE)
+            }
+            assertThat(
+                    assertFailsWith<IllegalStateException> { leakedTilesScope.add(LIGHTS) }.message
+                )
+                .contains("after")
+        }
+
+        assertThat(template.tiles).containsExactly(GARAGE)
+        assertThat(
+                assertFailsWith<IllegalStateException> { leakedTemplateScope.header(HEADER) }
+                    .message
+            )
+            .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> { leakedTemplateScope.search(SEARCH) }
+                    .message
+            )
+            .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> { leakedTemplateScope.heroTile() }.message
+            )
+            .contains("after")
+        assertThat(assertFailsWith<IllegalStateException> { leakedTemplateScope.tiles {} }.message)
+            .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> {
+                        leakedTemplateScope.actions { action(RUN_ICON, "Run") }
+                    }
+                    .message
+            )
+            .contains("after")
+
+        lateinit var leakedOnFailure: QuickActionsTemplateScope
+        assertFailsWith<IllegalArgumentException> {
+            quickActionsTemplate { leakedOnFailure = this }
+        }
+        assertThat(
+                assertFailsWith<IllegalStateException> { leakedOnFailure.header(HEADER) }.message
+            )
+            .contains("after")
+    }
+
     private companion object {
         val APP_ICON = TemplateIcon.fromResource(100)
         val ADD_ICON = TemplateIcon.fromResource(101)
         val RUN_ICON = TemplateIcon.fromResource(102)
+        val TILE_ICON = AdaptiveIcon.fromResource(103)
         val RUN = GlanceAdaptiveAction.LaunchAction<Activity>()
         val LOG = GlanceAdaptiveAction.CallbackAction<GlanceAdaptiveActionCallback>()
+        val HEADER =
+            AppHeader(
+                title = AdaptiveText("Home", redactedText = "App"),
+                actions = listOf(AppHeaderButton(TILE_ICON, AdaptiveText("Refresh"), LOG)),
+            )
+        val SEARCH = SearchBar(AdaptiveText("Search devices"), RUN)
+        val GARAGE =
+            ActionTile(
+                icon = TILE_ICON,
+                label = AdaptiveText("Garage Door", redactedText = "Device"),
+                caption = AdaptiveText("Open", redactedText = "--"),
+                isActive = true,
+                action = RUN,
+            )
+        val LIGHTS = ActionTile(icon = TILE_ICON, label = AdaptiveText("Lights"))
     }
 }
