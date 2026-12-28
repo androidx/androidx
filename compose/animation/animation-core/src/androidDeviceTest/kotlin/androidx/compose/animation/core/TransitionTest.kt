@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,8 +47,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertThat
+import java.lang.ref.ReferenceQueue
+import java.lang.ref.WeakReference
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
+import junit.framework.TestCase.assertSame
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -1126,4 +1130,218 @@ class TransitionTest {
         rule.mainClock.advanceTimeBy(64L)
         assertThat(currentValue).isWithin(0.1f).of(32f)
     }
+
+    @Test
+    fun segmentInitialStateIsSettledAfterTransitionFinishes() {
+        var target by mutableStateOf(AnimStates.From)
+        lateinit var transition: Transition<AnimStates>
+        lateinit var childTransition: Transition<AnimStates>
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            transition = updateTransition(target, label = "Test")
+            transition.animateFloat(
+                label = "Value",
+                transitionSpec = { tween(100, easing = LinearEasing) },
+            ) {
+                if (it == AnimStates.From) 0f else 1000f
+            }
+            childTransition = transition.createChildTransition { it }
+            childTransition.animateFloat(
+                label = "ChildValue",
+                transitionSpec = { tween(100, easing = LinearEasing) },
+            ) {
+                if (it == AnimStates.From) 0f else 1000f
+            }
+        }
+
+        rule.runOnIdle { target = AnimStates.To }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        lateinit var segment: Transition.Segment<AnimStates>
+        rule.runOnIdle {
+            assertTrue(transition.isRunning)
+            segment = transition.segment
+            assertEquals(AnimStates.From, segment.initialState)
+            assertEquals(AnimStates.To, segment.targetState)
+            assertEquals(AnimStates.From, childTransition.segment.initialState)
+            assertEquals(AnimStates.To, childTransition.segment.targetState)
+        }
+
+        rule.mainClock.advanceTimeBy(200L)
+        rule.runOnIdle {
+            assertFalse(transition.isRunning)
+            assertEquals(AnimStates.To, transition.currentState)
+            // The segment is updated in place rather than replaced, and no longer references the
+            // previous state.
+            assertSame(segment, transition.segment)
+            assertEquals(AnimStates.To, segment.initialState)
+            assertEquals(AnimStates.To, segment.targetState)
+            assertEquals(AnimStates.To, childTransition.segment.initialState)
+            assertEquals(AnimStates.To, childTransition.segment.targetState)
+        }
+    }
+
+    @Test
+    fun segmentSettleDoesNotRecomposeSegmentReaders() {
+        var target by mutableStateOf(AnimStates.From)
+        var segmentReaderCompositions = 0
+        lateinit var transition: Transition<AnimStates>
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            transition = updateTransition(target, label = "Test")
+            transition.animateFloat(
+                label = "Value",
+                transitionSpec = { tween(100, easing = LinearEasing) },
+            ) {
+                if (it == AnimStates.From) 0f else 1000f
+            }
+            SegmentReader(transition) { segmentReaderCompositions++ }
+        }
+
+        rule.runOnIdle { target = AnimStates.To }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        var compositionsDuringTransition = 0
+        rule.runOnIdle {
+            assertTrue(transition.isRunning)
+            compositionsDuringTransition = segmentReaderCompositions
+        }
+
+        rule.mainClock.advanceTimeBy(200L)
+        rule.runOnIdle {
+            assertFalse(transition.isRunning)
+            assertEquals(AnimStates.To, transition.segment.initialState)
+            assertEquals(compositionsDuringTransition, segmentReaderCompositions)
+        }
+    }
+
+    // Regression test for b/573722095: updateTransition and createChildTransition must not keep
+    // previous target states (including the initial state) reachable.
+    @Test
+    fun updateTransitionAndChildTransitionDoNotRetainPreviousStates() {
+        val weakStates = mutableListOf<WeakReference<Any>>()
+        val referenceQueue = ReferenceQueue<Any>()
+        fun newState() = Any().also { weakStates += WeakReference(it, referenceQueue) }
+        var target by mutableStateOf(newState())
+        rule.setContent {
+            val transition = updateTransition(target, label = "Test")
+            transition.createChildTransition(label = "Child") { it }
+        }
+        rule.waitForIdle()
+        repeat(3) {
+            rule.runOnIdle { target = newState() }
+            rule.waitForIdle()
+        }
+
+        val previous = (0 until 3).associateWith { weakStates[it] }
+        repeat(100) {
+            Runtime.getRuntime().gc()
+            System.runFinalization()
+            if (previous.values.all { it.isCleared() }) return
+            // Wait briefly for reference processing to enqueue cleared references before retrying.
+            referenceQueue.remove(10)
+        }
+        val retained = previous.filterValues { !it.isCleared() }.keys.toList()
+        assertTrue(
+            "Transition retained previous target states after the transitions finished. " +
+                "Retained states: $retained",
+            retained.isEmpty(),
+        )
+    }
+
+    // Regression test for b/573722095: Transition.animateValue must not keep the initial state
+    // reachable in the slot table for the lifetime of the Transition.
+    @Test
+    fun animateValueDoesNotRetainInitialState() {
+        val weakStates = mutableListOf<WeakReference<LeakTestState>>()
+        val referenceQueue = ReferenceQueue<LeakTestState>()
+        fun newState() =
+            LeakTestState(weakStates.size % 2 == 1).also {
+                weakStates += WeakReference(it, referenceQueue)
+            }
+        var target by mutableStateOf(newState())
+        rule.setContent {
+            val transition = updateTransition(target, label = "Test")
+            transition.animateFloat(
+                label = "Value",
+                transitionSpec = { tween(50, easing = LinearEasing) },
+            ) {
+                if (it.active) 1f else 0f
+            }
+        }
+        rule.waitForIdle()
+        repeat(3) {
+            rule.runOnIdle { target = newState() }
+            rule.waitForIdle()
+        }
+
+        // Check states prior to the immediately preceding state (including the initial state).
+        // Note: the immediately preceding state (index 2) is currently still held by
+        // DerivedSnapshotState's previous ResultRecord via animateValue's derivedStateOf
+        // workaround for b/393642162.
+        val previous = (0 until 2).associateWith { weakStates[it] }
+        repeat(100) {
+            Runtime.getRuntime().gc()
+            System.runFinalization()
+            if (previous.values.all { it.isCleared() }) return
+            // Wait briefly for reference processing to enqueue cleared references before retrying.
+            referenceQueue.remove(10)
+        }
+        val retained = previous.filterValues { !it.isCleared() }.keys.toList()
+        assertTrue(
+            "animateValue retained older target states after the transitions finished. " +
+                "Retained states: $retained",
+            retained.isEmpty(),
+        )
+    }
+
+    private class LeakTestState(val active: Boolean)
+
+    @Composable
+    private fun SegmentReader(transition: Transition<AnimStates>, onComposed: () -> Unit) {
+        transition.segment
+        onComposed()
+    }
+
+    @Test
+    fun targetValueChangeAfterTransitionFinishesUsesSpecForSettledSegment() {
+        var target by mutableStateOf(false)
+        var offset by mutableFloatStateOf(0f)
+        var value = -1f
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val transition = updateTransition(target, label = "Test")
+            value =
+                transition
+                    .animateFloat(
+                        label = "Value",
+                        transitionSpec = {
+                            if (false isTransitioningTo true) {
+                                tween(1000, easing = LinearEasing)
+                            } else {
+                                snap()
+                            }
+                        },
+                    ) {
+                        if (it) 100f + offset else 0f
+                    }
+                    .value
+        }
+
+        rule.runOnIdle { target = true }
+        rule.mainClock.advanceTimeBy(2000L)
+        rule.runOnIdle {
+            assertEquals(100f, value)
+            // Changes the target value after the transition has finished.
+            offset = 100f
+        }
+        rule.mainClock.advanceTimeBy(100L)
+        // The segment has been settled to (true, true), so the transitionSpec snaps instead of
+        // using the spec of the finished false -> true transition.
+        rule.runOnIdle { assertEquals(200f, value) }
+    }
 }
+
+// Not inlined on purpose: dereferencing the WeakReference in the caller's frame could leave the
+// referent in a stale stack slot that keeps it reachable across subsequent GCs.
+private fun WeakReference<*>.isCleared(): Boolean = get() == null

@@ -343,4 +343,63 @@ class DeferredTransitionTest {
         rule.waitForIdle()
         assertEquals(600f, animatedValue.toFloat(), 20f) // Still moving toward B
     }
+
+    @Test
+    fun deferredTransition_cancelledDeferral_settlesSegmentAfterTransitionFinishes() {
+        lateinit var transition: DeferredTransition<TestStates>
+        lateinit var state: DeferredTransitionState<TestStates>
+        lateinit var childTransition: Transition<TestStates>
+
+        rule.setContent {
+            state = remember { DeferredTransitionState(TestStates.A) }
+            transition = rememberDeferredTransition(state)
+            transition.animateInt(
+                label = "val",
+                transitionSpec = { tween(100, easing = LinearEasing) },
+            ) { s ->
+                if (s == TestStates.A) 0 else 1000
+            }
+            // Child transitions don't have a caller-provided TransitionState.
+            childTransition = transition.createChildTransition(label = "child") { it }
+            childTransition.animateInt(
+                label = "childVal",
+                transitionSpec = { tween(100, easing = LinearEasing) },
+            ) { s ->
+                if (s == TestStates.A) 0 else 1000
+            }
+        }
+
+        rule.mainClock.autoAdvance = false
+        rule.waitForIdle()
+
+        // 1. Defer A -> B
+        rule.runOnIdle { state.defer(TestStates.B) }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertEquals(TestStates.B, transition.pendingTargetState)
+            assertEquals(TestStates.B, childTransition.pendingTargetState)
+        }
+
+        // 2. Cancel the deferral by animating back to the original state. This replaces the
+        // segment with (B, A) so that any manual transformations made during the deferred phase
+        // animate back to A.
+        rule.runOnIdle { state.animateTo(TestStates.A) }
+
+        // 3. Once the transition finishes, the segments no longer reference the cancelled
+        // pending state.
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertNull(transition.pendingTargetState)
+            assertNull(childTransition.pendingTargetState)
+            assertFalse(transition.isRunning)
+            assertEquals(TestStates.A, transition.currentState)
+            assertEquals(TestStates.A, transition.segment.initialState)
+            assertEquals(TestStates.A, transition.segment.targetState)
+            assertEquals(TestStates.A, childTransition.currentState)
+            assertEquals(TestStates.A, childTransition.segment.initialState)
+            assertEquals(TestStates.A, childTransition.segment.targetState)
+        }
+    }
 }
