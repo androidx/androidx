@@ -29,6 +29,7 @@ import androidx.glance.adaptive.appwidget.components.text.TemplateTextDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.from
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
 import androidx.glance.adaptive.core.selection.SizeTiers
@@ -932,16 +933,25 @@ private fun IconGrid.redactedIf(locked: Boolean): IconGrid =
         this
     }
 
-/** This tile, with its label and its subtitle replaced by their sensitive replacements. */
+/**
+ * This tile, with its label and its subtitle replaced by their sensitive replacements,
+ * [IconTile.isActive] reset to `false`, strikethrough stripped from [IconTile.subtitle], and only
+ * Activity-launching actions ([GlanceAdaptiveAction.LaunchAction],
+ * [GlanceAdaptiveAction.DeeplinkAction]) retained so sensitive device state is neither leaked nor
+ * silently toggled in the background from the lock screen.
+ */
 private fun IconTile.redacted(): IconTile {
     val shownSubtitle = subtitle?.redactedIf(locked = true)
     if (sensitiveReplacement == null && shownSubtitle === subtitle) return this
     return IconTile(
         icon = icon,
         label = sensitiveReplacement ?: label,
-        action = action,
-        subtitle = shownSubtitle,
-        isActive = isActive,
+        action =
+            action.takeIf {
+                it is GlanceAdaptiveAction.LaunchAction || it is GlanceAdaptiveAction.DeeplinkAction
+            },
+        subtitle = shownSubtitle?.withoutStrikethrough(),
+        isActive = false,
     )
 }
 

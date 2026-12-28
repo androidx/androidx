@@ -17,9 +17,11 @@
 package androidx.glance.adaptive.appwidget.matrix
 
 import android.app.Activity
+import android.net.Uri
 import androidx.collection.floatListOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.adaptive.appwidget.components.TestNoOpActionCallback
 import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
@@ -47,6 +49,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
+import org.mockito.kotlin.mock
 
 @RunWith(JUnit4::class)
 class InformationMatrixTest {
@@ -715,7 +718,7 @@ class InformationMatrixTest {
     }
 
     @Test
-    fun card_redactedGridKeepsItsHeroTile() {
+    fun card_redactedGridKeepsItsHeroTileAndResetsSensitiveActiveState() {
         val grid =
             IconGrid(
                 listOf(
@@ -724,14 +727,18 @@ class InformationMatrixTest {
                         "Call Alex",
                         ACTION,
                         sensitiveReplacement = "Call",
-                        isActive = false,
+                        isActive = true,
                     ),
-                    IconTile(GLYPH, "Run", ACTION),
+                    IconTile(GLYPH, "Run", ACTION, isActive = true),
                 ),
                 columns = 3,
                 rows = 1,
                 heroFirstTile = true,
             )
+
+        val home = resolve(MatrixCardContent(hero = grid), at(348, 176)).hero as IconGrid
+        assertThat(home).isSameInstanceAs(grid)
+        assertThat(home.tiles[0].isActive).isTrue()
 
         val locked =
             resolve(
@@ -817,13 +824,104 @@ class InformationMatrixTest {
 
         val home = resolve(content, at(348, 176)).hero as IconGrid
         assertThat(home.tiles.map { it.subtitle?.value }).containsExactly("Code 1234", "Open")
+        assertThat(home.tiles.map { it.isActive }).containsExactly(true, true)
 
         val locked =
             resolve(content, at(348, 176, AppWidgetSurface.MOBILE_LOCK_SCREEN)).hero as IconGrid
         assertThat(locked.tiles.map { it.label }).containsExactly("Home Alarm", "Garage Door")
         assertThat(locked.tiles.map { it.subtitle?.value }).containsExactly("Armed", "Open")
+        assertThat(locked.tiles.map { it.isActive }).containsExactly(false, true).inOrder()
         // A tile with nothing sensitive is kept as it is.
         assertThat(locked.tiles[1]).isSameInstanceAs((content.hero as IconGrid).tiles[1])
+    }
+
+    @Test
+    fun card_redactedTileDropsCallbackActionAndSubtitleStrikethrough() {
+        val callback = GlanceAdaptiveAction.CallbackAction<TestNoOpActionCallback>()
+        val deeplink = GlanceAdaptiveAction.DeeplinkAction(mock<Uri>())
+        val content =
+            MatrixCardContent(
+                hero =
+                    IconGrid(
+                        listOf(
+                            IconTile(
+                                GLYPH,
+                                "Front Door",
+                                action = callback,
+                                sensitiveReplacement = "Door",
+                                subtitle = TemplateText("Main floor", isStruckThrough = true),
+                                isActive = true,
+                            ),
+                            IconTile(
+                                GLYPH,
+                                "Home Alarm",
+                                action = callback,
+                                subtitle =
+                                    TemplateText(
+                                        "Disarmed",
+                                        sensitiveReplacement = "Status",
+                                        isStruckThrough = true,
+                                    ),
+                                isActive = true,
+                            ),
+                            IconTile(
+                                GLYPH,
+                                "Garage Door",
+                                action = ACTION,
+                                sensitiveReplacement = "Garage",
+                                isActive = true,
+                            ),
+                            IconTile(
+                                GLYPH,
+                                "Thermostat",
+                                action = deeplink,
+                                sensitiveReplacement = "Climate",
+                                isActive = true,
+                            ),
+                            IconTile(
+                                GLYPH,
+                                "Lights",
+                                action = callback,
+                                subtitle = TemplateText("Off", isStruckThrough = true),
+                                isActive = true,
+                            ),
+                        ),
+                        columns = 4,
+                        rows = 2,
+                    )
+            )
+
+        val home = resolve(content, at(348, 264)).hero as IconGrid
+        assertThat(home.tiles[0].action).isEqualTo(callback)
+        assertThat(home.tiles[0].subtitle?.isStruckThrough).isTrue()
+        assertThat(home.tiles[1].action).isEqualTo(callback)
+        assertThat(home.tiles[1].subtitle?.isStruckThrough).isTrue()
+
+        val locked =
+            resolve(content, at(348, 264, AppWidgetSurface.MOBILE_LOCK_SCREEN)).hero as IconGrid
+        // Label-sensitive tile drops background CallbackAction and unredacted subtitle
+        // strikethrough.
+        assertThat(locked.tiles[0].label).isEqualTo("Door")
+        assertThat(locked.tiles[0].action).isNull()
+        assertThat(locked.tiles[0].subtitle?.value).isEqualTo("Main floor")
+        assertThat(locked.tiles[0].subtitle?.isStruckThrough).isFalse()
+        assertThat(locked.tiles[0].isActive).isFalse()
+        // Subtitle-only-sensitive tile also drops CallbackAction, strikethrough, and active state.
+        assertThat(locked.tiles[1].label).isEqualTo("Home Alarm")
+        assertThat(locked.tiles[1].action).isNull()
+        assertThat(locked.tiles[1].subtitle?.value).isEqualTo("Status")
+        assertThat(locked.tiles[1].subtitle?.isStruckThrough).isFalse()
+        assertThat(locked.tiles[1].isActive).isFalse()
+        // Sensitive tiles with Activity launches (LaunchAction & DeeplinkAction) keep their
+        // actions.
+        assertThat(locked.tiles[2].label).isEqualTo("Garage")
+        assertThat(locked.tiles[2].action).isEqualTo(ACTION)
+        assertThat(locked.tiles[2].isActive).isFalse()
+        assertThat(locked.tiles[3].label).isEqualTo("Climate")
+        assertThat(locked.tiles[3].action).isEqualTo(deeplink)
+        assertThat(locked.tiles[3].isActive).isFalse()
+        // Non-sensitive tile stays completely unchanged.
+        assertThat(locked.tiles[4]).isSameInstanceAs((content.hero as IconGrid).tiles[4])
     }
 
     @Test
