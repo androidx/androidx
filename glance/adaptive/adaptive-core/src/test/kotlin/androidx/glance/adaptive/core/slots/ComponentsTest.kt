@@ -291,6 +291,20 @@ class ComponentsTest {
     }
 
     @Test
+    fun iconTile_defaultsToActiveAndComparesIsActive() {
+        val active = IconTile(GLYPH, "Garage Door")
+        val inactive = IconTile(GLYPH, "Garage Door", isActive = false)
+
+        assertThat(active.isActive).isTrue()
+        assertThat(inactive.isActive).isFalse()
+        assertThat(active).isNotEqualTo(inactive)
+        assertThat(inactive).isEqualTo(IconTile(GLYPH, "Garage Door", isActive = false))
+        assertThat(inactive.hashCode())
+            .isEqualTo(IconTile(GLYPH, "Garage Door", isActive = false).hashCode())
+        assertThat(inactive.toString()).contains("isActive=false")
+    }
+
+    @Test
     fun iconTile_rejectsMissingDrawableOrBlankDescription() {
         assertThrows(IllegalArgumentException::class.java) { IconTile(0, "Run") }
         val error = assertThrows(IllegalArgumentException::class.java) { IconTile(GLYPH, " ") }

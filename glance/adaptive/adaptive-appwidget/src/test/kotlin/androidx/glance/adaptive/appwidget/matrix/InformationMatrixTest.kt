@@ -519,7 +519,13 @@ class InformationMatrixTest {
         val grid =
             IconGrid(
                 listOf(
-                    IconTile(GLYPH, "Call Alex", ACTION, sensitiveReplacement = "Call"),
+                    IconTile(
+                        GLYPH,
+                        "Call Alex",
+                        ACTION,
+                        sensitiveReplacement = "Call",
+                        isActive = false,
+                    ),
                     IconTile(GLYPH, "Run", ACTION),
                 ),
                 columns = 3,
@@ -536,6 +542,8 @@ class InformationMatrixTest {
 
         assertThat(locked).isNotSameInstanceAs(grid)
         assertThat(locked.tiles[0].label).isEqualTo("Call")
+        assertThat(locked.tiles[0].isActive).isFalse()
+        assertThat(locked.tiles[1].isActive).isTrue()
         assertThat(locked.heroFirstTile).isTrue()
     }
 
