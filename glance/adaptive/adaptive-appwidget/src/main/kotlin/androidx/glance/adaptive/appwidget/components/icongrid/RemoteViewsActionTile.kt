@@ -47,6 +47,8 @@ import androidx.glance.adaptive.core.slots.IconTile
  *   centered glyph-only tile.
  * @param isLast Whether this cell is the last in its row (suppressing trailing spacing).
  * @param spacing Horizontal gap after every cell except the last.
+ * @param isHero Whether this cell spans two columns plus the gap between them (the hero first tile
+ *   of an [androidx.glance.adaptive.core.slots.IconGrid]).
  * @return The cell's [RemoteViews].
  */
 internal fun buildActionTileRemoteViews(
@@ -55,14 +57,18 @@ internal fun buildActionTileRemoteViews(
     textLines: Int,
     isLast: Boolean,
     spacing: Dp = ActionTileDefaults.GridSpacing,
+    isHero: Boolean = false,
 ): RemoteViews {
     val context = taps.context
     val density = context.density
+    val active = tile != null && tile.isActive
     val layout =
-        if (tile != null && tile.isActive) {
-            R.layout.glance_adaptive_appwidget_remoteviews_action_tile_active
-        } else {
-            R.layout.glance_adaptive_appwidget_remoteviews_action_tile_inactive
+        when {
+            isHero && active ->
+                R.layout.glance_adaptive_appwidget_remoteviews_action_tile_hero_active
+            isHero -> R.layout.glance_adaptive_appwidget_remoteviews_action_tile_hero_inactive
+            active -> R.layout.glance_adaptive_appwidget_remoteviews_action_tile_active
+            else -> R.layout.glance_adaptive_appwidget_remoteviews_action_tile_inactive
         }
     val cell = RemoteViews(context.packageName, layout)
     cell.setHorizontalItemSpacing(
@@ -70,6 +76,7 @@ internal fun buildActionTileRemoteViews(
         spacing,
         isLast = isLast,
         density = density,
+        isHero = isHero,
     )
     val tileId = R.id.glance_adaptive_appwidget_remoteviews_action_tile
     if (tile == null) {
