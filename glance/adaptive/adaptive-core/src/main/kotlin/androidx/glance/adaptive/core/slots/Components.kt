@@ -562,15 +562,17 @@ public class IconGrid(
  * One cell of an [IconGrid]: a glyph, with its label and optional [subtitle] beneath it when the
  * grid shows labels, on a filled rounded tile, which runs [action] when tapped.
  *
- * @property icon Drawable resource of the glyph, tinted with the primary color.
+ * @property icon Drawable resource of the glyph.
  * @property label Name of the tile, announced by accessibility services, and drawn beneath the
  *   glyph when [IconGrid.showLabels] is `true`.
  * @property action Action to run when tapped, or `null` for a tile that only shows its glyph.
  * @property sensitiveReplacement Label shown and announced instead of [label] on the lock screen,
  *   or `null` when [label] is not sensitive, such as a contact's name.
  * @property subtitle Optional second line beneath [label], such as a state like `Open` or `On ·
- *   80%`, drawn more faintly where the tile has room for it and announced after [label]. Its own
+ *   80%`, drawn where the tile has room for it and announced after [label]. Its own
  *   [TemplateText.sensitiveReplacement] replaces it on the lock screen.
+ * @property isActive Whether the tile is drawn in its active colors (such as for a device that is
+ *   on), rather than neutral inactive colors.
  * @throws IllegalArgumentException if [icon] is `0`, or [label] or [sensitiveReplacement] is blank.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -580,6 +582,7 @@ public class IconTile(
     public val action: GlanceAdaptiveAction? = null,
     public val sensitiveReplacement: String? = null,
     public val subtitle: TemplateText? = null,
+    public val isActive: Boolean = true,
 ) {
     init {
         require(icon != 0) { "An icon tile needs a drawable resource." }
@@ -596,7 +599,8 @@ public class IconTile(
             label == other.label &&
             action == other.action &&
             sensitiveReplacement == other.sensitiveReplacement &&
-            subtitle == other.subtitle
+            subtitle == other.subtitle &&
+            isActive == other.isActive
     }
 
     override fun hashCode(): Int {
@@ -605,12 +609,13 @@ public class IconTile(
         result = 31 * result + (action?.hashCode() ?: 0)
         result = 31 * result + (sensitiveReplacement?.hashCode() ?: 0)
         result = 31 * result + (subtitle?.hashCode() ?: 0)
+        result = 31 * result + isActive.hashCode()
         return result
     }
 
     override fun toString(): String =
         "IconTile(icon=$icon, label=$label, action=$action, " +
-            "sensitiveReplacement=$sensitiveReplacement, subtitle=$subtitle)"
+            "sensitiveReplacement=$sensitiveReplacement, subtitle=$subtitle, isActive=$isActive)"
 }
 
 private val ListCapabilities = setOf(Capability.Text)

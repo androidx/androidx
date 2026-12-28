@@ -844,7 +844,13 @@ private fun IconGrid.redactedIf(locked: Boolean): IconGrid =
 private fun IconTile.redacted(): IconTile {
     val shownSubtitle = subtitle?.redactedIf(locked = true)
     if (sensitiveReplacement == null && shownSubtitle === subtitle) return this
-    return IconTile(icon, sensitiveReplacement ?: label, action, subtitle = shownSubtitle)
+    return IconTile(
+        icon = icon,
+        label = sensitiveReplacement ?: label,
+        action = action,
+        subtitle = shownSubtitle,
+        isActive = isActive,
+    )
 }
 
 /** This list, with every sensitive item field replaced when [locked]. */

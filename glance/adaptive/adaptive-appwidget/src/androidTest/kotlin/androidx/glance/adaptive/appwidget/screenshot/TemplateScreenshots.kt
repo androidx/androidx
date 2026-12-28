@@ -26,6 +26,7 @@ import android.graphics.Color
 import android.os.Build
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import androidx.annotation.ColorInt
 import androidx.annotation.FloatRange
 import androidx.annotation.RequiresApi
@@ -241,6 +242,43 @@ internal fun <T : GlanceAdaptiveTemplate> AndroidXScreenshotTestRule.assertTempl
             fontScale,
             backgroundColor,
         )
+    assertBitmapAgainstGolden(bitmap, golden, MSSIMMatcher(threshold))
+}
+
+/**
+ * Draws a standalone [RemoteViews] built by [build] into a bitmap matching [dimensions].
+ *
+ * Used by component-level screenshot tests before a component is wired into a template selector.
+ */
+internal fun renderRemoteViews(
+    dimensions: GlanceSurfaceSize,
+    nightMode: Boolean = false,
+    fontScale: Float = 1f,
+    @ColorInt backgroundColor: Int = Color.TRANSPARENT,
+    build: (Context) -> RemoteViews,
+): Bitmap {
+    val context = screenshotContext(nightMode, fontScale)
+    val density = context.resources.displayMetrics.density
+    val widthPx = (dimensions.widthDp * density).roundToInt()
+    val heightPx = (dimensions.heightDp * density).roundToInt()
+    val view = build(context).apply(context, FrameLayout(context))
+    return drawAt(view, widthPx, heightPx, backgroundColor)
+}
+
+/**
+ * Draws a standalone [RemoteViews] built by [build] at [dimensions] and compares the drawing with
+ * the golden named [golden].
+ */
+internal fun AndroidXScreenshotTestRule.assertRemoteViewsAgainstGolden(
+    dimensions: GlanceSurfaceSize,
+    golden: String,
+    nightMode: Boolean = false,
+    fontScale: Float = 1f,
+    @ColorInt backgroundColor: Int = Color.TRANSPARENT,
+    @FloatRange(from = 0.0, to = 1.0) threshold: Double = 0.98,
+    build: (Context) -> RemoteViews,
+) {
+    val bitmap = renderRemoteViews(dimensions, nightMode, fontScale, backgroundColor, build)
     assertBitmapAgainstGolden(bitmap, golden, MSSIMMatcher(threshold))
 }
 

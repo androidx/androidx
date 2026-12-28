@@ -69,6 +69,31 @@ class TemplateScreenshotsTest {
     }
 
     @Test
+    fun renderRemoteViews_drawsExactComponentContainerAndAppliesThemeAndFontScale() {
+        var capturedNightMode = false
+        var capturedFontScale = 0f
+        val bitmap =
+            renderRemoteViews(
+                dimensions = GlanceSurfaceSize(176, 88),
+                nightMode = true,
+                fontScale = 1.5f,
+            ) { context ->
+                val config = context.resources.configuration
+                capturedNightMode =
+                    (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                        Configuration.UI_MODE_NIGHT_YES
+                capturedFontScale = config.fontScale
+                RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
+            }
+
+        val density = screenshotContext(nightMode = true, fontScale = 1.5f).resources.displayMetrics
+        assertThat(bitmap.width).isEqualTo((176 * density.density).roundToInt())
+        assertThat(bitmap.height).isEqualTo((88 * density.density).roundToInt())
+        assertThat(capturedNightMode).isTrue()
+        assertThat(capturedFontScale).isEqualTo(1.5f)
+    }
+
+    @Test
     fun tierSizes_matchTheDesignsMatrix() {
         assertThat(TierSize.W1H1.widthDp).isEqualTo(88)
         assertThat(TierSize.W2H2.widthDp).isEqualTo(177)
