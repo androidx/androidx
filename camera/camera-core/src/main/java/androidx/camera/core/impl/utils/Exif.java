@@ -509,7 +509,7 @@ public final class Exif {
                     orientation = ExifInterface.ORIENTATION_FLIP_HORIZONTAL;
                     break;
                 case ExifInterface.ORIENTATION_ROTATE_270:
-                    orientation = ExifInterface.ORIENTATION_ROTATE_90;
+                    orientation = ExifInterface.ORIENTATION_ROTATE_180;
                     break;
                 case ExifInterface.ORIENTATION_NORMAL:
                     // Fall-through
