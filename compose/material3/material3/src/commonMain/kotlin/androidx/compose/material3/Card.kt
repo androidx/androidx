@@ -168,8 +168,8 @@ public fun Card(
  * drop shadow, providing more separation from the background than filled cards, but less than
  * outlined cards.
  *
- * This ElevatedCard does not handle input events - see the other ElevatedCard overloads if you want
- * a clickable or selectable ElevatedCard.
+ * This [ElevatedCard] does not handle input events - see the other [ElevatedCard] overloads if you
+ * want a clickable or selectable [ElevatedCard].
  *
  * ![Elevated card
  * image](https://developer.android.com/images/reference/androidx/compose/material3/elevated-card.png)
@@ -211,7 +211,7 @@ public fun ElevatedCard(
  * drop shadow, providing more separation from the background than filled cards, but less than
  * outlined cards.
  *
- * This ElevatedCard handles click events, calling its [onClick] lambda.
+ * This [ElevatedCard] handles click events, calling its [onClick] lambda.
  *
  * ![Elevated card
  * image](https://developer.android.com/images/reference/androidx/compose/material3/elevated-card.png)
@@ -266,8 +266,8 @@ public fun ElevatedCard(
  * Outlined cards contain content and actions that relate information about a subject. They have a
  * visual boundary around the container. This can provide greater emphasis than the other types.
  *
- * This OutlinedCard does not handle input events - see the other OutlinedCard overloads if you want
- * a clickable or selectable OutlinedCard.
+ * This [OutlinedCard] does not handle input events - see the other [OutlinedCard] overloads if you
+ * want a clickable or selectable [OutlinedCard].
  *
  * ![Outlined card
  * image](https://developer.android.com/images/reference/androidx/compose/material3/outlined-card.png)
@@ -311,7 +311,7 @@ public fun OutlinedCard(
  * Outlined cards contain content and actions that relate information about a subject. They have a
  * visual boundary around the container. This can provide greater emphasis than the other types.
  *
- * This OutlinedCard handles click events, calling its [onClick] lambda.
+ * This [OutlinedCard] handles click events, calling its [onClick] lambda.
  *
  * ![Outlined card
  * image](https://developer.android.com/images/reference/androidx/compose/material3/outlined-card.png)
@@ -795,8 +795,8 @@ public constructor(
     public val disabledContentColor: Color,
 ) {
     /**
-     * Returns a copy of this CardColors, optionally overriding some of the values. This uses the
-     * Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [CardColors], optionally overriding some of the values. This uses the
+     * [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,

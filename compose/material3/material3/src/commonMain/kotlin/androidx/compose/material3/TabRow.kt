@@ -88,10 +88,10 @@ import kotlinx.coroutines.launch
  * switching between related content quickly, such as between transportation methods in a map. To
  * navigate between fixed tabs, tap an individual tab, or swipe left or right in the content area.
  *
- * A TabRow contains a row of [Tab]s, and displays an indicator underneath the currently selected
- * tab. A TabRow places its tabs evenly spaced along the entire row, with each tab taking up an
- * equal amount of space. See [PrimaryScrollableTabRow] for a tab row that does not enforce equal
- * size, and allows scrolling to tabs that do not fit on screen.
+ * A [PrimaryTabRow] contains a row of [Tab]s, and displays an indicator underneath the currently
+ * selected tab. A [PrimaryTabRow] places its tabs evenly spaced along the entire row, with each tab
+ * taking up an equal amount of space. See [PrimaryScrollableTabRow] for a tab row that does not
+ * enforce equal size, and allows scrolling to tabs that do not fit on screen.
  *
  * A simple example with text tabs looks like:
  *
@@ -106,8 +106,8 @@ import kotlinx.coroutines.launch
  * @sample androidx.compose.material3.samples.FancyTab
  *
  * As well as customizing the tab, you can also provide a custom [indicator], to customize the
- * indicator displayed for a tab. [indicator] will be placed to fill the entire TabRow, so it should
- * internally take care of sizing and positioning the indicator to match changes to
+ * indicator displayed for a tab. [indicator] will be placed to fill the entire [PrimaryTabRow], so
+ * it should internally take care of sizing and positioning the indicator to match changes to
  * [selectedTabIndex].
  *
  * For example, given an indicator that draws a rounded rectangle near the edges of the [Tab]:
@@ -121,15 +121,15 @@ import kotlinx.coroutines.launch
  *
  * You may also want to use a custom transition, to allow you to dynamically change the appearance
  * of the indicator as it animates between tabs, such as changing its color or size. [indicator] is
- * stacked on top of the entire TabRow, so you just need to provide a custom transition that
- * animates the offset of the indicator from the start of the TabRow. For example, take the
- * following example that uses a transition to animate the offset, width, and color of the same
- * FancyIndicator from before, also adding a physics based 'spring' effect to the indicator in the
- * direction of motion:
+ * stacked on top of the entire [PrimaryTabRow], so you just need to provide a custom transition
+ * that animates the offset of the indicator from the start of the [PrimaryTabRow]. For example,
+ * take the following example that uses a transition to animate the offset, width, and color of the
+ * same `FancyIndicator` from before, also adding a physics based 'spring' effect to the indicator
+ * in the direction of motion:
  *
  * @sample androidx.compose.material3.samples.FancyAnimatedIndicatorWithModifier
  *
- * We can now just pass this indicator directly to TabRow:
+ * We can now just pass this indicator directly to [SecondaryTabRow]:
  *
  * @sample androidx.compose.material3.samples.FancyIndicatorContainerTabs
  * @param selectedTabIndex the index of the currently selected tab
@@ -173,10 +173,10 @@ public fun PrimaryTabRow(
  * hierarchy. Fixed tabs display all tabs in a set simultaneously. To navigate between fixed tabs,
  * tap an individual tab, or swipe left or right in the content area.
  *
- * A TabRow contains a row of [Tab]s, and displays an indicator underneath the currently selected
- * tab. A Fixed TabRow places its tabs evenly spaced along the entire row, with each tab taking up
- * an equal amount of space. See [SecondaryScrollableTabRow] for a tab row that does not enforce
- * equal size, and allows scrolling to tabs that do not fit on screen.
+ * A [SecondaryTabRow] contains a row of [Tab]s, and displays an indicator underneath the currently
+ * selected tab. A Fixed [SecondaryTabRow] places its tabs evenly spaced along the entire row, with
+ * each tab taking up an equal amount of space. See [SecondaryScrollableTabRow] for a tab row that
+ * does not enforce equal size, and allows scrolling to tabs that do not fit on screen.
  *
  * A simple example with text tabs looks like:
  *
@@ -362,8 +362,8 @@ public fun SecondaryScrollableTabRow(
 public interface TabIndicatorScope {
 
     /**
-     * A layout modifier that provides tab positions, this can be used to animate and layout a
-     * TabIndicator depending on size, position, and content size of each Tab.
+     * A layout modifier that provides tab positions, this can be used to animate and layout a tab
+     * indicator depending on size, position, and content size of each Tab.
      *
      * @sample androidx.compose.material3.samples.FancyAnimatedIndicatorWithModifier
      */
@@ -975,7 +975,7 @@ internal constructor(public val left: Dp, public val width: Dp, public val conte
     }
 }
 
-/** Contains default implementations and values used for TabRow. */
+/** Contains default implementations and values used for tab rows. */
 public object TabRowDefaults {
     /**
      * The default minimum width for a tab in a [PrimaryScrollableTabRow] or

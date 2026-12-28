@@ -29,10 +29,11 @@ import androidx.compose.ui.util.fastForEach
  * href="https://developer.android.com/guide/topics/large-screens/support-different-screen-sizes"
  * class="external" target="_blank">Support different screen sizes</a> documentation.
  *
- * WindowSizeClass contains a [WindowWidthSizeClass] and [WindowHeightSizeClass], representing the
+ * [WindowSizeClass] contains a [WindowWidthSizeClass] and [WindowHeightSizeClass], representing the
  * window size classes for this window's width and height respectively.
  *
- * See `calculateWindowSizeClass` to calculate the WindowSizeClass for an Activity's current window
+ * See `calculateWindowSizeClass` to calculate the [WindowSizeClass] for an Activity's current
+ * window
  *
  * @property widthSizeClass width-based window size class ([WindowWidthSizeClass])
  * @property heightSizeClass height-based window size class ([WindowHeightSizeClass])

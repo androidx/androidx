@@ -612,9 +612,10 @@ private fun surfaceColorAtElevation(color: Color, elevation: Dp): Color =
     MaterialTheme.colorScheme.applyTonalElevation(color, elevation)
 
 /**
- * CompositionLocal containing the current absolute elevation provided by [Surface] components. This
- * absolute elevation is a sum of all the previous elevations. Absolute elevation is only used for
- * calculating surface tonal colors, and is *not* used for drawing the shadow in a [Surface].
+ * [androidx.compose.runtime.CompositionLocal] containing the current absolute elevation provided by
+ * [Surface] components. This absolute elevation is a sum of all the previous elevations. Absolute
+ * elevation is only used for calculating surface tonal colors, and is *not* used for drawing the
+ * shadow in a [Surface].
  */
 // TODO(b/179787782): Add sample after catalog app lands in aosp.
 public val LocalAbsoluteTonalElevation: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }

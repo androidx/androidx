@@ -3211,7 +3211,7 @@ public class SearchBarColors(
         dividerColor: Color,
     ) : this(containerColor, dividerColor, UnspecifiedTextFieldColors)
 
-    /** Returns a copy of this SearchBarColors, optionally overriding some of the values. */
+    /** Returns a copy of this [SearchBarColors], optionally overriding some of the values. */
     public fun copy(
         containerColor: Color = this.containerColor,
         dividerColor: Color = this.dividerColor,

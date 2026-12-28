@@ -194,7 +194,7 @@ public fun TopAppBar(
  *
  * Top app bars display information and actions at the top of a screen.
  *
- * This small TopAppBar has slots for a title, navigation icon, and actions.
+ * This small [TopAppBar] has slots for a title, navigation icon, and actions.
  *
  * ![Small top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/small-top-app-bar.png)
@@ -229,7 +229,7 @@ public fun TopAppBar(
  *   applied by this top app bar to set up its height and colors. A scroll behavior is designed to
  *   work in conjunction with a scrolled content to change the top app bar appearance as the content
  *   scrolls. See [TopAppBarScrollBehavior.nestedScrollConnection].
- * @param contentPadding the padding applied to the content of this TopAppBar.
+ * @param contentPadding the padding applied to the content of this [TopAppBar].
  */
 @Composable
 public fun TopAppBar(
@@ -338,7 +338,7 @@ public fun CenterAlignedTopAppBar(
  * ![Center-aligned top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/center-aligned-top-app-bar.png)
  *
- * This CenterAlignedTopAppBar has slots for a title, navigation icon, and actions.
+ * This [CenterAlignedTopAppBar] has slots for a title, navigation icon, and actions.
  *
  * A center aligned top app bar that uses a [TopAppBarScrollBehavior] to customize its nested
  * scrolling behavior when working in conjunction with scrolling content looks like:
@@ -401,7 +401,7 @@ public fun CenterAlignedTopAppBar(
  *
  * Top app bars display information and actions at the top of a screen.
  *
- * This small TopAppBar has slots for a title, subtitle, navigation icon, and actions.
+ * This small [TopAppBar] has slots for a title, subtitle, navigation icon, and actions.
  *
  * ![Small top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/small-top-app-bar.png)
@@ -433,7 +433,7 @@ public fun CenterAlignedTopAppBar(
  *   applied by this top app bar to set up its height and colors. A scroll behavior is designed to
  *   work in conjunction with a scrolled content to change the top app bar appearance as the content
  *   scrolls. See [TopAppBarScrollBehavior.nestedScrollConnection].
- * @param contentPadding the padding applied to the content of this TopAppBar.
+ * @param contentPadding the padding applied to the content of this [TopAppBar].
  *
  * @material3expressive
  */
@@ -480,8 +480,8 @@ public fun TopAppBar(
  * ![Medium top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/medium-top-app-bar.png)
  *
- * This MediumTopAppBar has slots for a title, navigation icon, and actions. In its default expanded
- * state, the title is displayed in a second row under the navigation and actions.
+ * This [MediumTopAppBar] has slots for a title, navigation icon, and actions. In its default
+ * expanded state, the title is displayed in a second row under the navigation and actions.
  *
  * A medium top app bar that uses an [ExitUntilCollapsedScrollBehavior] to collapse and expand as
  * content is scrolled looks like:
@@ -566,8 +566,8 @@ public fun MediumTopAppBar(
  * ![Medium top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/medium-top-app-bar.png)
  *
- * (Note: The image above shows the standard MediumTopAppBar layout, which is visually identical to
- * this bar when no subtitle is provided.)
+ * (Note: The image above shows the standard [MediumTopAppBar] layout, which is visually identical
+ * to this bar when no subtitle is provided.)
  *
  * This `MediumFlexibleTopAppBar` has slots for a title, subtitle, navigation icon, and actions. In
  * its default expanded state, the title and subtitle are displayed in a second row under the
@@ -676,8 +676,8 @@ public fun MediumFlexibleTopAppBar(
  * ![Large top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/large-top-app-bar.png)
  *
- * This LargeTopAppBar has slots for a title, navigation icon, and actions. In its default expanded
- * state, the title is displayed in a second row under the navigation and actions.
+ * This [LargeTopAppBar] has slots for a title, navigation icon, and actions. In its default
+ * expanded state, the title is displayed in a second row under the navigation and actions.
  *
  * A large top app bar that uses an [ExitUntilCollapsedScrollBehavior] to collapse and expand as
  * content is scrolled looks like:
@@ -762,7 +762,7 @@ public fun LargeTopAppBar(
  * ![Large top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/large-top-app-bar.png)
  *
- * (Note: The image above shows the standard LargeTopAppBar layout, which is visually identical to
+ * (Note: The image above shows the standard [LargeTopAppBar] layout, which is visually identical to
  * this bar when no subtitle is provided.)
  *
  * This `LargeFlexibleTopAppBar` has slots for a title, subtitle, navigation icon, and actions. In
@@ -872,8 +872,8 @@ public fun LargeFlexibleTopAppBar(
  * ![Two rows top app bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/medium-top-app-bar.png)
  *
- * (Note: The image above shows the standard MediumTopAppBar layout, which is visually identical to
- * this bar when no subtitle is provided.)
+ * (Note: The image above shows the standard [MediumTopAppBar] layout, which is visually identical
+ * to this bar when no subtitle is provided.)
  *
  * This two-rows top app bar has slots for titles and subtitles, navigation icon, and actions. In
  * its default expanded state, the expanded title and subtitle are displayed in a second row under
@@ -1047,7 +1047,7 @@ public fun BottomAppBar(
  *
  * @sample androidx.compose.material3.samples.SimpleBottomAppBar
  *
- * It can optionally display a [FloatingActionButton] embedded at the end of the BottomAppBar.
+ * It can optionally display a [FloatingActionButton] embedded at the end of the [BottomAppBar].
  *
  * @sample androidx.compose.material3.samples.BottomAppBarWithFAB
  *
@@ -1058,19 +1058,19 @@ public fun BottomAppBar(
  *
  * Also see [NavigationBar].
  *
- * @param actions the icon content of this BottomAppBar. The default layout here is a [Row], so
+ * @param actions the icon content of this [BottomAppBar]. The default layout here is a [Row], so
  *   content inside will be placed horizontally.
- * @param modifier the [Modifier] to be applied to this BottomAppBar
- * @param floatingActionButton optional floating action button at the end of this BottomAppBar
- * @param containerColor the color used for the background of this BottomAppBar. Use
+ * @param modifier the [Modifier] to be applied to this [BottomAppBar]
+ * @param floatingActionButton optional floating action button at the end of this [BottomAppBar]
+ * @param containerColor the color used for the background of this [BottomAppBar]. Use
  *   [Color.Transparent] to have no color.
- * @param contentColor the preferred color for content inside this BottomAppBar. Defaults to either
- *   the matching content color for [containerColor], or to the current [LocalContentColor] if
- *   [containerColor] is not a color from the theme.
+ * @param contentColor the preferred color for content inside this [BottomAppBar]. Defaults to
+ *   either the matching content color for [containerColor], or to the current [LocalContentColor]
+ *   if [containerColor] is not a color from the theme.
  * @param tonalElevation when [containerColor] is [ColorScheme.surface], a translucent primary color
  *   overlay is applied on top of the container. A higher tonal elevation value will result in a
  *   darker color in light theme and lighter color in dark theme. See also: [Surface].
- * @param contentPadding the padding applied to the content of this BottomAppBar
+ * @param contentPadding the padding applied to the content of this [BottomAppBar]
  * @param windowInsets a window insets that app bar will respect.
  * @param scrollBehavior a [BottomAppBarScrollBehavior] which holds various offset values that will
  *   be applied by this bottom app bar to set up its height. A scroll behavior is designed to work
@@ -1394,7 +1394,7 @@ private fun BottomAppBarLayout(
 }
 
 /**
- * A TopAppBarScrollBehavior defines how an app bar should behave when the content under it is
+ * A [TopAppBarScrollBehavior] defines how an app bar should behave when the content under it is
  * scrolled.
  *
  * @see [TopAppBarDefaults.pinnedScrollBehavior]
@@ -2155,7 +2155,7 @@ public class TopAppBarState(
  * container color according to the top app bar scroll state. It does not animate the leading,
  * headline, or trailing colors.
  *
- * @param containerColor the color used for the background of this TopAppBar. Use
+ * @param containerColor the color used for the background of this [TopAppBar]. Use
  *   [Color.Transparent] to have no color.
  * @param scrolledContainerColor the container color when content is scrolled behind it
  * @param navigationIconContentColor the content color used for the navigation icon
@@ -2200,8 +2200,8 @@ public class TopAppBarColors(
     )
 
     /**
-     * Returns a copy of this TopAppBarColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [TopAppBarColors], optionally overriding some of the values. This uses
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -2266,8 +2266,8 @@ public class TopAppBarColors(
 }
 
 /**
- * A BottomAppBarScrollBehavior defines how a bottom app bar should behave when the content under it
- * is scrolled.
+ * A [BottomAppBarScrollBehavior] defines how a bottom app bar should behave when the content under
+ * it is scrolled.
  *
  * @see [BottomAppBarDefaults.exitAlwaysScrollBehavior]
  */

@@ -70,11 +70,11 @@ import kotlinx.coroutines.launch
  * [Interaction], or an inset ring for [FocusInteraction], depending on the supplied
  * [RippleNodeConfiguration].
  *
- * This Ripple node is a low level building block for building IndicationNodeFactory implementations
- * that use a Ripple - higher level design system libraries such as material3 provide ripple
- * implementations using this node internally. In most cases you should use those factories
- * directly: this node exists for design system libraries to delegate their Ripple implementation
- * to, after querying any required theme values for customizing the Ripple.
+ * This Ripple node is a low level building block for building `IndicationNodeFactory`
+ * implementations that use a Ripple - higher level design system libraries such as material3
+ * provide ripple implementations using this node internally. In most cases you should use those
+ * factories directly: this node exists for design system libraries to delegate their Ripple
+ * implementation to, after querying any required theme values for customizing the Ripple.
  *
  * NOTE: when using this factory with [DelegatingNode.delegate], ensure that the node is created
  * once or [DelegatingNode.undelegate] is called in [Modifier.Node.onDetach]. Repeatedly delegating

@@ -1035,7 +1035,7 @@ public class MenuItemColors(
 
     /**
      * Returns a copy of this MenuItemColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source”
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     @JvmName("copy-tNS2XkQ")
     @Deprecated("Maintained for binary compatibility.", level = DeprecationLevel.HIDDEN)
@@ -1057,8 +1057,8 @@ public class MenuItemColors(
         )
 
     /**
-     * Returns a copy of this MenuItemColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [MenuItemColors], optionally overriding some of the values. This uses
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     @JvmName("copyNew")
     public fun copy(
@@ -1087,7 +1087,7 @@ public class MenuItemColors(
 
     /**
      * Returns a copy of this MenuItemColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source”
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     @JvmName("copySelectable")
     @Deprecated(
@@ -1414,7 +1414,7 @@ public class SelectableMenuItemColors(
  */
 @Immutable
 public class MenuItemShapes(public val shape: Shape, public val selectedShape: Shape) {
-    /** Returns a copy of this MenuItemShapes, optionally overriding some of the values. */
+    /** Returns a copy of this [MenuItemShapes], optionally overriding some of the values. */
     public fun copy(
         shape: Shape? = this.shape,
         selectedShape: Shape? = this.selectedShape,
@@ -1449,7 +1449,7 @@ public class MenuItemShapes(public val shape: Shape, public val selectedShape: S
  */
 @Immutable
 public class MenuGroupShapes(public val shape: Shape, public val inactiveShape: Shape) {
-    /** Returns a copy of this MenuGroupShapes, optionally overriding some of the values. */
+    /** Returns a copy of this [MenuGroupShapes], optionally overriding some of the values. */
     public fun copy(
         shape: Shape? = this.shape,
         inactiveShape: Shape? = this.inactiveShape,

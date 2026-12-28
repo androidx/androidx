@@ -80,12 +80,12 @@ import kotlinx.coroutines.launch
  * ![Date range picker
  * image](https://developer.android.com/images/reference/androidx/compose/material3/range-picker.png)
  *
- * A simple DateRangePicker looks like:
+ * A simple [DateRangePicker] looks like:
  *
  * @sample androidx.compose.material3.samples.DateRangePickerSample
  *
- * A DateRangePicker can also be initialized with Java Time APIs when running on Android with API 26
- * and above:
+ * A [DateRangePicker] can also be initialized with Java Time APIs when running on Android with API
+ * 26 and above:
  *
  * @sample androidx.compose.material3.samples.DateRangePickerApi26Sample
  * @param state state of the date range picker. See [rememberDateRangePickerState].
@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
  *   picker in different states. See [DatePickerDefaults.colors].
  * @param title the title to be displayed in the date range picker
  * @param headline the headline to be displayed in the date range picker
- * @param showModeToggle indicates if this DateRangePicker should show a mode toggle action that
+ * @param showModeToggle indicates if this [DateRangePicker] should show a mode toggle action that
  *   transforms it into a date range input
  * @param focusRequester a focus requester that will be used to focus the text field when the date
  *   picker is in an input mode. Pass `null` to not focus the text field if that's the desired

@@ -293,7 +293,7 @@ private fun PagerState.calculateScrollDistanceTo(currentPage: Int, targetPage: I
 /**
  * Interface to hold information about a Carousel item and its size.
  *
- * Example of CarouselItemDrawInfo usage:
+ * Example of [CarouselItemDrawInfo] usage:
  *
  * @sample androidx.compose.material3.samples.FadingHorizontalMultiBrowseCarouselSample
  */

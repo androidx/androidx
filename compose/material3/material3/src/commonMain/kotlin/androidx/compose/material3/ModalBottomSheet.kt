@@ -185,7 +185,7 @@ public fun ModalBottomSheet(
  * Properties used to customize the behavior of a [ModalBottomSheet].
  *
  * @param shouldDismissOnBackPress Whether the modal bottom sheet can be dismissed by pressing the
- *   back button. If true, pressing the back button will call onDismissRequest.
+ *   back button. If true, pressing the back button will call `onDismissRequest`.
  * @param shouldDismissOnClickOutside Whether the modal bottom sheet can be dismissed by clicking on
  *   the scrim.
  */

@@ -689,10 +689,10 @@ public fun RangeSlider(
  *
  * The two values are still bounded by the value range but they also cannot cross each other.
  *
- * It uses the provided startThumb for the slider's start thumb and endThumb for the slider's end
- * thumb. It also uses the provided track for the slider's track. If nothing is passed for these
- * parameters, it will use [SliderDefaults.Thumb] and [SliderDefaults.Track] for the thumbs and
- * track.
+ * It uses the provided [startThumb] for the slider's start thumb and [endThumb] for the slider's
+ * end thumb. It also uses the provided [track] for the slider's track. If nothing is passed for
+ * these parameters, it will use [SliderDefaults.Thumb] and [SliderDefaults.Track] for the thumbs
+ * and track.
  *
  * Use continuous Range Sliders to allow users to make meaningful selections that don’t require
  * specific values:
@@ -3299,8 +3299,8 @@ public class SliderColors(
 ) {
 
     /**
-     * Returns a copy of this SelectableChipColors, optionally overriding some of the values. This
-     * uses the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [SliderColors], optionally overriding some of the values. This uses
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         thumbColor: Color = this.thumbColor,

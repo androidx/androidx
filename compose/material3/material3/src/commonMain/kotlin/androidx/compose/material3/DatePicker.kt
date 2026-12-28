@@ -151,21 +151,21 @@ import kotlinx.coroutines.launch
  * ![Date picker
  * image](https://developer.android.com/images/reference/androidx/compose/material3/date-picker.png)
  *
- * A simple DatePicker looks like:
+ * A simple [DatePicker] looks like:
  *
  * @sample androidx.compose.material3.samples.DatePickerSample
  *
- * A DatePicker with an initial UI of a date input mode looks like:
+ * A [DatePicker] with an initial UI of a date input mode looks like:
  *
  * @sample androidx.compose.material3.samples.DateInputSample
  *
- * A DatePicker can also be initialized with Java Time APIs when running on Android with API 26 and
- * above:
+ * A [DatePicker] can also be initialized with Java Time APIs when running on Android with API 26
+ * and above:
  *
  * @sample androidx.compose.material3.samples.DatePickerApi26Sample
  *
- * A DatePicker with a provided [SelectableDates] that blocks certain days from being selected looks
- * like:
+ * A [DatePicker] with a provided [SelectableDates] that blocks certain days from being selected
+ * looks like:
  *
  * @sample androidx.compose.material3.samples.DatePickerWithDateSelectableDatesSample
  * @param state state of the date picker. See [rememberDatePickerState].
@@ -175,7 +175,7 @@ import kotlinx.coroutines.launch
  *   picker in different states. See [DatePickerDefaults.colors].
  * @param title the title to be displayed in the date picker
  * @param headline the headline to be displayed in the date picker
- * @param showModeToggle indicates if this DatePicker should show a mode toggle action that
+ * @param showModeToggle indicates if this [DatePicker] should show a mode toggle action that
  *   transforms it into a date input
  * @param focusRequester a focus requester that will be used to focus the text field when the date
  *   picker is in an input mode. Pass `null` to not focus the text field if that's the desired
@@ -639,8 +639,8 @@ public object DatePickerDefaults {
      * Locale. A skeleton is similar to, and uses the same format characters as, a Unicode <a
      * href="http://www.unicode.org/reports/tr35/#Date_Format_Patterns">UTS #35</a> pattern.
      *
-     * One difference is that order is irrelevant. For example, "MMMMd" will return "MMMM d" in the
-     * `en_US` locale, but "d. MMMM" in the `de_CH` locale.
+     * One difference is that order is irrelevant. For example, `"MMMMd"` will return `"MMMM d"` in
+     * the `en_US` locale, but `"d. MMMM"` in the `de_CH` locale.
      *
      * @param yearSelectionSkeleton a date format skeleton used to format the date picker's year
      *   selection menu button (e.g. "March 2021").
@@ -885,9 +885,9 @@ public class DatePickerColors(
     public val dateTextFieldColors: TextFieldColors,
 ) {
     /**
-     * Returns a copy of this DatePickerColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source” // For `dateTextFieldColors`
-     * use null to mean "use the value from source"
+     * Returns a copy of this [DatePickerColors], optionally overriding some of the values. This
+     * uses the [Color.Unspecified] to mean “use the value from the source”. For
+     * `dateTextFieldColors` use null to mean "use the value from source"
      */
     public fun copy(
         containerColor: Color = this.containerColor,

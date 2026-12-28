@@ -102,10 +102,10 @@ public fun <T : Any> rememberListDetailSceneStrategy(
 /**
  * A [ListDetailSceneStrategy] supports arranging [NavEntry]s into an adaptive
  * [androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold]. By using [listPane],
- * [detailPane], or [extraPane] in a NavEntry's metadata, entries can be assigned as belonging to a
- * list pane, detail pane, or extra pane. These panes will be displayed together if the window size
- * is sufficiently large, and will automatically adapt if the window size changes, for example, on a
- * foldable device.
+ * [detailPane], or [extraPane] in a [NavEntry]'s metadata, entries can be assigned as belonging to
+ * a list pane, detail pane, or extra pane. These panes will be displayed together if the window
+ * size is sufficiently large, and will automatically adapt if the window size changes, for example,
+ * on a foldable device.
  *
  * @param shouldHandleSinglePaneLayout whether [ListDetailSceneStrategy] should apply when only a
  *   single pane is displayed. By default, this is false and instead yields to the next

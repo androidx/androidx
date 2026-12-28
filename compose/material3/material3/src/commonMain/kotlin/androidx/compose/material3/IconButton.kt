@@ -126,11 +126,11 @@ public fun IconButton(
  *
  * @sample androidx.compose.material3.samples.IconButtonSample
  *
- * IconButton with a color tint
+ * [IconButton] with a color tint
  *
  * @sample androidx.compose.material3.samples.TintedIconButtonSample
  *
- * Small-sized narrow round shape IconButton
+ * Small-sized narrow round shape [IconButton]
  *
  * @sample androidx.compose.material3.samples.ExtraSmallNarrowSquareIconButtonsSample
  *
@@ -1313,8 +1313,8 @@ public class IconButtonColors(
 ) {
 
     /**
-     * Returns a copy of this IconButtonColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [IconButtonColors], optionally overriding some of the values. This
+     * uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -1396,8 +1396,8 @@ public class IconToggleButtonColors(
 ) {
 
     /**
-     * Returns a copy of this IconToggleButtonColors, optionally overriding some of the values. This
-     * uses the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [IconToggleButtonColors], optionally overriding some of the values.
+     * This uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -1486,7 +1486,7 @@ public class IconToggleButtonColors(
  */
 public class IconButtonShapes(public val shape: Shape, public val pressedShape: Shape = shape) {
 
-    /** Returns a copy of this IconButtonShapes, optionally overriding some of the values. */
+    /** Returns a copy of this [IconButtonShapes], optionally overriding some of the values. */
     public fun copy(
         shape: Shape? = this.shape,
         pressedShape: Shape? = this.pressedShape,
@@ -1531,7 +1531,9 @@ public class IconToggleButtonShapes(
     public val checkedShape: Shape = shape,
 ) {
 
-    /** Returns a copy of this IconButtonShapes, optionally overriding some of the values. */
+    /**
+     * Returns a copy of this [IconToggleButtonShapes], optionally overriding some of the values.
+     */
     public fun copy(
         shape: Shape? = this.shape,
         pressedShape: Shape? = this.pressedShape,

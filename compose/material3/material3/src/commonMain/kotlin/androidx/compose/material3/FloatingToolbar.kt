@@ -483,7 +483,7 @@ public fun VerticalFloatingToolbar(
 }
 
 /**
- * A FloatingToolbarScrollBehavior defines how a floating toolbar should behave when the content
+ * A [FloatingToolbarScrollBehavior] defines how a floating toolbar should behave when the content
  * under it is scrolled.
  *
  * @see [FloatingToolbarDefaults.exitAlwaysScrollBehavior]
@@ -1175,8 +1175,8 @@ public class FloatingToolbarColors(
 ) {
 
     /**
-     * Returns a copy of this IconToggleButtonColors, optionally overriding some of the values. This
-     * uses the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [FloatingToolbarColors], optionally overriding some of the values.
+     * This uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         toolbarContainerColor: Color = this.toolbarContainerColor,
@@ -1446,15 +1446,15 @@ internal constructor(@Suppress("unused") private val value: Int) {
         public val Bottom: FloatingToolbarExitDirection
             get() = FloatingToolbarExitDirection(0)
 
-        /** FloatingToolbar exits towards the top of the screen */
+        /** Floating toolbar exits towards the top of the screen */
         public val Top: FloatingToolbarExitDirection
             get() = FloatingToolbarExitDirection(1)
 
-        /** FloatingToolbar exits towards the start of the screen */
+        /** Floating toolbar exits towards the start of the screen */
         public val Start: FloatingToolbarExitDirection
             get() = FloatingToolbarExitDirection(2)
 
-        /** FloatingToolbar exits towards the end of the screen */
+        /** Floating toolbar exits towards the end of the screen */
         public val End: FloatingToolbarExitDirection
             get() = FloatingToolbarExitDirection(3)
     }

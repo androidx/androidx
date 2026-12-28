@@ -90,7 +90,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 
 /**
- * Material TooltipBox that wraps a composable with a tooltip.
+ * Material [TooltipBox] that wraps a composable with a tooltip.
  *
  * Tooltips provide a descriptive message for an anchor. It can be used to call the users attention
  * to the anchor.
@@ -150,7 +150,7 @@ import kotlinx.coroutines.withTimeout
  *   to the anchor content.
  * @param tooltip the composable that will be used to populate the tooltip's content.
  * @param state handles the state of the tooltip's visibility.
- * @param modifier the [Modifier] to be applied to the TooltipBox.
+ * @param modifier the [Modifier] to be applied to the [TooltipBox].
  * @param onDismissRequest executes when the user clicks outside of the tooltip. By default, the
  *   tooltip will dismiss when it's being shown when a user clicks outside of the tooltip.
  * @param focusable [Boolean] that determines if the tooltip is focusable. When true, the tooltip
@@ -159,8 +159,8 @@ import kotlinx.coroutines.withTimeout
  *   but assistive-tech users will need to swipe or drag to get to the first element of the
  *   component. For certain a11y cases, such as when the tooltip has an action and Talkback is on,
  *   focusable will be forced to true to allow for the correct a11y behavior.
- * @param enableUserInput [Boolean] which determines if this TooltipBox will handle long press and,
- *   mouse hover, and keyboard focus to trigger the tooltip through the state provided.
+ * @param enableUserInput [Boolean] which determines if this [TooltipBox] will handle long press
+ *   and, mouse hover, and keyboard focus to trigger the tooltip through the state provided.
  * @param hasAction whether the associated tooltip contains an action.
  * @param content the composable that the tooltip will anchor to.
  */
@@ -763,8 +763,8 @@ public class RichTooltipColors(
     public val actionContentColor: Color,
 ) {
     /**
-     * Returns a copy of this RichTooltipColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [RichTooltipColors], optionally overriding some of the values. This
+     * uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -1181,10 +1181,10 @@ public interface TooltipState {
 
     /**
      * [Boolean] that determines if the tooltip associated with this will be persistent or not. If
-     * isPersistent is true, then the tooltip will only be dismissed when the user clicks outside
-     * the bounds of the tooltip or if [dismiss] is called. When isPersistent is false, the tooltip
-     * will dismiss after a short duration. Ideally, this should be set to true when there is
-     * actionable content being displayed within a tooltip.
+     * [isPersistent] is true, then the tooltip will only be dismissed when the user clicks outside
+     * the bounds of the tooltip or if [dismiss] is called. When [isPersistent] is false, the
+     * tooltip will dismiss after a short duration. Ideally, this should be set to true when there
+     * is actionable content being displayed within a tooltip.
      */
     public val isPersistent: Boolean
 

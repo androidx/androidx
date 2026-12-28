@@ -172,18 +172,18 @@ public fun rememberScrollFieldState(itemCount: Int, index: Int = 0): ScrollField
 }
 
 /**
- * ScrollField's can be used to provide a more interactive way to select a time or other numerical
+ * [ScrollField]'s can be used to provide a more interactive way to select a time or other numerical
  * value.
  *
- * Generic ScrollField for scrollable numerical selection:
+ * Generic [ScrollField] for scrollable numerical selection:
  *
  * @sample androidx.compose.material3.samples.ScrollFieldSample
  *
- * ScrollField for time selection:
+ * [ScrollField] for time selection:
  *
  * @sample androidx.compose.material3.samples.TimeScrollFieldSample
  *
- * ScrollField for unit selection:
+ * [ScrollField] for unit selection:
  *
  * @sample androidx.compose.material3.samples.UnitScrollFieldSample
  *
@@ -199,11 +199,11 @@ public fun rememberScrollFieldState(itemCount: Int, index: Int = 0): ScrollField
  *   selects. This should include the available range when it is not obvious from context (e.g.,
  *   "Select year between 2000 and 2025"). Because the wheel wraps around endlessly, this
  *   description is the only way for an accessibility user to learn the field's bounds.
- * @param modifier the [Modifier] to be applied to the ScrollField container.
- * @param enabled whether the ScrollField is enabled. When false the disabled colors from
- *   [ScrollFieldColors] will be used, and the ScrollField will not be interactable.
+ * @param modifier the [Modifier] to be applied to the [ScrollField] container.
+ * @param enabled whether the [ScrollField] is enabled. When false the disabled colors from
+ *   [ScrollFieldColors] will be used, and the [ScrollField] will not be interactable.
  * @param colors [ScrollFieldColors] that will be used to resolve the colors used for this
- *   ScrollField in different states.
+ *   [ScrollField] in different states.
  * @param fieldAccessibilityDescription returns the text accessibility services (e.g. TalkBack)
  *   announced for the option at the given index. It should match the text rendered by [field].
  * @param interactionSource [MutableInteractionSource] for observing and controlling the
@@ -424,8 +424,8 @@ public class ScrollFieldColors(
     public val disabledSelectedContentColor: Color,
 ) {
     /**
-     * Returns a copy of this ScrollFieldColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source".
+     * Returns a copy of this [ScrollFieldColors], optionally overriding some of the values. This
+     * uses the [Color.Unspecified] to mean “use the value from the source".
      */
     public fun copy(
         containerColor: Color = this.containerColor,

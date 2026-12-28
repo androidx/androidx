@@ -123,7 +123,7 @@ import kotlin.math.roundToInt
  *
  * @sample androidx.compose.material3.samples.EditableExposedDropdownMenuSample
  *
- * An example of an editable exposed dropdown menu used like a MultiAutoCompleteTextView:
+ * An example of an editable exposed dropdown menu used like a `MultiAutoCompleteTextView`:
  *
  * @sample androidx.compose.material3.samples.MultiAutocompleteExposedDropdownMenuSample
  * @param expanded whether the menu is expanded or not

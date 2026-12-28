@@ -140,14 +140,15 @@ public class SwipeToDismissBoxState {
 
     /**
      * The value the [SwipeToDismissBoxState] is currently settled at. When progressing through
-     * multiple anchors, e.g. A -> B -> C, settledValue will stay the same until settled at an
-     * anchor, while currentValue will update to the closest anchor.
+     * multiple anchors, e.g. A -> B -> C, [settledValue] will stay the same until settled at an
+     * anchor, while [currentValue] will update to the closest anchor.
      */
     public val settledValue: SwipeToDismissBoxValue
         get() = anchoredDraggableState.settledValue
 
     /**
-     * The fraction of the progress going from currentValue to targetValue, within [0f..1f] bounds.
+     * The fraction of the progress going from [settledValue] to [targetValue], within [0f..1f]
+     * bounds.
      */
     @get:FloatRange(from = 0.0, to = 1.0)
     @Suppress("Deprecation")

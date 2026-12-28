@@ -233,8 +233,8 @@ internal constructor(
      *
      * During the first composition, an [IllegalStateException] is thrown. In subsequent
      * compositions, the offset will be derived from the anchors of the previous pass. Always prefer
-     * accessing the offset from a LaunchedEffect as it will be scheduled to be executed the next
-     * frame, after layout.
+     * accessing the offset from a [androidx.compose.runtime.LaunchedEffect] as it will be scheduled
+     * to be executed the next frame, after layout.
      *
      * @throws IllegalStateException If the offset has not been initialized yet
      */

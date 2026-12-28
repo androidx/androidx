@@ -100,7 +100,7 @@ import androidx.compose.ui.unit.dp
  * This assist chip is applied with a flat style. If you want an elevated style, use the
  * [ElevatedAssistChip].
  *
- * Example of a flat AssistChip:
+ * Example of a flat [AssistChip]:
  *
  * @sample androidx.compose.material3.samples.AssistChipSample
  * @param onClick called when this chip is clicked
@@ -343,7 +343,7 @@ public fun AssistChip(
  * This assist chip is applied with an elevated style. If you want a flat style, use the
  * [AssistChip].
  *
- * Example of an elevated AssistChip with a trailing icon:
+ * Example of an [ElevatedAssistChip] with a trailing icon:
  *
  * @sample androidx.compose.material3.samples.ElevatedAssistChipSample
  * @param onClick called when this chip is clicked
@@ -585,19 +585,19 @@ public fun ElevatedAssistChip(
  * Tapping on a filter chip toggles its selection state. A selection state [leadingIcon] can be
  * provided (e.g. a checkmark) to be appended at the starting edge of the chip's label.
  *
- * Example of a flat FilterChip with a leading icon:
+ * Example of a flat [FilterChip] with a leading icon:
  *
  * @sample androidx.compose.material3.samples.FilterChipSample
  *
- * Example of a FilterChip with both a leading icon and a selected icon:
+ * Example of a [FilterChip] with both a leading icon and a selected icon:
  *
  * @sample androidx.compose.material3.samples.FilterChipWithLeadingIconSample
  *
- * Example of a FilterChip with both a leading icon and a trailing icon:
+ * Example of a [FilterChip] with both a leading icon and a trailing icon:
  *
  * @sample androidx.compose.material3.samples.FilterChipWithTrailingIconSample
  *
- * Example of a FilterChip with custom horizontal spacing:
+ * Example of a [FilterChip] with custom horizontal spacing:
  *
  * @sample androidx.compose.material3.samples.FilterChipWithCustomSpacingSample
  * @param selected whether this chip is selected or not
@@ -690,7 +690,7 @@ public fun FilterChip(
  * Tapping on a filter chip toggles its selection state. A selection state [leadingIcon] can be
  * provided (e.g. a checkmark) to be appended at the starting edge of the chip's label.
  *
- * Example of a FilterChip with corner morphing:
+ * Example of a [FilterChip] with corner morphing:
  *
  * @sample androidx.compose.material3.samples.FilterChipWithCornerMorphingSample
  * @param selected whether this chip is selected or not
@@ -872,7 +872,7 @@ public fun FilterChip(
  * Tapping on a filter chip toggles its selection state. A selection state [leadingIcon] can be
  * provided (e.g. a checkmark) to be appended at the starting edge of the chip's label.
  *
- * Example of an elevated FilterChip with a trailing icon:
+ * Example of an [ElevatedFilterChip] with a trailing icon:
  *
  * @sample androidx.compose.material3.samples.ElevatedFilterChipSample
  * @param selected whether this chip is selected or not
@@ -965,7 +965,7 @@ public fun ElevatedFilterChip(
  * Tapping on a filter chip toggles its selection state. A selection state [leadingIcon] can be
  * provided (e.g. a checkmark) to be appended at the starting edge of the chip's label.
  *
- * Example of an elevated FilterChip with corner morphing:
+ * Example of an [ElevatedFilterChip] with corner morphing:
  *
  * @sample androidx.compose.material3.samples.ElevatedFilterChipWithCornerMorphingSample
  * @param selected whether this chip is selected or not
@@ -1135,11 +1135,11 @@ public fun ElevatedFilterChip(
  * An Input Chip can have a leading icon or an avatar at its start. In case both are provided, the
  * avatar will take precedence and will be displayed.
  *
- * Example of an InputChip with a trailing icon:
+ * Example of an [InputChip] with a trailing icon:
  *
  * @sample androidx.compose.material3.samples.InputChipSample
  *
- * Example of an InputChip with an avatar and a trailing icon:
+ * Example of an [InputChip] with an avatar and a trailing icon:
  *
  * @sample androidx.compose.material3.samples.InputChipWithAvatarSample
  *
@@ -1259,7 +1259,7 @@ public fun InputChip(
  * An Input Chip can have a leading icon or an avatar at its start. In case both are provided, the
  * avatar will take precedence and will be displayed.
  *
- * Example of an InputChip with corner morphing:
+ * Example of an [InputChip] with corner morphing:
  *
  * @sample androidx.compose.material3.samples.InputChipWithCornerMorphingSample
  * @param selected whether this chip is selected or not
@@ -1492,7 +1492,7 @@ public fun InputChip(
  * This suggestion chip is applied with a flat style. If you want an elevated style, use the
  * [ElevatedSuggestionChip].
  *
- * Example of a flat SuggestionChip with a trailing icon:
+ * Example of a flat [SuggestionChip] with a trailing icon:
  *
  * @sample androidx.compose.material3.samples.SuggestionChipSample
  * @param onClick called when this chip is clicked
@@ -1726,7 +1726,7 @@ public fun SuggestionChip(
  * This suggestion chip is applied with an elevated style. If you want a flat style, use the
  * [SuggestionChip].
  *
- * Example of an elevated SuggestionChip with a trailing icon:
+ * Example of an [ElevatedSuggestionChip] with a trailing icon:
  *
  * @sample androidx.compose.material3.samples.ElevatedSuggestionChipSample
  * @param onClick called when this chip is clicked
@@ -1956,8 +1956,8 @@ public object AssistChipDefaults {
     public val HorizontalSpacing: Dp = 8.dp
 
     /**
-     * The padding around the content of the chip, including the leadingIcon, label, and
-     * trailingIcon
+     * The padding around the content of the chip, including the `leadingIcon`, label, and
+     * `trailingIcon`
      */
     public val ContentPadding: PaddingValues = PaddingValues(horizontal = 8.dp)
 
@@ -2263,8 +2263,8 @@ public object FilterChipDefaults {
     }
 
     /**
-     * The padding around the content of this chip, including the leadingIcon, label, and
-     * trailingIcon
+     * The padding around the content of this chip, including the `leadingIcon`, label, and
+     * `trailingIcon`
      */
     public val ContentPadding: PaddingValues = PaddingValues(horizontal = 8.dp)
 
@@ -2673,7 +2673,7 @@ public object InputChipDefaults {
 
     /**
      * Returns the padding around the content of this chip, including the leadingIcon/avatar, label,
-     * and trailingIcon.
+     * and `trailingIcon`.
      */
     public fun contentPadding(
         hasAvatar: Boolean,
@@ -3878,8 +3878,8 @@ public class ChipColors(
     // TODO(b/113855296): Support other states: hover, focus, drag
 ) {
     /**
-     * Returns a copy of this ChipColors, optionally overriding some of the values. This uses the
-     * Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [ChipColors], optionally overriding some of the values. This uses the
+     * [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -4026,8 +4026,8 @@ public class SelectableChipColors(
     // TODO(b/113855296): Support other states: hover, focus, drag
 ) {
     /**
-     * Returns a copy of this SelectableChipColors, optionally overriding some of the values. This
-     * uses the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [SelectableChipColors], optionally overriding some of the values. This
+     * uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -4219,7 +4219,7 @@ public class ChipShapes(
     public val selectedShape: Shape,
     public val pressedShape: Shape = selectedShape,
 ) {
-    /** Returns a copy of this ChipShapes, optionally overriding some of the values. */
+    /** Returns a copy of this [ChipShapes], optionally overriding some of the values. */
     public fun copy(
         shape: Shape? = this.shape,
         selectedShape: Shape? = this.selectedShape,

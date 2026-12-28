@@ -43,11 +43,11 @@ import kotlinx.coroutines.launch
  * Label component that will append a [label] to [content]. The positioning logic uses
  * [TooltipDefaults.rememberTooltipPositionProvider].
  *
- * Label appended to thumbs of Slider:
+ * Label appended to thumbs of [Slider]:
  *
  * @sample androidx.compose.material3.samples.SliderWithCustomThumbSample
  *
- * Label appended to thumbs of RangeSlider:
+ * Label appended to thumbs of [RangeSlider]:
  *
  * @sample androidx.compose.material3.samples.RangeSliderWithCustomComponents
  * @param label composable that will be appended to [content]

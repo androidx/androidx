@@ -54,7 +54,7 @@ import kotlin.math.ln
  * @property onPrimaryContainer The color (and state variants) that should be used for content on
  *   top of [primaryContainer].
  * @property inversePrimary Color to be used as a "primary" color in places where the inverse color
- *   scheme is needed, such as the button on a SnackBar.
+ *   scheme is needed, such as the button on a [Snackbar].
  * @property secondary The secondary color provides more ways to accent and distinguish your
  *   product. Secondary colors are best for:
  * - Floating action buttons
@@ -328,7 +328,7 @@ public class ColorScheme(
         onTertiaryFixedVariant = Color.Unspecified,
     )
 
-    /** Returns a copy of this ColorScheme, optionally overriding some of the values. */
+    /** Returns a copy of this [ColorScheme], optionally overriding some of the values. */
     public fun copy(
         primary: Color = this.primary,
         onPrimary: Color = this.onPrimary,
@@ -1168,7 +1168,7 @@ public fun ColorScheme.surfaceColorAtElevation(elevation: Dp): Color {
  *
  * The default color scheme for [MaterialExpressiveTheme]. For dark mode, use [darkColorScheme].
  *
- * Example of MaterialExpressiveTheme toggling expressiveLightColorScheme and darkTheme.
+ * Example of [MaterialExpressiveTheme] toggling [expressiveLightColorScheme] and `darkTheme`.
  *
  * @sample androidx.compose.material3.samples.MaterialExpressiveThemeColorSchemeSample
  */
@@ -1580,7 +1580,7 @@ internal fun ColorScheme.applyTonalElevation(backgroundColor: Color, elevation: 
  * tree.
  *
  * Setting this value to false will cause all subsequent surfaces down the tree to not apply
- * tonalElevation.
+ * `tonalElevation`.
  */
 public val LocalTonalElevationEnabled: ProvidableCompositionLocal<Boolean> =
     staticCompositionLocalOf {
