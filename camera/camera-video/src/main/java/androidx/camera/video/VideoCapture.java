@@ -122,6 +122,7 @@ import androidx.camera.core.impl.utils.TransformUtils;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
 import androidx.camera.core.impl.utils.futures.FutureCallback;
 import androidx.camera.core.impl.utils.futures.Futures;
+import androidx.camera.core.internal.DefaultVideoFrameRateRange;
 import androidx.camera.core.internal.ThreadConfig;
 import androidx.camera.core.processing.DefaultSurfaceProcessor;
 import androidx.camera.core.processing.SurfaceEdge;
@@ -797,7 +798,12 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
         // handleInvalidate() is not used. But if a different approach is asked in the future,
         // handleInvalidate() can be used as an alternative.
         Runnable onSurfaceInvalidated = this::notifyReset;
-        Range<Integer> expectedFrameRate = resolveFrameRate(streamSpec);
+        // Created first so the encoder frame rate can match the AE fps range the session's
+        // capture template gets by default.
+        SessionConfig.Builder sessionConfigBuilder = SessionConfig.Builder.createFrom(config,
+                streamSpec.getResolution());
+        Range<Integer> expectedFrameRate = resolveFrameRate(streamSpec, camera,
+                sessionConfigBuilder.getTemplateType());
         int sessionType = streamSpec.getSessionType();
         DynamicRange dynamicRange = streamSpec.getDynamicRange();
         MediaInfo mediaInfo = requireNonNull(mResolvedMediaInfo);
@@ -888,14 +894,11 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
         // MediaCodec class instead.
         mDeferrableSurface.setContainerClass(MediaCodec.class);
 
-        SessionConfig.Builder sessionConfigBuilder = SessionConfig.Builder.createFrom(config,
-                streamSpec.getResolution());
         sessionConfigBuilder.setSessionType(sessionType);
         sessionConfigBuilder.setColorSpace(streamSpec.getColorSpace());
-        // Use the frame rate range directly from the StreamSpec here (don't resolve it to the
-        // default if unresolved).
-        // Applies the AE fps range to the session config builder according to the stream spec and
-        // quirk values.
+        // Applies the AE fps range to the session config builder according to the stream spec,
+        // quirk values and the default range, the same range the encoder frame rate is resolved
+        // from.
         applyExpectedFrameRateRange(sessionConfigBuilder, streamSpec);
         sessionConfigBuilder.setVideoStabilization(config.getVideoStabilizationMode());
         if (mCloseableErrorListener != null) {
@@ -998,7 +1001,7 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
                 SurfaceRequest::willNotProvideSurface;
         private static final VideoCaptureConfig<?> DEFAULT_CONFIG;
 
-        static final Range<Integer> DEFAULT_FPS_RANGE = new Range<>(30, 30);
+        static final Range<Integer> DEFAULT_FPS_RANGE = DefaultVideoFrameRateRange.PREFERRED;
         static final Range<Integer> DEFAULT_HIGH_SPEED_FPS_RANGE = new Range<>(120, 120);
 
         /**
@@ -1477,17 +1480,28 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
         return timebase;
     }
 
-    private static @NonNull Range<Integer> resolveFrameRate(@NonNull StreamSpec streamSpec) {
-        // If the expected frame rate range is unspecified, we need to give an educated estimate
-        // on what frame rate the camera will be operating at. For most devices this is a
-        // constant frame rate of 30fps, but in the future this could probably be queried from
-        // the camera.
+    /**
+     * Resolves the frame rate range the encoder is configured for.
+     *
+     * <p>When the stream spec doesn't specify a range, this is the default AE fps range the
+     * session requests on {@code camera} with {@code templateType} (see
+     * {@link #getDefaultExpectedFrameRateRange}), so the encoder is configured for the upper bound
+     * the camera runs at. When there is no default either (e.g. on devices with an
+     * {@code AeFpsRangeQuirk}, or with a template other than {@code TEMPLATE_RECORD} and
+     * {@code TEMPLATE_PREVIEW}), this falls back to an estimate of the camera's frame rate.
+     */
+    private @NonNull Range<Integer> resolveFrameRate(@NonNull StreamSpec streamSpec,
+            @NonNull CameraInternal camera, int templateType) {
         Range<Integer> frameRate = streamSpec.getExpectedFrameRateRange();
-        if (Objects.equals(frameRate, FRAME_RATE_RANGE_UNSPECIFIED)) {
-            frameRate = streamSpec.getSessionType() == SESSION_TYPE_HIGH_SPEED
-                    ? Defaults.DEFAULT_HIGH_SPEED_FPS_RANGE : Defaults.DEFAULT_FPS_RANGE;
+        if (!Objects.equals(frameRate, FRAME_RATE_RANGE_UNSPECIFIED)) {
+            return frameRate;
         }
-        return frameRate;
+        if (streamSpec.getSessionType() == SESSION_TYPE_HIGH_SPEED) {
+            return Defaults.DEFAULT_HIGH_SPEED_FPS_RANGE;
+        }
+        Range<Integer> defaultRange = getDefaultExpectedFrameRateRange(camera, templateType);
+        return Objects.equals(defaultRange, FRAME_RATE_RANGE_UNSPECIFIED)
+                ? Defaults.DEFAULT_FPS_RANGE : defaultRange;
     }
 
     private static @Nullable VideoEncoderInfo resolveVideoEncoderInfo(

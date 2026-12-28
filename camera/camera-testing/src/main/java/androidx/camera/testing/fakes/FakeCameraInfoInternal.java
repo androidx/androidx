@@ -99,6 +99,7 @@ public final class FakeCameraInfoInternal implements CameraInfoInternal {
     private final MutableLiveData<ZoomState> mZoomLiveData;
     private final Map<Integer, List<Size>> mSupportedResolutionMap = new HashMap<>();
     private final Map<Range<Integer>, List<Size>> mSupportedHighSpeedFpsToSizeMap = new HashMap<>();
+    private @NonNull Set<Range<Integer>> mSupportedFrameRateRanges = FAKE_FPS_RANGES;
     private final Map<Integer, List<Size>> mSupportedHighResolutionMap = new HashMap<>();
     private final Map<Integer, List<Size>> mSupportedUltraHighResolutionMap = new HashMap<>();
     private boolean mIsUltraHighResolutionSensorSupported = false;
@@ -484,7 +485,12 @@ public final class FakeCameraInfoInternal implements CameraInfoInternal {
 
     @Override
     public @NonNull Set<Range<Integer>> getSupportedFrameRateRanges() {
-        return FAKE_FPS_RANGES;
+        return mSupportedFrameRateRanges;
+    }
+
+    /** Sets the AE target frame rate ranges returned by {@link #getSupportedFrameRateRanges()}. */
+    public void setSupportedFrameRateRanges(@NonNull Set<Range<Integer>> supportedFrameRateRanges) {
+        mSupportedFrameRateRanges = supportedFrameRateRanges;
     }
 
     @Override

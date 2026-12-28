@@ -20,6 +20,7 @@ import android.content.Context
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraDevice
 import android.media.CamcorderProfile.QUALITY_1080P
 import android.media.CamcorderProfile.QUALITY_2160P
 import android.media.CamcorderProfile.QUALITY_480P
@@ -96,6 +97,7 @@ import androidx.camera.core.impl.utils.TransformUtils.within360
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.directExecutor
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.internal.CameraUseCaseAdapter
+import androidx.camera.core.internal.compat.quirk.AeFpsRangeQuirk
 import androidx.camera.core.internal.compat.quirk.SurfaceProcessingQuirk
 import androidx.camera.core.processing.DefaultSurfaceProcessor
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -2035,6 +2037,113 @@ class VideoCaptureTest {
     }
 
     @Test
+    fun noTargetFrameRate_highSpeedSession_sessionHasNoDefaultFrameRate() {
+        setupCamera()
+        createCameraUseCaseAdapter()
+        val videoCapture =
+            createVideoCapture(createVideoOutput(), templateType = CameraDevice.TEMPLATE_RECORD)
+        setSuggestedStreamSpec(resolution = ANY_SIZE, sessionType = SESSION_TYPE_HIGH_SPEED)
+
+        addAndAttachUseCases(videoCapture)
+
+        assertThat(videoCapture.sessionConfig.expectedFrameRateRange)
+            .isEqualTo(StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED)
+    }
+
+    @Test
+    fun noTargetFrameRate_recordTemplate_sessionAndEncoderUseDefaultFrameRate() {
+        val (videoCapture, surfaceRequest) =
+            bindWithUnspecifiedFrameRate(templateType = CameraDevice.TEMPLATE_RECORD)
+
+        assertThat(videoCapture.sessionConfig.expectedFrameRateRange)
+            .isEqualTo(FRAME_RATE_RANGE_FIXED_30)
+        assertThat(surfaceRequest.expectedFrameRate).isEqualTo(FRAME_RATE_RANGE_FIXED_30)
+    }
+
+    @Test
+    fun noTargetFrameRate_previewTemplate_sessionAndEncoderUseVariableDefaultFrameRate() {
+        // e.g. PreviewUnderExposureQuirk devices record with TEMPLATE_PREVIEW to avoid
+        // under-exposure, so the frame rate can still drop in low light.
+        val (videoCapture, surfaceRequest) =
+            bindWithUnspecifiedFrameRate(
+                templateType = CameraDevice.TEMPLATE_PREVIEW,
+                supportedFrameRateRanges =
+                    setOf(Range(15, 30), Range(7, 30), FRAME_RATE_RANGE_FIXED_30, Range(5, 60)),
+            )
+
+        assertThat(videoCapture.sessionConfig.expectedFrameRateRange).isEqualTo(Range(7, 30))
+        assertThat(surfaceRequest.expectedFrameRate).isEqualTo(Range(7, 30))
+    }
+
+    @Test
+    fun noTargetFrameRate_aeFpsRangeQuirk_sessionUsesQuirkRange() {
+        // On LEGACY devices every stream of the session must get the quirk range, otherwise
+        // merging the session configs fails (b/419830275).
+        val quirkRange = Range(5, 30)
+        val aeFpsRangeQuirk =
+            object : AeFpsRangeQuirk {
+                override fun getTargetAeFpsRange(): Range<Int> = quirkRange
+            }
+
+        val (videoCapture, surfaceRequest) =
+            bindWithUnspecifiedFrameRate(
+                templateType = CameraDevice.TEMPLATE_RECORD,
+                cameraQuirks = listOf(aeFpsRangeQuirk),
+            )
+
+        assertThat(videoCapture.sessionConfig.expectedFrameRateRange).isEqualTo(quirkRange)
+        assertThat(surfaceRequest.expectedFrameRate).isEqualTo(FRAME_RATE_RANGE_FIXED_30)
+    }
+
+    @Test
+    fun streamSpecFrameRate_recordTemplate_overridesDefaultFrameRate() {
+        setupCamera()
+        createCameraUseCaseAdapter()
+        setSuggestedStreamSpec(resolution = ANY_SIZE, expectedFrameRate = FRAME_RATE_RANGE_FIXED_24)
+        val videoCapture =
+            createVideoCapture(createVideoOutput(), templateType = CameraDevice.TEMPLATE_RECORD)
+
+        addAndAttachUseCases(videoCapture)
+
+        assertThat(videoCapture.sessionConfig.expectedFrameRateRange)
+            .isEqualTo(FRAME_RATE_RANGE_FIXED_24)
+    }
+
+    @Test
+    fun noTargetFrameRate_defaultUnsupported_sessionAndEncoderUseClosestSupportedFrameRate() {
+        val (videoCapture, surfaceRequest) =
+            bindWithUnspecifiedFrameRate(
+                templateType = CameraDevice.TEMPLATE_RECORD,
+                supportedFrameRateRanges = setOf(FRAME_RATE_RANGE_FIXED_24, Range(60, 60)),
+            )
+
+        assertThat(videoCapture.sessionConfig.expectedFrameRateRange)
+            .isEqualTo(FRAME_RATE_RANGE_FIXED_24)
+        assertThat(surfaceRequest.expectedFrameRate).isEqualTo(FRAME_RATE_RANGE_FIXED_24)
+    }
+
+    private fun bindWithUnspecifiedFrameRate(
+        templateType: Int,
+        cameraQuirks: List<Quirk>? = null,
+        supportedFrameRateRanges: Set<Range<Int>>? = null,
+    ): Pair<VideoCapture<VideoOutput>, SurfaceRequest> {
+        setupCamera(
+            cameraQuirks = cameraQuirks,
+            supportedFrameRateRanges = supportedFrameRateRanges,
+        )
+        createCameraUseCaseAdapter()
+        setSuggestedStreamSpec(resolution = ANY_SIZE)
+        var surfaceRequest: SurfaceRequest? = null
+        val videoOutput =
+            createVideoOutput(surfaceRequestListener = { request, _ -> surfaceRequest = request })
+        val videoCapture = createVideoCapture(videoOutput, templateType = templateType)
+
+        addAndAttachUseCases(videoCapture)
+
+        return videoCapture to requireNotNull(surfaceRequest)
+    }
+
+    @Test
     fun sessionConfigColorSpace_matchesStreamSpecColorSpace() {
         // Arrange.
         setupCamera()
@@ -3238,6 +3347,7 @@ class VideoCaptureTest {
         customOrderedResolutions: List<Size>? = null,
         resolutionSelector: ResolutionSelector? = null,
         isSurfaceProcessingForceEnabled: Boolean = false,
+        templateType: Int? = null,
     ): VideoCapture<VideoOutput> {
         val output = videoOutput ?: createVideoOutput()
         // The video encoder info is provided by the video output, which owns the encoder.
@@ -3250,7 +3360,9 @@ class VideoCaptureTest {
             }
         }
         return VideoCapture.Builder(output)
-            .setSessionOptionUnpacker { _, _, _ -> }
+            .setSessionOptionUnpacker { _, _, builder ->
+                templateType?.let { builder.setTemplateType(it) }
+            }
             .apply {
                 targetRotation?.let { setTargetRotation(it) }
                 mirrorMode?.let { setMirrorMode(it) }
@@ -3329,6 +3441,7 @@ class VideoCaptureTest {
         profiles: Map<Int, EncoderProfilesProxy> = CAMERA_0_PROFILES,
         timebase: Timebase = Timebase.UPTIME,
         cameraQuirks: List<Quirk>? = null,
+        supportedFrameRateRanges: Set<Range<Int>>? = null,
     ) {
         cameraInfo =
             FakeCameraInfoInternal(cameraId, sensorRotation, lensFacing).apply {
@@ -3343,6 +3456,7 @@ class VideoCaptureTest {
                     FakeEncoderProfilesProvider.Builder().addAll(profiles).build()
                 setTimebase(timebase)
                 cameraQuirks?.forEach { quirk -> addCameraQuirk(quirk) }
+                supportedFrameRateRanges?.let { setSupportedFrameRateRanges(it) }
             }
         camera = FakeCamera(cameraId, null, cameraInfo)
         camera.hasTransform = hasTransform
