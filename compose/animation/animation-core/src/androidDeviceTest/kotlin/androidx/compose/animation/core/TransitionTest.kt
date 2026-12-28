@@ -1249,6 +1249,54 @@ class TransitionTest {
         )
     }
 
+    // Regression test for b/573722095: Transition.animateValue must not keep the initial state
+    // reachable in the slot table for the lifetime of the Transition.
+    @Test
+    fun animateValueDoesNotRetainInitialState() {
+        val weakStates = mutableListOf<WeakReference<LeakTestState>>()
+        val referenceQueue = ReferenceQueue<LeakTestState>()
+        fun newState() =
+            LeakTestState(weakStates.size % 2 == 1).also {
+                weakStates += WeakReference(it, referenceQueue)
+            }
+        var target by mutableStateOf(newState())
+        rule.setContent {
+            val transition = updateTransition(target, label = "Test")
+            transition.animateFloat(
+                label = "Value",
+                transitionSpec = { tween(50, easing = LinearEasing) },
+            ) {
+                if (it.active) 1f else 0f
+            }
+        }
+        rule.waitForIdle()
+        repeat(3) {
+            rule.runOnIdle { target = newState() }
+            rule.waitForIdle()
+        }
+
+        // Check states prior to the immediately preceding state (including the initial state).
+        // Note: the immediately preceding state (index 2) is currently still held by
+        // DerivedSnapshotState's previous ResultRecord via animateValue's derivedStateOf
+        // workaround for b/393642162.
+        val previous = (0 until 2).associateWith { weakStates[it] }
+        repeat(100) {
+            Runtime.getRuntime().gc()
+            System.runFinalization()
+            if (previous.values.all { it.isCleared() }) return
+            // Wait briefly for reference processing to enqueue cleared references before retrying.
+            referenceQueue.remove(10)
+        }
+        val retained = previous.filterValues { !it.isCleared() }.keys.toList()
+        assertTrue(
+            "animateValue retained older target states after the transitions finished. " +
+                "Retained states: $retained",
+            retained.isEmpty(),
+        )
+    }
+
+    private class LeakTestState(val active: Boolean)
+
     @Composable
     private fun SegmentReader(transition: Transition<AnimStates>, onComposed: () -> Unit) {
         transition.segment
