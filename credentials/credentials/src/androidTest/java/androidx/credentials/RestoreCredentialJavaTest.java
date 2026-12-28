@@ -32,6 +32,8 @@ import org.junit.runner.RunWith;
 @SmallTest
 public class RestoreCredentialJavaTest {
     private static final String TEST_JSON = "{\"hi\":{\"there\":{\"lol\":\"Value\"}}}";
+    private static final String BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE =
+            "androidx.credentials.BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE";
 
     @Test
     public void typeConstant() {
@@ -41,26 +43,79 @@ public class RestoreCredentialJavaTest {
 
     @Test
     public void constructor_emptyJson_throwsIllegalArgumentException() {
-        assertThrows("Expected empty Json to throw IllegalArgumentException",
+        assertThrows(
+                "Expected empty Json to throw IllegalArgumentException",
                 IllegalArgumentException.class,
-                () -> {
-                    Bundle bundle = new Bundle();
-                    bundle.putString(
-                            "androidx.credentials.BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE",
-                            ""
-                    );
-                    Credential.createFrom(RestoreCredential.TYPE_RESTORE_CREDENTIAL, bundle);
-                }
-        );
+                () -> new RestoreCredential(""));
+    }
+
+    @Test
+    public void constructor_invalidJson_throwsIllegalArgumentException() {
+        assertThrows(
+                "Expected invalid Json to throw IllegalArgumentException",
+                IllegalArgumentException.class,
+                () -> new RestoreCredential("invalid"));
+    }
+
+    @Test
+    public void constructor_nullJson_throwsNullPointerException() {
+        assertThrows(
+                "Expected null Json to throw NullPointerException",
+                NullPointerException.class,
+                () -> new RestoreCredential(null));
     }
 
     @Test
     public void constructor_success() {
+        RestoreCredential credential = new RestoreCredential(TEST_JSON);
+        assertThat(credential.getAuthenticationResponseJson()).isEqualTo(TEST_JSON);
+    }
+
+    @Test
+    public void getter_frameworkProperties() {
+        Bundle expectedData = new Bundle();
+        expectedData.putString(BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE, TEST_JSON);
+
+        RestoreCredential credential = new RestoreCredential(TEST_JSON);
+
+        assertThat(credential.getType()).isEqualTo(RestoreCredential.TYPE_RESTORE_CREDENTIAL);
+        assertThat(TestUtilsKt.equals(credential.getData(), expectedData)).isTrue();
+    }
+
+    @Test
+    public void frameworkConversion_success() {
+        RestoreCredential credential = new RestoreCredential(TEST_JSON);
+        Bundle data = credential.getData();
+        String customDataKey = "customRequestDataKey";
+        CharSequence customDataValue = "customRequestDataValue";
+        data.putCharSequence(customDataKey, customDataValue);
+
+        Credential convertedCredential = Credential.createFrom(credential.getType(), data);
+
+        assertThat(convertedCredential).isInstanceOf(RestoreCredential.class);
+        RestoreCredential convertedSubclassCredential = (RestoreCredential) convertedCredential;
+        assertThat(convertedSubclassCredential.getAuthenticationResponseJson())
+                .isEqualTo(credential.getAuthenticationResponseJson());
+        assertThat(convertedCredential.getData().getCharSequence(customDataKey))
+                .isEqualTo(customDataValue);
+    }
+
+    @Test
+    public void createFrom_emptyJson_throwsIllegalArgumentException() {
+        assertThrows(
+                "Expected empty Json to throw IllegalArgumentException",
+                IllegalArgumentException.class,
+                () -> {
+                    Bundle bundle = new Bundle();
+                    bundle.putString(BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE, "");
+                    Credential.createFrom(RestoreCredential.TYPE_RESTORE_CREDENTIAL, bundle);
+                });
+    }
+
+    @Test
+    public void createFrom_success() {
         Bundle bundle = new Bundle();
-        bundle.putString(
-                "androidx.credentials.BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE",
-                TEST_JSON
-        );
+        bundle.putString(BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE, TEST_JSON);
         Credential.createFrom(RestoreCredential.TYPE_RESTORE_CREDENTIAL, bundle);
     }
 
@@ -68,12 +123,10 @@ public class RestoreCredentialJavaTest {
     public void getter_authJson_success() {
         String testJsonExpected = "{\"hi\":{\"there\":{\"lol\":\"Value\"}}}";
         Bundle bundle = new Bundle();
-        bundle.putString(
-                "androidx.credentials.BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE",
-                testJsonExpected
-        );
-        RestoreCredential credential = (RestoreCredential) Credential
-                .createFrom(RestoreCredential.TYPE_RESTORE_CREDENTIAL, bundle);
+        bundle.putString(BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE, testJsonExpected);
+        RestoreCredential credential =
+                (RestoreCredential)
+                        Credential.createFrom(RestoreCredential.TYPE_RESTORE_CREDENTIAL, bundle);
         String testJsonActual = credential.getAuthenticationResponseJson();
         assertThat(testJsonActual).isEqualTo(testJsonExpected);
     }
