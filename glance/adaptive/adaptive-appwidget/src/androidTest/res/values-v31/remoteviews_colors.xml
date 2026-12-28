@@ -29,6 +29,7 @@
     <color name="glance_adaptive_appwidget_remoteviews_tertiary_container">#ffffd8e4</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_tertiary_container">#ff633b48</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_surface_variant">#ff49454f</color>
+    <color name="glance_adaptive_appwidget_remoteviews_outline_variant">#ffcac4d0</color>
     <color name="glance_adaptive_appwidget_remoteviews_widget_background">#ffe0f3ff</color>
     <!--
       The Quick Actions colors below follow the current M3 container roles (on-container colors at tone

@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.appwidget.components.ring
 
 import androidx.compose.ui.unit.dp
+import androidx.glance.adaptive.appwidget.components.fitMetric
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,5 +35,78 @@ class RingDefaultsTest {
         val small = RingDefaults.containedRingGeometry(48.dp)
         assertThat(small.ringSize).isEqualTo(40.dp)
         assertThat(small.fontSize.value).isEqualTo(10f)
+        assertThat(small.valueMaxWidth.value)
+            .isWithin(0.01f)
+            .of(design.valueMaxWidth.value * small.ringSize.value / design.ringSize.value)
+    }
+
+    @Test
+    fun containedRingGeometry_insetsItsValueTenDpFromTheRingsInnerEdge() {
+        val design = RingDefaults.containedRingGeometry(88.dp)
+        val innerDiameter = design.ringSize.value * (1f - 2f * RingDefaults.ContainedStrokeRatio)
+
+        assertThat((innerDiameter - design.valueMaxWidth.value) / 2f).isWithin(0.01f).of(10f)
+    }
+
+    @Test
+    fun containedRing_abbreviatesFiveDigitsInEveryRing() {
+        // 109 dp is the largest circle the W1 x H1 bulb gives the ring, 48 dp the smallest.
+        for (container in 48..109) {
+            assertThat(fitted("11,056", container)).isEqualTo("11K")
+            assertThat(fitted("10,000", container)).isEqualTo("10K")
+            assertThat(fitted("10,999", container)).isEqualTo("10K")
+            assertThat(fitted("123,456", container)).isEqualTo("123K")
+        }
+    }
+
+    @Test
+    fun containedRing_keepsEveryDigitBelowTenThousand() {
+        for (container in 48..109) {
+            assertThat(fitted("9,999", container)).isEqualTo("9999")
+            assertThat(fitted("48", container)).isEqualTo("48")
+        }
+    }
+
+    @Test
+    fun containedRingGeometry_valueStopsGrowingAtTheDesignsRing() {
+        val design = RingDefaults.containedRingGeometry(88.dp)
+        val large = RingDefaults.containedRingGeometry(109.dp)
+
+        assertThat(large.ringSize).isEqualTo(101.dp)
+        assertThat(large.valueMaxWidth).isEqualTo(design.valueMaxWidth)
+        assertThat(large.fontSize).isEqualTo(design.fontSize)
+    }
+
+    @Test
+    fun containedRingGeometry_contentCircleGrowsWithTheRingAsTheGlyphDoes() {
+        val design = RingDefaults.containedRingGeometry(88.dp)
+        val large = RingDefaults.containedRingGeometry(109.dp)
+
+        assertThat(design.contentDiameter).isEqualTo(65.dp)
+        assertThat(large.contentDiameter.value / large.glyphSize.value)
+            .isWithin(0.001f)
+            .of(design.contentDiameter.value / design.glyphSize.value)
+    }
+
+    @Test
+    fun trackSweep_leavesAGapOnBothSidesOfTheProgress() {
+        assertThat(RingDefaults.trackSweep(progressSweep = 180f, gapDegrees = 10f)).isEqualTo(160f)
+        assertThat(RingDefaults.trackSweep(progressSweep = 350f, gapDegrees = 10f)).isEqualTo(0f)
+        assertThat(RingDefaults.trackSweep(progressSweep = 0f, gapDegrees = 10f)).isEqualTo(360f)
+        assertThat(RingDefaults.trackSweep(progressSweep = 360f, gapDegrees = 10f)).isEqualTo(0f)
+        assertThat(RingDefaults.trackSweep(progressSweep = 180f, gapDegrees = 0f)).isEqualTo(360f)
+    }
+
+    @Test
+    fun trackGap_opensWithTheProgress() {
+        assertThat(RingDefaults.trackGap(progressSweep = 0f, gapDegrees = 10f)).isEqualTo(0f)
+        assertThat(RingDefaults.trackGap(progressSweep = 4f, gapDegrees = 10f)).isEqualTo(4f)
+        assertThat(RingDefaults.trackSweep(progressSweep = 4f, gapDegrees = 10f)).isEqualTo(348f)
+        assertThat(RingDefaults.trackGap(progressSweep = 90f, gapDegrees = 10f)).isEqualTo(10f)
+    }
+
+    private fun fitted(value: String, containerDp: Int): String {
+        val geometry = RingDefaults.containedRingGeometry(containerDp.dp)
+        return fitMetric(value, geometry.valueMaxWidth.value, geometry.fontSize.value)
     }
 }

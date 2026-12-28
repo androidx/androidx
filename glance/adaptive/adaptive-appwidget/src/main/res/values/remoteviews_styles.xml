@@ -54,6 +54,13 @@
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Bold" parent="">
         <item name="android:textStyle">bold</item>
     </style>
+    <!-- Bold before API 29; on API 29+, WideEmphasizedFont applies one of the styles below. -->
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized" parent="">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.GoogleSansFlex" />
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.RobotoFlex" />
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.Default" />
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium" parent="">
         <item name="android:textStyle">bold</item>
     </style>

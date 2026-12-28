@@ -237,6 +237,17 @@ internal object RemoteComposePalette {
     val ringTrack: RemoteColor
         @Composable @ReadOnlyComposable get() = primary.copy(alpha = RingDefaults.TrackAlpha.rf)
 
+    val outlineVariant: RemoteColor
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            themedColor(
+                lightColorRes = android.R.color.system_neutral2_200,
+                darkColorRes = android.R.color.system_neutral2_700,
+                lightFallback = Color(0xFFCAC4D0),
+                darkFallback = Color(0xFF49454F),
+            )
+
     val supportingText: RemoteColor
         @Composable
         @ReadOnlyComposable
@@ -292,6 +303,7 @@ private const val DESIGN_SEMIBOLD_WEIGHT = 650
 
 /** Font weights shared by the Information Matrix text slots, matching `remoteviews_styles.xml`. */
 internal object RemoteComposeFonts {
+    val Black: RemoteFontWeight = RemoteFontWeight.Black
     val Bold: RemoteFontWeight = RemoteFontWeight.Bold
     val SemiBold: RemoteFontWeight = RemoteFontWeight(DESIGN_SEMIBOLD_WEIGHT)
     val Medium: RemoteFontWeight = RemoteFontWeight.Medium
@@ -320,6 +332,7 @@ internal fun SlotText(
     maxLines: Int = 1,
     textAlign: RemoteTextAlign? = null,
     textDecoration: RemoteTextDecoration? = null,
+    style: RemoteTextStyle = RemoteTextStyle.Default,
 ) {
     RemoteText(
         text = text.rs,
@@ -330,12 +343,7 @@ internal fun SlotText(
         textAlign = textAlign,
         overflow = RemoteTextOverflow.Ellipsis,
         maxLines = maxLines,
-        style =
-            if (textDecoration != null) {
-                RemoteTextStyle(textDecoration = textDecoration)
-            } else {
-                RemoteTextStyle.Default
-            },
+        style = if (textDecoration != null) style.copy(textDecoration = textDecoration) else style,
     )
 }
 
