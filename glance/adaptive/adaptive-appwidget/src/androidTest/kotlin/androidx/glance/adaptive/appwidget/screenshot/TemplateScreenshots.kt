@@ -34,8 +34,10 @@ import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationCompos
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.RemoteComposePlayer
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.IntSize
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.GlanceAppWidgetProfiles
@@ -185,7 +187,14 @@ internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
                         "${Build.VERSION.SDK_INT}."
                 )
             }
-            RemoteComposeImpl.render(context, output, widthPx, heightPx, nightMode, backgroundColor)
+            RemoteComposeImpl.render(
+                context,
+                output.content,
+                widthPx,
+                heightPx,
+                nightMode,
+                backgroundColor,
+            )
         }
         else -> error("The renderer drew $output, which is neither RemoteViews nor RemoteCompose.")
     }
@@ -282,13 +291,63 @@ internal fun AndroidXScreenshotTestRule.assertRemoteViewsAgainstGolden(
     assertBitmapAgainstGolden(bitmap, golden, MSSIMMatcher(threshold))
 }
 
+/**
+ * Draws a standalone `@RemoteComposable` [content] into a bitmap matching [dimensions].
+ *
+ * Used by component-level RemoteCompose screenshot tests before a component is wired into a
+ * template selector.
+ */
+internal fun renderRemoteCompose(
+    dimensions: GlanceSurfaceSize,
+    nightMode: Boolean = false,
+    fontScale: Float = 1f,
+    @ColorInt backgroundColor: Int = Color.TRANSPARENT,
+    content: @RemoteComposable @Composable () -> Unit,
+): Bitmap {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        throw IllegalStateException(
+            "RemoteCompose screenshot rendering requires API 35+, but current SDK is " +
+                "${Build.VERSION.SDK_INT}."
+        )
+    }
+    val context = screenshotContext(nightMode, fontScale)
+    val density = context.resources.displayMetrics.density
+    val widthPx = (dimensions.widthDp * density).roundToInt()
+    val heightPx = (dimensions.heightDp * density).roundToInt()
+    return RemoteComposeImpl.render(
+        context = context,
+        content = content,
+        widthPx = widthPx,
+        heightPx = heightPx,
+        nightMode = nightMode,
+        backgroundColor = backgroundColor,
+    )
+}
+
+/**
+ * Draws a standalone `@RemoteComposable` [content] at [dimensions] and compares the drawing with
+ * the golden named [golden].
+ */
+internal fun AndroidXScreenshotTestRule.assertRemoteComposeAgainstGolden(
+    dimensions: GlanceSurfaceSize,
+    golden: String,
+    nightMode: Boolean = false,
+    fontScale: Float = 1f,
+    @ColorInt backgroundColor: Int = Color.TRANSPARENT,
+    @FloatRange(from = 0.0, to = 1.0) threshold: Double = 0.98,
+    content: @RemoteComposable @Composable () -> Unit,
+) {
+    val bitmap = renderRemoteCompose(dimensions, nightMode, fontScale, backgroundColor, content)
+    assertBitmapAgainstGolden(bitmap, golden, MSSIMMatcher(threshold))
+}
+
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 private object RemoteComposeImpl {
     @Suppress("RestrictedApiAndroidX")
     @OptIn(ExperimentalRemoteCreationComposeApi::class)
     fun render(
         context: Context,
-        output: RemoteComposeRenderResult,
+        content: @RemoteComposable @Composable () -> Unit,
         widthPx: Int,
         heightPx: Int,
         nightMode: Boolean,
@@ -305,7 +364,7 @@ private object RemoteComposeImpl {
                     ),
                 density = RemoteDensity.Host,
                 profile = GlanceAppWidgetProfiles.widgetsV7,
-                content = output.content,
+                content = content,
             )
         }
             .bytes
