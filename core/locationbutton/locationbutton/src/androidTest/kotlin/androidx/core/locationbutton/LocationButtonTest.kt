@@ -809,6 +809,78 @@ public class LocationButtonTest {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public fun testClearingParentActivityCancelsPendingSession() {
+        var openSessionCallCount = 0
+        var errorCount = 0
+        var pendingClient: LocationButtonClient? = null
+        val provider =
+            object : TestLocationButtonProvider(instrumentation.targetContext) {
+                override fun openSession(
+                    activity: Activity,
+                    hostToken: IBinder,
+                    displayId: Int,
+                    request: LocationButtonRequest,
+                    executor: Executor,
+                    client: LocationButtonClient,
+                ) {
+                    openSessionCallCount++
+                    pendingClient = client
+                }
+            }
+        lateinit var button: LocationButton
+        activityRule.scenario.onActivity { activity ->
+            val themedContext =
+                androidx.appcompat.view.ContextThemeWrapper(
+                    activity.applicationContext,
+                    androidx.appcompat.R.style.Theme_AppCompat,
+                )
+            button =
+                LocationButton(themedContext).apply {
+                    parentActivity = activity
+                    setLocationButtonProvider(provider)
+                    setOnErrorListener { errorCount++ }
+                }
+            activity.setContentView(button)
+        }
+        instrumentation.waitForIdleSync()
+
+        // 1. Clearing parentActivity while a request is in flight ignores the late session.
+        lateinit var staleSession: RecordingLocationButtonSession
+        activityRule.scenario.onActivity { activity ->
+            assertThat(button.isAttachedToWindow).isTrue()
+            assertThat(openSessionCallCount).isEqualTo(1)
+            assertThat(pendingClient).isNotNull()
+            assertThat(button.isRemoteSessionActive).isFalse()
+
+            button.parentActivity = null
+            assertThat(button.isAttachedToWindow).isTrue()
+            staleSession = RecordingLocationButtonSession(activity, checkNotNull(activity.display))
+            checkNotNull(pendingClient).onSessionOpened(staleSession)
+        }
+        instrumentation.waitForIdleSync()
+
+        // 2. Setting and immediately clearing parentActivity cancels the queued runnable.
+        activityRule.scenario.onActivity { activity ->
+            assertThat(staleSession.isClosed).isTrue()
+            assertThat(staleSession.isSurfacePackageRequested).isFalse()
+            assertThat(button.isRemoteSessionActive).isFalse()
+            assertThat(button.isSurfaceViewVisible).isFalse()
+            assertThat(button.isLocalButtonVisible).isTrue()
+
+            button.parentActivity = activity
+            button.parentActivity = null
+        }
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ ->
+            assertThat(openSessionCallCount).isEqualTo(1)
+            assertThat(errorCount).isEqualTo(0)
+            assertThat(button.isRemoteSessionActive).isFalse()
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public fun testErrorForReplacedSessionIsIgnored() {
         var pendingClient: LocationButtonClient? = null
         val provider =
