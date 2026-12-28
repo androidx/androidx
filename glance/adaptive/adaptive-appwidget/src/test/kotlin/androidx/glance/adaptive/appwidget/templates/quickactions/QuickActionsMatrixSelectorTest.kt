@@ -326,10 +326,16 @@ class QuickActionsMatrixSelectorTest {
             QuickActionsTemplate(actions = listOf(IconTile(icon = 1, label = "Mom")))
         assertThat(miniHeaderCard(singleContact).hasDroppedSlots).isFalse()
 
-        // A slot too short for the card's 56 dp icon in 16 dp padding is still the strip, and a
-        // narrow one the bulb.
+        // 80 dp is the shortest slot with room for the card's 56 dp icon in 12 dp padding. One
+        // shorter is still the strip, and a narrow one the bulb.
         assertThat(
-                select(GlanceSurfaceSize(260, 87), AppWidgetSurface.MOBILE_LOCK_SCREEN).let {
+                select(GlanceSurfaceSize(260, 80), AppWidgetSurface.MOBILE_LOCK_SCREEN).let {
+                    (it as MatrixCardContent).leadingSize
+                }
+            )
+            .isEqualTo(56.dp)
+        assertThat(
+                select(GlanceSurfaceSize(260, 79), AppWidgetSurface.MOBILE_LOCK_SCREEN).let {
                     (it as MatrixCardContent).leadingSize
                 }
             )

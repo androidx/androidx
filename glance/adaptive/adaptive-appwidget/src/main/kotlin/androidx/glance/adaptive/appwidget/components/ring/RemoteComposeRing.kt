@@ -121,7 +121,7 @@ internal fun ContainedRing.Content(containerSize: Dp) {
                 RemoteBox(modifier = RemoteModifier.height(CONTAINED_RING_VALUE_TOP_SPACE_DP.rdp))
             }
             SlotText(
-                text = fitMetric(value, geometry.valueMaxWidth.value, geometry.fontSize),
+                text = fitMetric(value, geometry.valueMaxWidth.value, geometry.fontSize.value),
                 fontSize = geometry.fontSize,
                 fontWeight = RemoteComposeFonts.Bold,
                 color = RemoteComposePalette.primary,

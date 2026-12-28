@@ -134,7 +134,9 @@ class RemoteComposeTrackComponentsTest {
         assertThat(container.width).isWithin(1f).of(88.dpToPx(context))
         assertThat(container.height).isWithin(1f).of(88.dpToPx(context))
         assertThat(nominal.texts())
-            .containsExactly(fitMetric("11,056", geometry.valueMaxWidth.value, geometry.fontSize))
+            .containsExactly(
+                fitMetric("11,056", geometry.valueMaxWidth.value, geometry.fontSize.value)
+            )
         assertThat(nominal.operationsOfType<DrawCircle>()).hasSize(1)
         assertThat(nominal.operationsOfType<DrawArc>()).hasSize(2)
 

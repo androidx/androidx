@@ -55,9 +55,23 @@ class InformationMatrixTest {
         val card = resolve(MatrixCardContent(primary = TemplateText("11,056")), at(348, 132))
 
         assertThat(card.stacked).isFalse()
-        assertThat(card.padding).isEqualTo(20.dp)
+        assertThat(card.padding).isEqualTo(12.dp)
         assertThat(card.slotSpacing).isEqualTo(12.dp)
         assertThat(card.primaryTextSize).isEqualTo(40.sp)
+    }
+
+    @Test
+    fun card_defaultPaddingIs8DpAtW1And12DpAtWiderTiersAtEveryHeight() {
+        // Empty, so that no header takes padding from the shortest card.
+        for (heightDp in listOf(56, 88, 132, 176, 264)) {
+            for ((widthDp, expected) in
+                listOf(88 to 8.dp, 131 to 8.dp, 132 to 12.dp, 264 to 12.dp, 352 to 12.dp)) {
+                val card = resolve(MatrixCardContent(), at(widthDp, heightDp))
+                assertThat(card.padding).isEqualTo(expected)
+                assertThat(card.topPadding).isEqualTo(expected)
+                assertThat(card.bottomPadding).isEqualTo(expected)
+            }
+        }
     }
 
     @Test
@@ -77,13 +91,13 @@ class InformationMatrixTest {
     }
 
     @Test
-    fun card_stackedHeaderGivesUpPaddingBeforeShrinkingTheLeadingComponent() {
+    fun card_stackedHeaderShrinksTheLeadingComponentToItsColumn() {
         val content =
             MatrixCardContent(leading = Ring(progress = 0.5f), primary = TemplateText("1"))
 
         val nominal = resolve(content, at(88, 176))
         assertThat(nominal.stacked).isTrue()
-        assertThat(nominal.padding).isEqualTo(16.dp)
+        assertThat(nominal.padding).isEqualTo(8.dp)
         assertThat(nominal.leadingSize).isEqualTo(56.dp)
 
         val narrow = resolve(content, at(68, 176))
@@ -92,25 +106,56 @@ class InformationMatrixTest {
     }
 
     @Test
+    fun card_stackedHeaderShortensThePrimaryTextToTheLeadingComponentsWidth() {
+        val metric = TemplateText("11,056")
+
+        for (widthDp in listOf(88, 120)) {
+            val underRing =
+                resolve(
+                    MatrixCardContent(leading = Ring(progress = 0.5f), primary = metric),
+                    at(widthDp, 132),
+                )
+            assertThat((underRing.primary as TemplateText).value).isEqualTo("11K")
+        }
+
+        // 56 dp of height shrinks the ring to 40 dp, too narrow for the digits of this one.
+        val underShrunkRing =
+            resolve(
+                MatrixCardContent(leading = Ring(progress = 0.5f), primary = TemplateText("1,234")),
+                at(88, 56),
+            )
+        assertThat(underShrunkRing.leadingSize).isEqualTo(40.dp)
+        assertThat((underShrunkRing.primary as TemplateText).value).isEqualTo("1K")
+
+        // Alone, it has the whole 72 dp content width.
+        val alone = resolve(MatrixCardContent(primary = metric), at(88, 132))
+        assertThat((alone.primary as TemplateText).value).isEqualTo("11,056")
+    }
+
+    @Test
     fun card_rowHeaderGivesUpPaddingBeforeShrinkingTheLeadingComponentInShortContainers() {
         val content =
             MatrixCardContent(leading = Ring(progress = 0.5f), primary = TemplateText("11,056"))
 
         val nominal = resolve(content, at(176, 88))
-        assertThat(nominal.padding).isEqualTo(16.dp)
+        assertThat(nominal.padding).isEqualTo(12.dp)
         assertThat(nominal.leadingSize).isEqualTo(56.dp)
         assertThat(nominal.headerRowMinHeight).isEqualTo(56.dp)
 
-        // Tight H1 cell gives up padding first so the ring keeps its full 56 dp size.
+        // Tight H1 cell first gives up padding above and below, so the ring keeps its 56 dp size.
         val tightHome = resolve(content, at(176, 76))
-        assertThat(tightHome.padding).isEqualTo(10.dp)
+        assertThat(tightHome.padding).isEqualTo(12.dp)
+        assertThat(tightHome.topPadding).isEqualTo(10.dp)
+        assertThat(tightHome.bottomPadding).isEqualTo(10.dp)
         assertThat(tightHome.leadingSize).isEqualTo(56.dp)
         assertThat(tightHome.headerRowMinHeight).isEqualTo(56.dp)
 
         // Lock screen 176x56 dp hits the 8 dp padding floor and shrinks the ring and row minHeight
         // to the remaining 40 dp content height.
         val lockScreen = resolve(content, at(176, 56, AppWidgetSurface.MOBILE_LOCK_SCREEN))
-        assertThat(lockScreen.padding).isEqualTo(8.dp)
+        assertThat(lockScreen.padding).isEqualTo(12.dp)
+        assertThat(lockScreen.topPadding).isEqualTo(8.dp)
+        assertThat(lockScreen.bottomPadding).isEqualTo(8.dp)
         assertThat(lockScreen.leadingSize).isEqualTo(40.dp)
         assertThat(lockScreen.headerRowMinHeight).isEqualTo(40.dp)
 
@@ -121,8 +166,19 @@ class InformationMatrixTest {
                 MatrixCardContent(primary = TemplateText("11,056")),
                 at(176, 56, AppWidgetSurface.MOBILE_LOCK_SCREEN),
             )
-        assertThat(textOnly.padding).isEqualTo(8.dp)
+        assertThat(textOnly.padding).isEqualTo(12.dp)
+        assertThat(textOnly.bottomPadding).isEqualTo(8.dp)
         assertThat(textOnly.headerRowMinHeight).isEqualTo(40.dp)
+    }
+
+    @Test
+    fun card_rowHeaderShortensThePrimaryTextToItsBudgetAtTheFontScale() {
+        val content =
+            MatrixCardContent(leading = Ring(progress = 0.5f), primary = TemplateText("11,056"))
+
+        assertThat((resolve(content, at(176, 88)).primary as TemplateText).value).isEqualTo("11056")
+        val scaled = resolve(content, at(176, 88), fontScale = 1.15f)
+        assertThat((scaled.primary as TemplateText).value).isEqualTo("11K")
     }
 
     @Test
@@ -153,8 +209,8 @@ class InformationMatrixTest {
                 at(348, 132),
             )
 
-        // 348 dp wide less 2 x 20 dp padding leaves 308 dp, of which the secondary takes 40%.
-        assertThat(card.secondaryMaxWidth).isEqualTo((308f * 0.4f).dp)
+        // 348 dp wide less 2 x 12 dp padding leaves 324 dp, of which the secondary takes 40%.
+        assertThat(card.secondaryMaxWidth).isEqualTo((324f * 0.4f).dp)
         assertThat((card.primary as TemplateText).value).isEqualTo("11,056")
     }
 
@@ -201,7 +257,7 @@ class InformationMatrixTest {
         assertThat(card.secondary).isNull()
         assertThat(card.hero).isNull()
         assertThat(card.actions).isEmpty()
-        assertThat(card.padding).isEqualTo(20.dp)
+        assertThat(card.padding).isEqualTo(12.dp)
     }
 
     @Test
@@ -388,9 +444,9 @@ class InformationMatrixTest {
                 at(176, 88),
             )
 
-        // 176 dp less 2 x 16 dp padding, a 40 dp icon and an 8 dp gap leaves 96 dp for both lines.
+        // 176 dp less 2 x 12 dp padding, a 40 dp icon and an 8 dp gap leaves 104 dp for both lines.
         assertThat(card.compactHeader).isTrue()
-        assertThat(card.secondaryMaxWidth).isEqualTo(96.dp)
+        assertThat(card.secondaryMaxWidth).isEqualTo(104.dp)
         assertThat((card.primary as TemplateText).value).isEqualTo("1,234,567")
     }
 
@@ -402,7 +458,7 @@ class InformationMatrixTest {
                 at(88, 176),
             )
 
-        // 88 dp wide gives up padding down to 8 dp, which leaves 72 dp for the leading component.
+        // 88 dp wide less 2 x 8 dp padding leaves 72 dp for the leading component.
         assertThat(card.stacked).isTrue()
         assertThat(card.leadingSize).isEqualTo(72.dp)
     }
@@ -437,8 +493,8 @@ class InformationMatrixTest {
         assertThat(with.trailingSize).isEqualTo(MatrixDefaults.LeadingSize)
         assertThat(without.trailing).isNull()
         assertThat(without.trailingSize).isEqualTo(0.dp)
-        // 176 dp less 2 x 16 dp padding, a 40 dp icon and an 8 dp gap leaves 96 dp for the
-        // metric, or 24 dp with a 64 dp trailing pill + 8 dp gap: too narrow for it at 16 sp.
+        // 176 dp less 2 x 12 dp padding, a 40 dp icon and an 8 dp gap leaves 104 dp for the
+        // metric, or 32 dp with a 64 dp trailing pill + 8 dp gap: too narrow for it at 16 sp.
         assertThat((without.primary as TemplateText).value).isEqualTo("1,234,567")
         assertThat((with.primary as TemplateText).value).isNotEqualTo("1,234,567")
     }
@@ -473,12 +529,12 @@ class InformationMatrixTest {
                 leadingSize = 20.dp,
             )
         val tightDefaultPadding = resolve(smallLeading, at(176, 76))
-        assertThat(tightDefaultPadding.padding).isEqualTo(10.dp)
+        assertThat(tightDefaultPadding.bottomPadding).isEqualTo(10.dp)
         assertThat(tightDefaultPadding.trailingSize).isEqualTo(56.dp)
 
         val shortDefaultPadding =
             resolve(smallLeading, at(176, 56, AppWidgetSurface.MOBILE_LOCK_SCREEN))
-        assertThat(shortDefaultPadding.padding).isEqualTo(8.dp)
+        assertThat(shortDefaultPadding.bottomPadding).isEqualTo(8.dp)
         assertThat(shortDefaultPadding.trailingSize).isEqualTo(40.dp)
     }
 

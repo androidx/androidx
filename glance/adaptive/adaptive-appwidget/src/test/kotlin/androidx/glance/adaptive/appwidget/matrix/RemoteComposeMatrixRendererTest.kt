@@ -35,6 +35,7 @@ import androidx.glance.adaptive.appwidget.components.dpToPx
 import androidx.glance.adaptive.appwidget.components.layoutChildren
 import androidx.glance.adaptive.appwidget.components.list.checkboxListItem
 import androidx.glance.adaptive.appwidget.components.list.compactListItem
+import androidx.glance.adaptive.appwidget.components.withFontScale
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderResult
@@ -117,10 +118,10 @@ class RemoteComposeMatrixRendererTest {
         val header = children[0]
         val hero = children[1]
         val actionRow = children[2]
-        // Coordinates are relative to the card's padded content box (264 - 2 * 20 = 224 dp tall).
+        // Coordinates are relative to the card's padded content box (264 - 2 * 12 = 240 dp tall).
         assertThat(header.y).isWithin(1f).of(0f)
         assertThat(hero.height).isGreaterThan(header.height)
-        assertThat(actionRow.y + actionRow.height).isWithin(1f).of((264 - 40).dpToPx(context))
+        assertThat(actionRow.y + actionRow.height).isWithin(1f).of((264 - 24).dpToPx(context))
 
         // First action starts at left edge; third action reaches the right edge.
         val actionChildren = actionRow.layoutChildren()
@@ -146,7 +147,7 @@ class RemoteComposeMatrixRendererTest {
         val header = cardChildren[0]
         val actionRow = cardChildren[2]
         assertThat(header.y).isWithin(1f).of(0f)
-        assertThat(actionRow.y + actionRow.height).isWithin(1f).of((140 - 40).dpToPx(context))
+        assertThat(actionRow.y + actionRow.height).isWithin(1f).of((140 - 24).dpToPx(context))
 
         // Missing first action keeps its weighted spacer so the second action stays at the end.
         val trailingAction = actionRow.layoutChildren().last()
@@ -176,10 +177,10 @@ class RemoteComposeMatrixRendererTest {
                 ),
                 GlanceSurfaceSize(176, 120),
             )
-        // Content box is 120 - 32 = 88 dp tall; 56 dp header centers at y = 16 dp inside it.
+        // Content box is 120 - 24 = 96 dp tall; 56 dp header centers at y = 20 dp inside it.
         val header = headerOnly.cardColumn().layoutChildren().single()
-        assertThat(header.y).isWithin(1f).of(16.dpToPx(context))
-        assertThat(header.y + header.height).isWithin(1f).of((88 - 16).dpToPx(context))
+        assertThat(header.y).isWithin(1f).of(20.dpToPx(context))
+        assertThat(header.y + header.height).isWithin(1f).of((96 - 20).dpToPx(context))
 
         val empty = render(MatrixCardContent(), GlanceSurfaceSize(176, 88))
         assertThat(empty.cardColumn().layoutChildren()).isEmpty()
@@ -287,6 +288,50 @@ class RemoteComposeMatrixRendererTest {
     }
 
     @Test
+    fun header_shortensThePrimaryTextAtTheFontScaleOnlyWhenItNoLongerFits() = runTest {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f, icon = TEST_VECTOR_GLYPH),
+                primary = TemplateText("11,056"),
+            )
+
+        // The platform draws 30 sp text no larger at font scale 1.5, and 35 dp large at 1.8.
+        for ((fontScale, expected) in listOf(1f to "11056", 1.5f to "11056", 1.8f to "11K")) {
+            val rendered =
+                render(
+                    content,
+                    GlanceSurfaceSize(176, 88),
+                    captureContext = context.withFontScale(fontScale),
+                )
+            assertThat(rendered.texts()).containsExactly(expected)
+        }
+    }
+
+    @Test
+    fun shortRowCard_keepsItsSidePaddingAndGivesUpTheRest() = runTest {
+        val card =
+            render(
+                MatrixCardContent(
+                    leading = Ring(progress = 0.55f, icon = TEST_VECTOR_GLYPH),
+                    primary = TemplateText("11,056"),
+                    secondary = TemplateText("Steps"),
+                ),
+                GlanceSurfaceSize(344, 72),
+            )
+
+        val column = card.cardColumn()
+        assertThat(column.paddingLeft).isWithin(1f).of(12.dpToPx(context))
+        assertThat(column.paddingRight).isWithin(1f).of(12.dpToPx(context))
+        assertThat(column.paddingTop).isWithin(1f).of(8.dpToPx(context))
+        assertThat(column.paddingBottom).isWithin(1f).of(8.dpToPx(context))
+        val header = column.layoutChildren().single()
+        assertThat(header.width).isWithin(1f).of((344 - 24).dpToPx(context))
+        assertThat(header.height).isWithin(1f).of((72 - 16).dpToPx(context))
+        val steps = header.layoutChildren().last()
+        assertThat(steps.x + steps.width).isWithin(1f).of(header.width)
+    }
+
+    @Test
     fun heroOnlyCard_hidesEmptyHeaderSoHeroTakesFullPaddedHeight() = runTest {
         val heroOnly =
             render(
@@ -296,7 +341,7 @@ class RemoteComposeMatrixRendererTest {
         val cardChildren = heroOnly.cardColumn().layoutChildren()
         val heroBox = cardChildren.single()
         assertThat(heroBox.y).isWithin(1f).of(0f)
-        assertThat(heroBox.height).isWithin(1f).of((132 - 32).dpToPx(context))
+        assertThat(heroBox.height).isWithin(1f).of((132 - 24).dpToPx(context))
     }
 
     @Test
@@ -836,6 +881,23 @@ class RemoteComposeMatrixRendererTest {
         // (2 px) corner arc.
         assertThat(rounded.bitmap.getPixel(4, 4)).isEqualTo(0)
         assertThat(sharp.bitmap.getPixel(4, 4)).isEqualTo(expectedBackground)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun card_withoutSystemBackgroundRadius_fallsBackTo24Dp() = runTest {
+        val card =
+            render(
+                MatrixCardContent(),
+                GlanceSurfaceSize(176, 88),
+                captureContext = contextWithSystemBackgroundRadius(0f),
+            )
+
+        // At xhdpi (2.0), a 24 dp (48 px) corner arc crosses the diagonal at 14 px, and a 28 dp one
+        // at 16.4 px.
+        assertThat(card.bitmap.getPixel(12, 12)).isEqualTo(0)
+        assertThat(card.bitmap.getPixel(15, 15))
+            .isEqualTo(context.getColor(android.R.color.system_accent2_50))
     }
 
     private suspend fun render(

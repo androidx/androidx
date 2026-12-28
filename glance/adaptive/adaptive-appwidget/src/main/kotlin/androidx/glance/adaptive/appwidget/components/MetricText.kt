@@ -16,8 +16,6 @@
 
 package androidx.glance.adaptive.appwidget.components
 
-import androidx.compose.ui.unit.TextUnit
-
 /**
  * Average glyph advance as a fraction of the font size.
  *
@@ -33,15 +31,15 @@ private const val GROUP_SEPARATORS = ",. \u00A0\u202F\u2009'"
 private val GroupedInteger = Regex("""\d+|\d{1,3}([$GROUP_SEPARATORS]\d{3})+""")
 
 /**
- * Estimated width of [text] rendered at [fontSizeSp].
+ * Estimated width, in DP, of [text] rendered at [fontSizeDp] DP.
  *
  * Glance cannot measure text — the layout is `RemoteViews`, measured by the host long after the
  * composition is gone — so anything that has to reason about whether a string fits has to estimate
- * it. Returns DP, which equals SP at the default font scale; at larger scales the estimate is
- * conservative in the wrong direction, and the text falls back to ellipsizing as it would anyway.
+ * it. Callers whose type size is defined in SP should convert it to DP first (for example via
+ * `DisplayMetrics.spToDp`) so the estimate reflects the user's font scale.
  */
-internal fun estimateTextWidthDp(text: String, fontSizeSp: Float): Float =
-    text.length * fontSizeSp * GLYPH_WIDTH_RATIO
+internal fun estimateTextWidthDp(text: String, fontSizeDp: Float): Float =
+    text.length * fontSizeDp * GLYPH_WIDTH_RATIO
 
 /**
  * Shortens a headline metric until it fits [maxWidthDp], the way the design's narrow breakpoints
@@ -58,17 +56,16 @@ internal fun estimateTextWidthDp(text: String, fontSizeSp: Float): Float =
  *
  * @param value The metric as the app formatted it, e.g. `11,056`.
  * @param maxWidthDp Room available for the metric.
- * @param fontSize Type size the metric is drawn at.
+ * @param fontSizeDp Drawn type size in DP (after applying font scaling, if originally in SP).
  * @return The longest candidate that fits, or the shortest one if none does.
  */
-internal fun fitMetric(value: String, maxWidthDp: Float, fontSize: TextUnit): String {
-    val fontSizeSp = fontSize.value
-    if (estimateTextWidthDp(value, fontSizeSp) <= maxWidthDp) return value
+internal fun fitMetric(value: String, maxWidthDp: Float, fontSizeDp: Float): String {
+    if (estimateTextWidthDp(value, fontSizeDp) <= maxWidthDp) return value
 
     val candidates = abbreviations(value) ?: return value
     for (i in candidates.indices) {
         val candidate = candidates[i]
-        if (estimateTextWidthDp(candidate, fontSizeSp) <= maxWidthDp) return candidate
+        if (estimateTextWidthDp(candidate, fontSizeDp) <= maxWidthDp) return candidate
     }
     return candidates[candidates.size - 1]
 }

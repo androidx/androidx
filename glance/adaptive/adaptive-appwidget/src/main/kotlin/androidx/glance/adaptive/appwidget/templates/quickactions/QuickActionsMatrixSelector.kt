@@ -146,7 +146,7 @@ public object QuickActionsMatrixSelector :
 
     /**
      * Whether an H0 slot is tall enough for [miniHeaderCard]: its header's icon in the matrix's
-     * padding for [tiers], such as an 88 dp tall lock screen slot.
+     * padding for [tiers], such as an 80 dp tall lock screen slot.
      */
     private fun fitsMiniHeaderCard(surface: AppWidgetSurface, tiers: SizeTiers): Boolean =
         surface.dimensions.heightDp >= HEADER_ICON_SIZE_DP + 2 * MatrixDefaults.padding(tiers).value
