@@ -363,15 +363,15 @@ public fun SemanticsNodeInteraction.getAlignmentLinePosition(alignmentLine: Alig
  */
 public fun SemanticsNodeInteraction.getFirstLinkBounds(
     predicate: (AnnotatedString.Range<LinkAnnotation>) -> Boolean = { true }
-): Rect? = withDensity {
+): Rect? = withDensity { node ->
     val errorMessage = "Failed to retrieve bounds of the link."
-    val node = fetchSemanticsNode(errorMessage)
+    val config = node.config
 
-    val texts = node.config.getOrNull(SemanticsProperties.Text)
+    val texts = config.getOrNull(SemanticsProperties.Text)
     if (texts.isNullOrEmpty())
         throw AssertionError("$errorMessage\n Reason: No text found on node.")
 
-    if (!(node.config.contains(SemanticsActions.GetTextLayoutResult)))
+    if (!config.contains(SemanticsActions.GetTextLayoutResult))
         throw AssertionError(
             "$errorMessage\n Reason: Node doesn't have GetTextLayoutResult action."
         )
@@ -379,7 +379,7 @@ public fun SemanticsNodeInteraction.getFirstLinkBounds(
     // one is if a developer overrides the getTextLayoutResult semantics and adds multiple elements
     // into the list.
     val textLayoutResults = mutableListOf<TextLayoutResult>()
-    val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(textLayoutResults)
+    val _ = config[SemanticsActions.GetTextLayoutResult].action?.invoke(textLayoutResults)
 
     val matchedTextLayoutResults = textLayoutResults.filter { texts.contains(it.layoutInput.text) }
     if (matchedTextLayoutResults.isEmpty()) {
