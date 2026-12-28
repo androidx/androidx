@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigationevent.NavigationEvent
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -122,6 +123,20 @@ class NavigationTransitionsTest {
     }
 
     @Test
+    fun slideOffset_leftShiftedPivot_returnsNegativeHorizontalOffset() {
+        val offset =
+            calculateSlideOffset(
+                fullSize = IntSize(width = 1000, height = 2000),
+                currentScale = 0.85f,
+                rawYDelta = 0f,
+                displayBoundsMargin = 20f,
+                pivotFractionX = 0.1f,
+            )
+
+        assertThat(offset).isEqualTo(IntOffset(-59, 0))
+    }
+
+    @Test
     fun slideOffset_fullScale_returnsZeroHorizontalOffset() {
         val offset =
             calculateSlideOffset(
@@ -136,7 +151,7 @@ class NavigationTransitionsTest {
 
     @Test
     fun horizontalSharedAxisForwardTransform_configuresSlideAndFade() {
-        val spec = HorizontalSharedAxisNavigationTransitions.forwardTransform()
+        val spec = HorizontalSharedAxisNavigationTransitions.forwardTransform(LayoutDirection.Ltr)
         val fullSize = IntSize(width = 1000, height = 2000)
 
         assertThat(spec.targetContentEnter.config.slide?.slideOffset?.invoke(fullSize))
@@ -149,8 +164,22 @@ class NavigationTransitionsTest {
     }
 
     @Test
+    fun horizontalSharedAxisForwardTransform_rtl_mirrorsSlideDirections() {
+        val spec = HorizontalSharedAxisNavigationTransitions.forwardTransform(LayoutDirection.Rtl)
+        val fullSize = IntSize(width = 1000, height = 2000)
+
+        assertThat(spec.targetContentEnter.config.slide?.slideOffset?.invoke(fullSize))
+            .isEqualTo(IntOffset(-200, 0))
+        assertThat(spec.initialContentExit.config.slide?.slideOffset?.invoke(fullSize))
+            .isEqualTo(IntOffset(200, 0))
+        assertThat(spec.targetContentEnter.config.fade?.alpha).isEqualTo(0f)
+        assertThat(spec.initialContentExit.config.fade?.alpha).isEqualTo(0f)
+        assertThat(spec.targetContentZIndex).isEqualTo(0f)
+    }
+
+    @Test
     fun horizontalSharedAxisBackwardTransform_configuresSlideFadeScaleAndZIndex() {
-        val spec = HorizontalSharedAxisNavigationTransitions.backwardTransform()
+        val spec = HorizontalSharedAxisNavigationTransitions.backwardTransform(LayoutDirection.Ltr)
         val fullSize = IntSize(width = 1000, height = 2000)
 
         assertThat(spec.targetContentEnter.config.slide?.slideOffset?.invoke(fullSize))
@@ -161,6 +190,21 @@ class NavigationTransitionsTest {
         assertThat(spec.initialContentExit.config.fade?.alpha).isEqualTo(0f)
         assertThat(spec.targetContentEnter.config.fade?.animationSpec)
             .isEqualTo(spec.initialContentExit.config.fade?.animationSpec)
+        assertThat(spec.initialContentExit.config.scale?.scale).isEqualTo(1f)
+        assertThat(spec.targetContentZIndex).isLessThan(0f)
+    }
+
+    @Test
+    fun horizontalSharedAxisBackwardTransform_rtl_mirrorsSlideDirections() {
+        val spec = HorizontalSharedAxisNavigationTransitions.backwardTransform(LayoutDirection.Rtl)
+        val fullSize = IntSize(width = 1000, height = 2000)
+
+        assertThat(spec.targetContentEnter.config.slide?.slideOffset?.invoke(fullSize))
+            .isEqualTo(IntOffset(200, 0))
+        assertThat(spec.initialContentExit.config.slide?.slideOffset?.invoke(fullSize))
+            .isEqualTo(IntOffset(-200, 0))
+        assertThat(spec.targetContentEnter.config.fade?.alpha).isEqualTo(0f)
+        assertThat(spec.initialContentExit.config.fade?.alpha).isEqualTo(0f)
         assertThat(spec.initialContentExit.config.scale?.scale).isEqualTo(1f)
         assertThat(spec.targetContentZIndex).isLessThan(0f)
     }
@@ -181,6 +225,7 @@ class NavigationTransitionsTest {
             HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
                 backEvent = { backEventState.value },
                 density = Density(1f),
+                layoutDirection = LayoutDirection.Ltr,
                 scrimColor = Color.Black.copy(alpha = 0.8f),
             )
         assertThat(mutableTransform).isNotNull()

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEvent
 import kotlin.math.abs
@@ -78,11 +79,14 @@ public object HorizontalSharedAxisNavigationTransitions {
      * Creates a [ContentTransform] for a forward horizontal shared axis transition.
      *
      * @sample androidx.compose.material3.samples.HorizontalSharedAxisTransitionSample
+     * @param layoutDirection the [LayoutDirection] used to determine the horizontal slide direction
+     * @return a [ContentTransform] for a forward horizontal shared axis transition
      */
-    public fun forwardTransform(): ContentTransform {
-        return ((slideInHorizontally { (it * SlideFraction).toInt() } +
+    public fun forwardTransform(layoutDirection: LayoutDirection): ContentTransform {
+        val directionSign = directionSign(layoutDirection)
+        return ((slideInHorizontally { (it * SlideFraction * directionSign).toInt() } +
             fadeIn(animationSpec = FadeAnimationSpec)) togetherWith
-            (slideOutHorizontally { (-it * SlideFraction).toInt() } +
+            (slideOutHorizontally { (-it * SlideFraction * directionSign).toInt() } +
                 fadeOut(animationSpec = FadeAnimationSpec)))
     }
 
@@ -91,11 +95,15 @@ public object HorizontalSharedAxisNavigationTransitions {
      * transition.
      *
      * @sample androidx.compose.material3.samples.HorizontalSharedAxisTransitionSample
+     * @param layoutDirection the [LayoutDirection] used to determine the horizontal slide direction
+     * @return a [ContentTransform] for the commit phase of a horizontal shared axis backward
+     *   transition
      */
-    public fun backwardTransform(): ContentTransform {
-        return ((slideInHorizontally { (-it * SlideFraction).toInt() } +
+    public fun backwardTransform(layoutDirection: LayoutDirection): ContentTransform {
+        val directionSign = directionSign(layoutDirection)
+        return ((slideInHorizontally { (-it * SlideFraction * directionSign).toInt() } +
                 fadeIn(animationSpec = FadeAnimationSpec)) togetherWith
-                (slideOutHorizontally { (it * SlideFraction).toInt() } +
+                (slideOutHorizontally { (it * SlideFraction * directionSign).toInt() } +
                     scaleOut(targetScale = 1f) +
                     fadeOut(animationSpec = FadeAnimationSpec)))
             .apply { targetContentZIndex = BackwardTargetContentZIndex }
@@ -108,17 +116,26 @@ public object HorizontalSharedAxisNavigationTransitions {
      * @sample androidx.compose.material3.samples.HorizontalSharedAxisTransitionSample
      * @param backEvent provider of the ongoing [NavigationEvent].
      * @param density the [Density] used to convert display bounds margins to pixels.
+     * @param layoutDirection the [LayoutDirection] used to determine the entering content
+     *   horizontal offset and mirror the exiting content's scale pivot in [LayoutDirection.Rtl].
      * @param scrimColor color of the scrim overlay applied to the entering content. Use
      *   [HorizontalSharedAxisNavigationTransitions.scrimColor] for the recommended scrim color that
      *   adapts to the theme.
+     * @return a [MutableContentTransform] for the gesture phase of a horizontal shared axis
+     *   predictive back transition
      */
     public fun predictiveBackTransform(
         backEvent: () -> NavigationEvent,
         density: Density,
+        layoutDirection: LayoutDirection,
         scrimColor: Color,
     ): MutableContentTransform {
         val displayBoundsMarginPx = with(density) { DisplayBoundsMargin.toPx() }
         val initialTouchY = backEvent().touchY
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val directionSign = if (isRtl) -1 else 1
+        val centeredSwipeEdge = if (isRtl) NavigationEvent.EDGE_LEFT else NavigationEvent.EDGE_RIGHT
+        val defaultPivotFractionX = if (isRtl) 1f - PivotFractionXDefault else PivotFractionXDefault
 
         return MutableContentTransform(targetVeilMatchParentSize = true) {
             initialContentTransform { fullSize ->
@@ -127,9 +144,10 @@ public object HorizontalSharedAxisNavigationTransitions {
                 val easedProgress = PredictiveBack.transform(event.progress)
                 val currentScale = 1f - (easedProgress * ScaleProgressMultiplier)
                 val pivotFractionX =
-                    when (event.swipeEdge) {
-                        NavigationEvent.EDGE_RIGHT -> PivotFractionXRightEdge
-                        else -> PivotFractionXDefault
+                    if (event.swipeEdge == centeredSwipeEdge) {
+                        PivotFractionXCentered
+                    } else {
+                        defaultPivotFractionX
                     }
 
                 alpha = 1f
@@ -160,17 +178,23 @@ public object HorizontalSharedAxisNavigationTransitions {
                         displayBoundsMargin = displayBoundsMarginPx,
                     )
                 offset =
-                    IntOffset(x = (-SlideFraction * fullSize.width).toInt(), y = verticalOffset.y)
+                    IntOffset(
+                        x = (-SlideFraction * directionSign * fullSize.width).toInt(),
+                        y = verticalOffset.y,
+                    )
             }
         }
     }
+
+    private fun directionSign(layoutDirection: LayoutDirection): Int =
+        if (layoutDirection == LayoutDirection.Rtl) -1 else 1
 
     private const val ScrimAlphaLight = 0.2f
     private const val ScrimAlphaDark = 0.8f
     private const val SlideFraction = 0.2f
     private const val TargetScaleDelta = 0.05f
     private const val BackwardTargetContentZIndex = -10f
-    private const val PivotFractionXRightEdge = 0.5f
+    private const val PivotFractionXCentered = 0.5f
     private const val PivotFractionXDefault = 0.9f
     private const val FadeDurationMillis = 90
     private const val FadeDelayMillis = 50

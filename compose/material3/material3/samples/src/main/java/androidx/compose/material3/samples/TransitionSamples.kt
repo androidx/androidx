@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEvent
@@ -65,13 +66,14 @@ fun HorizontalSharedAxisTransitionSample() {
 
     val scrimColor = HorizontalSharedAxisNavigationTransitions.scrimColor
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
 
     transition.DeferredAnimatedContent(
         transitionSpec = {
             if (targetState > initialState) {
-                HorizontalSharedAxisNavigationTransitions.forwardTransform()
+                HorizontalSharedAxisNavigationTransitions.forwardTransform(layoutDirection)
             } else {
-                HorizontalSharedAxisNavigationTransitions.backwardTransform()
+                HorizontalSharedAxisNavigationTransitions.backwardTransform(layoutDirection)
             }
         },
         mutableTransformSpec = {
@@ -79,6 +81,7 @@ fun HorizontalSharedAxisTransitionSample() {
                 HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
                     backEvent = { backEvent },
                     density = density,
+                    layoutDirection = layoutDirection,
                     scrimColor = scrimColor,
                 )
             } else {

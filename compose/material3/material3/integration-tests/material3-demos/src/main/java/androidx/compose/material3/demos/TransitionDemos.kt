@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEvent
@@ -108,6 +109,7 @@ fun HorizontalSharedAxisTransitionDemo() {
 
     val scrimColor = HorizontalSharedAxisNavigationTransitions.scrimColor
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
 
     // Outer canvas frame surrounding the padded area
     Box(
@@ -127,9 +129,9 @@ fun HorizontalSharedAxisTransitionDemo() {
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     if (targetState > initialState) {
-                        HorizontalSharedAxisNavigationTransitions.forwardTransform()
+                        HorizontalSharedAxisNavigationTransitions.forwardTransform(layoutDirection)
                     } else {
-                        HorizontalSharedAxisNavigationTransitions.backwardTransform()
+                        HorizontalSharedAxisNavigationTransitions.backwardTransform(layoutDirection)
                     }
                 },
                 mutableTransformSpec = {
@@ -137,6 +139,7 @@ fun HorizontalSharedAxisTransitionDemo() {
                         HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
                             backEvent = { backEvent },
                             density = density,
+                            layoutDirection = layoutDirection,
                             scrimColor = scrimColor,
                         )
                     } else {

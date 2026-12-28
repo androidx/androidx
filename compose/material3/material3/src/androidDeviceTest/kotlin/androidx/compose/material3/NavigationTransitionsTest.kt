@@ -23,6 +23,7 @@ import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,11 +34,13 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -103,11 +106,14 @@ class NavigationTransitionsTest {
             val density = LocalDensity.current
             val scrimColor = Color.Black.copy(alpha = 0.2f)
             transition.DeferredAnimatedContent(
-                transitionSpec = { HorizontalSharedAxisNavigationTransitions.backwardTransform() },
+                transitionSpec = {
+                    HorizontalSharedAxisNavigationTransitions.backwardTransform(LayoutDirection.Ltr)
+                },
                 mutableTransformSpec = {
                     HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
                         backEvent = { backEvent },
                         density = density,
+                        layoutDirection = LayoutDirection.Ltr,
                         scrimColor = scrimColor,
                     )
                 },
@@ -155,11 +161,14 @@ class NavigationTransitionsTest {
             val transition = rememberDeferredTransition(state)
             val density = LocalDensity.current
             transition.DeferredAnimatedContent(
-                transitionSpec = { HorizontalSharedAxisNavigationTransitions.backwardTransform() },
+                transitionSpec = {
+                    HorizontalSharedAxisNavigationTransitions.backwardTransform(LayoutDirection.Ltr)
+                },
                 mutableTransformSpec = {
                     HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
                         backEvent = { backEvent },
                         density = density,
+                        layoutDirection = LayoutDirection.Ltr,
                         scrimColor = Color.Transparent,
                     )
                 },
@@ -219,11 +228,14 @@ class NavigationTransitionsTest {
             val transition = rememberDeferredTransition(state)
             val density = LocalDensity.current
             transition.DeferredAnimatedContent(
-                transitionSpec = { HorizontalSharedAxisNavigationTransitions.backwardTransform() },
+                transitionSpec = {
+                    HorizontalSharedAxisNavigationTransitions.backwardTransform(LayoutDirection.Ltr)
+                },
                 mutableTransformSpec = {
                     HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
                         backEvent = { backEvent },
                         density = density,
+                        layoutDirection = LayoutDirection.Ltr,
                         scrimColor = Color.Transparent,
                     )
                 },
@@ -307,15 +319,20 @@ class NavigationTransitionsTest {
             transition.DeferredAnimatedContent(
                 transitionSpec = {
                     if (targetState > initialState) {
-                        HorizontalSharedAxisNavigationTransitions.forwardTransform()
+                        HorizontalSharedAxisNavigationTransitions.forwardTransform(
+                            LayoutDirection.Ltr
+                        )
                     } else {
-                        HorizontalSharedAxisNavigationTransitions.backwardTransform()
+                        HorizontalSharedAxisNavigationTransitions.backwardTransform(
+                            LayoutDirection.Ltr
+                        )
                     }
                 },
                 mutableTransformSpec = {
                     HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
                         backEvent = { backEvent },
                         density = density,
+                        layoutDirection = LayoutDirection.Ltr,
                         scrimColor = Color.Transparent,
                     )
                 },
@@ -361,6 +378,220 @@ class NavigationTransitionsTest {
         assertThat(targetBoundsDuringCommit.center.x)
             .isGreaterThan(targetBoundsBeforeCommit.center.x)
         assertThat(targetBoundsDuringCommit.center.x).isLessThan(fullSizePx / 2f)
+        rule.onNodeWithTag("screen_2").assertDoesNotExist()
+        rule.onNodeWithTag("screen_1").assertIsDisplayed()
+        assertThat(targetBounds.width).isWithin(1f).of(fullSizePx)
+    }
+
+    @Test
+    fun horizontalSharedAxis_predictiveBack_rtl_scalesAndPositionsTargetToRightOfInitial() {
+        val state = DeferredTransitionState(2)
+        val backEvent =
+            NavigationEvent(
+                swipeEdge = NavigationEvent.EDGE_RIGHT,
+                progress = 0.5f,
+                touchX = 100f,
+                touchY = 300f,
+            )
+        var initialBounds = Rect.Zero
+        var targetBounds = Rect.Zero
+        val boxSizeDp = 200.dp
+
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                val transition = rememberDeferredTransition(state)
+                val density = LocalDensity.current
+                val layoutDirection = LocalLayoutDirection.current
+                val scrimColor = Color.Black.copy(alpha = 0.2f)
+                transition.DeferredAnimatedContent(
+                    transitionSpec = {
+                        HorizontalSharedAxisNavigationTransitions.backwardTransform(layoutDirection)
+                    },
+                    mutableTransformSpec = {
+                        HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
+                            backEvent = { backEvent },
+                            density = density,
+                            layoutDirection = layoutDirection,
+                            scrimColor = scrimColor,
+                        )
+                    },
+                ) { screen ->
+                    Box(
+                        Modifier.size(boxSizeDp).onGloballyPositioned { coords ->
+                            if (screen == 2) {
+                                initialBounds = coords.boundsInRoot()
+                            } else if (screen == 1) {
+                                targetBounds = coords.boundsInRoot()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        val fullSizePx = with(rule.density) { boxSizeDp.toPx() }
+        rule.mainClock.autoAdvance = false
+
+        rule.runOnIdle { state.defer(1) }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+
+        assertThat(initialBounds.width).isLessThan(fullSizePx)
+        assertThat(targetBounds.width).isWithin(1f).of(initialBounds.width - 0.05f * fullSizePx)
+        assertThat(targetBounds.center.x).isGreaterThan(fullSizePx / 2f)
+        assertThat(targetBounds.center.x).isGreaterThan(initialBounds.center.x)
+    }
+
+    @Test
+    fun horizontalSharedAxis_predictiveBack_rtl_rightEdgeShiftsInitialContentLeftComparedToLeftEdge() {
+        val state = DeferredTransitionState(2)
+        var backEvent by
+            mutableStateOf(
+                NavigationEvent(
+                    swipeEdge = NavigationEvent.EDGE_LEFT,
+                    progress = 0.5f,
+                    touchX = 100f,
+                    touchY = 300f,
+                )
+            )
+        var initialBounds = Rect.Zero
+        val boxSizeDp = 200.dp
+
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                val transition = rememberDeferredTransition(state)
+                val density = LocalDensity.current
+                val layoutDirection = LocalLayoutDirection.current
+                transition.DeferredAnimatedContent(
+                    transitionSpec = {
+                        HorizontalSharedAxisNavigationTransitions.backwardTransform(layoutDirection)
+                    },
+                    mutableTransformSpec = {
+                        HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
+                            backEvent = { backEvent },
+                            density = density,
+                            layoutDirection = layoutDirection,
+                            scrimColor = Color.Transparent,
+                        )
+                    },
+                ) { screen ->
+                    Box(
+                        Modifier.size(boxSizeDp).onGloballyPositioned { coords ->
+                            if (screen == 2) {
+                                initialBounds = coords.boundsInRoot()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        val fullSizePx = with(rule.density) { boxSizeDp.toPx() }
+        rule.mainClock.autoAdvance = false
+
+        rule.runOnIdle { state.defer(1) }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        val leftEdgeCenterX = initialBounds.center.x
+
+        rule.runOnIdle {
+            backEvent =
+                NavigationEvent(
+                    swipeEdge = NavigationEvent.EDGE_RIGHT,
+                    progress = 0.5f,
+                    touchX = 100f,
+                    touchY = 300f,
+                )
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        val rightEdgeCenterX = initialBounds.center.x
+
+        assertThat(leftEdgeCenterX).isWithin(1f).of(fullSizePx / 2f)
+        assertThat(rightEdgeCenterX).isLessThan(leftEdgeCenterX)
+    }
+
+    @Test
+    fun horizontalSharedAxis_predictiveBackCommit_rtl_handsOffContinuouslyAndCompletes() {
+        val state = DeferredTransitionState(2)
+        val backEvent =
+            NavigationEvent(
+                swipeEdge = NavigationEvent.EDGE_RIGHT,
+                progress = 0.5f,
+                touchX = 100f,
+                touchY = 300f,
+            )
+        var initialBounds = Rect.Zero
+        var targetBounds = Rect.Zero
+        val boxSizeDp = 200.dp
+
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                val transition = rememberDeferredTransition(state)
+                val density = LocalDensity.current
+                val layoutDirection = LocalLayoutDirection.current
+                transition.DeferredAnimatedContent(
+                    transitionSpec = {
+                        if (targetState > initialState) {
+                            HorizontalSharedAxisNavigationTransitions.forwardTransform(
+                                layoutDirection
+                            )
+                        } else {
+                            HorizontalSharedAxisNavigationTransitions.backwardTransform(
+                                layoutDirection
+                            )
+                        }
+                    },
+                    mutableTransformSpec = {
+                        HorizontalSharedAxisNavigationTransitions.predictiveBackTransform(
+                            backEvent = { backEvent },
+                            density = density,
+                            layoutDirection = layoutDirection,
+                            scrimColor = Color.Transparent,
+                        )
+                    },
+                ) { screen ->
+                    Box(
+                        Modifier.size(boxSizeDp).testTag("screen_$screen").onGloballyPositioned {
+                            coords ->
+                            if (screen == 2) {
+                                initialBounds = coords.boundsInRoot()
+                            } else if (screen == 1) {
+                                targetBounds = coords.boundsInRoot()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        val fullSizePx = with(rule.density) { boxSizeDp.toPx() }
+        rule.mainClock.autoAdvance = false
+
+        rule.runOnIdle { state.defer(1) }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        val initialBoundsBeforeCommit = initialBounds
+        val targetBoundsBeforeCommit = targetBounds
+
+        rule.runOnIdle { state.animateTo(1) }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        val initialBoundsOnHandoffFrame = initialBounds
+
+        rule.mainClock.advanceTimeBy(32L)
+        rule.waitForIdle()
+        val initialBoundsDuringCommit = initialBounds
+        val targetBoundsDuringCommit = targetBounds
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        assertThat(initialBoundsOnHandoffFrame.left).isWithin(1f).of(initialBoundsBeforeCommit.left)
+        assertThat(initialBoundsDuringCommit.center.x)
+            .isLessThan(initialBoundsBeforeCommit.center.x)
+        assertThat(targetBoundsDuringCommit.center.x).isLessThan(targetBoundsBeforeCommit.center.x)
+        assertThat(targetBoundsDuringCommit.center.x).isGreaterThan(fullSizePx / 2f)
         rule.onNodeWithTag("screen_2").assertDoesNotExist()
         rule.onNodeWithTag("screen_1").assertIsDisplayed()
         assertThat(targetBounds.width).isWithin(1f).of(fullSizePx)
