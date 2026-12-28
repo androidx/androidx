@@ -19,32 +19,244 @@ index b6c7ccc7c2e..618188a901d 100644
      }
  
  private fun AbiVariance.asString(): String =
+diff --git a/buildSrc-tests/src/test/java/androidx/build/SdkResourceGeneratorTest.kt b/buildSrc-tests/src/test/java/androidx/build/SdkResourceGeneratorTest.kt
+index 30e4e344536..40257b9001d 100644
+--- a/buildSrc-tests/src/test/java/androidx/build/SdkResourceGeneratorTest.kt
++++ b/buildSrc-tests/src/test/java/androidx/build/SdkResourceGeneratorTest.kt
+@@ -23,7 +23,7 @@ import net.saff.checkmark.Checkmark.Companion.check
+ import org.gradle.api.plugins.ExtraPropertiesExtension
+ import org.gradle.api.provider.Provider
+ import org.gradle.testfixtures.ProjectBuilder
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ import org.junit.Test
+ 
+ class SdkResourceGeneratorTest {
+@@ -33,8 +33,8 @@ class SdkResourceGeneratorTest {
+         project.extensions.create(
+             "androidXConfiguration",
+             AndroidXConfigImpl::class.java,
+-            project.provider { KotlinVersion.KOTLIN_1_8 },
+-            project.provider { "1.8.21" },
++            project.provider { KotlinVersion.V2_3 },
++            project.provider { "2.3.20" },
+         )
+ 
+         project.setSupportRootFolder(File("files/support"))
 diff --git a/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt b/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
-index 1346e0903b7..b2d519cc8c6 100644
+index b83a17ac339..1760b4fa4f7 100644
 --- a/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
 +++ b/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
-@@ -410,6 +410,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
+@@ -127,12 +127,12 @@ import org.gradle.kotlin.dsl.withType
+ import org.gradle.plugin.devel.plugins.JavaGradlePluginPlugin
+ import org.gradle.plugin.devel.tasks.ValidatePlugins
+ import org.gradle.process.CommandLineArgumentProvider
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
+ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
+ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+ import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+ import org.jetbrains.kotlin.gradle.plugin.KotlinBaseApiPlugin
+ import org.jetbrains.kotlin.gradle.plugin.KotlinBasePluginWrapper
+ import org.jetbrains.kotlin.gradle.plugin.KotlinMultiplatformPluginWrapper
+@@ -394,26 +394,28 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
+             }
+         }
+ 
+-        fun Provider<String>.toKotlinVersionProvider() = map { version ->
+-            KotlinVersion.fromVersion(version.substringBeforeLast('.'))
++        fun Provider<String>.toKotlinVersionProvider() = map { version: String ->
++            kotlinVersionFromString(version.substringBeforeLast('.'))
+         }
+ 
+         // Set the Kotlin compiler's API and language version to ensure bytecode is compatible.
+         val kotlinVersionProvider = kotlinVersionStringProvider.toKotlinVersionProvider()
+         tasks.configureEach { task ->
+             if (task is KotlinCompilationTask<*>) {
+-                task.compilerOptions.apiVersion.set(kotlinVersionProvider)
+-                task.compilerOptions.languageVersion.set(kotlinVersionProvider)
++                task.compilerOptions {
++                    apiVersion.set(kotlinVersionProvider)
++                    languageVersion.set(kotlinVersionProvider)
++                }
+             }
+         }
+ 
+-        // Specify coreLibrariesVersion for consumption by Kotlin Gradle Plugin. Note that KGP does
+-        // not explicitly support varying the version between tasks/configurations for a given
++        // Specify coreKotlinLibrariesVersion for consumption by Kotlin Gradle Plugin. Note that KGP
++        // does not explicitly support varying the version between tasks/configurations for a given
+         // project, so this is not strictly correct. Picking the non-test (e.g. lower) value seems
          // to work, though.
          afterEvaluate { evaluatedProject ->
              evaluatedProject.kotlinExtensionOrNull?.let { kotlinExtension ->
-+                @Suppress("DEPRECATION")
-                 kotlinExtension.coreLibrariesVersion = kotlinVersionStringProvider.get()
+-                kotlinExtension.coreLibrariesVersion = kotlinVersionStringProvider.get()
++                kotlinExtension.coreKotlinLibrariesVersion.set(kotlinVersionStringProvider)
              }
              if (evaluatedProject.androidXExtension.shouldPublish.get()) {
+                 tasks.register(
+@@ -574,7 +576,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
+                 // annotations, so adding e.g. @Deprecated to an already-annotated function doesn't
+                 // change the classpath snapshot that dependents use as their KotlinCompile cache
+                 // key.
+-                if (androidXExtension.kotlinApiVersion.get() < KotlinVersion.KOTLIN_2_4) {
++                if (androidXExtension.kotlinApiVersion.get() < KotlinVersion.V2_4) {
+                     args += "-Xannotations-in-metadata"
+                 }
+                 val softwareType = androidXExtension.type.get()
+@@ -1747,12 +1749,12 @@ internal fun String.camelCase() = replaceFirstChar {
+ private fun AndroidXExtension.getKotlinVersionDependentArgProvider(): Provider<List<String>> {
+     return kotlinApiVersion.map { version ->
+         buildList {
+-            if (version < KotlinVersion.KOTLIN_2_4) {
++            if (version < KotlinVersion.V2_4) {
+                 // Apply constructor property annotations to param + property.
+                 // https://youtrack.jetbrains.com/issue/KT-73255
+                 add("-Xannotation-default-target=param-property")
+             }
+-            if (version < KotlinVersion.KOTLIN_2_5) {
++            if (version < KotlinVersion.V2_5) {
+                 // Check ignored return values on marked APIs (no ABI/metadata change).
+                 // https://youtrack.jetbrains.com/issue/KT-12719
+                 add("-Xreturn-value-checker=check")
+@@ -1760,3 +1762,10 @@ private fun AndroidXExtension.getKotlinVersionDependentArgProvider(): Provider<L
+         }
+     }
+ }
++
++internal fun kotlinVersionFromString(version: String): KotlinVersion =
++    KotlinVersion.entries.firstOrNull { it.stringValue == version }
++        ?: throw IllegalArgumentException(
++            "Unknown Kotlin version: $version, available versions are " +
++                KotlinVersion.entries.joinToString { it.stringValue }
++        )
+diff --git a/buildSrc/private/src/main/kotlin/androidx/build/CheckKotlinApiTargetTask.kt b/buildSrc/private/src/main/kotlin/androidx/build/CheckKotlinApiTargetTask.kt
+index 17222add0ca..ac1315ef333 100644
+--- a/buildSrc/private/src/main/kotlin/androidx/build/CheckKotlinApiTargetTask.kt
++++ b/buildSrc/private/src/main/kotlin/androidx/build/CheckKotlinApiTargetTask.kt
+@@ -25,7 +25,7 @@ import org.gradle.api.tasks.Internal
+ import org.gradle.api.tasks.OutputFile
+ import org.gradle.api.tasks.TaskAction
+ import org.gradle.work.DisableCachingByDefault
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ 
+ /** Check if the kotlin-stdlib transitive dependencies are the same as the project specified one. */
+ @DisableCachingByDefault(because = "not worth caching")
+@@ -78,7 +78,7 @@ abstract class CheckKotlinApiTargetTask : DefaultTask() {
+                 .asSequence()
+                 .filter { it.first.startsWith("kotlin-stdlib:") }
+                 .map { it.first.substringAfter(":") to it.second }
+-                .map { KotlinVersion.fromVersion(it.first.substringBeforeLast('.')) to it.second }
++                .map { kotlinVersionFromString(it.first.substringBeforeLast('.')) to it.second }
+                 .filter { it.first > kotlinTarget.get() }
+                 .map { "${it.second} (${it.first})" }
+                 .toList()
+diff --git a/buildSrc/private/src/main/kotlin/androidx/build/kythe/GenerateKotlinKzipTask.kt b/buildSrc/private/src/main/kotlin/androidx/build/kythe/GenerateKotlinKzipTask.kt
+index b9829b5b1dc..7a92d5ea27d 100644
+--- a/buildSrc/private/src/main/kotlin/androidx/build/kythe/GenerateKotlinKzipTask.kt
++++ b/buildSrc/private/src/main/kotlin/androidx/build/kythe/GenerateKotlinKzipTask.kt
+@@ -142,9 +142,9 @@ constructor(private val execOperations: ExecOperations) : DefaultTask() {
+                     "-no-reflect",
+                     "-no-stdlib",
+                     "-api-version",
+-                    kotlinTarget.get().apiVersion.version,
++                    kotlinTarget.get().apiVersion,
+                     "-language-version",
+-                    kotlinTarget.get().apiVersion.version,
++                    kotlinTarget.get().apiVersion,
+                     "-opt-in=kotlin.contracts.ExperimentalContracts",
+                 )
+             )
+diff --git a/buildSrc/private/src/main/kotlin/androidx/build/metalava/MetalavaTasks.kt b/buildSrc/private/src/main/kotlin/androidx/build/metalava/MetalavaTasks.kt
+index 08c9a3db8d2..699f0b94458 100644
+--- a/buildSrc/private/src/main/kotlin/androidx/build/metalava/MetalavaTasks.kt
++++ b/buildSrc/private/src/main/kotlin/androidx/build/metalava/MetalavaTasks.kt
+@@ -38,7 +38,7 @@ import org.gradle.api.file.FileCollection
+ import org.gradle.api.file.RegularFile
+ import org.gradle.api.provider.Provider
+ import org.gradle.api.tasks.TaskProvider
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+ 
+ internal object MetalavaTasks {
+diff --git a/buildSrc/private/src/main/kotlin/androidx/build/metalava/RegenerateCompatibilityApiTask.kt b/buildSrc/private/src/main/kotlin/androidx/build/metalava/RegenerateCompatibilityApiTask.kt
+index 7479649dcce..8861ac6894a 100644
+--- a/buildSrc/private/src/main/kotlin/androidx/build/metalava/RegenerateCompatibilityApiTask.kt
++++ b/buildSrc/private/src/main/kotlin/androidx/build/metalava/RegenerateCompatibilityApiTask.kt
+@@ -45,7 +45,7 @@ import org.gradle.api.tasks.TaskAction
+ import org.gradle.api.tasks.TaskProvider
+ import org.gradle.kotlin.dsl.named
+ import org.gradle.workers.WorkerExecutor
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+ 
+ /**
+diff --git a/buildSrc/private/src/main/kotlin/androidx/build/metalava/SourceMetalavaTask.kt b/buildSrc/private/src/main/kotlin/androidx/build/metalava/SourceMetalavaTask.kt
+index 7dd933c732a..8d68f8a9854 100644
+--- a/buildSrc/private/src/main/kotlin/androidx/build/metalava/SourceMetalavaTask.kt
++++ b/buildSrc/private/src/main/kotlin/androidx/build/metalava/SourceMetalavaTask.kt
+@@ -37,7 +37,7 @@ import org.gradle.api.tasks.Optional
+ import org.gradle.api.tasks.PathSensitive
+ import org.gradle.api.tasks.PathSensitivity
+ import org.gradle.workers.WorkerExecutor
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ 
+ /** A metalava task that takes source code as input (other tasks take signature files). */
+ @CacheableTask
+@@ -362,7 +362,7 @@ internal abstract class SourceMetalavaTask(workerExecutor: WorkerExecutor) :
+             add(projectXml.path)
+ 
+             add("--kotlin-source")
+-            add(kotlinSourceLevel.get().version)
++            add(kotlinSourceLevel.get().stringValue)
+ 
+             // Skip reading comments in Metalava for two reasons:
+             // - We prefer for developers to specify api information via annotations instead
 diff --git a/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt b/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt
-index 54384f2cdf1..788818642e2 100644
+index 54384f2cdf1..08cebf33a15 100644
 --- a/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt
 +++ b/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt
+@@ -18,7 +18,7 @@ package androidx.build
+ 
+ import org.gradle.api.Project
+ import org.gradle.api.provider.Provider
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ 
+ /** Public-facing interface for the `androidx` configuration DSL. */
+ interface AndroidXConfiguration {
 @@ -38,11 +38,10 @@ interface AndroidXConfiguration {
  }
  
  enum class KotlinTarget(val apiVersion: KotlinVersion, val catalogVersion: String) {
 -    KOTLIN_2_2(KotlinVersion.KOTLIN_2_2, "kotlin22"),
-     KOTLIN_2_3(KotlinVersion.KOTLIN_2_3, "kotlin23"),
-     KOTLIN_2_4(KotlinVersion.KOTLIN_2_4, "kotlin24"),
-     KOTLIN_2_5(KotlinVersion.KOTLIN_2_5, "kotlin25"),
+-    KOTLIN_2_3(KotlinVersion.KOTLIN_2_3, "kotlin23"),
+-    KOTLIN_2_4(KotlinVersion.KOTLIN_2_4, "kotlin24"),
+-    KOTLIN_2_5(KotlinVersion.KOTLIN_2_5, "kotlin25"),
 -    DEFAULT(KOTLIN_2_2),
++    KOTLIN_2_3(KotlinVersion.V2_3, "kotlin23"),
++    KOTLIN_2_4(KotlinVersion.V2_4, "kotlin24"),
++    KOTLIN_2_5(KotlinVersion.V2_5, "kotlin25"),
 +    DEFAULT(KOTLIN_2_3),
      LATEST(KOTLIN_2_5);
  
      constructor(
+diff --git a/buildSrc/public/src/main/kotlin/androidx/build/AndroidXExtension.kt b/buildSrc/public/src/main/kotlin/androidx/build/AndroidXExtension.kt
+index 8f77715b416..d17c5ca2e0e 100644
+--- a/buildSrc/public/src/main/kotlin/androidx/build/AndroidXExtension.kt
++++ b/buildSrc/public/src/main/kotlin/androidx/build/AndroidXExtension.kt
+@@ -34,7 +34,7 @@ import org.gradle.api.provider.Provider
+ import org.gradle.api.provider.SetProperty
+ import org.gradle.kotlin.dsl.named
+ import org.gradle.kotlin.dsl.property
+-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
++import org.jetbrains.kotlin.buildtools.api.arguments.enums.KotlinVersion
+ 
+ /** Extension for [AndroidXImplPlugin] that's responsible for holding configuration options. */
+ abstract class AndroidXExtension(
