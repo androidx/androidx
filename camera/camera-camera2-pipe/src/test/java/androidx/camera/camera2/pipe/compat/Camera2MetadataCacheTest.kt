@@ -20,8 +20,14 @@ import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.params.MultiResolutionStreamConfigurationMap
+import android.hardware.camera2.params.MultiResolutionStreamInfo
 import android.os.Build
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.CameraMetadata.Companion.multiResolutionStreamConfigurationMap
+import androidx.camera.camera2.pipe.CameraPipe
+import androidx.camera.camera2.pipe.PlatformApiCompat
+import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.core.Permissions
 import androidx.camera.camera2.pipe.core.SystemTimeSource
 import androidx.camera.camera2.pipe.testing.FakeThreads
@@ -29,6 +35,7 @@ import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.pipe.testing.RobolectricCameras
 import androidx.camera.common.CameraCharacteristicsWrapper
 import androidx.camera.common.CameraId
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -231,5 +238,58 @@ internal class Camera2MetadataCacheTest {
 
         // Verify Characteristics Caching: mock was only called once for camera0.value
         verify(mockCameraManager, times(1)).getCameraExtensionCharacteristics(camera0.value)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Config(minSdk = Build.VERSION_CODES.S)
+    fun cameraMetadata_passesPlatformApiCompatToMultiResolutionStreamConfigurationMap() = runTest {
+        val mockCharacteristics = mock<CameraCharacteristics>()
+        val mockMrMap = mock<MultiResolutionStreamConfigurationMap>()
+        whenever(
+                mockCharacteristics.get(
+                    CameraCharacteristics.SCALER_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP
+                )
+            )
+            .thenReturn(mockMrMap)
+        val mockContext = mock<Context>()
+        val mockCameraManager = mock<CameraManager>()
+        whenever(mockContext.getSystemService(Context.CAMERA_SERVICE)).thenReturn(mockCameraManager)
+        whenever(mockCameraManager.getCameraCharacteristics("0")).thenReturn(mockCharacteristics)
+
+        val streamInfo = MultiResolutionStreamInfo(4000, 3000, "2")
+        val platformApiCompat =
+            object : PlatformApiCompat {
+                override fun isMultiResolutionRawFormatsEnabled(): Boolean = true
+
+                override fun getMixedRawOutputInfo(
+                    multiResolutionStreamConfigurationMap: MultiResolutionStreamConfigurationMap
+                ): Collection<MultiResolutionStreamInfo> = listOf(streamInfo)
+
+                override fun isMixedRawConcurrencySupported(
+                    multiResolutionStreamConfigurationMap: MultiResolutionStreamConfigurationMap
+                ): Boolean = true
+
+                override fun getFormat(multiResolutionStreamInfo: MultiResolutionStreamInfo): Int =
+                    StreamFormat.RAW14.value
+            }
+
+        val cache =
+            Camera2MetadataCache(
+                mockContext,
+                FakeThreads.fromTestScope(this),
+                Permissions(mockContext),
+                SystemTimeSource(),
+                CameraPipe.Config(appContext = mockContext, platformApiCompat = platformApiCompat),
+            )
+
+        val mrMap =
+            checkNotNull(
+                cache.awaitCameraMetadata(CameraId("0")).multiResolutionStreamConfigurationMap
+            )
+
+        assertThat(mrMap.getMixedRawOutputInfo()).containsExactly(streamInfo)
+        assertThat(mrMap.isMixedRawConcurrencySupported()).isTrue()
+        assertThat(mrMap.getFormat(streamInfo)).isEqualTo(StreamFormat.RAW14)
     }
 }

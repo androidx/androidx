@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.Handler
 import android.view.Surface
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.ImageSourceConfig
 import androidx.camera.camera2.pipe.MemoryEstimator
@@ -48,6 +49,7 @@ constructor(
     private val threads: Threads,
     cameraMetadata: CameraMetadata,
     private val memoryEstimator: MemoryEstimator,
+    private val cameraPipeConfig: CameraPipe.Config? = null,
 ) : ImageSources {
 
     // See: b/172464059
@@ -158,6 +160,7 @@ constructor(
                     executorProvider(),
                     usageFlags,
                     enableConcurrentOutputs,
+                    cameraPipeConfig?.platformApiCompat,
                 )
             return ImageReaderImageSource.create(imageReader, memoryEstimator, enforceMemoryLimits)
         }

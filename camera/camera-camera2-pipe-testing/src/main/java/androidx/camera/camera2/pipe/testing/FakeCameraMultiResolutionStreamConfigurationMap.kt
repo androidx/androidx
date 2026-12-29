@@ -30,6 +30,10 @@ public class FakeCameraMultiResolutionStreamConfigurationMap(
     private val inputMultiResStreamFormatsByFormat:
         Map<StreamFormat, List<MultiResolutionStreamInfo>> =
         emptyMap(),
+    private val mixedRawOutputInfo: List<MultiResolutionStreamInfo> = emptyList(),
+    private val mixedRawConcurrencySupported: Boolean = false,
+    private val streamInfoFormats: Map<MultiResolutionStreamInfo, StreamFormat> = emptyMap(),
+    private val concurrentReaderFormats: Set<StreamFormat> = emptySet(),
 ) : CameraMultiResolutionStreamConfigurationMap {
     override fun getOutputFormats(): List<StreamFormat> = outputFormats.distinct()
 
@@ -41,9 +45,15 @@ public class FakeCameraMultiResolutionStreamConfigurationMap(
     override fun getInputInfo(format: StreamFormat): List<MultiResolutionStreamInfo> =
         inputMultiResStreamFormatsByFormat[format] ?: emptyList()
 
-    override fun isConcurrentReadersSupported(format: StreamFormat): Boolean {
-        TODO("Not yet implemented")
-    }
+    override fun isConcurrentReadersSupported(format: StreamFormat): Boolean =
+        format in concurrentReaderFormats
+
+    override fun getMixedRawOutputInfo(): List<MultiResolutionStreamInfo> = mixedRawOutputInfo
+
+    override fun isMixedRawConcurrencySupported(): Boolean = mixedRawConcurrencySupported
+
+    override fun getFormat(streamInfo: MultiResolutionStreamInfo): StreamFormat =
+        streamInfoFormats[streamInfo] ?: StreamFormat.UNKNOWN
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any> unwrapAs(type: Class<T>): T? =

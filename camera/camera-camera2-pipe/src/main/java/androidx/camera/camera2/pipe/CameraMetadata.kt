@@ -30,6 +30,7 @@ import androidx.annotation.RestrictTo
 import androidx.camera.camera2.pipe.compat.Api33Compat
 import androidx.camera.camera2.pipe.compat.Api34Compat
 import androidx.camera.camera2.pipe.compat.Api35Compat
+import androidx.camera.camera2.pipe.compat.Camera2CameraMetadata
 import androidx.camera.camera2.pipe.compat.Camera2ColorSpaceProfiles
 import androidx.camera.camera2.pipe.compat.Camera2MultiResolutionStreamConfigurationMap
 import androidx.camera.camera2.pipe.compat.Camera2StreamConfigurationMap
@@ -315,7 +316,12 @@ public interface CameraMetadata : CameraCharacteristicsWrapper {
                 this[CAMERA_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP]
                     ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         this[CameraCharacteristics.SCALER_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP]
-                            ?.let { Camera2MultiResolutionStreamConfigurationMap(it) }
+                            ?.let {
+                                Camera2MultiResolutionStreamConfigurationMap(
+                                    it,
+                                    (this as? Camera2CameraMetadata)?.platformApiCompat,
+                                )
+                            }
                     } else {
                         null
                     }

@@ -49,6 +49,18 @@ class FakeCamera2MultiResolutionStreamConfigurationMapTest {
                 ),
             outputMultiResStreamFormatsByFormat =
                 mapOf(StreamFormat.JPEG to listOf(MultiResolutionStreamInfo(1024, 768, "1"))),
+            mixedRawOutputInfo =
+                listOf(
+                    MultiResolutionStreamInfo(4080, 3064, "2"),
+                    MultiResolutionStreamInfo(4032, 3024, "3"),
+                ),
+            mixedRawConcurrencySupported = true,
+            streamInfoFormats =
+                mapOf(
+                    MultiResolutionStreamInfo(4080, 3064, "2") to StreamFormat.RAW12,
+                    MultiResolutionStreamInfo(4032, 3024, "3") to StreamFormat.RAW10,
+                ),
+            concurrentReaderFormats = setOf(StreamFormat.JPEG, StreamFormat.RAW_SENSOR),
         )
 
     @Test
@@ -81,6 +93,38 @@ class FakeCamera2MultiResolutionStreamConfigurationMapTest {
         assertThat(configMap.getInputInfo(StreamFormat.RAW10))
             .isEqualTo(listOf(MultiResolutionStreamInfo(3840, 2160, "1")))
         assertThat(configMap.getInputInfo(StreamFormat.PRIVATE)).isEmpty()
+    }
+
+    @Test
+    fun isConcurrentReadersSupported_returnsConfiguredFormats() {
+        assertThat(configMap.isConcurrentReadersSupported(StreamFormat.JPEG)).isTrue()
+        assertThat(configMap.isConcurrentReadersSupported(StreamFormat.RAW_SENSOR)).isTrue()
+        assertThat(configMap.isConcurrentReadersSupported(StreamFormat.RAW10)).isFalse()
+    }
+
+    @Test
+    fun getMixedRawOutputInfo_returnsConfiguredInfo() {
+        assertThat(configMap.getMixedRawOutputInfo())
+            .containsExactly(
+                MultiResolutionStreamInfo(4080, 3064, "2"),
+                MultiResolutionStreamInfo(4032, 3024, "3"),
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun isMixedRawConcurrencySupported_returnsConfiguredValue() {
+        assertThat(configMap.isMixedRawConcurrencySupported()).isTrue()
+    }
+
+    @Test
+    fun getFormat_returnsConfiguredFormatOrUnknown() {
+        assertThat(configMap.getFormat(MultiResolutionStreamInfo(4080, 3064, "2")))
+            .isEqualTo(StreamFormat.RAW12)
+        assertThat(configMap.getFormat(MultiResolutionStreamInfo(4032, 3024, "3")))
+            .isEqualTo(StreamFormat.RAW10)
+        assertThat(configMap.getFormat(MultiResolutionStreamInfo(1024, 768, "1")))
+            .isEqualTo(StreamFormat.UNKNOWN)
     }
 
     @Test

@@ -28,6 +28,7 @@ import androidx.annotation.RequiresApi
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.OutputStream
+import androidx.camera.camera2.pipe.PlatformApiCompat
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.compat.Api28Compat
@@ -35,6 +36,7 @@ import androidx.camera.camera2.pipe.compat.Api29Compat
 import androidx.camera.camera2.pipe.compat.Api33Compat
 import androidx.camera.camera2.pipe.compat.Api37Compat
 import androidx.camera.camera2.pipe.core.Log
+import androidx.camera.camera2.pipe.isMultiResolutionRaw
 import java.lang.Class
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executor
@@ -220,7 +222,7 @@ internal constructor(
 @RequiresApi(31)
 public class AndroidMultiResolutionImageReader(
     private val multiResolutionImageReader: MultiResolutionImageReader,
-    private val streamFormat: StreamFormat,
+    private val streamFormat: StreamFormat?,
     override val capacity: Int,
     override val usageFlags: Long?,
     private val streamId: StreamId,
@@ -228,6 +230,7 @@ public class AndroidMultiResolutionImageReader(
     private val streamInfoToOutputIdMap: Map<MultiResolutionStreamInfo, OutputId>,
     private val surfaceToOutputIdMap: Map<Surface, OutputId>,
     private val concurrentOutputsEnabled: Boolean,
+    private val outputIdToFormatMap: Map<OutputId, StreamFormat> = emptyMap(),
 ) : ImageReaderWrapper, ImageReader.OnImageAvailableListener, CameraOnActiveOutputSurfacesListener {
     private val singleOutputIdSets = surfaceToOutputIdMap.mapValues { setOf(it.value) }
     private val imageReaderSet = CopyOnWriteArraySet<ImageReader>()
@@ -340,25 +343,35 @@ public class AndroidMultiResolutionImageReader(
 
     override fun toString(): String {
         val sizeString =
-            streamInfoToOutputIdMap.keys.joinToString(prefix = "[", postfix = "]") {
-                "${it.physicalCameraId}:w${it.width}h${it.height}"
+            streamInfoToOutputIdMap.entries.joinToString(prefix = "[", postfix = "]") {
+                (streamInfo, outputId) ->
+                val formatSuffix =
+                    if (streamFormat == null) {
+                        outputIdToFormatMap[outputId]?.let { ":${it.name}" } ?: ""
+                    } else {
+                        ""
+                    }
+                "${streamInfo.physicalCameraId}:w${streamInfo.width}h${streamInfo.height}$formatSuffix"
             }
+        val formatString = streamFormat?.let { "-${it.name}" } ?: ""
         return "MultiResolutionImageReader@${super.hashCode().toString(16)}" +
-            "-${streamFormat.name}" +
+            formatString +
             "-$sizeString"
     }
 
     public companion object {
         @RequiresApi(31)
         public fun create(
-            outputFormat: Int,
+            outputFormat: Int?,
             streamId: StreamId,
             outputs: List<OutputStream>,
             capacity: Int,
             executor: Executor,
             usageFlags: Long?,
             enableConcurrentOutputs: Boolean,
+            platformApiCompat: PlatformApiCompat? = null,
         ): ImageReaderWrapper {
+            require(outputs.isNotEmpty()) { "Outputs cannot be empty!" }
             require(capacity > 0) { "Capacity ($capacity) must be > 0" }
             if (enableConcurrentOutputs) {
                 require(Build.VERSION.SDK_INT >= 37) {
@@ -375,28 +388,64 @@ public class AndroidMultiResolutionImageReader(
             }
 
             // Create and configure a new MultiResolutionImageReader
-            val streamInfoToOutputIdMap = outputs.associate {
-                MultiResolutionStreamInfo(it.size.width, it.size.height, it.camera.value) to it.id
-            }
-            val streamInfos = streamInfoToOutputIdMap.keys
+            val firstOutputFormat = outputs.first().format
+            val hasTheSameFormat = outputs.all { it.format == firstOutputFormat }
+            val streamInfoToOutputIdMap: Map<MultiResolutionStreamInfo, OutputId>
+            val multiResolutionImageReader: MultiResolutionImageReader
+            val streamFormat: StreamFormat?
 
-            val multiResolutionImageReader =
-                if (Build.VERSION.SDK_INT >= 37) {
-                    Api37Compat.buildMultiResolutionImageReader(
-                        streamInfos,
-                        outputFormat,
+            if (hasTheSameFormat) {
+                val singleFormat = outputFormat ?: firstOutputFormat.value
+                streamInfoToOutputIdMap = outputs.associate {
+                    MultiResolutionStreamInfo(it.size.width, it.size.height, it.camera.value) to
+                        it.id
+                }
+                val streamInfos = streamInfoToOutputIdMap.keys
+                multiResolutionImageReader =
+                    if (Build.VERSION.SDK_INT >= 37) {
+                        Api37Compat.buildMultiResolutionImageReader(
+                            streamInfos,
+                            singleFormat,
+                            capacity,
+                            usageFlags,
+                            enableConcurrentOutputs,
+                        )
+                    } else if (
+                        usageFlags != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+                    ) {
+                        MultiResolutionImageReader(streamInfos, singleFormat, capacity, usageFlags)
+                    } else {
+                        check(usageFlags == null)
+                        MultiResolutionImageReader(streamInfos, singleFormat, capacity)
+                    }
+                streamFormat = StreamFormat(singleFormat)
+            } else {
+                require(outputs.all { it.format.isMultiResolutionRaw() }) {
+                    "Differing formats in MultiResolutionImageReader are only supported for RAW formats"
+                }
+                require(
+                    platformApiCompat != null &&
+                        platformApiCompat.isMultiResolutionRawFormatsEnabled()
+                ) {
+                    "Mixed-format RAW MultiResolutionImageReaders are not supported on this device"
+                }
+                streamInfoToOutputIdMap = outputs.associate {
+                    platformApiCompat.newMultiResolutionStreamInfo(
+                        it.size.width,
+                        it.size.height,
+                        it.camera.value,
+                        it.format.value,
+                    ) to it.id
+                }
+                multiResolutionImageReader =
+                    platformApiCompat.buildMultiResolutionImageReader(
+                        streamInfoToOutputIdMap.keys,
                         capacity,
                         usageFlags,
                         enableConcurrentOutputs,
                     )
-                } else if (
-                    usageFlags != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
-                ) {
-                    MultiResolutionImageReader(streamInfos, outputFormat, capacity, usageFlags)
-                } else {
-                    check(usageFlags == null)
-                    MultiResolutionImageReader(streamInfos, outputFormat, capacity)
-                }
+                streamFormat = null
+            }
 
             val outputConfigurations =
                 OutputConfiguration.createInstancesForMultiResolutionOutput(
@@ -414,7 +463,7 @@ public class AndroidMultiResolutionImageReader(
             val androidMultiResolutionImageReader =
                 AndroidMultiResolutionImageReader(
                     multiResolutionImageReader,
-                    StreamFormat(outputFormat),
+                    streamFormat,
                     capacity,
                     usageFlags,
                     streamId,
@@ -422,6 +471,12 @@ public class AndroidMultiResolutionImageReader(
                     streamInfoToOutputIdMap,
                     surfaceToOutputIdMap,
                     enableConcurrentOutputs,
+                    outputIdToFormatMap =
+                        if (hasTheSameFormat) {
+                            emptyMap()
+                        } else {
+                            outputs.associate { it.id to it.format }
+                        },
                 )
             if (Build.VERSION.SDK_INT >= 37 && enableConcurrentOutputs) {
                 Api37Compat.setOnActiveOutputSurfacesListener(
@@ -446,18 +501,26 @@ public class AndroidMultiResolutionImageReader(
             executor: Executor,
             usageFlags: Long?,
             enableConcurrentOutputs: Boolean,
+            platformApiCompat: PlatformApiCompat? = null,
         ): ImageReaderWrapper {
             val outputs = cameraStream.outputs
             require(outputs.isNotEmpty()) { "$cameraStream outputs cannot be empty!" }
-            val format = outputs.first().format
+            val firstFormat = outputs.first().format
+            val outputFormat =
+                if (outputs.all { it.format == firstFormat }) {
+                    firstFormat.value
+                } else {
+                    null
+                }
             return create(
-                format.value,
+                outputFormat,
                 cameraStream.id,
                 outputs,
                 capacity,
                 executor,
                 usageFlags,
                 enableConcurrentOutputs,
+                platformApiCompat,
             )
         }
     }

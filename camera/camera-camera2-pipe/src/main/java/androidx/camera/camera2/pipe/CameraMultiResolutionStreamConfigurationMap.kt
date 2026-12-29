@@ -24,6 +24,7 @@ import androidx.camera.common.UnsafeWrapper
  * A compatibility wrapper for
  * [android.hardware.camera2.params.MultiResolutionStreamConfigurationMap].
  */
+@JvmDefaultWithCompatibility
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface CameraMultiResolutionStreamConfigurationMap : UnsafeWrapper {
     /**
@@ -44,4 +45,22 @@ public interface CameraMultiResolutionStreamConfigurationMap : UnsafeWrapper {
 
     /** Returns true if concurrent image reader output is supported */
     public fun isConcurrentReadersSupported(format: StreamFormat): Boolean
+
+    /**
+     * Returns the list of [MultiResolutionStreamInfo] for mixed-format RAW output streams, or an
+     * empty list if not supported on this device or platform.
+     */
+    public fun getMixedRawOutputInfo(): List<MultiResolutionStreamInfo> = emptyList()
+
+    /**
+     * Returns `true` if concurrent image reader outputs are supported for mixed-format RAW output
+     * streams.
+     */
+    public fun isMixedRawConcurrencySupported(): Boolean = false
+
+    /**
+     * Returns the [StreamFormat] associated with [streamInfo], or [StreamFormat.UNKNOWN] if not
+     * supported on this platform.
+     */
+    public fun getFormat(streamInfo: MultiResolutionStreamInfo): StreamFormat = StreamFormat.UNKNOWN
 }

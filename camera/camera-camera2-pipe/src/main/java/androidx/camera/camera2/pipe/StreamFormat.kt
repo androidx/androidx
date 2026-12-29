@@ -117,3 +117,14 @@ public value class StreamFormat(@ImageFormat public val value: Int) {
     public val name: String
         get() = ImageFormats.name(value)
 }
+
+/**
+ * Returns whether this format is a RAW format supported for mixed-format multi-resolution image
+ * readers ([StreamFormat.RAW_SENSOR], [StreamFormat.RAW10], [StreamFormat.RAW12], or
+ * [StreamFormat.RAW14]).
+ */
+internal fun StreamFormat.isMultiResolutionRaw(): Boolean =
+    this == StreamFormat.RAW_SENSOR ||
+        this == StreamFormat.RAW10 ||
+        this == StreamFormat.RAW12 ||
+        this == StreamFormat.RAW14
