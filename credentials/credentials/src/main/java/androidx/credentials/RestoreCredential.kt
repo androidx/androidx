@@ -34,16 +34,27 @@ import androidx.credentials.internal.RequestValidationHelper
  * sign-in experience. If the [RestoreCredential] is available for an app, the user can be signed in
  * programmatically without the user's input.
  *
- * @param authenticationResponseJson the request the public key credential authentication response
- *   in JSON format that follows the standard webauthn json format shown at
- *   (https://w3c.github.io/webauthn/#dictdef-authenticationresponsejson)
- * @throws IllegalArgumentException If [authenticationResponseJson] is empty, or if it is not a
- *   valid JSON
+ * @property authenticationResponseJson the public key credential authentication response in JSON
+ *   format that follows the standard WebAuthn JSON format shown in the
+ *   [WebAuthn specification](https://w3c.github.io/webauthn/#dictdef-authenticationresponsejson)
  * @see CreateRestoreCredentialRequest on how to create a [RestoreCredential] instance.
  */
 public class RestoreCredential
 private constructor(public val authenticationResponseJson: String, data: Bundle) :
     Credential(TYPE_RESTORE_CREDENTIAL, data) {
+
+    /**
+     * Constructs a [RestoreCredential].
+     *
+     * @param authenticationResponseJson the public key credential authentication response in JSON
+     *   format that follows the standard WebAuthn JSON format shown in the
+     *   [WebAuthn specification](https://w3c.github.io/webauthn/#dictdef-authenticationresponsejson)
+     * @throws IllegalArgumentException if [authenticationResponseJson] is empty, or is not a valid
+     *   JSON
+     */
+    public constructor(
+        authenticationResponseJson: String
+    ) : this(authenticationResponseJson, toBundle(authenticationResponseJson))
 
     init {
         require(RequestValidationHelper.isValidJSON(authenticationResponseJson)) {
@@ -52,6 +63,13 @@ private constructor(public val authenticationResponseJson: String, data: Bundle)
     }
 
     public companion object {
+        @JvmStatic
+        internal fun toBundle(authenticationResponseJson: String): Bundle {
+            val bundle = Bundle()
+            bundle.putString(BUNDLE_KEY_GET_RESTORE_CREDENTIAL_RESPONSE, authenticationResponseJson)
+            return bundle
+        }
+
         @JvmStatic
         internal fun createFrom(data: Bundle): RestoreCredential {
             val responseJson =
