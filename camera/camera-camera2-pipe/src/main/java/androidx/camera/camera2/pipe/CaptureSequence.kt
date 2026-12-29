@@ -53,28 +53,26 @@ public object CaptureSequences {
     public inline fun <T> CaptureSequence<T>.invokeOnRequests(
         crossinline fn: (RequestMetadata, Int, Request.Listener) -> Any
     ) {
-        Debug.traceStart { "InvokeInternalListeners" }
-        // Always invoke the internal listener first on all of the internal listeners for the
-        // entire sequence before invoking the listeners specified in the specific requests
-        for (i in captureMetadataList.indices) {
-            val request = captureMetadataList[i]
-            for (listenerIndex in listeners.indices) {
-                val _ = fn(request, i, listeners[listenerIndex])
+        Debug.trace("InvokeInternalListeners") {
+            // Always invoke the internal listener first on all of the internal listeners for the
+            // entire sequence before invoking the listeners specified in the specific requests
+            for (i in captureMetadataList.indices) {
+                val request = captureMetadataList[i]
+                for (listenerIndex in listeners.indices) {
+                    val _ = fn(request, i, listeners[listenerIndex])
+                }
             }
         }
 
-        Debug.traceStop()
-        Debug.traceStart { "InvokeRequestListeners" }
-
-        // Invoke the listeners that were defined on the individual requests.
-        for (i in captureMetadataList.indices) {
-            val request = captureMetadataList[i]
-            for (listenerIndex in request.request.listeners.indices) {
-                val _ = fn(request, i, request.request.listeners[listenerIndex])
+        Debug.trace("InvokeRequestListeners") {
+            // Invoke the listeners that were defined on the individual requests.
+            for (i in captureMetadataList.indices) {
+                val request = captureMetadataList[i]
+                for (listenerIndex in request.request.listeners.indices) {
+                    val _ = fn(request, i, request.request.listeners[listenerIndex])
+                }
             }
         }
-
-        Debug.traceStop()
     }
 
     /**
@@ -85,22 +83,19 @@ public object CaptureSequences {
         request: RequestMetadata,
         crossinline fn: (Request.Listener) -> Any,
     ) {
-        Debug.traceStart { "InvokeInternalListeners" }
-
-        // Always invoke the sequence listeners first so that internal state can be updated before
-        // specific requests receive the callback.
-        for (i in listeners.indices) {
-            val _ = fn(listeners[i])
+        Debug.trace("InvokeInternalListeners") {
+            // Always invoke the sequence listeners first so that internal state can be updated
+            // before specific requests receive the callback.
+            for (i in listeners.indices) {
+                val _ = fn(listeners[i])
+            }
         }
 
-        Debug.traceStop()
-        Debug.traceStart { "InvokeRequestListeners" }
-
-        // Invoke the listeners that were defined on this request.
-        for (i in request.request.listeners.indices) {
-            val _ = fn(request.request.listeners[i])
+        Debug.trace("InvokeRequestListeners") {
+            // Invoke the listeners that were defined on this request.
+            for (i in request.request.listeners.indices) {
+                val _ = fn(request.request.listeners[i])
+            }
         }
-
-        Debug.traceStop()
     }
 }

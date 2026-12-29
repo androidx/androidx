@@ -19,6 +19,8 @@ package androidx.camera.camera2.pipe.core
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureRequest.CONTROL_AF_REGIONS
 import android.hardware.camera2.params.MeteringRectangle
+import android.os.Build
+import android.os.Trace
 import android.util.Size
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
@@ -29,17 +31,31 @@ import androidx.camera.camera2.pipe.testing.FakeMetadata
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.common.CameraId
 import androidx.test.core.app.ApplicationProvider
+import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowTrace
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
 @Config(sdk = [Config.ALL_SDKS])
 class DebugTest {
+    @Before
+    fun setUp() {
+        ShadowTrace.reset()
+    }
+
+    @After
+    fun tearDown() {
+        ShadowTrace.reset()
+    }
+
     @Test
     fun formatParameterMap_empty() {
         val parameters: Map<CaptureRequest.Key<*>, Any> = emptyMap()
@@ -205,5 +221,284 @@ class DebugTest {
 
         cameraGraph.close()
         simulator.close()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun isTraceEnabled_reflectsSystemTraceStateOnApi29Plus() {
+        ShadowTrace.setEnabled(false)
+        assertThat(Debug.isTraceEnabled()).isFalse()
+
+        ShadowTrace.setEnabled(true)
+        assertThat(Debug.isTraceEnabled()).isTrue()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_lazyLabel_skipsLabelEvaluationAndTraceWhenDisabled() {
+        ShadowTrace.setEnabled(false)
+        var labelEvaluated = false
+
+        val result =
+            Debug.trace({
+                labelEvaluated = true
+                "lazy-disabled"
+            }) {
+                42
+            }
+
+        assertThat(result).isEqualTo(42)
+        assertThat(labelEvaluated).isFalse()
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_stringLabel_skipsTraceWhenDisabled() {
+        ShadowTrace.setEnabled(false)
+
+        val result = Debug.trace("literal-disabled") { "ok" }
+
+        assertThat(result).isEqualTo("ok")
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_lazyLabel_rethrowsWithoutTracingWhenDisabled() {
+        ShadowTrace.setEnabled(false)
+        var labelEvaluated = false
+
+        assertThrows<IllegalStateException> {
+            Debug.trace({
+                labelEvaluated = true
+                "lazy-throw-disabled"
+            }) {
+                throw IllegalStateException()
+            }
+        }
+
+        assertThat(labelEvaluated).isFalse()
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_lazyLabel_recordsSectionWhenEnabled() {
+        ShadowTrace.setEnabled(true)
+        var labelEvaluationCount = 0
+
+        val result =
+            Debug.trace({
+                labelEvaluationCount++
+                "lazy-enabled"
+            }) {
+                assertThat(ShadowTrace.getCurrentSections()).containsExactly("lazy-enabled")
+                7
+            }
+
+        assertThat(result).isEqualTo(7)
+        assertThat(labelEvaluationCount).isEqualTo(1)
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("lazy-enabled")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_stringLabel_recordsSectionWhenEnabled() {
+        ShadowTrace.setEnabled(true)
+
+        val result =
+            Debug.trace("literal-enabled") {
+                assertThat(ShadowTrace.getCurrentSections()).containsExactly("literal-enabled")
+                "done"
+            }
+
+        assertThat(result).isEqualTo("done")
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("literal-enabled")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_endsSectionWhenBlockThrows() {
+        ShadowTrace.setEnabled(true)
+
+        assertThrows<IllegalStateException> {
+            Debug.trace({ "throwing-section" }) { throw IllegalStateException() }
+        }
+
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("throwing-section")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_endsSectionWhenTracingDisabledMidBlock() {
+        ShadowTrace.setEnabled(true)
+
+        Debug.trace({ "toggled-off" }) { ShadowTrace.setEnabled(false) }
+
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("toggled-off")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun trace_doesNotEndEnclosingSectionWhenTracingEnabledMidBlock() {
+        Trace.beginSection("enclosing")
+        try {
+            ShadowTrace.setEnabled(false)
+            var labelEvaluated = false
+
+            Debug.trace({
+                labelEvaluated = true
+                "toggled-on"
+            }) {
+                ShadowTrace.setEnabled(true)
+            }
+
+            assertThat(labelEvaluated).isFalse()
+            assertThat(ShadowTrace.getCurrentSections()).containsExactly("enclosing")
+            assertThat(ShadowTrace.getPreviousSections()).isEmpty()
+        } finally {
+            Trace.endSection()
+        }
+
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("enclosing")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun instrument_skipsTraceWhenDisabled() {
+        ShadowTrace.setEnabled(false)
+
+        val result = Debug.instrument({ "instrument-disabled" }) { 99 }
+
+        assertThat(result).isEqualTo(99)
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun instrument_recordsSectionAndEvaluatesLabelOnceWhenEnabled() {
+        ShadowTrace.setEnabled(true)
+        var labelEvaluationCount = 0
+
+        val result =
+            Debug.instrument({
+                labelEvaluationCount++
+                "instrument-enabled"
+            }) {
+                assertThat(ShadowTrace.getCurrentSections()).containsExactly("instrument-enabled")
+                123
+            }
+
+        assertThat(result).isEqualTo(123)
+        assertThat(labelEvaluationCount).isEqualTo(1)
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("instrument-enabled")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun instrument_endsSectionWhenBlockThrows() {
+        ShadowTrace.setEnabled(true)
+
+        assertThrows<IllegalStateException> {
+            Debug.instrument({ "instrument-throw" }) { throw IllegalStateException() }
+        }
+
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("instrument-throw")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun instrument_endsSectionWhenTracingDisabledMidBlock() {
+        ShadowTrace.setEnabled(true)
+
+        Debug.instrument({ "instrument-toggled-off" }) { ShadowTrace.setEnabled(false) }
+
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("instrument-toggled-off")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun instrument_doesNotEndEnclosingSectionWhenTracingEnabledMidBlock() {
+        Trace.beginSection("enclosing")
+        try {
+            ShadowTrace.setEnabled(false)
+
+            Debug.instrument({ "instrument-toggled-on" }) { ShadowTrace.setEnabled(true) }
+
+            assertThat(ShadowTrace.getCurrentSections()).containsExactly("enclosing")
+            assertThat(ShadowTrace.getPreviousSections()).isEmpty()
+        } finally {
+            Trace.endSection()
+        }
+
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("enclosing")
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.Q)
+    fun lazyOrEmptySet_skipsLabelEvaluationWhenTracingDisabled() {
+        ShadowTrace.setEnabled(false)
+        var labelEvaluated = false
+
+        val lazyValue =
+            lazyOrEmptySet({
+                labelEvaluated = true
+                "lazy-set"
+            }) {
+                setOf("a")
+            }
+
+        assertThat(lazyValue.value).containsExactly("a")
+        assertThat(labelEvaluated).isFalse()
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).isEmpty()
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun isTraceEnabled_returnsTrueOnPreApi29WithoutError() {
+        ShadowTrace.setEnabled(false)
+
+        assertThat(Debug.isTraceEnabled()).isTrue()
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun trace_recordsSectionsOnPreApi29WithoutError() {
+        ShadowTrace.setEnabled(false)
+
+        val result = Debug.trace({ "pre-q-lazy" }) { Debug.trace("pre-q-literal") { 42 } }
+
+        assertThat(result).isEqualTo(42)
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections())
+            .containsExactly("pre-q-literal", "pre-q-lazy")
+            .inOrder()
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.P)
+    fun instrument_recordsSectionOnPreApi29WithoutError() {
+        ShadowTrace.setEnabled(false)
+
+        val result = Debug.instrument({ "pre-q-instrument" }) { 7 }
+
+        assertThat(result).isEqualTo(7)
+        assertThat(ShadowTrace.getCurrentSections()).isEmpty()
+        assertThat(ShadowTrace.getPreviousSections()).containsExactly("pre-q-instrument")
     }
 }

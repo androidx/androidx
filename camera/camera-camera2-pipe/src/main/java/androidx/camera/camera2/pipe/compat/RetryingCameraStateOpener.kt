@@ -116,7 +116,7 @@ constructor(private val cameraManager: Provider<CameraManager>, private val thre
     )
     override suspend fun openCamera(cameraId: CameraId, stateCallback: StateCallback) {
         val instance = cameraManager.get()
-        Debug.trace("$cameraId#openCamera") {
+        Debug.trace({ "$cameraId#openCamera" }) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 Api28Compat.openCamera(
                     instance,

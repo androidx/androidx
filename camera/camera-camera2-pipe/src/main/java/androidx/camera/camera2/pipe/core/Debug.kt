@@ -31,6 +31,7 @@ import android.view.Surface
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraMetadata
 import androidx.camera.camera2.pipe.StreamId
+import androidx.camera.camera2.pipe.compat.Api29Compat
 import androidx.camera.camera2.pipe.core.Timestamps.formatMs
 import androidx.camera.camera2.pipe.media.ImageReaderImageSource
 import androidx.camera.common.CameraId
@@ -43,45 +44,87 @@ public object Debug {
     public const val ENABLE_TRACING: Boolean = true
 
     /**
-     * Wrap the specified [block] in calls to [Trace.beginSection] (with the supplied [label]) and
-     * [Trace.endSection].
+     * Returns whether tracing is currently enabled.
      *
-     * @param label A name of the code section to appear in the trace.
-     * @param block A block of code which is being traced.
+     * On API 29+, this delegates to [Trace.isEnabled]. On API < 29, this returns [ENABLE_TRACING]
+     * so tracing continues to work without unchecked reflection.
      */
-    public inline fun <T> trace(label: String, crossinline block: () -> T): T {
-        try {
-            traceStart { label }
-            return block()
-        } finally {
-            traceStop()
+    public fun isTraceEnabled(): Boolean {
+        if (!ENABLE_TRACING) {
+            return false
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Api29Compat.isTraceEnabled()
+        } else {
+            true
         }
     }
 
-    /** Wrap the specified [block] in a trace and timing calls. */
-    internal inline fun <T> instrument(label: String, crossinline block: () -> T): T {
-        val start = systemTimeSource.now()
-        try {
-            traceStart { label }
-            return block()
-        } finally {
-            traceStop()
-            val duration = systemTimeSource.now() - start
-            Log.debug { "$label - ${duration.formatMs()}" }
-        }
-    }
+    /**
+     * Wraps [block] in [Trace.beginSection] and [Trace.endSection] when tracing is enabled.
+     *
+     * Prefer the lazy [trace] overload taking `() -> String` when [label] requires string
+     * interpolation or dynamic formatting to avoid allocations when tracing is disabled.
+     *
+     * @param label section name for the trace
+     * @param block code block to trace
+     */
+    public inline fun <T> trace(label: String, crossinline block: () -> T): T =
+        trace({ label }, block)
 
-    /** Forwarding call to [Trace.beginSection] that can be statically disabled at compile time. */
-    public inline fun traceStart(crossinline label: () -> String) {
-        if (ENABLE_TRACING) {
+    /**
+     * Wraps [block] in [Trace.beginSection] and [Trace.endSection] when tracing is enabled.
+     *
+     * Evaluates [label] only when tracing is enabled, avoiding string allocations on hot paths when
+     * tracing is disabled.
+     *
+     * @param label produces the section name for the trace
+     * @param block code block to trace
+     */
+    public inline fun <T> trace(crossinline label: () -> String, crossinline block: () -> T): T {
+        val isTracing = ENABLE_TRACING && isTraceEnabled()
+        if (isTracing) {
             Trace.beginSection(label())
         }
+        try {
+            return block()
+        } finally {
+            if (isTracing) {
+                Trace.endSection()
+            }
+        }
     }
 
-    /** Forwarding call to [Trace.endSection] that can be statically disabled at compile time. */
-    public inline fun traceStop() {
-        if (ENABLE_TRACING) {
-            Trace.endSection()
+    /** Wraps [block] in trace and timing calls when enabled. */
+    internal inline fun <T> instrument(label: String, crossinline block: () -> T): T =
+        instrument({ label }, block)
+
+    /**
+     * Wraps [block] in trace and timing calls when enabled.
+     *
+     * Evaluates [label] only when tracing or debug logging is enabled.
+     */
+    internal inline fun <T> instrument(
+        crossinline label: () -> String,
+        crossinline block: () -> T,
+    ): T {
+        val isLogging = ENABLE_LOGGING && Log.DEBUG_LOGGABLE
+        val isTracing = ENABLE_TRACING && isTraceEnabled()
+        val traceLabel = if (isLogging || isTracing) label() else ""
+        val start = if (isLogging) systemTimeSource.now() else TimestampNs(0L)
+        if (isTracing) {
+            Trace.beginSection(traceLabel)
+        }
+        try {
+            return block()
+        } finally {
+            if (isTracing) {
+                Trace.endSection()
+            }
+            if (isLogging) {
+                val duration = systemTimeSource.now() - start
+                Log.debug { "$traceLabel - ${duration.formatMs()}" }
+            }
         }
     }
 

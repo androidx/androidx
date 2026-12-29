@@ -156,21 +156,21 @@ constructor(
     override fun start() {
         check(!closed.value) { "Cannot start $this after calling close()" }
 
-        Debug.traceStart { "$this#start" }
-        Log.info { "Starting $this" }
-        graphListener.onGraphStarting()
-        cameraController.start()
-        Debug.traceStop()
+        Debug.trace({ "$this#start" }) {
+            Log.info { "Starting $this" }
+            graphListener.onGraphStarting()
+            cameraController.start()
+        }
     }
 
     override fun stop() {
         check(!closed.value) { "Cannot stop $this after calling close()" }
 
-        Debug.traceStart { "$this#stop" }
-        Log.info { "Stopping $this" }
-        graphListener.onGraphStopping()
-        cameraController.stop()
-        Debug.traceStop()
+        Debug.trace({ "$this#stop" }) {
+            Log.info { "Stopping $this" }
+            graphListener.onGraphStopping()
+            cameraController.stop()
+        }
     }
 
     override suspend fun acquireSession(): Session {
@@ -211,12 +211,12 @@ constructor(
     }
 
     override fun setSurface(stream: StreamId, surface: Surface?) {
-        Debug.traceStart { "$stream#setSurface" }
-        if (surface != null && !surface.isValid) {
-            Log.warn { "$this#setSurface: $surface is invalid" }
+        Debug.trace({ "$stream#setSurface" }) {
+            if (surface != null && !surface.isValid) {
+                Log.warn { "$this#setSurface: $surface is invalid" }
+            }
+            surfaceGraph[stream] = surface
         }
-        surfaceGraph[stream] = surface
-        Debug.traceStop()
     }
 
     override fun updateAudioRestrictionMode(mode: AudioRestrictionMode) {
@@ -361,17 +361,17 @@ constructor(
 
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
-            Debug.traceStart { "$this#close" }
-            Log.info { "Closing $this" }
-            graphProcessor.close()
-            cameraController.close()
-            frameDistributor.close()
-            frameCaptureQueue.close()
-            surfaceGraph.close()
-            streamGraph.close()
-            audioRestrictionController.removeCameraGraph(this)
-            graphScope.cancel()
-            Debug.traceStop()
+            Debug.trace({ "$this#close" }) {
+                Log.info { "Closing $this" }
+                graphProcessor.close()
+                cameraController.close()
+                frameDistributor.close()
+                frameCaptureQueue.close()
+                surfaceGraph.close()
+                streamGraph.close()
+                audioRestrictionController.removeCameraGraph(this)
+                graphScope.cancel()
+            }
         }
     }
 

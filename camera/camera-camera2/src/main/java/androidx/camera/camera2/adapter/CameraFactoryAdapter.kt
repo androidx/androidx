@@ -76,27 +76,27 @@ internal class CameraFactoryAdapter(
         CameraCoordinatorAdapter(lazyCameraPipe.value, lazyCameraPipe.value.cameras())
     private val pipeCameraPresenceObservable: PipeCameraPresenceSource
     private val appComponent: CameraAppComponent by lazy {
-        Debug.traceStart { "CameraFactoryAdapter#appComponent" }
-        val timeSource = SystemTimeSource()
-        val start = Timestamps.now(timeSource)
-        val result =
-            DaggerCameraAppComponent.builder()
-                .config(
-                    CameraAppConfig(
-                        appContext,
-                        threadConfig,
-                        lazyCameraPipe.value,
-                        camera2InteropCallbacks,
-                        cameraCoordinator,
-                        cameraXConfig,
+        Debug.trace("CameraFactoryAdapter#appComponent") {
+            val timeSource = SystemTimeSource()
+            val start = Timestamps.now(timeSource)
+            val result =
+                DaggerCameraAppComponent.builder()
+                    .config(
+                        CameraAppConfig(
+                            appContext,
+                            threadConfig,
+                            lazyCameraPipe.value,
+                            camera2InteropCallbacks,
+                            cameraCoordinator,
+                            cameraXConfig,
+                        )
                     )
-                )
-                .build()
-        Camera2Logger.debug {
-            "Created CameraFactoryAdapter in ${start.measureNow(timeSource).formatMs()}"
+                    .build()
+            Camera2Logger.debug {
+                "Created CameraFactoryAdapter in ${start.measureNow(timeSource).formatMs()}"
+            }
+            result
         }
-        Debug.traceStop()
-        result
     }
     private var availableCameraIds: Set<String> = emptySet()
     private val lock = Any()

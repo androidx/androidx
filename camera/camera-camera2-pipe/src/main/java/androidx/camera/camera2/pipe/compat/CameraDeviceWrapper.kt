@@ -113,7 +113,7 @@ internal interface CameraDeviceWrapper : UnsafeWrapper, AudioRestrictionControll
 internal fun CameraDevice?.closeWithTrace() {
     this?.let {
         Log.info { "Closing Camera ${it.id}" }
-        Debug.instrument("CXCP#CameraDevice-${it.id}#close") {
+        Debug.instrument({ "CXCP#CameraDevice-${it.id}#close" }) {
             try {
                 it.close()
             } catch (e: NullPointerException) {
@@ -551,7 +551,7 @@ internal class AndroidCameraDevice(
     /** Utility function to trace, measure, and suppress exceptions for expensive method calls. */
     @Throws(ObjectUnavailableException::class)
     private inline fun <T> instrumentAndCatch(fnName: String, crossinline block: () -> T) =
-        Debug.instrument("CXCP#$fnName-${cameraId.value}") {
+        Debug.instrument({ "CXCP#$fnName-${cameraId.value}" }) {
             catchAndReportCameraExceptions(cameraId, cameraErrorListener, block)
         }
 
@@ -566,11 +566,13 @@ internal class AndroidCameraDevice(
     }
 
     private fun SessionStateCallback.onSessionDisconnectedWithTrace() {
-        Debug.trace("${this@AndroidCameraDevice}#onSessionDisconnected") { onSessionDisconnected() }
+        Debug.trace({ "${this@AndroidCameraDevice}#onSessionDisconnected" }) {
+            onSessionDisconnected()
+        }
     }
 
     private fun SessionStateCallback.onSessionFinalizedWithTrace() {
-        Debug.trace("${this@AndroidCameraDevice}#onSessionFinalized") { onSessionFinalized() }
+        Debug.trace({ "${this@AndroidCameraDevice}#onSessionFinalized" }) { onSessionFinalized() }
     }
 }
 

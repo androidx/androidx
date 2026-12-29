@@ -188,7 +188,7 @@ internal class Camera2CameraMetadata(
     private val _supportedExtensions: Lazy<Set<Int>> =
         lazy(LazyThreadSafetyMode.PUBLICATION) {
             try {
-                Debug.trace("Camera-$camera#supportedExtensions") {
+                Debug.trace({ "Camera-$camera#supportedExtensions" }) {
                     metadataProvider.getSupportedCameraExtensions(camera)
                 }
             } catch (e: AssertionError) {
@@ -200,7 +200,7 @@ internal class Camera2CameraMetadata(
     private val _keys: Lazy<Set<CameraCharacteristics.Key<*>>> =
         lazy(LazyThreadSafetyMode.PUBLICATION) {
             try {
-                Debug.trace("$camera#keys") {
+                Debug.trace({ "$camera#keys" }) {
                     @Suppress("UselessCallOnNotNull", "USELESS_CALL_ON_NOT_NULL") // Untrusted API
                     characteristics.keys.orEmpty().toSet()
                 }
@@ -213,7 +213,7 @@ internal class Camera2CameraMetadata(
     private val _requestKeys: Lazy<Set<CaptureRequest.Key<*>>> =
         lazy(LazyThreadSafetyMode.PUBLICATION) {
             try {
-                Debug.trace("$camera#availableCaptureRequestKeys") {
+                Debug.trace({ "$camera#availableCaptureRequestKeys" }) {
                     @Suppress("UselessCallOnNotNull", "USELESS_CALL_ON_NOT_NULL") // Untrusted API
                     characteristics.availableCaptureRequestKeys.orEmpty().toSet()
                 }
@@ -226,7 +226,7 @@ internal class Camera2CameraMetadata(
     private val _resultKeys: Lazy<Set<CaptureResult.Key<*>>> =
         lazy(LazyThreadSafetyMode.PUBLICATION) {
             try {
-                Debug.trace("$camera#availableCaptureResultKeys") {
+                Debug.trace({ "$camera#availableCaptureResultKeys" }) {
                     @Suppress("UselessCallOnNotNull", "USELESS_CALL_ON_NOT_NULL") // Untrusted API
                     characteristics.availableCaptureResultKeys.orEmpty().toSet()
                 }
@@ -242,7 +242,7 @@ internal class Camera2CameraMetadata(
                 emptySet()
             } else {
                 try {
-                    Debug.trace("$camera#physicalCameraIds") {
+                    Debug.trace({ "$camera#physicalCameraIds" }) {
                         val ids = Api28Compat.getPhysicalCameraIds(characteristics)
                         Log.info { "Loaded physicalCameraIds from $camera: $ids" }
 
@@ -268,7 +268,7 @@ internal class Camera2CameraMetadata(
                 emptySet()
             } else {
                 try {
-                    Debug.trace("Camera-${camera.value}#availablePhysicalCameraRequestKeys") {
+                    Debug.trace({ "Camera-${camera.value}#availablePhysicalCameraRequestKeys" }) {
                         Api28Compat.getAvailablePhysicalCameraRequestKeys(characteristics)
                             .orEmpty()
                             .toSet()
@@ -289,7 +289,9 @@ internal class Camera2CameraMetadata(
                 emptySet()
             } else {
                 try {
-                    Debug.trace("Camera-${camera.value}#getAvailableSessionCharacteristicsKeys") {
+                    Debug.trace({
+                        "Camera-${camera.value}#getAvailableSessionCharacteristicsKeys"
+                    }) {
                         Api35Compat.getAvailableSessionCharacteristicsKeys(characteristics)
                             .orEmpty()
                             .toSet()
@@ -309,7 +311,7 @@ internal class Camera2CameraMetadata(
                 emptySet()
             } else {
                 try {
-                    Debug.trace("Camera-${camera.value}#availableSessionKeys") {
+                    Debug.trace({ "Camera-${camera.value}#availableSessionKeys" }) {
                         Api28Compat.getAvailableSessionKeys(characteristics).orEmpty().toSet()
                     }
                 } catch (e: AssertionError) {
@@ -325,7 +327,7 @@ internal class Camera2CameraMetadata(
                 emptySet()
             } else {
                 try {
-                    Debug.trace("Camera-${camera.value}#keysNeedingPermission") {
+                    Debug.trace({ "Camera-${camera.value}#keysNeedingPermission" }) {
                         Api29Compat.getKeysNeedingPermission(characteristics).orEmpty().toSet()
                     }
                 } catch (e: AssertionError) {

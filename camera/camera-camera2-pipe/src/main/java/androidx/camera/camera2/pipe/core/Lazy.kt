@@ -25,11 +25,10 @@ internal inline fun lazyOrFalse(
     crossinline block: () -> Boolean,
 ): Lazy<Boolean> =
     lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val blockName = blockNameFn()
         try {
-            Debug.trace(blockName) { block() }
+            Debug.trace(blockNameFn) { block() }
         } catch (e: Throwable) {
-            Log.warn(e) { "Failed to get $blockName! Caching false and ignoring exception." }
+            Log.warn(e) { "Failed to get ${blockNameFn()}! Caching false and ignoring exception." }
             false
         }
     }
@@ -48,11 +47,10 @@ internal inline fun <T> lazyOrEmptySet(
     crossinline block: () -> Set<T>?,
 ): Lazy<Set<T>> =
     lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val blockName = blockNameFn()
         try {
-            Debug.trace(blockName) { block() ?: emptySet() }
+            Debug.trace(blockNameFn) { block() ?: emptySet() }
         } catch (e: Throwable) {
-            Log.warn(e) { "Failed to get $blockName! Caching {} and ignoring exception." }
+            Log.warn(e) { "Failed to get ${blockNameFn()}! Caching {} and ignoring exception." }
             emptySet()
         }
     }
@@ -71,11 +69,10 @@ internal inline fun <T> lazyOrEmptyList(
     crossinline block: () -> List<T>?,
 ): Lazy<List<T>> =
     lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val blockName = blockNameFn()
         try {
-            Debug.trace(blockName) { block() ?: emptyList() }
+            Debug.trace(blockNameFn) { block() ?: emptyList() }
         } catch (e: Throwable) {
-            Log.warn(e) { "Failed to get $blockName! Caching [] and ignoring exception." }
+            Log.warn(e) { "Failed to get ${blockNameFn()}! Caching [] and ignoring exception." }
             emptyList()
         }
     }
@@ -89,11 +86,7 @@ internal inline fun <T> lazyOrEmptyList(
 internal inline fun <T> lazyOrNull(
     crossinline blockNameFn: () -> String,
     crossinline block: () -> T?,
-): Lazy<T?> =
-    lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val blockName = blockNameFn()
-        Debug.trace(blockName) { block() }
-    }
+): Lazy<T?> = lazy(LazyThreadSafetyMode.PUBLICATION) { Debug.trace(blockNameFn) { block() } }
 
 internal inline fun <T> lazyOrNull(blockName: String, crossinline block: () -> T?): Lazy<T?> =
     lazyOrNull({ blockName }, block)
