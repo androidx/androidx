@@ -27,8 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.annotation.RememberInComposition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +50,7 @@ import androidx.wear.compose.material3.IndicatorImpl
 import androidx.wear.compose.material3.IndicatorState
 import androidx.wear.compose.material3.LocalScaffoldState
 import androidx.wear.compose.material3.OffsetOverscrollEffect
+import androidx.wear.compose.material3.ScaffoldState
 import androidx.wear.compose.material3.ScalingLazyColumnStateAdapter
 import androidx.wear.compose.material3.ScrollIndicatorColors
 import androidx.wear.compose.material3.ScrollIndicatorDefaults
@@ -247,7 +248,7 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
     ): Unit {
         try {
             // Ensure scrollbar is shown while the gesture indicator animation is on
-            keepIndicatorVisible?.value = true
+            acquireIndicatorVisibilityHold()
 
             // Animate indicator visibility in
             launch { scaleAnimatable.animateTo(1f, EXPRESSIVE_DEFAULT_SPATIAL_SPRING_FLOAT) }
@@ -310,7 +311,7 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
             // tally for frequency checking.
             gestureManager.notifyIndicatorShown(gestureConfiguration)
         } finally {
-            keepIndicatorVisible?.value = false
+            releaseIndicatorVisibilityHold()
             scrollIndicatorState.jiggleAmount = 0f
             active = false
             avdAnimationCompleted = null
@@ -332,7 +333,45 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
 
     internal lateinit var scrollIndicatorState: IndicatorState
     internal var indicatorJiggleColor: Color = Color.Unspecified
-    internal var keepIndicatorVisible: MutableState<Boolean>? = null
+    private var scaffoldState: ScaffoldState? = null
+    private var heldScaffoldState: ScaffoldState? = null
+    private var isAnimationHoldingIndicatorVisible: Boolean = false
+
+    internal val keepIndicatorVisible: State<Boolean>?
+        get() = scaffoldState?.keepIndicatorVisible
+
+    private fun acquireIndicatorVisibilityHold() {
+        isAnimationHoldingIndicatorVisible = true
+        if (heldScaffoldState == null) {
+            heldScaffoldState = scaffoldState?.also { it.acquireKeepIndicatorVisible() }
+        }
+    }
+
+    private fun releaseIndicatorVisibilityHold() {
+        isAnimationHoldingIndicatorVisible = false
+        releaseCurrentHold()
+    }
+
+    private fun releaseCurrentHold() {
+        val held = heldScaffoldState
+        heldScaffoldState = null
+        held?.releaseKeepIndicatorVisible()
+    }
+
+    internal fun attachScaffoldState(scaffoldState: ScaffoldState?) {
+        if (this.scaffoldState === scaffoldState) return
+        releaseCurrentHold()
+        this.scaffoldState = scaffoldState
+        if (isAnimationHoldingIndicatorVisible) {
+            heldScaffoldState = scaffoldState?.also { it.acquireKeepIndicatorVisible() }
+        }
+    }
+
+    internal fun detachScaffoldState(scaffoldState: ScaffoldState?) {
+        if (this.scaffoldState !== scaffoldState) return
+        releaseCurrentHold()
+        this.scaffoldState = null
+    }
 
     // Animatables
     internal var colorProgress = Animatable(0f)
@@ -378,11 +417,8 @@ private fun GestureScrollIndicator(
     state.indicatorJiggleColor = gestureIndicatorBackgroundColor.copy(alpha = 0.8f)
     val scaffoldState = LocalScaffoldState.current
     DisposableEffect(state, scaffoldState) {
-        state.keepIndicatorVisible = scaffoldState?.keepIndicatorVisible
-        onDispose {
-            scaffoldState?.keepIndicatorVisible?.value = false
-            state.keepIndicatorVisible = null
-        }
+        state.attachScaffoldState(scaffoldState)
+        onDispose { state.detachScaffoldState(scaffoldState) }
     }
 
     val isRtl = (LocalLayoutDirection.current == LayoutDirection.Rtl)

@@ -4195,6 +4195,211 @@ class OneHandedGestureTest {
     }
 
     @Test
+    fun gesture_scroll_indicator_leavingScreenDispose_preservesActiveScreenHold() {
+        lateinit var coroutineScope: CoroutineScope
+        val leavingIndicatorState = OneHandedGestureScrollIndicatorState()
+        val activeIndicatorState = OneHandedGestureScrollIndicatorState()
+        var showLeavingScreen by mutableStateOf(true)
+        lateinit var scaffoldState: ScaffoldState
+        rule.setContent {
+            coroutineScope = rememberCoroutineScope()
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current!!
+                if (showLeavingScreen) {
+                    GestureScrollIndicatorScreen(
+                        action = OneHandedGestureAction.Primary,
+                        indicatorState = leavingIndicatorState,
+                        label = "Leaving",
+                    )
+                }
+                GestureScrollIndicatorScreen(
+                    action = OneHandedGestureAction.Dismiss,
+                    indicatorState = activeIndicatorState,
+                    label = "Active",
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val activeJob = coroutineScope.launch { activeIndicatorState.showIndicator() }
+        rule.mainClock.advanceTimeBy(1000)
+
+        rule.runOnIdle { showLeavingScreen = false }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.runOnIdle {
+            assertThat(activeJob.isActive).isTrue()
+            assertThat(leavingIndicatorState.keepIndicatorVisible).isNull()
+            assertThat(scaffoldState.keepIndicatorVisible.value).isTrue()
+            assertThat(activeIndicatorState.keepIndicatorVisible?.value).isTrue()
+        }
+    }
+
+    @Test
+    fun gesture_scroll_indicator_concurrentAnimations_cancellingFirst_preservesSecondHold() {
+        lateinit var coroutineScope: CoroutineScope
+        val firstIndicatorState = OneHandedGestureScrollIndicatorState()
+        val secondIndicatorState = OneHandedGestureScrollIndicatorState()
+        lateinit var scaffoldState: ScaffoldState
+        rule.setContent {
+            coroutineScope = rememberCoroutineScope()
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current!!
+                GestureScrollIndicatorScreen(
+                    action = OneHandedGestureAction.Primary,
+                    indicatorState = firstIndicatorState,
+                    label = "First",
+                )
+                GestureScrollIndicatorScreen(
+                    action = OneHandedGestureAction.Dismiss,
+                    indicatorState = secondIndicatorState,
+                    label = "Second",
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val firstJob = coroutineScope.launch { firstIndicatorState.showIndicator() }
+        val secondJob = coroutineScope.launch { secondIndicatorState.showIndicator() }
+        rule.mainClock.advanceTimeBy(1000)
+
+        rule.runOnIdle { firstJob.cancel() }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.runOnIdle {
+            assertThat(firstJob.isCancelled).isTrue()
+            assertThat(firstJob.isCompleted).isTrue()
+            assertThat(secondJob.isActive).isTrue()
+            assertThat(scaffoldState.keepIndicatorVisible.value).isTrue()
+        }
+    }
+
+    @Test
+    fun gesture_scroll_indicator_concurrentAnimations_completingSecondAfterCancel_releasesHold() {
+        lateinit var coroutineScope: CoroutineScope
+        val firstIndicatorState = OneHandedGestureScrollIndicatorState()
+        val secondIndicatorState = OneHandedGestureScrollIndicatorState()
+        lateinit var scaffoldState: ScaffoldState
+        rule.setContent {
+            coroutineScope = rememberCoroutineScope()
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current!!
+                GestureScrollIndicatorScreen(
+                    action = OneHandedGestureAction.Primary,
+                    indicatorState = firstIndicatorState,
+                    label = "First",
+                )
+                GestureScrollIndicatorScreen(
+                    action = OneHandedGestureAction.Dismiss,
+                    indicatorState = secondIndicatorState,
+                    label = "Second",
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val firstJob = coroutineScope.launch { firstIndicatorState.showIndicator() }
+        val secondJob = coroutineScope.launch { secondIndicatorState.showIndicator() }
+        rule.mainClock.advanceTimeBy(1000)
+        rule.runOnIdle { firstJob.cancel() }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(firstJob.isCancelled).isTrue()
+            assertThat(firstJob.isCompleted).isTrue()
+            assertThat(secondJob.isCompleted).isTrue()
+            assertThat(scaffoldState.keepIndicatorVisible.value).isFalse()
+        }
+    }
+
+    @Test
+    fun gesture_scroll_indicator_scaffoldStateSwapWhileAnimating_transfersHold() {
+        lateinit var coroutineScope: CoroutineScope
+        val scrollState = TransformingLazyColumnState()
+        val indicatorState = OneHandedGestureScrollIndicatorState()
+        val firstScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        val secondScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        var useSecondScaffold by mutableStateOf(false)
+        rule.setContent {
+            coroutineScope = rememberCoroutineScope()
+            val activeScaffoldState =
+                if (useSecondScaffold) secondScaffoldState else firstScaffoldState
+            val gestureConfig =
+                rememberOneHandedGestureConfiguration(
+                    action = OneHandedGestureAction.Primary,
+                    priority = OneHandedGesturePriority.Scrollable,
+                )
+            CompositionLocalProvider(LocalScaffoldState provides activeScaffoldState) {
+                OneHandedGestureScrollIndicator(
+                    gestureConfiguration = gestureConfig,
+                    indicatorState = indicatorState,
+                    scrollState = scrollState,
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val animationJob = coroutineScope.launch { indicatorState.showIndicator() }
+        rule.mainClock.advanceTimeBy(1000)
+
+        rule.runOnIdle { useSecondScaffold = true }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.runOnIdle {
+            assertThat(animationJob.isActive).isTrue()
+            assertThat(firstScaffoldState.keepIndicatorVisible.value).isFalse()
+            assertThat(secondScaffoldState.keepIndicatorVisible.value).isTrue()
+        }
+    }
+
+    @Test
+    fun gesture_scroll_indicator_scaffoldStateSwapWhileAnimating_completingReleasesHold() {
+        lateinit var coroutineScope: CoroutineScope
+        val scrollState = TransformingLazyColumnState()
+        val indicatorState = OneHandedGestureScrollIndicatorState()
+        val firstScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        val secondScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        var useSecondScaffold by mutableStateOf(false)
+        rule.setContent {
+            coroutineScope = rememberCoroutineScope()
+            val activeScaffoldState =
+                if (useSecondScaffold) secondScaffoldState else firstScaffoldState
+            val gestureConfig =
+                rememberOneHandedGestureConfiguration(
+                    action = OneHandedGestureAction.Primary,
+                    priority = OneHandedGesturePriority.Scrollable,
+                )
+            CompositionLocalProvider(LocalScaffoldState provides activeScaffoldState) {
+                OneHandedGestureScrollIndicator(
+                    gestureConfiguration = gestureConfig,
+                    indicatorState = indicatorState,
+                    scrollState = scrollState,
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val animationJob = coroutineScope.launch { indicatorState.showIndicator() }
+        rule.mainClock.advanceTimeBy(1000)
+        rule.runOnIdle { useSecondScaffold = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(animationJob.isCompleted).isTrue()
+            assertThat(firstScaffoldState.keepIndicatorVisible.value).isFalse()
+            assertThat(secondScaffoldState.keepIndicatorVisible.value).isFalse()
+        }
+    }
+
+    @Test
     fun per_gesture_haptic_feedback_outer_dismiss_inner_primary() {
         var dismissGestured = false
         var primaryGestured = false
@@ -5486,6 +5691,34 @@ class OneHandedGestureTest {
         }
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
+    }
+
+    @Composable
+    private fun GestureScrollIndicatorScreen(
+        action: OneHandedGestureAction,
+        indicatorState: OneHandedGestureScrollIndicatorState,
+        label: String,
+    ) {
+        val scrollState = rememberTransformingLazyColumnState()
+        val gestureConfig =
+            rememberOneHandedGestureConfiguration(
+                action = action,
+                priority = OneHandedGesturePriority.Scrollable,
+            )
+        ScreenScaffold(
+            scrollState = scrollState,
+            scrollIndicator = {
+                OneHandedGestureScrollIndicator(
+                    gestureConfiguration = gestureConfig,
+                    indicatorState = indicatorState,
+                    scrollState = scrollState,
+                )
+            },
+        ) {
+            TransformingLazyColumn(state = scrollState, modifier = Modifier.fillMaxSize()) {
+                items(20) { index -> Text("$label $index") }
+            }
+        }
     }
 
     @Composable
