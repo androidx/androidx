@@ -84,6 +84,17 @@ internal object ActionTileDefaults {
     }
 
     /**
+     * Lines of text each tile in a [rows]-row action tile grid has room for inside [heroHeight], or
+     * `0` when [showLabels] is `false`.
+     */
+    fun gridTextLines(rows: Int, heroHeight: Dp?, showLabels: Boolean, fontScale: Float): Int {
+        if (!showLabels) return 0
+        val gapsDp = (rows - 1) * GridSpacing.value
+        val rowHeightDp = heroHeight?.let { (it.value - gapsDp) / rows }
+        return textLines(rowHeightDp, fontScale)
+    }
+
+    /**
      * Whether a tile with [textLines] available draws its caption: only when [hasCaption] is `true`
      * and the label still keeps at least one line.
      */

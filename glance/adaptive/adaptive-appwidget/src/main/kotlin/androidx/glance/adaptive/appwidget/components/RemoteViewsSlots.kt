@@ -192,21 +192,27 @@ internal fun weightedSpacer(context: Context): RemoteViews =
 
 /**
  * Spaces a weighted horizontal item [viewId] by [gap] from the next item while keeping every item's
- * inner content width equal.
+ * inner content width equal (or `2 * W + gap` when [isHero] is `true` on a `layout_weight="2"` hero
+ * cell so its trailing edge aligns with the second column of a uniform row beneath it).
  *
  * From API 31, sets `marginEnd` (`0dp` on [isLast]), which `LinearLayout` subtracts before dividing
- * the remaining width equally across the items, leaving the outer items flush with the edges. Below
- * API 31 margins are not remotable, so each item takes symmetric `gap / 2` horizontal padding
- * instead, keeping all items equal in width.
+ * the remaining width across the items, leaving the outer items flush with the edges; a hero cell
+ * also sets `layout_width = gap` so its width is `gap + 2 * W`. Below API 31 margins are not
+ * remotable, so each item takes symmetric `gap / 2` horizontal padding instead, which gives every
+ * regular item width `W` and every `layout_weight="2"` hero item `2 * W + gap` automatically.
  */
 internal fun RemoteViews.setHorizontalItemSpacing(
     @IdRes viewId: Int,
     gap: Dp,
     isLast: Boolean,
     density: Float,
+    isHero: Boolean = false,
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         RemoteViewsSlotsApi31Impl.setMarginEnd(this, viewId, if (isLast) 0f else gap.value)
+        if (isHero) {
+            RemoteViewsSlotsApi31Impl.setLayoutWidth(this, viewId, gap.value)
+        }
     } else {
         val half = (gap.value / 2f).dpToPx(density)
         setViewPadding(viewId, half, 0, half, 0)
@@ -338,6 +344,10 @@ private object RemoteViewsSlotsApi31Impl {
             marginDp,
             TypedValue.COMPLEX_UNIT_DIP,
         )
+    }
+
+    fun setLayoutWidth(rv: RemoteViews, viewId: Int, widthDp: Float) {
+        rv.setViewLayoutWidth(viewId, widthDp, TypedValue.COMPLEX_UNIT_DIP)
     }
 
     fun setMarginBottom(rv: RemoteViews, viewId: Int, marginDp: Float) {
