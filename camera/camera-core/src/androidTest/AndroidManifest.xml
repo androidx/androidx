@@ -13,7 +13,10 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- Set a non-null versionName to work around a Vivo OriginOS 16 framework NPE
+     in CameraManager.openCamera() when androidTest APKs omit versionName (b/600248119). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:versionName="1.0">
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
 
