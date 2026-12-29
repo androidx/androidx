@@ -535,104 +535,103 @@ class RemoteComposeListTest {
     }
 
     @Test
-    fun narrowWidth_collapsesLeadingTrailingAndTertiaryIconWhileKeepingTertiaryTextAtH3() =
-        runTest {
-            val rendered =
-                renderList(
-                    items =
-                        listOf(
-                            compactListItem(
-                                "Out of office",
-                                subtitle = "All day",
-                                tertiaryText = "Room 4B",
-                                tertiaryIcon = Icon(TEST_VECTOR_GLYPH),
-                                leadingIcon = Icon(TEST_VECTOR_GLYPH, "OOO Icon"),
-                                trailingChip = Badge("Away"),
-                                style = ListItemStyle.Neutral,
-                            )
+    fun narrowWidth_collapsesLeadingTrailingAndTertiaryLine() = runTest {
+        val rendered =
+            renderList(
+                items =
+                    listOf(
+                        compactListItem(
+                            "Out of office",
+                            subtitle = "All day",
+                            tertiaryText = "Room 4B",
+                            tertiaryIcon = Icon(TEST_VECTOR_GLYPH),
+                            leadingIcon = Icon(TEST_VECTOR_GLYPH, "OOO Icon"),
+                            trailingChip = Badge("Away"),
+                            style = ListItemStyle.Neutral,
+                        )
+                    ),
+                layoutMode = ItemListLayoutMode.ExpandSingle,
+                showTertiaryText = true,
+            )
+        val standardPaddingPx = ListDefaults.ItemHorizontalPadding.toPx(context)
+        val narrowCompactPaddingPx = ListDefaults.NarrowCompactHorizontalPadding.toPx(context)
+        fun singleExpandedRow() =
+            rendered.firstLayoutChild().layoutChildren().single().layoutChildren().single()
+
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+        assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
+        assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
+
+        // Shrinking horizontally into W1 (< 132dp) hides leading icon, trailing badge, and
+        // tertiary line, and compacts horizontal padding to 6dp.
+        rendered.resize(widthDp = 110, heightDp = 220)
+        assertThat(rendered.texts()).contains("Out of office")
+        assertThat(rendered.texts()).doesNotContain("Away")
+        assertThat(rendered.texts()).doesNotContain("Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isFalse()
+        assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(narrowCompactPaddingPx)
+        assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(narrowCompactPaddingPx)
+
+        // Shrinking below H3 (< 154dp) at W2+ restores accessories while keeping tertiary text
+        // hidden.
+        rendered.resize(widthDp = 176, heightDp = 132)
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away")
+        assertThat(rendered.texts()).doesNotContain("Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+
+        // Growing to W2 x H3 restores tertiary text too.
+        rendered.resize(widthDp = 176, heightDp = 176)
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+
+        // Live grow back into W3/H4 restores accessories and 12dp horizontal padding.
+        rendered.resize(widthDp = 264, heightDp = 220)
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+        assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
+        assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
+
+        // Default mode Featured row compacts horizontal (14dp -> 7dp) and vertical (8dp -> 6dp)
+        // padding live across W3 <-> W1, and renders outlined rows cleanly.
+        val featuredPaddingPx = ListDefaults.FeaturedHorizontalPadding.toPx(context)
+        val narrowFeaturedPaddingPx = ListDefaults.NarrowFeaturedHorizontalPadding.toPx(context)
+        val defaultMode =
+            renderList(
+                items =
+                    listOf(
+                        compactListItem(
+                            "Default Lead",
+                            subtitle = "10:00",
+                            leadingIcon = Icon(TEST_VECTOR_GLYPH, "Lead Icon"),
+                            style = ListItemStyle.Focused,
                         ),
-                    layoutMode = ItemListLayoutMode.ExpandSingle,
-                    showTertiaryText = true,
-                )
-            val standardPaddingPx = ListDefaults.ItemHorizontalPadding.toPx(context)
-            val narrowCompactPaddingPx = ListDefaults.NarrowCompactHorizontalPadding.toPx(context)
-            fun singleExpandedRow() =
-                rendered.firstLayoutChild().layoutChildren().single().layoutChildren().single()
-
-            assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
-            assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
-            assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
-
-            // Shrinking horizontally into W1 (< 132dp) hides leading icon, trailing badge, and
-            // tertiary line, and compacts horizontal padding to 6dp.
-            rendered.resize(widthDp = 110, heightDp = 220)
-            assertThat(rendered.texts()).contains("Out of office")
-            assertThat(rendered.texts()).doesNotContain("Away")
-            assertThat(rendered.texts()).doesNotContain("Room 4B")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isFalse()
-            assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(narrowCompactPaddingPx)
-            assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(narrowCompactPaddingPx)
-
-            // Shrinking below H3 (< 154dp) at W2+ restores accessories while keeping tertiary text
-            // hidden.
-            rendered.resize(widthDp = 176, heightDp = 132)
-            assertThat(rendered.texts()).containsAtLeast("Out of office", "Away")
-            assertThat(rendered.texts()).doesNotContain("Room 4B")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
-
-            // Growing to W2 x H3 restores tertiary text too.
-            rendered.resize(widthDp = 176, heightDp = 176)
-            assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
-
-            // Live grow back into W3/H4 restores accessories and 12dp horizontal padding.
-            rendered.resize(widthDp = 264, heightDp = 220)
-            assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
-            assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
-            assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
-
-            // Default mode Featured row compacts horizontal (14dp -> 7dp) and vertical (8dp -> 6dp)
-            // padding live across W3 <-> W1, and renders outlined rows cleanly.
-            val featuredPaddingPx = ListDefaults.FeaturedHorizontalPadding.toPx(context)
-            val narrowFeaturedPaddingPx = ListDefaults.NarrowFeaturedHorizontalPadding.toPx(context)
-            val defaultMode =
-                renderList(
-                    items =
-                        listOf(
-                            compactListItem(
-                                "Default Lead",
-                                subtitle = "10:00",
-                                leadingIcon = Icon(TEST_VECTOR_GLYPH, "Lead Icon"),
-                                style = ListItemStyle.Focused,
-                            ),
-                            compactListItem(
-                                "Outlined Row",
-                                subtitle = "11:00",
-                                style = ListItemStyle.Outlined,
-                            ),
+                        compactListItem(
+                            "Outlined Row",
+                            subtitle = "11:00",
+                            style = ListItemStyle.Outlined,
                         ),
-                    layoutMode = ItemListLayoutMode.Default,
-                )
-            fun firstDefaultRowInner() =
-                defaultMode.firstLayoutChild().layoutChildren().first().layoutChildren().single()
+                    ),
+                layoutMode = ItemListLayoutMode.Default,
+            )
+        fun firstDefaultRowInner() =
+            defaultMode.firstLayoutChild().layoutChildren().first().layoutChildren().single()
 
-            assertThat(defaultMode.texts()).containsAtLeast("Default Lead", "Outlined Row")
-            assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
-            assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
-            assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
+        assertThat(defaultMode.texts()).containsAtLeast("Default Lead", "Outlined Row")
+        assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
+        assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
+        assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
 
-            defaultMode.resize(widthDp = 110, heightDp = 154)
-            assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isFalse()
-            assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(narrowFeaturedPaddingPx)
-            assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(6.dpToPx(context))
+        defaultMode.resize(widthDp = 110, heightDp = 154)
+        assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isFalse()
+        assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(narrowFeaturedPaddingPx)
+        assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(6.dpToPx(context))
 
-            defaultMode.resize(widthDp = 264, heightDp = 220)
-            assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
-            assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
-            assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
-        }
+        defaultMode.resize(widthDp = 264, heightDp = 220)
+        assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
+        assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
+        assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
+    }
 
     @Test
     fun containedTrailing_matchesRemoteViewsPaddingAndStaysOmittedWhenCapturedAtW1() = runTest {
