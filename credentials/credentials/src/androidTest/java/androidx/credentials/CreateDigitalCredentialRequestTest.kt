@@ -81,7 +81,6 @@ class CreateDigitalCredentialRequestTest {
                 )
             )
             .isEqualTo(json)
-        assertThat(request.bindingTokenOptions).isNull()
         assertThat(request.displayInfo.userId)
             .isEqualTo(CreateDigitalCredentialRequest.UNUSED_USER_ID)
         assertThat(request.isSystemProviderRequired).isFalse()
@@ -112,31 +111,6 @@ class CreateDigitalCredentialRequestTest {
             )
 
         assertThat(request.candidateQueryData.getBoolean("test_key")).isTrue()
-    }
-
-    @Test
-    fun createFrom_withBindingTokenOptions_valid() {
-        val json = "{key: value}"
-        val origin = "origin"
-        val proofingToken = byteArrayOf(1, 2, 3, 4)
-        val algorithm = BindingTokenOptions.ALGORITHM_SHA_256
-        val bundle =
-            Bundle().apply {
-                putString(CreateDigitalCredentialRequest.BUNDLE_KEY_REQUEST_JSON, json)
-                putByteArray(
-                    CreateDigitalCredentialRequest.BUNDLE_KEY_BINDING_TOKEN_PROOFING_TOKEN,
-                    proofingToken,
-                )
-                putString(
-                    CreateDigitalCredentialRequest.BUNDLE_KEY_BINDING_TOKEN_ALGORITHM,
-                    algorithm,
-                )
-            }
-        val request = CreateDigitalCredentialRequest.createFrom(bundle, origin, Bundle())
-
-        assertThat(request.bindingTokenOptions).isNotNull()
-        assertThat(request.bindingTokenOptions!!.proofingToken).isEqualTo(proofingToken)
-        assertThat(request.bindingTokenOptions!!.bindingAlgorithm).isEqualTo(algorithm)
     }
 
     @Test
@@ -173,7 +147,6 @@ class CreateDigitalCredentialRequestTest {
                 )
             )
             .isEqualTo(json)
-        assertThat(request.bindingTokenOptions).isNull()
         assertThat(request.displayInfo.userId)
             .isEqualTo(CreateDigitalCredentialRequest.UNUSED_USER_ID)
         assertThat(request.isSystemProviderRequired).isFalse()
@@ -183,38 +156,17 @@ class CreateDigitalCredentialRequestTest {
     }
 
     @Test
-    fun constructor_developer_withBindingTokenOptions_valid() {
-        val json = "{key: value}"
-        val origin = "origin"
-        val proofingToken = byteArrayOf(10, 20, 30)
-        val bindingOptions =
-            BindingTokenOptions(proofingToken, BindingTokenOptions.ALGORITHM_SHA_384)
-        val request =
-            CreateDigitalCredentialRequest(
-                requestJson = json,
-                origin = origin,
-                bindingTokenOptions = bindingOptions,
-            )
-
-        assertThat(request.bindingTokenOptions).isEqualTo(bindingOptions)
-        assertThat(
-                request.credentialData.getByteArray(
-                    CreateDigitalCredentialRequest.BUNDLE_KEY_BINDING_TOKEN_PROOFING_TOKEN
-                )
-            )
-            .isEqualTo(proofingToken)
-        assertThat(
-                request.credentialData.getString(
-                    CreateDigitalCredentialRequest.BUNDLE_KEY_BINDING_TOKEN_ALGORITHM
-                )
-            )
-            .isEqualTo(BindingTokenOptions.ALGORITHM_SHA_384)
-    }
-
-    @Test
     fun constructor_developer_nullOrigin_valid() {
         val json = "{key: value}"
         val request = CreateDigitalCredentialRequest(requestJson = json, origin = null)
+        assertThat(request.origin).isNull()
+    }
+
+    @Test
+    fun constructor_developer_defaultOrigin_valid() {
+        val json = "{key: value}"
+        val request = CreateDigitalCredentialRequest(json)
+        assertThat(request.requestJson).isEqualTo(json)
         assertThat(request.origin).isNull()
     }
 }
