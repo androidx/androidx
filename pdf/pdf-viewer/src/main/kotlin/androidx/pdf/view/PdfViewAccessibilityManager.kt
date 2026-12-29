@@ -119,7 +119,7 @@ internal class PdfViewAccessibilityManager(
         formWidgetInfos.entries
             .find { (_, pair) ->
                 pageManager.pages[pair.first]
-                    .formWidgetIndexToInfoMap
+                    ?.formWidgetIndexToInfoMap
                     ?.get(pair.second)
                     ?.widgetRect
                     ?.contains(contentX.roundToInt(), contentY.roundToInt()) == true
@@ -158,22 +158,54 @@ internal class PdfViewAccessibilityManager(
         if (!isLinksLoaded) loadPageLinks()
         if (!isFormWidgetInfoLoaded) loadFormWidgetInfos()
 
-        when {
-            virtualViewId == fastScrollVerticalThumbDrawableId -> populateFastScrollThumbNode(node)
-            virtualViewId == fastScrollPageIndicatorBackgroundDrawableId ->
-                populateFastScrollPageIndicatorNode(node)
-            virtualViewId < totalPages -> populateNodeForPage(virtualViewId, node)
-            else -> {
-                // Populate node for GoTo links and URL links
-                gotoLinks[virtualViewId]?.let { populateGotoLinkNode(it, node) }
-                urlLinks[virtualViewId]?.let { populateUrlLinkNode(it, node) }
-                formWidgetInfos[virtualViewId]?.let { populateFormWidgetNode(it, node) }
+        val isPopulated =
+            when {
+                virtualViewId == fastScrollVerticalThumbDrawableId -> {
+                    populateFastScrollThumbNode(node)
+                    true
+                }
+                virtualViewId == fastScrollPageIndicatorBackgroundDrawableId -> {
+                    populateFastScrollPageIndicatorNode(node)
+                    true
+                }
+                virtualViewId in 0 until totalPages -> {
+                    populateNodeForPage(virtualViewId, node)
+                    true
+                }
+                else -> {
+                    // Populate node for GoTo links, URL links, and form widgets
+                    val gotoLink = gotoLinks[virtualViewId]
+                    val urlLink = urlLinks[virtualViewId]
+                    val formWidgetInfo = formWidgetInfos[virtualViewId]
+                    when {
+                        gotoLink != null -> {
+                            populateGotoLinkNode(gotoLink, node)
+                            true
+                        }
+                        urlLink != null -> {
+                            populateUrlLinkNode(urlLink, node)
+                            true
+                        }
+                        formWidgetInfo != null -> populateFormWidgetNode(formWidgetInfo, node)
+                        else -> false
+                    }
+                }
             }
-        }
-        // Ensure that every node has a content description to avoid a RuntimeException in
-        // ExploreByTouchHelper.
-        if (node.contentDescription == null) {
+
+        if (!isPopulated) {
+            populateFallbackNode(node)
+        } else if (node.contentDescription == null) {
+            // Ensure that every node has a content description to avoid a RuntimeException in
+            // ExploreByTouchHelper.
             node.contentDescription = DEFAULT_CONTENT_DESCRIPTION
+        }
+    }
+
+    private fun populateFallbackNode(node: AccessibilityNodeInfoCompat) {
+        node.apply {
+            contentDescription = DEFAULT_CONTENT_DESCRIPTION
+            setBoundsInScreenFromBoundsInParent(this, Rect())
+            isFocusable = false
         }
     }
 
@@ -216,7 +248,7 @@ internal class PdfViewAccessibilityManager(
         formWidgetInfos[virtualViewId]?.let { pair ->
             val pageNum = pair.first
             val formWidgetIndex = pair.second
-            pageManager.pages[pageNum].formWidgetIndexToInfoMap?.get(formWidgetIndex)?.let {
+            pageManager.pages[pageNum]?.formWidgetIndexToInfoMap?.get(formWidgetIndex)?.let {
                 formWidgetInfo ->
                 if (formWidgetInfo.isReadOnly) return true
 
@@ -314,29 +346,29 @@ internal class PdfViewAccessibilityManager(
     private fun populateFormWidgetNode(
         formWidgetInfoPair: Pair<Int, Int>,
         node: AccessibilityNodeInfoCompat,
-    ) {
+    ): Boolean {
         val pageNum = formWidgetInfoPair.first
         val widgetIndex = formWidgetInfoPair.second
-        pageManager.pages[pageNum].formWidgetIndexToInfoMap?.get(widgetIndex)?.let { formWidgetInfo
-            ->
-            val bounds =
-                scalePageBounds(
-                    getPageAdjustedBounds(pageNum, formWidgetInfo.widgetRect.toRectF()),
-                    pdfView.zoom,
+        val formWidgetInfo =
+            pageManager.pages[pageNum]?.formWidgetIndexToInfoMap?.get(widgetIndex) ?: return false
+        val bounds =
+            scalePageBounds(
+                getPageAdjustedBounds(pageNum, formWidgetInfo.widgetRect.toRectF()),
+                pdfView.zoom,
+            )
+        node.apply {
+            contentDescription =
+                FormWidgetContentDescriptionFactory.getContentDescription(
+                    formWidgetInfo,
+                    pdfView.context,
                 )
-            node.apply {
-                contentDescription =
-                    FormWidgetContentDescriptionFactory.getContentDescription(
-                        formWidgetInfo,
-                        pdfView.context,
-                    )
-                setBoundsInScreenFromBoundsInParent(node, bounds)
-                isFocusable = true
-            }
-            if (!formWidgetInfo.isReadOnly) {
-                node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
-            }
+            setBoundsInScreenFromBoundsInParent(node, bounds)
+            isFocusable = true
         }
+        if (!formWidgetInfo.isReadOnly) {
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+        }
+        return true
     }
 
     /**
