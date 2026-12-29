@@ -36,41 +36,33 @@ import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteVectorGlyph
 import androidx.glance.adaptive.appwidget.components.SlotText
+import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
 
-/** Vertical gap between a bar or dot and its axis label. */
-private const val BAR_LABEL_TOP_SPACE_DP = 4f
-
-/** Edge length of each dot in a dotted graph. */
-private const val DOT_SIZE_DP = 12f
-
-/** Vertical gap between the bars row and the optional description row. */
-private const val CHART_DESCRIPTION_TOP_SPACE_DP = 8f
-
 /** Horizontal gap between an optional caption icon and its caption text. */
-private const val CHART_CAPTION_ICON_GAP_DP = 4f
+private const val CHART_CAPTION_ICON_GAP_DP = 2f
 
 /**
  * Draws the graph for the hero slot — the RemoteCompose counterpart of [Graph.buildRemoteViews].
  *
- * Every column stretches across the full height of the bars row. Explicit [barSpacing] spacer boxes
- * separate the weighted columns so every bar has the exact same width while the outer bars stay
- * flush with the container's edges. A bar fills its fraction of the vertical space above its label
- * from the bottom up, while a dotted graph draws a circular dot at the bottom of its column
- * instead.
+ * Every column stretches across the full height of the bars row. Explicit spacer boxes separate the
+ * weighted columns so every bar has the exact same width while the outer bars stay flush with the
+ * container's edges. A bar fills its fraction of the vertical space above its label from the bottom
+ * up, while a dotted graph draws a circular dot at the bottom of its column instead.
  *
- * @param barSpacing Horizontal gap between adjacent columns.
+ * @param tiers Size tiers of the card, which decide the gaps.
  */
 @RemoteComposable
 @Composable
-internal fun Graph.Content(barSpacing: Dp) {
+internal fun Graph.Content(tiers: SizeTiers) {
+    val barSpacing = GraphDefaults.barSpacing(tiers)
     RemoteColumn(
         modifier = RemoteModifier.fillMaxSize(),
         horizontalAlignment = RemoteAlignment.CenterHorizontally,
@@ -91,12 +83,17 @@ internal fun Graph.Content(barSpacing: Dp) {
                     GraphColumnIndicator(graph = this@Content, index = index)
                     val label = labelAt(index)
                     if (label != null) {
-                        RemoteBox(modifier = RemoteModifier.height(BAR_LABEL_TOP_SPACE_DP.rdp))
+                        RemoteBox(
+                            modifier = RemoteModifier.height(GraphDefaults.labelSpacing(tiers).rdp)
+                        )
                         SlotText(
                             text = label,
                             fontSize = GraphDefaults.LabelTextSize,
                             fontWeight = RemoteComposeFonts.Medium,
                             color = RemoteComposePalette.onSecondaryContainer,
+                            // A letter wider than its column is cut by the player, but not replaced
+                            // by dots.
+                            overflow = RemoteTextOverflow.Visible,
                         )
                     }
                 }
@@ -104,7 +101,7 @@ internal fun Graph.Content(barSpacing: Dp) {
         }
 
         if (hasDescription) {
-            RemoteBox(modifier = RemoteModifier.height(CHART_DESCRIPTION_TOP_SPACE_DP.rdp))
+            RemoteBox(modifier = RemoteModifier.height(GraphDefaults.captionSpacing(tiers).rdp))
             RemoteRow(
                 modifier = RemoteModifier.fillMaxWidth(),
                 verticalAlignment = RemoteAlignment.CenterVertically,
@@ -156,7 +153,9 @@ private fun RemoteColumnScope.GraphColumnIndicator(graph: Graph, index: Int) {
             }
         RemoteBox(
             modifier =
-                RemoteModifier.size(DOT_SIZE_DP.rdp).clip(RemoteCircleShape).background(dotColor)
+                RemoteModifier.size(GraphDefaults.DotSize.rdp)
+                    .clip(RemoteCircleShape)
+                    .background(dotColor)
         )
     } else {
         val barColor =

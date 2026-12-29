@@ -17,6 +17,8 @@
 package androidx.glance.adaptive.appwidget.templates.track
 
 import androidx.annotation.RestrictTo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
@@ -28,7 +30,6 @@ import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.ActionComponent
 import androidx.glance.adaptive.core.slots.ContainedRing
-import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.templates.toSlotHero
@@ -49,13 +50,17 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
  * - **Width** decides horizontal richness: W1 stacks the header, W2 places the unit label under the
  *   headline, and wider tiers place it beside the headline while progressively admitting more
  *   action values.
- * - **Height** decides which rows appear: the actions, then the hero (with its description at H4).
+ * - **Height** decides which rows appear: the actions, then the hero (with its captions where they
+ *   fit).
  * - The narrowest, shortest containers have no room for a card, so the design draws the widget as a
  *   single ring with the metric inside: the bulb.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object TrackMatrixSelector :
     ArchetypeSelector<TrackTemplate, AppWidgetSurface, MatrixContent> {
+
+    /** Vertical gap between the slots from W2, closer than the default to leave the bars room. */
+    private val SlotSpacing: Dp = 8.dp
 
     override fun select(template: TrackTemplate, surface: AppWidgetSurface): MatrixContent {
         val tiers = SizeTiers.from(surface.dimensions, surface)
@@ -100,15 +105,8 @@ public object TrackMatrixSelector :
                 tiers.width == WidthTier.W3 -> 2
                 else -> 3
             }
-        val hero =
-            when {
-                isNarrow || tiers.height < HeightTier.H3 -> null
-                tiers.height == HeightTier.H4 -> template.heroVisual?.toSlotHero()
-                else ->
-                    template.heroVisual?.toSlotHero()?.let {
-                        (it as? Graph)?.withoutDescription() ?: it
-                    }
-            }
+        val showHero = !isNarrow && tiers.height >= HeightTier.H3
+        val hero = template.heroVisual?.takeIf { showHero }?.toSlotHero()
         val maxActions = minOf(actionCount, template.supporting.size)
         val actions = ArrayList<ActionComponent>(maxActions)
         for (i in template.supporting.indices) {
@@ -128,6 +126,7 @@ public object TrackMatrixSelector :
             hero = hero,
             actions = actions,
             compactHeader = tiers.width == WidthTier.W2,
+            slotSpacing = if (isNarrow) null else SlotSpacing,
             hasDroppedSlots =
                 leading == null ||
                     (template.secondary != null && !showSecondary) ||

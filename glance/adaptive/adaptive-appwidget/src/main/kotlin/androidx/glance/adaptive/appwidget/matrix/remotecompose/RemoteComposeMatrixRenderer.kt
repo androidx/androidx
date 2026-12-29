@@ -62,7 +62,6 @@ import androidx.glance.adaptive.appwidget.components.badge.Content
 import androidx.glance.adaptive.appwidget.components.collapseHeightWhenNot
 import androidx.glance.adaptive.appwidget.components.collapseWhenNot
 import androidx.glance.adaptive.appwidget.components.graph.Content
-import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.icon.Content
 import androidx.glance.adaptive.appwidget.components.iconbutton.CompactHeaderPillContent
 import androidx.glance.adaptive.appwidget.components.iconbutton.Content
@@ -772,7 +771,7 @@ private fun TrailingComponent.Content(
 @Composable
 private fun HeroComponent.Content(taps: RemoteComposeActions, tiers: SizeTiers, heroHeight: Dp?) {
     when (this) {
-        is Graph -> Content(GraphDefaults.barSpacing(tiers))
+        is Graph -> Content(tiers)
         is IconGrid -> Content(taps, heroHeight)
         is ItemList -> Content(taps, tiers)
     }

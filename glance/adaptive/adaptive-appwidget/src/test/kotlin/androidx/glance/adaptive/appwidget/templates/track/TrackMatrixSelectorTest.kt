@@ -16,6 +16,7 @@
 
 package androidx.glance.adaptive.appwidget.templates.track
 
+import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
@@ -87,6 +88,7 @@ class TrackMatrixSelectorTest {
                 assertThat((card.leading as Ring).progress).isEqualTo(PROGRESS)
                 assertThat((card.primary as TemplateText).value).isEqualTo(PRIMARY)
                 assertThat(card.wideHeadline).isTrue()
+                assertThat(card.slotSpacing).isEqualTo(if (width == WidthTier.W1) null else 8.dp)
             }
         }
     }
@@ -133,17 +135,16 @@ class TrackMatrixSelectorTest {
     }
 
     @Test
-    fun card_heroGraphStripsDescriptionAtH3AndKeepsDescriptionAtH4() {
+    fun card_heroGraphKeepsItsDescriptionFromH3() {
         assertThat(card(WidthTier.W4, HeightTier.H2).hero).isNull()
         assertThat(card(WidthTier.W1, HeightTier.H4).hero).isNull()
 
-        val compactHero = card(WidthTier.W4, HeightTier.H3).hero as Graph
-        assertThat(compactHero.hasDescription).isFalse()
-
-        val fullHero = card(WidthTier.W4, HeightTier.H4).hero as Graph
-        assertThat(fullHero.startLabel?.text).isEqualTo(START_LABEL)
-        assertThat(fullHero.endLabel?.text).isEqualTo(END_LABEL)
-        assertThat(fullHero.endLabel?.icon).isEqualTo(ICON_RES)
+        for (height in listOf(HeightTier.H3, HeightTier.H4)) {
+            val hero = card(WidthTier.W4, height).hero as Graph
+            assertThat(hero.startLabel?.text).isEqualTo(START_LABEL)
+            assertThat(hero.endLabel?.text).isEqualTo(END_LABEL)
+            assertThat(hero.endLabel?.icon).isEqualTo(ICON_RES)
+        }
     }
 
     @Test

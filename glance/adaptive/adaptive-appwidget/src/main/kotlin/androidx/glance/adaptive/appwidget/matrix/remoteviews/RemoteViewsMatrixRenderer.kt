@@ -28,7 +28,6 @@ import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.actionrail.buildActionRailRemoteViews
 import androidx.glance.adaptive.appwidget.components.badge.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.density
-import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.graph.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.icon.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.iconbutton.IconButtonDefaults
@@ -415,7 +414,7 @@ private fun HeroComponent.toRemoteViews(
     heroHeight: Dp?,
 ): RemoteViews =
     when (this) {
-        is Graph -> buildRemoteViews(taps.context, GraphDefaults.barSpacing(tiers))
+        is Graph -> buildRemoteViews(taps.context, tiers)
         is IconGrid -> buildRemoteViews(taps, heroHeight)
         is ItemList -> buildRemoteViews(taps, tiers)
     }
