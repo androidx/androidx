@@ -408,6 +408,13 @@ internal fun RemoteModifier.buttonSemantics(
 }
 
 /**
+ * Distinct fully-transparent color used by [registerBoolean] so `RemoteBoolean.select` emits a
+ * dynamic color expression (and materializes the boolean's underlying condition in the enclosing
+ * layout component) without folding away or painting visible pixels.
+ */
+private val TRANSPARENT_BOOLEAN_ANCHOR = Color(0x00000001)
+
+/**
  * Registers [color] on the enclosing layout component before a `drawWithContent` modifier opens a
  * `CanvasOperations` block, so `CoreDocument.getThemedColors()` discovers any [RemoteColor] backed
  * by a `ColorTheme` even when its first visual use is on a canvas or vector painter.
@@ -415,6 +422,22 @@ internal fun RemoteModifier.buttonSemantics(
 internal fun RemoteModifier.registerDynamicColor(color: RemoteColor): RemoteModifier {
     if (color.constantValueOrNull != null) return this
     return background(lerp(color, Color.Transparent.rc, 1f.rf))
+}
+
+/**
+ * Materializes [condition] on the enclosing layout component so its cached expression ID is
+ * evaluated before any descendant components run, returning `this` unchanged when [condition] is
+ * `null` or constant.
+ *
+ * `RemoteComposeCreationState` deduplicates float expressions document-wide; if a shared condition
+ * is first materialized inside a nested child and later referenced from an ancestor component,
+ * Frame 1 evaluates the ancestor's operations before recursing into the child and reads `0`.
+ * Calling [registerBoolean] on a non-collapsing ancestor guarantees the condition is emitted and
+ * evaluated first.
+ */
+internal fun RemoteModifier.registerBoolean(condition: RemoteBoolean?): RemoteModifier {
+    if (condition == null || condition.constantValueOrNull != null) return this
+    return background(condition.select(TRANSPARENT_BOOLEAN_ANCHOR.rc, Color.Transparent.rc))
 }
 
 private const val COLLAPSE_UNBOUNDED_DP = 10_000f
