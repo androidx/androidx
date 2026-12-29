@@ -24,6 +24,7 @@ import androidx.camera.camera2.pipe.testing.FakeCameraExtensionMetadata
 import androidx.camera.camera2.pipe.testing.FakeCameraIds
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
+import androidx.camera.common.Metadata
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -197,5 +198,97 @@ internal class CameraMetadataTest {
         assertThat(flashAvailableMetadata.isSupported(FlashMode.SINGLE)).isTrue()
         assertThat(flashAvailableMetadata.isSupported(FlashMode.TORCH)).isTrue()
         assertThat(flashAvailableMetadata.isSupported(FlashMode(99))).isFalse()
+    }
+
+    @Test
+    fun get_wrappedKey_prefersExplicitMetadataOverCharacteristic() {
+        val key = Metadata.Key<String>("androidx.camera.camera2.pipe.test.wrappedOverride")
+        val cameraMetadata =
+            FakeCameraMetadata(
+                characteristics =
+                    mapOf(
+                        CameraCharacteristics.LENS_FACING to CameraCharacteristics.LENS_FACING_BACK
+                    ),
+                metadata = mapOf(key to "explicit"),
+            )
+        var wrapCount = 0
+
+        val result =
+            cameraMetadata.get(key, CameraCharacteristics.LENS_FACING) {
+                wrapCount++
+                "wrapped-$it"
+            }
+
+        assertThat(result).isEqualTo("explicit")
+        assertThat(wrapCount).isEqualTo(0)
+    }
+
+    @Test
+    fun get_wrappedKey_wrapsCharacteristicOrReturnsNullWhenAbsent() {
+        val key = Metadata.Key<String>("androidx.camera.camera2.pipe.test.wrappedValue")
+        val populated =
+            FakeCameraMetadata(
+                characteristics =
+                    mapOf(
+                        CameraCharacteristics.LENS_FACING to CameraCharacteristics.LENS_FACING_FRONT
+                    )
+            )
+        val absent = FakeCameraMetadata()
+        var wrapCount = 0
+
+        val wrapped =
+            populated.get(key, CameraCharacteristics.LENS_FACING) {
+                wrapCount++
+                "wrapped-$it"
+            }
+        val missing =
+            absent.get(key, CameraCharacteristics.LENS_FACING) {
+                wrapCount++
+                "wrapped-$it"
+            }
+
+        assertThat(wrapped).isEqualTo("wrapped-${CameraCharacteristics.LENS_FACING_FRONT}")
+        assertThat(missing).isNull()
+        assertThat(wrapCount).isEqualTo(1)
+    }
+
+    @Test
+    fun getOrDefault_wrappedKey_returnsOverrideWrappedValueOrDefault() {
+        val key = Metadata.Key<String>("androidx.camera.camera2.pipe.test.wrappedOrDefault")
+        val overridden =
+            FakeCameraMetadata(
+                characteristics =
+                    mapOf(
+                        CameraCharacteristics.LENS_FACING to CameraCharacteristics.LENS_FACING_BACK
+                    ),
+                metadata = mapOf(key to "explicit"),
+            )
+        val populated =
+            FakeCameraMetadata(
+                characteristics =
+                    mapOf(
+                        CameraCharacteristics.LENS_FACING to CameraCharacteristics.LENS_FACING_BACK
+                    )
+            )
+        val absent = FakeCameraMetadata()
+
+        assertThat(
+                overridden.getOrDefault(key, CameraCharacteristics.LENS_FACING, "default") {
+                    "wrapped-$it"
+                }
+            )
+            .isEqualTo("explicit")
+        assertThat(
+                populated.getOrDefault(key, CameraCharacteristics.LENS_FACING, "default") {
+                    "wrapped-$it"
+                }
+            )
+            .isEqualTo("wrapped-${CameraCharacteristics.LENS_FACING_BACK}")
+        assertThat(
+                absent.getOrDefault(key, CameraCharacteristics.LENS_FACING, "default") {
+                    "wrapped-$it"
+                }
+            )
+            .isEqualTo("default")
     }
 }
