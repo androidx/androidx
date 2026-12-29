@@ -20,12 +20,15 @@ import android.os.Build
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.testutils.WithTouchSlop
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -35,19 +38,24 @@ import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.inputDeviceTopLeft
+import androidx.compose.ui.test.inputDeviceTopRight
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.SdkSuppress
 import androidx.xr.glimmer.Text
 import androidx.xr.glimmer.oneMoveSwipeAlongXAxis
+import androidx.xr.glimmer.sendGlimmerIndirectPointerInput
 import androidx.xr.glimmer.setGlimmerThemeContent
 import androidx.xr.glimmer.testutils.createGlimmerRule
 import com.google.common.truth.Truth.assertThat
@@ -975,6 +983,161 @@ class GlimmerHorizontalPagerFocusTest(layoutDirection: LayoutDirection) :
         rule.waitForIdle()
 
         rule.onNodeWithTag("Page 1").assertIsFocused()
+    }
+
+    @Test
+    fun asymmetricContentPadding_focusesCurrentPageInitiallyAndAfterSwipeForward() {
+        val state = GlimmerPagerState { 3 }
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            WithTouchSlop(0f) {
+                GlimmerParameterizedPager(
+                    config = config,
+                    state = state,
+                    modifier = Modifier.size(300.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 160.dp),
+                ) { page ->
+                    Box(Modifier.fillMaxSize().focusable().testTag("Page $page")) {
+                        Text("Page $page")
+                    }
+                }
+            }
+        }
+
+        rule.onNodeWithTag("Page 0").assertIsFocused()
+        rule.onNodeWithTag("Page 1").assertIsNotFocused()
+
+        rule.oneMoveSwipeAlongXAxis(120f, 200L)
+
+        rule.runOnIdle { assertThat(state.currentPage).isEqualTo(1) }
+        rule.onNodeWithTag("Page 1").assertIsFocused()
+        rule.onNodeWithTag("Page 0").assertIsNotFocused()
+    }
+
+    @Test
+    fun asymmetricContentPadding_reverseLayout_focusesCurrentPageInitiallyAndAfterSwipeBackward() {
+        val state = GlimmerPagerState { 3 }
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            WithTouchSlop(0f) {
+                GlimmerParameterizedPager(
+                    config = config.copy(reverseLayout = true),
+                    state = state,
+                    modifier = Modifier.size(300.dp),
+                    contentPadding = PaddingValues(start = 160.dp, end = 20.dp),
+                ) { page ->
+                    Box(Modifier.fillMaxSize().focusable().testTag("Page $page")) {
+                        Text("Page $page")
+                    }
+                }
+            }
+        }
+
+        rule.onNodeWithTag("Page 0").assertIsFocused()
+        rule.onNodeWithTag("Page 1").assertIsNotFocused()
+
+        rule.oneMoveSwipeAlongXAxis(-120f, 200L)
+
+        rule.runOnIdle { assertThat(state.currentPage).isEqualTo(1) }
+        rule.onNodeWithTag("Page 1").assertIsFocused()
+        rule.onNodeWithTag("Page 0").assertIsNotFocused()
+    }
+
+    @Test
+    fun contentPadding_narrowStartAlignedChild_focusesCurrentPageInitiallyAndAfterSwipeForward() {
+        val state = GlimmerPagerState { 3 }
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            WithTouchSlop(0f) {
+                GlimmerParameterizedPager(
+                    config = config,
+                    state = state,
+                    modifier = Modifier.size(300.dp),
+                    contentPadding = PaddingValues(horizontal = 100.dp),
+                ) { page ->
+                    Column(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier.align(Alignment.Start)
+                                .size(20.dp)
+                                .focusable()
+                                .testTag("Page $page")
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.onNodeWithTag("Page 0").assertIsFocused()
+        rule.onNodeWithTag("Page 1").assertIsNotFocused()
+
+        rule.oneMoveSwipeAlongXAxis(100f, 200L)
+
+        rule.runOnIdle { assertThat(state.currentPage).isEqualTo(1) }
+        rule.onNodeWithTag("Page 1").assertIsFocused()
+        rule.onNodeWithTag("Page 0").assertIsNotFocused()
+    }
+
+    @Test
+    fun pageSpacing_midDragForward_focusesCurrentPage() {
+        val state = GlimmerPagerState { 3 }
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            WithTouchSlop(0f) {
+                GlimmerParameterizedPager(
+                    config = config,
+                    state = state,
+                    modifier = Modifier.size(320.dp),
+                    contentPadding = PaddingValues(horizontal = 140.dp),
+                    pageSpacing = 200.dp,
+                ) { page ->
+                    Box(Modifier.fillMaxSize().focusable().testTag("Page $page")) {
+                        Text("Page $page")
+                    }
+                }
+            }
+        }
+
+        rule.onNodeWithTag("Page 0").assertIsFocused()
+
+        rule.sendGlimmerIndirectPointerInput {
+            down(inputDeviceTopLeft)
+            moveBy(Offset(132f, 0f), 200L)
+        }
+
+        rule.runOnIdle { assertThat(state.currentPage).isEqualTo(1) }
+        rule.onNodeWithTag("Page 1").assertIsFocused()
+        rule.onNodeWithTag("Page 0").assertIsNotFocused()
+
+        rule.sendGlimmerIndirectPointerInput { up() }
+    }
+
+    @Test
+    fun pageSpacing_reverseLayout_midDragBackward_focusesCurrentPage() {
+        val state = GlimmerPagerState { 3 }
+        rule.setGlimmerThemeContent(density = Density(1f)) {
+            WithTouchSlop(0f) {
+                GlimmerParameterizedPager(
+                    config = config.copy(reverseLayout = true),
+                    state = state,
+                    modifier = Modifier.size(320.dp),
+                    contentPadding = PaddingValues(horizontal = 140.dp),
+                    pageSpacing = 200.dp,
+                ) { page ->
+                    Box(Modifier.fillMaxSize().focusable().testTag("Page $page")) {
+                        Text("Page $page")
+                    }
+                }
+            }
+        }
+
+        rule.onNodeWithTag("Page 0").assertIsFocused()
+
+        rule.sendGlimmerIndirectPointerInput {
+            down(inputDeviceTopRight)
+            moveBy(Offset(-132f, 0f), 200L)
+        }
+
+        rule.runOnIdle { assertThat(state.currentPage).isEqualTo(1) }
+        rule.onNodeWithTag("Page 1").assertIsFocused()
+        rule.onNodeWithTag("Page 0").assertIsNotFocused()
+
+        rule.sendGlimmerIndirectPointerInput { up() }
     }
 
     @Composable
