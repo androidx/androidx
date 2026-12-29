@@ -148,6 +148,49 @@ class TrackMatrixSelectorTest {
     }
 
     @Test
+    fun card_heroGraphShowsTheLastBarsThatFitTheWidth() {
+        val week = weekTemplate(bars = 7)
+        val shown =
+            mapOf(
+                WidthTier.W2 to ("SMTW" to "4 Day Avg"),
+                WidthTier.W3 to ("SSMTW" to "5 Day Avg"),
+                WidthTier.W4 to ("TFSSMTW" to START_LABEL),
+            )
+        for ((width, expected) in shown) {
+            val graph = card(width, HeightTier.H4, week).hero as Graph
+            assertThat(graph.labels.joinToString("")).isEqualTo(expected.first)
+            assertThat(graph.values.size).isEqualTo(expected.first.length)
+            assertThat(graph.startLabel?.text).isEqualTo(expected.second)
+            assertThat(graph.startLabel?.sensitiveReplacement).isEqualTo("--")
+            assertThat(graph.endLabel?.text).isEqualTo(END_LABEL)
+            // Only the last day met its goal, at any width.
+            assertThat((0 until graph.values.size).filter { graph.isEmphasizedAt(it) })
+                .containsExactly(graph.values.size - 1)
+            assertThat(graph.fractionAt(0)).isEqualTo(0.5f)
+        }
+
+        // An app with fewer bars keeps its own caption.
+        val short = card(WidthTier.W2, HeightTier.H4, weekTemplate(bars = 4)).hero as Graph
+        assertThat(short.startLabel?.text).isEqualTo(START_LABEL)
+    }
+
+    private fun weekTemplate(bars: Int): TrackTemplate = trackTemplate {
+        smallVisual(ProgressRing(0.4f))
+        primary(AdaptiveText("4,000"))
+        heroVisual(
+            BarChart(
+                bars =
+                    "TFSSMTW".takeLast(bars).mapIndexed { i, day ->
+                        val isLast = i == bars - 1
+                        ChartBar(if (isLast) 1f else 0.5f, day.toString(), isEmphasized = isLast)
+                    },
+                startLabel = ChartLabel(AdaptiveText(START_LABEL, redactedText = "--")),
+                endLabel = ChartLabel(AdaptiveText(END_LABEL)),
+            )
+        )
+    }
+
+    @Test
     fun card_withoutHero_leavesHeroNull() {
         val ringOnly = trackTemplate {
             smallVisual(ProgressRing(0.4f))

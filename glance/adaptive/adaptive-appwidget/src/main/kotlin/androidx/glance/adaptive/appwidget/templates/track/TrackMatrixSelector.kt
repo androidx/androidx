@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.appwidget.templates.track
 
 import androidx.annotation.RestrictTo
+import androidx.collection.MutableFloatList
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
@@ -29,7 +30,9 @@ import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.ActionComponent
+import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.ContainedRing
+import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.templates.toSlotHero
@@ -48,8 +51,8 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
  * slots a short container cannot fit, the hero's height) belongs to the matrix.
  *
  * - **Width** decides horizontal richness: W1 stacks the header, W2 places the unit label under the
- *   headline, and wider tiers place it beside the headline while progressively admitting more
- *   action values.
+ *   headline, and wider tiers place it beside the headline while progressively admitting more bars
+ *   and action values.
  * - **Height** decides which rows appear: the actions, then the hero (with its captions where they
  *   fit).
  * - The narrowest, shortest containers have no room for a card, so the design draws the widget as a
@@ -106,7 +109,11 @@ public object TrackMatrixSelector :
                 else -> 3
             }
         val showHero = !isNarrow && tiers.height >= HeightTier.H3
-        val hero = template.heroVisual?.takeIf { showHero }?.toSlotHero()
+        val hero =
+            template.heroVisual
+                ?.takeIf { showHero }
+                ?.toSlotHero()
+                ?.let { (it as? Graph)?.lastBars(maxBars(tiers.width)) ?: it }
         val maxActions = minOf(actionCount, template.supporting.size)
         val actions = ArrayList<ActionComponent>(maxActions)
         for (i in template.supporting.indices) {
@@ -132,6 +139,43 @@ public object TrackMatrixSelector :
                     (template.secondary != null && !showSecondary) ||
                     (template.heroVisual != null && hero == null) ||
                     actions.size < template.supporting.size,
+        )
+    }
+
+    /** Most bars that a card at [width] draws wide enough to read. */
+    private fun maxBars(width: WidthTier): Int =
+        when (width) {
+            WidthTier.W1,
+            WidthTier.W2 -> 4
+            WidthTier.W3 -> 5
+            WidthTier.W4 -> 7
+        }
+
+    /**
+     * This graph with only its last [count] bars, the most recent ones, and a start caption that
+     * counts them. A graph with no more bars than that keeps the app's own caption.
+     */
+    private fun Graph.lastBars(count: Int): Graph {
+        val first = values.size - count
+        if (first <= 0) return this
+        return Graph(
+            values =
+                MutableFloatList(count).apply {
+                    for (i in first until this@lastBars.values.size) add(this@lastBars.values[i])
+                },
+            labels = if (labels.isEmpty()) labels else List(count) { labels[first + it] },
+            goal = goal,
+            emphasized = emphasized?.copyOfRange(first, values.size),
+            dotted = dotted,
+            startLabel =
+                startLabel?.let {
+                    ChartLabel(
+                        TrackHardcodedContent.averageLabel(count),
+                        it.icon,
+                        it.sensitiveReplacement,
+                    )
+                },
+            endLabel = endLabel,
         )
     }
 }
