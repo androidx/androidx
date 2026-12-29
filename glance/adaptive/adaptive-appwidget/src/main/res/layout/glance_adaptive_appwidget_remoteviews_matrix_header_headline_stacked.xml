@@ -35,6 +35,7 @@
         style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:includeFontPadding="false"
         android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized"
         android:textColor="@color/glance_adaptive_appwidget_remoteviews_primary" />
 
@@ -43,6 +44,7 @@
         style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:includeFontPadding="false"
         android:layout_marginTop="8dp"
         android:gravity="center"
         android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"

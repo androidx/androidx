@@ -46,6 +46,7 @@ import androidx.glance.adaptive.core.slots.Graph
  * @return The graph's views.
  */
 internal fun Graph.buildRemoteViews(context: Context, layout: GraphLayout): RemoteViews {
+    if (layout.rows != null) return buildRows(context, layout, layout.rows)
     val views =
         RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_bar_chart)
 
@@ -93,6 +94,54 @@ internal fun Graph.buildRemoteViews(context: Context, layout: GraphLayout): Remo
             label = endLabel,
             iconSizePx = iconPx,
         )
+    }
+    return views
+}
+
+/** Draws this graph in a narrow column: a row per bar, which runs across after its axis label. */
+private fun Graph.buildRows(
+    context: Context,
+    layout: GraphLayout,
+    rows: GraphRows,
+): RemoteViews {
+    val density = context.density
+    val views =
+        RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_bar_rows)
+    views.removeAllViews(R.id.glance_adaptive_appwidget_remoteviews_bars)
+    for (index in values.indices) {
+        val row =
+            RemoteViews(
+                context.packageName,
+                if (isEmphasizedAt(index)) {
+                    R.layout.glance_adaptive_appwidget_remoteviews_bar_row_emphasized
+                } else {
+                    R.layout.glance_adaptive_appwidget_remoteviews_bar_row
+                },
+            )
+        // The gap above a row is its padding, which its height includes.
+        val spacing = if (index > 0) GraphDefaults.RowSpacing.toPx(density) else 0
+        val rowId = R.id.glance_adaptive_appwidget_remoteviews_bar_row
+        row.setViewPadding(rowId, 0, spacing, 0, 0)
+        row.setInt(rowId, "setMinimumHeight", rows.height.toPx(density) + spacing)
+
+        val labelId = R.id.glance_adaptive_appwidget_remoteviews_bar_label
+        row.setOptionalText(
+            labelId,
+            labelAt(index)?.takeIf { rows.labelWidth.value > 0f },
+            GraphDefaults.LabelTextSize.value,
+        )
+        row.setInt(labelId, "setWidth", rows.labelWidth.toPx(density))
+        row.setFloat(
+            R.id.glance_adaptive_appwidget_remoteviews_bar_track,
+            "setWeightSum",
+            1f / rows.barFractions[index],
+        )
+        row.setOptionalText(
+            R.id.glance_adaptive_appwidget_remoteviews_bar_value,
+            layout.barValues[index],
+            GraphDefaults.LabelTextSize.value,
+        )
+        views.addChild(R.id.glance_adaptive_appwidget_remoteviews_bars, row, stableId = index)
     }
     return views
 }

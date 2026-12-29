@@ -570,6 +570,45 @@ class RemoteViewsMatrixRendererTest {
         }
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun graph_inANarrowColumnShowsEveryRowInFull() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f),
+                primary = TemplateText("11,056"),
+                secondary = TemplateText("Steps"),
+                hero = Graph(week.values, week.labels, week.goal),
+                actions = listOf(TemplateText("Goal 55%")),
+                graphOverlay = GraphOverlay(List(7) { "10K" }),
+                slotSpacing = 6.dp,
+                wideHeadline = true,
+            )
+        for (heightDp in listOf(308, 312, 352, 419)) {
+            val rows =
+                render(content, GlanceSurfaceSize(88, heightDp))
+                    .findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
+            assertThat(rows.childCount).isEqualTo(7)
+            assertThat(rows.getChildAt(0).top).isAtLeast(0)
+            assertThat(rows.getChildAt(6).bottom).isAtMost(rows.height)
+            // No bar is flattened to make the rows fit.
+            val barHeights =
+                (0..6).map {
+                    rows
+                        .getChildAt(it)
+                        .findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_bar_fill)
+                        .height
+                }
+            assertThat(barHeights.distinct()).hasSize(1)
+            assertThat(barHeights.first()).isAtLeast(16f.dpToPx(context.density))
+            val value =
+                rows
+                    .getChildAt(6)
+                    .findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_bar_value)
+            assertThat(value.visibility).isEqualTo(View.VISIBLE)
+        }
+    }
+
     private fun primaryText(dimensions: GlanceSurfaceSize, secondary: String?): String {
         val root =
             render(
@@ -584,6 +623,29 @@ class RemoteViewsMatrixRendererTest {
             .findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
             .text
             .toString()
+    }
+
+    @Test
+    @Config(fontScale = 1.15f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun graph_inANarrowColumnKeepsWholeRowsAtALargeFontScale() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f),
+                primary = TemplateText("11,056"),
+                secondary = TemplateText("Steps"),
+                hero = Graph(week.values, week.labels, week.goal),
+                actions = listOf(TemplateText("Goal 55%")),
+                slotSpacing = 6.dp,
+                wideHeadline = true,
+            )
+        for (heightDp in listOf(264, 310, 332)) {
+            val rows =
+                render(content, GlanceSurfaceSize(88, heightDp))
+                    .findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
+            assertThat(rows.getChildAt(0).top).isAtLeast(0)
+            assertThat(rows.getChildAt(rows.childCount - 1).bottom).isAtMost(rows.height)
+        }
     }
 
     @Test

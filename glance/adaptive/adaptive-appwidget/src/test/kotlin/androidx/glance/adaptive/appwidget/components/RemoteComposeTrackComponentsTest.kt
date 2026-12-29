@@ -39,6 +39,7 @@ import androidx.glance.adaptive.appwidget.components.badge.Content
 import androidx.glance.adaptive.appwidget.components.graph.Content
 import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.graph.GraphLayout
+import androidx.glance.adaptive.appwidget.components.graph.GraphOverlay
 import androidx.glance.adaptive.appwidget.components.ring.Content
 import androidx.glance.adaptive.appwidget.components.text.SupportingContent
 import androidx.glance.adaptive.core.selection.HeightTier
@@ -71,6 +72,51 @@ class RemoteComposeTrackComponentsTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val wideLayout = GraphLayout(SizeTiers(WidthTier.W4, HeightTier.H4))
+
+    @Test
+    fun graph_inANarrowColumnHasARowPerBarAsLongAsItsValue() = runTest {
+        val week =
+            Graph(
+                values = floatListOf(0.2f, 0.4f, 0.6f, 1f),
+                labels = listOf("S", "M", "T", "W"),
+                goal = 1f,
+            )
+        fun layout(widthDp: Int, values: List<String?> = emptyList()) =
+            GraphDefaults.layout(
+                graph = week,
+                overlay = GraphOverlay(values),
+                width = widthDp.dp,
+                height = 108.dp,
+                tiers = SizeTiers(WidthTier.W1, HeightTier.H5),
+                lineHeight = 15.dp,
+                fontScale = 1f,
+            )
+        val values = listOf("2K", "4K", "6K", "9K")
+        val rendered =
+            captureAndRender(context, widthDp = 72, heightDp = 108) {
+                week.Content(layout(widthDp = 72, values))
+            }
+        assertThat(rendered.texts())
+            .containsExactly("S", "2K", "M", "4K", "T", "6K", "W", "9K")
+            .inOrder()
+        val rows = rendered.firstLayoutChild().layoutChildren().filterIsInstance<RowLayout>()
+        assertThat(rows.map { it.height.roundToInt() }.distinct())
+            .containsExactly(24.dpToPxInt(context))
+        val lengths = rows.map { it.layoutChildren().last().layoutChildren().single().width }
+        assertThat(lengths).isInStrictOrder()
+        assertThat(lengths.first()).isGreaterThan(23.dpToPx(context))
+
+        val plain =
+            captureAndRender(context, widthDp = 72, heightDp = 108) {
+                week.Content(layout(widthDp = 72))
+            }
+        assertThat(plain.texts()).containsExactly("S", "M", "T", "W").inOrder()
+        val slim =
+            captureAndRender(context, widthDp = 47, heightDp = 108) {
+                week.Content(layout(widthDp = 47, values))
+            }
+        assertThat(slim.texts()).containsExactly("S", "M", "T", "W").inOrder()
+    }
 
     @Test
     fun ring_rendersProgressArcAndOptionalGlyph() = runTest {

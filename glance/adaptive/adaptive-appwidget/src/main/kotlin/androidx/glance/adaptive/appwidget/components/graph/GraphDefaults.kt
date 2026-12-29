@@ -18,15 +18,20 @@ package androidx.glance.adaptive.appwidget.components.graph
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.takeOrElse
 import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.Graph
 import kotlin.math.roundToInt
+
+/** Fewest rows worth drawing, as a [Graph] needs two values. */
+private const val MIN_ROWS = 2
 
 /** Design values of the [Graph] component that every backend draws it with. */
 internal object GraphDefaults {
@@ -78,21 +83,98 @@ internal object GraphDefaults {
     }
 
     /**
-     * [graph] without its captions when a hero slot [height] tall has no room for them, or `null`
-     * when it has none for the bars either.
+     * [graph] without what a hero slot [height] tall has no room for: its captions, or in a narrow
+     * column its first bars. `null` when it has no room for a graph at all.
      */
     fun fit(graph: Graph, height: Dp, tiers: SizeTiers, lineHeight: Dp): Graph? {
+        if (hasRows(graph, tiers)) {
+            val rows = ((height + RowSpacing) / (minRowHeight(lineHeight) + RowSpacing)).toInt()
+            return if (rows < MIN_ROWS) null else graph.lastBars(rows, graph.startLabel)
+        }
         if (plotHeight(graph, height, tiers, lineHeight) >= MinPlotHeight) return graph
         val bars = graph.withoutDescription()
         val minHeight = if (graph.dotted) DotSize else MinBarsHeight
         return bars.takeIf { plotHeight(it, height, tiers, lineHeight) >= minHeight }
     }
 
+    /** Whether a card at [tiers] is too narrow for the bars of [graph] side by side. */
+    private fun hasRows(graph: Graph, tiers: SizeTiers): Boolean =
+        tiers.width == WidthTier.W1 && !graph.dotted
+
+    /** Least height of a row, which holds a line of text. */
+    private fun minRowHeight(lineHeight: Dp): Dp = maxOf(lineHeight, 16.dp)
+
+    /** Lays [graph] out in a column [width] wide and [height] tall, one row per bar. */
+    private fun rowLayout(
+        graph: Graph,
+        overlay: GraphOverlay?,
+        width: Dp,
+        height: Dp,
+        tiers: SizeTiers,
+        lineHeight: Dp,
+        fontScale: Float,
+    ): GraphLayout {
+        val bars = graph.values.size
+        val textSizeDp = LabelTextSize.value * fontScale
+        val rowHeight =
+            minOf((height - RowSpacing * (bars - 1)) / bars, RowHeight)
+                .coerceAtLeast(minRowHeight(lineHeight))
+        var labelWidth = 0.dp
+        for (i in graph.labels.indices) {
+            labelWidth = maxOf(labelWidth, estimateTextWidthDp(graph.labels[i], textSizeDp).dp)
+        }
+        if (labelWidth > 0.dp) {
+            labelWidth = labelWidth.coerceAtLeast(RowLabelMinWidth * fontScale)
+            labelWidth = labelWidth.coerceAtMost(width / 3)
+        }
+        val labelSpacing = if (labelWidth > 0.dp) RowLabelSpacing else 0.dp
+        val barMaxWidth = (width - labelWidth - labelSpacing).coerceAtLeast(0.dp)
+        val circleFraction = if (barMaxWidth > rowHeight) rowHeight / barMaxWidth else 1f
+        val barFractions =
+            FloatArray(bars) { circleFraction + (1f - circleFraction) * graph.fractionAt(it) }
+        // On the slimmest columns only the longest bars could hold their value, so none shows one.
+        val showValues = barMaxWidth >= RowValuesMinBarWidth * fontScale
+        return GraphLayout(
+            tiers = tiers,
+            barValues =
+                List(bars) { index ->
+                    overlay?.barValueAt(index, bars)?.takeIf {
+                        showValues &&
+                            barMaxWidth * barFractions[index] >=
+                                estimateTextWidthDp(it, textSizeDp).dp + RowValueSideSpacing * 2
+                    }
+                },
+            rows = GraphRows(rowHeight, barFractions, labelWidth),
+        )
+    }
+
+    /** The value of the bar at [index] of the last [bars] bars. */
+    private fun GraphOverlay.barValueAt(index: Int, bars: Int): String? =
+        barValues.getOrNull(barValues.size - bars + index)
+
     /** Height past which bars stop growing, so that the tallest card does not stretch them. */
     private val MaxPlotHeight: Dp = 160.dp
 
     /** Least height of the bars that a goal line, or a footer under the card, leaves readable. */
     val ComfortablePlotHeight: Dp = 56.dp
+
+    /** Height of a row of a graph in a narrow column, which gets less where the rows do not fit. */
+    private val RowHeight: Dp = 24.dp
+
+    /** Gap between the rows of a graph in a narrow column. */
+    val RowSpacing: Dp = 4.dp
+
+    /** Gap between the axis label of a row and its bar. */
+    val RowLabelSpacing: Dp = 4.dp
+
+    /** Least width of the axis labels of the rows, for one letter. */
+    private val RowLabelMinWidth: Dp = 12.dp
+
+    /** Least gap between the value in a bar that runs across and either end of the bar. */
+    private val RowValueSideSpacing: Dp = 4.dp
+
+    /** Least width of a full bar that runs across for the bars to show their values. */
+    private val RowValuesMinBarWidth: Dp = 40.dp
 
     /** Gap between the bottom of a bar and the value in it. */
     val ValueBottomSpacing: Dp = 6.dp
@@ -131,6 +213,10 @@ internal object GraphDefaults {
         lineHeight: Dp,
         fontScale: Float,
     ): GraphLayout {
+        if (hasRows(graph, tiers)) {
+            val rowsHeight = height.takeOrElse { (RowHeight + RowSpacing) * graph.values.size }
+            return rowLayout(graph, overlay, width, rowsHeight, tiers, lineHeight, fontScale)
+        }
         if (height.isUnspecified) return GraphLayout(tiers)
         val available = plotHeight(graph, height, tiers, lineHeight)
         val plot = minOf(available, MaxPlotHeight)
@@ -141,8 +227,8 @@ internal object GraphDefaults {
         val barWidth = (width - barSpacing(tiers) * (bars - 1)) / bars
         val textSizeDp = LabelTextSize.value * fontScale
         val barValues =
-            List(overlay.barValues.size.coerceAtMost(bars)) { index ->
-                overlay.barValues[index]?.takeIf {
+            List(bars) { index ->
+                overlay.barValueAt(index, bars)?.takeIf {
                     plot * graph.fractionAt(index) >=
                         lineHeight + ValueBottomSpacing + ValueTopSpacing &&
                         barWidth >= estimateTextWidthDp(it, textSizeDp).dp + ValueSideSpacing * 2
