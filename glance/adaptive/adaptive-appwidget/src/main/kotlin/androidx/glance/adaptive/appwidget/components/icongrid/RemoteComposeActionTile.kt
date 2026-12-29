@@ -42,6 +42,7 @@ import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteVectorGlyph
 import androidx.glance.adaptive.appwidget.components.SlotText
+import androidx.glance.adaptive.appwidget.components.accessibilityDescription
 import androidx.glance.adaptive.appwidget.components.remoteTextDecoration
 import androidx.glance.adaptive.core.slots.IconTile
 
@@ -106,7 +107,7 @@ internal fun ActionTileContent(
     val captionShown = ActionTileDefaults.showsCaption(textLines, hasCaption = caption != null)
     val labelLines = ActionTileDefaults.labelMaxLines(textLines, hasCaption = caption != null)
     val showText = labelLines > 0
-    val description = if (caption != null) "${tile.label}, ${caption.value}" else tile.label
+    val description = tile.accessibilityDescription()
     val isTappable = taps.isTappable(tile.action)
 
     val tileModifier =

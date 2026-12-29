@@ -21,6 +21,7 @@ import android.widget.RemoteViews
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
+import androidx.glance.adaptive.appwidget.components.accessibilityDescription
 import androidx.glance.adaptive.appwidget.components.addChild
 import androidx.glance.adaptive.appwidget.components.density
 import androidx.glance.adaptive.appwidget.components.setHorizontalItemSpacing
@@ -172,10 +173,7 @@ private fun buildCell(
         IconGridDefaults.LabelTextSize.value,
     )
     // The tile is what is focused and tapped, so it carries the text for accessibility services.
-    cell.setContentDescription(
-        tileId,
-        if (subtitle != null) "${tile.label}, $subtitle" else tile.label,
-    )
+    cell.setContentDescription(tileId, tile.accessibilityDescription())
     taps.pendingIntentFor(tile.action)?.let { cell.setOnClickPendingIntent(tileId, it) }
     return cell
 }
