@@ -18,17 +18,17 @@ package androidx.camera.camera2.pipe.internal
 
 import androidx.camera.camera2.pipe.config.CameraGraphScope
 import androidx.camera.camera2.pipe.core.Token
-import androidx.camera.camera2.pipe.core.acquireToken
-import androidx.camera.camera2.pipe.core.acquireTokenAndSuspend
-import androidx.camera.camera2.pipe.core.tryAcquireToken
 import javax.inject.Inject
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.yield
 
 /**
  * Manages mutual exclusion for camera graph operations using a token-based system.
@@ -37,35 +37,66 @@ import kotlinx.coroutines.sync.Mutex
  * within a specific [CoroutineScope] while holding a session lock.
  */
 @CameraGraphScope
-internal class GraphSessionLock @Inject constructor() {
-    private val mutex = Mutex()
+internal class GraphSessionLock @Inject constructor() : AutoCloseable {
+    private val closed = atomic(false)
+    private val permits =
+        Channel<Unit>(capacity = 1, onUndeliveredElement = { releasePermit() }).apply {
+            check(trySend(Unit).isSuccess)
+        }
 
-    internal suspend fun acquireToken(): Token = mutex.acquireToken()
+    internal suspend fun acquireToken(): Token {
+        permits.receive()
+        if (closed.value) {
+            throw CancellationException(CLOSED_MESSAGE)
+        }
+        return ChannelToken()
+    }
 
-    internal fun tryAcquireToken(): Token? = mutex.tryAcquireToken()
+    internal fun tryAcquireToken(): Token? =
+        if (permits.tryReceive().isSuccess) {
+            ChannelToken()
+        } else {
+            null
+        }
 
     internal fun <T> withTokenIn(
         scope: CoroutineScope,
         action: suspend (token: Token) -> T,
-    ): Deferred<T> =
-        asyncUndispatched(scope) {
-            // Note: It's _very_ important to suspend here (which acquireTokenAndSuspend does) to
-            // ensure the action occurs on the correct scope thread.
-            mutex.acquireTokenAndSuspend().use { token -> action(token) }
-        }
+    ): Deferred<T> = asyncUndispatched(scope) { withToken(action) }
 
     internal fun <T> withTokenInAsync(
         scope: CoroutineScope,
         action: suspend (token: Token) -> Deferred<T>,
     ): Deferred<T> =
         asyncUndispatched(scope) {
-            // Note: It's _very_ important to suspend here (which acquireTokenAndSuspend does) to
-            // ensure the action occurs on the correct scope thread.
-            val deferred = mutex.acquireTokenAndSuspend().use { token -> action(token) }
-
+            val deferred = withToken(action)
             ensureActive()
             deferred.await()
         }
+
+    override fun close() {
+        permits.cancel(CancellationException(CLOSED_MESSAGE))
+        closed.value = true
+    }
+
+    private suspend fun <T> withToken(action: suspend (token: Token) -> T): T {
+        val token = acquireToken()
+        try {
+            // Note: It is very important to suspend here so that action executes on the target
+            // scope even when the permit was acquired synchronously without suspending.
+            yield()
+            if (closed.value) {
+                throw CancellationException(CLOSED_MESSAGE)
+            }
+            return action(token)
+        } finally {
+            token.release()
+        }
+    }
+
+    private fun releasePermit() {
+        permits.trySend(Unit)
+    }
 
     private fun <T> asyncUndispatched(
         scope: CoroutineScope,
@@ -93,11 +124,21 @@ internal class GraphSessionLock @Inject constructor() {
         return result
     }
 
-    private suspend fun <T> Token.use(block: suspend (Token) -> T): T {
-        try {
-            return block(this)
-        } finally {
-            this.release()
+    private inner class ChannelToken : Token {
+        private val _released = atomic(false)
+        override val released: Boolean
+            get() = _released.value
+
+        override fun release(): Boolean {
+            if (_released.compareAndSet(expect = false, update = true)) {
+                releasePermit()
+                return true
+            }
+            return false
         }
+    }
+
+    private companion object {
+        const val CLOSED_MESSAGE = "GraphSessionLock is closed"
     }
 }

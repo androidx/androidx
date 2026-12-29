@@ -680,4 +680,26 @@ class CameraGraphCameraControls3ATest {
                 )
             )
     }
+
+    @Test
+    fun closeGraph_completesPendingSession3AAsCancelledAndRejectsSubsequentSession3A() =
+        testScope.runTest {
+            val session = cameraGraph.acquireSession()
+            val pendingUpdate = session.update3A(aeMode = AeMode.OFF)
+            assertThat(pendingUpdate.isCompleted).isFalse()
+
+            cameraGraph.close()
+            advanceUntilIdle()
+
+            assertThat(pendingUpdate.isCompleted).isTrue()
+            assertThat(pendingUpdate.await().status).isEqualTo(Result3A.Status.SUBMIT_CANCELLED)
+
+            // Post-close 3A calls on an already-acquired session must complete immediately instead
+            // of waiting unboundedly for frames.
+            val postCloseUpdate = session.update3A(aeMode = AeMode.ON)
+            assertThat(postCloseUpdate.isCompleted).isTrue()
+            assertThat(postCloseUpdate.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+
+            session.close()
+        }
 }

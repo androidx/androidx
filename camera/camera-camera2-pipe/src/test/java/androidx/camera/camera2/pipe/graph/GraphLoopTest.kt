@@ -1729,4 +1729,52 @@ class GraphLoopTest {
 
         physicalGraphLoop.close()
     }
+
+    @Test
+    fun closeClearsRepeatingRequestAndIgnoresSubsequentRepeatingAndTriggerCalls() =
+        testScope.runTest {
+            val mockGraphLoopListener = mock<GraphLoop.Listener>()
+            val localGraphLoop =
+                GraphLoop(
+                    cameraGraphId = cameraGraphId,
+                    defaultParameters = defaultParameters,
+                    requiredParameters = requiredParameters,
+                    requiredListeners = listOf(mockListener),
+                    listeners = listOf(mockGraphLoopListener),
+                    shutdownScope = shutdownScope,
+                    dispatcher = testDispatcher,
+                )
+            localGraphLoop.requestProcessor = grp1
+            localGraphLoop.repeatingRequest = request1
+            advanceUntilIdle()
+            assertThat(localGraphLoop.repeatingRequest).isSameInstanceAs(request1)
+
+            localGraphLoop.close()
+
+            assertThat(localGraphLoop.repeatingRequest).isNull()
+            verify(mockGraphLoopListener, times(1)).onGraphShutdown()
+
+            // Post-close writes and abort calls must be ignored without firing onStopRepeating or
+            // enqueuing further commands, and trigger must return false cleanly.
+            localGraphLoop.repeatingRequest = request2
+            assertThat(localGraphLoop.repeatingRequest).isNull()
+            localGraphLoop.repeatingRequest = null
+            localGraphLoop.abort()
+            localGraphLoop.graphParameters = GraphParameters(mapOf(TEST_KEY to 1))
+            localGraphLoop.graph3AParameters = mapOf<Any, Any?>(TEST_KEY to 2)
+            localGraphLoop.requestListeners = listOf(requestListener1)
+            localGraphLoop.invalidate()
+            assertThat(localGraphLoop.trigger(mapOf<Any, Any?>(TEST_KEY to 42))).isFalse()
+
+            assertThat(localGraphLoop.graphParameters).isEqualTo(GraphParameters())
+            assertThat(localGraphLoop.graph3AParameters).isEmpty()
+            assertThat(localGraphLoop.requestListeners).isEmpty()
+            verify(mockGraphLoopListener, never()).onStopRepeating()
+            advanceUntilIdle()
+
+            // Only the initial repeating request and shutdown close should reach the processor.
+            assertThat(csp1.events).hasSize(2)
+            assertThat(csp1.events[0].isRepeating).isTrue()
+            assertThat(csp1.events[1].isClose).isTrue()
+        }
 }

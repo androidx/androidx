@@ -915,6 +915,7 @@ constructor(
             )
 
         var resultForLocked: Deferred<Result3A>? = null
+        var lockedListener: Result3AStateListenerImpl? = null
         if (lockedCondition != null || locked3AExitConditions.isNotEmpty()) {
             val exitCondition = lockedCondition ?: locked3AExitConditions.toConditionChecker()
             val listener = Result3AStateListenerImpl(exitCondition, frameLimit, timeLimitNs)
@@ -925,6 +926,7 @@ constructor(
                     "awbLock=$finalAwbLockValue"
             }
             graphProcessor.update3AParameters(graphState3A.toCaptureRequestParametersMap())
+            lockedListener = listener
             resultForLocked = listener.result
         }
 
@@ -942,17 +944,19 @@ constructor(
         }
 
         debug { "lock3A - submitting a request to lock af." }
-        if (!graphProcessor.trigger(parameterForAfTriggerStart)) {
-            return deferredResult3ASubmitFailed
+        val triggerSubmitted = graphProcessor.trigger(parameterForAfTriggerStart)
+        if (triggerSubmitted) {
+            // Update the 3A state of graph to indicate that autofocus is locked.
+            graphState3A.update(afLock = true)
+        } else {
+            lockedListener?.let { graphListener3A.removeListener(it) }
         }
-        // Update the 3A state of graph to indicate that autofocus is locked.
-        graphState3A.update(afLock = true)
 
         lastAeMode?.let {
             graphState3A.update(aeMode = it)
             graphProcessor.update3AParameters(graphState3A.toCaptureRequestParametersMap())
         }
-        return resultForLocked!!
+        return if (triggerSubmitted) resultForLocked!! else deferredResult3ASubmitFailed
     }
 
     private fun createConverged3AExitConditions(

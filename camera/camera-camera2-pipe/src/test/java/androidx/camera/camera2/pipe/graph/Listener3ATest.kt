@@ -213,4 +213,66 @@ internal class Listener3ATest {
         )
         assertThat(countingListener.totalUpdateCount).isEqualTo(2)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun onGraphShutdown_completesAndRemovesPendingListeners() {
+        val stateListener =
+            Result3AStateListenerImpl(
+                mapOf(CaptureResult.CONTROL_AF_MODE to listOf(CaptureResult.CONTROL_AF_MODE_AUTO))
+            )
+        val countingListener = UpdateCounting3AStateListener(stateListener)
+        val listener3A = Listener3A()
+        listener3A.addListener(countingListener)
+
+        listener3A.onGraphShutdown()
+
+        assertThat(stateListener.result.isCompleted).isTrue()
+        val result = stateListener.result.getCompleted()
+        assertThat(result.status).isEqualTo(Result3A.Status.SUBMIT_CANCELLED)
+        assertThat(result.frameInfo.isCancelled).isTrue()
+
+        // Listener was removed on shutdown and must not receive subsequent capture updates.
+        val requestMetadata = FakeRequestMetadata(requestNumber = RequestNumber(1))
+        val captureResult =
+            FakeFrameMetadata(
+                mapOf(CaptureResult.CONTROL_AF_MODE to CaptureResult.CONTROL_AF_MODE_AUTO)
+            )
+        listener3A.onPartialCaptureResult(requestMetadata, CameraFrameNumber(1L), captureResult)
+        listener3A.onTotalCaptureResult(
+            requestMetadata,
+            CameraFrameNumber(1L),
+            FakeFrameInfo(metadata = captureResult),
+        )
+        assertThat(countingListener.partialUpdateCount).isEqualTo(0)
+        assertThat(countingListener.totalUpdateCount).isEqualTo(0)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun addListenerAfterGraphShutdown_completesImmediatelyAsCancelled() {
+        val listener3A = Listener3A()
+        listener3A.onGraphShutdown()
+
+        val stateListener =
+            Result3AStateListenerImpl(
+                mapOf(CaptureResult.CONTROL_AF_MODE to listOf(CaptureResult.CONTROL_AF_MODE_AUTO))
+            )
+        val countingListener = UpdateCounting3AStateListener(stateListener)
+        listener3A.addListener(countingListener)
+
+        assertThat(stateListener.result.isCompleted).isTrue()
+        val result = stateListener.result.getCompleted()
+        assertThat(result.status).isEqualTo(Result3A.Status.SUBMIT_CANCELLED)
+        assertThat(result.frameInfo.isCancelled).isTrue()
+
+        // Late listener was not retained and receives no updates.
+        val requestMetadata = FakeRequestMetadata(requestNumber = RequestNumber(1))
+        val captureResult =
+            FakeFrameMetadata(
+                mapOf(CaptureResult.CONTROL_AF_MODE to CaptureResult.CONTROL_AF_MODE_AUTO)
+            )
+        listener3A.onPartialCaptureResult(requestMetadata, CameraFrameNumber(1L), captureResult)
+        assertThat(countingListener.partialUpdateCount).isEqualTo(0)
+    }
 }

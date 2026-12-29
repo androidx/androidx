@@ -363,6 +363,7 @@ constructor(
         if (closed.compareAndSet(expect = false, update = true)) {
             Debug.trace({ "$this#close" }) {
                 Log.info { "Closing $this" }
+                sessionLock.close()
                 graphProcessor.close()
                 cameraController.close()
                 frameDistributor.close()
