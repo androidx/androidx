@@ -400,6 +400,8 @@ val ListsExamples =
 
 private const val MenusExampleDescription = "Menus examples"
 private const val MenusExampleSourceUrl = "$SampleSourceUrl/MenuSamples.kt"
+private const val ExposedDropdownMenuExampleSourceUrl =
+    "$SampleSourceUrl/ExposedDropdownMenuSamples.kt"
 val MenusExamples =
     listOf(
         Example(
@@ -419,7 +421,7 @@ val MenusExamples =
         Example(
             name = "ExposedDropdownMenuSample",
             description = MenusExampleDescription,
-            sourceUrl = MenusExampleSourceUrl,
+            sourceUrl = ExposedDropdownMenuExampleSourceUrl,
         ) {
             ExposedDropdownMenuSample()
         },
@@ -744,7 +746,7 @@ val TextFieldsExamples =
         }
 
 private const val NavigationRailExampleDescription = "Navigation Rail examples"
-private const val NavigationRailExampleSourceUrl = "$SampleSourceUrl/NavigationRailSamples.kt"
+private const val NavigationRailExampleSourceUrl = "$SampleSourceUrl/NavigationRailSample.kt"
 val NavigationRailExamples =
     listOf(
         Example(

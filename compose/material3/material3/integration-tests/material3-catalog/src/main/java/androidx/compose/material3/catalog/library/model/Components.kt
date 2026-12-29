@@ -24,7 +24,6 @@ import androidx.compose.material3.catalog.library.util.AdaptiveSourceUrl
 import androidx.compose.material3.catalog.library.util.ComponentGuidelinesUrl
 import androidx.compose.material3.catalog.library.util.DocsUrl
 import androidx.compose.material3.catalog.library.util.Material3SourceUrl
-import androidx.compose.material3.catalog.library.util.PackageSummaryUrl
 import androidx.compose.material3.catalog.library.util.StyleGuidelinesUrl
 import androidx.compose.runtime.Composable
 import java.util.Locale
@@ -69,8 +68,8 @@ private val Adaptive =
                 "classes and postures.\n\n" +
                 "Note: this sample is better experienced in a resizable emulator or foldable device.",
         preview = { AdaptivePreview() },
-        guidelinesUrl = "$AdaptiveGuidelinesUrl/understanding-layout/overview",
-        docsUrl = "$DocsUrl/adaptive",
+        guidelinesUrl = "$AdaptiveGuidelinesUrl/layout-overview/adaptive-design",
+        docsUrl = "$DocsUrl/adaptive/layout/package-summary",
         sourceUrl = "$AdaptiveSourceUrl/ThreePaneScaffold.kt",
         examples = AdaptiveExamples,
     )
@@ -84,8 +83,8 @@ private val Badge =
                 "notification or a number of pending requests. Badges can be icon only or contain " +
                 "a short text.",
         preview = { BadgePreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/badge",
-        docsUrl = "$DocsUrl#badge",
+        guidelinesUrl = "$ComponentGuidelinesUrl/badges",
+        docsUrl = "$DocsUrl/Badge.composable",
         sourceUrl = "$Material3SourceUrl/Badge.kt",
         examples = BadgeExamples,
     )
@@ -98,8 +97,8 @@ private val BottomAppBars =
             "A bottom app bar displays navigation and key actions at the bottom of mobile " +
                 "screens.",
         preview = { BottomAppBarPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/bottom-app-bars",
-        docsUrl = "$DocsUrl#bottomappbar",
+        guidelinesUrl = "$ComponentGuidelinesUrl/toolbars",
+        docsUrl = "$DocsUrl/BottomAppBar.composable",
         sourceUrl = "$Material3SourceUrl/AppBar.kt",
         examples = BottomAppBarsExamples,
     )
@@ -113,8 +112,8 @@ private val BottomSheets =
                 "bottom of the screen.",
         preview = { BottomSheetPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/bottom-sheets",
-        docsUrl = "$DocsUrl#bottomsheet",
-        sourceUrl = "$Material3SourceUrl/ModalBottomSheet.android.kt",
+        docsUrl = "$DocsUrl/ModalBottomSheet.composable",
+        sourceUrl = "$Material3SourceUrl/ModalBottomSheet.kt",
         examples = BottomSheetExamples,
     )
 
@@ -127,7 +126,7 @@ private val Buttons =
                 "document, to liking a post.",
         preview = { ButtonsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/buttons",
-        docsUrl = "$PackageSummaryUrl#button",
+        docsUrl = "$DocsUrl/Button.composable",
         sourceUrl = "$Material3SourceUrl/Button.kt",
         examples = ButtonsExamples,
     )
@@ -140,7 +139,7 @@ private val ButtonGroups =
             "button groups is a container for material components that adds an animation on press",
         preview = { ButtonGroupsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/button-groups",
-        docsUrl = "$PackageSummaryUrl#buttongroups",
+        docsUrl = "$DocsUrl/ButtonGroup.composable",
         sourceUrl = "$Material3SourceUrl/ButtonGroup.kt",
         examples = ButtonGroupsExamples,
     )
@@ -151,8 +150,8 @@ private val Card =
         name = "Card",
         description = "Cards contain content and actions that relate information about a subject.",
         preview = { CardPreview() },
-        guidelinesUrl = "$StyleGuidelinesUrl/cards",
-        docsUrl = "$PackageSummaryUrl#card",
+        guidelinesUrl = "$ComponentGuidelinesUrl/cards",
+        docsUrl = "$DocsUrl/Card.composable",
         sourceUrl = "$Material3SourceUrl/Card.kt",
         examples = CardExamples,
     )
@@ -165,9 +164,9 @@ private val Carousel =
             "Carousels are stylized versions of lists that provide a unique viewing and " +
                 "behavior that suit large imagery and other visually rich content.",
         preview = { CarouselPreview() },
-        guidelinesUrl = "$StyleGuidelinesUrl/carousel",
-        docsUrl = "$PackageSummaryUrl#carousel",
-        sourceUrl = "$Material3SourceUrl/Carousel.kt",
+        guidelinesUrl = "$ComponentGuidelinesUrl/carousel",
+        docsUrl = "$DocsUrl/carousel/package-summary",
+        sourceUrl = "$Material3SourceUrl/carousel/Carousel.kt",
         examples = CarouselExamples,
     )
 
@@ -179,8 +178,8 @@ private val Checkboxes =
             "Checkboxes allow the user to select one or more items from a set or turn an " +
                 "option on or off.",
         preview = { CheckboxesPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/checkboxes",
-        docsUrl = "$DocsUrl#checkbox",
+        guidelinesUrl = "$ComponentGuidelinesUrl/checkbox",
+        docsUrl = "$DocsUrl/Checkbox.composable",
         sourceUrl = "$Material3SourceUrl/Checkbox.kt",
         examples = CheckboxesExamples,
     )
@@ -194,7 +193,7 @@ private val Chips =
                 " trigger actions.",
         preview = { ChipsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/chips",
-        docsUrl = "$DocsUrl#chips",
+        docsUrl = "$DocsUrl/AssistChip.composable",
         sourceUrl = "$Material3SourceUrl/Chip.kt",
         examples = ChipsExamples,
     )
@@ -205,8 +204,8 @@ private val DatePickers =
         name = "Date pickers",
         description = "Date pickers let users select a date or range of dates.",
         preview = { DatePickersPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/datepicker",
-        docsUrl = "$PackageSummaryUrl#datepicker",
+        guidelinesUrl = "$ComponentGuidelinesUrl/date-pickers",
+        docsUrl = "$DocsUrl/DatePicker.composable",
         sourceUrl = "$Material3SourceUrl/DatePicker.kt",
         examples = DatePickerExamples,
     )
@@ -220,7 +219,7 @@ private val Dialogs =
                 "communicate information, or help users accomplish a task.",
         preview = { DialogsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/dialogs",
-        docsUrl = "$PackageSummaryUrl#alertdialog",
+        docsUrl = "$DocsUrl/AlertDialog.composable",
         sourceUrl = "$Material3SourceUrl/AlertDialog.kt",
         examples = DialogExamples,
     )
@@ -234,7 +233,7 @@ private val ExtendedFloatingActionButton =
                 "accommodate a text label and larger target area.",
         preview = { ExtendedFabPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/extended-fab",
-        docsUrl = "$PackageSummaryUrl#extendedfloatingactionbutton",
+        docsUrl = "$DocsUrl/ExtendedFloatingActionButton.composable",
         sourceUrl = "$Material3SourceUrl/FloatingActionButton.kt",
         examples = ExtendedFABExamples,
     )
@@ -248,7 +247,7 @@ private val FloatingActionButtons =
                 "within reach.",
         preview = { FloatingActionButtonsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/floating-action-button",
-        docsUrl = "$PackageSummaryUrl#floatingactionbutton",
+        docsUrl = "$DocsUrl/FloatingActionButton.composable",
         sourceUrl = "$Material3SourceUrl/FloatingActionButton.kt",
         examples = FloatingActionButtonsExamples,
     )
@@ -260,7 +259,7 @@ private val FloatingActionButtonMenu =
         description = "The FAB Menu displays additional key actions on click of a FAB.",
         preview = { FabMenuPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/fab-menu",
-        docsUrl = "$PackageSummaryUrl#floatingactionbuttonmenu",
+        docsUrl = "$DocsUrl/FloatingActionButtonMenu.composable",
         sourceUrl = "$Material3SourceUrl/FloatingActionButtonMenu.kt",
         examples = FloatingActionButtonMenuExamples,
     )
@@ -271,8 +270,8 @@ private val FloatingToolbars =
         name = "Floating Toolbar",
         description = "A floating toolbar displays key actions above the content.",
         preview = { FloatingToolbarsPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/floating-toolbars",
-        docsUrl = "$DocsUrl#floatingtoolbar",
+        guidelinesUrl = "$ComponentGuidelinesUrl/toolbars",
+        docsUrl = "$DocsUrl/HorizontalFloatingToolbar.composable",
         sourceUrl = "$Material3SourceUrl/FloatingToolbar.kt",
         examples = FloatingToolbarsExamples,
     )
@@ -284,8 +283,8 @@ private val IconButtons =
         description =
             "Icon buttons allow users to take actions and make choices with a single tap.",
         preview = { IconButtonsPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/icon-button",
-        docsUrl = "$PackageSummaryUrl#iconbutton",
+        guidelinesUrl = "$ComponentGuidelinesUrl/icon-buttons",
+        docsUrl = "$DocsUrl/IconButton.composable",
         sourceUrl = "$Material3SourceUrl/IconButton.kt",
         examples = IconButtonExamples,
     )
@@ -297,8 +296,8 @@ private val Lists =
         description = "Lists are continuous, vertical indexes of text or images.",
         preview = { ListsPreview() },
         tintIcon = true,
-        guidelinesUrl = "$ComponentGuidelinesUrl/list-item",
-        docsUrl = "$PackageSummaryUrl#listitem",
+        guidelinesUrl = "$ComponentGuidelinesUrl/lists",
+        docsUrl = "$DocsUrl/ListItem.composable",
         sourceUrl = "$Material3SourceUrl/ListItem.kt",
         examples = ListsExamples,
     )
@@ -311,9 +310,9 @@ private val LoadingIndicators =
             "Loading indicators express an unspecified wait time or display the length of " +
                 "a loading process.",
         preview = { LoadingIndicatorsPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/loading-indicators",
+        guidelinesUrl = "$ComponentGuidelinesUrl/loading-indicator",
         tintIcon = true,
-        docsUrl = "$PackageSummaryUrl#loadingindicator",
+        docsUrl = "$DocsUrl/LoadingIndicator.composable",
         sourceUrl = "$Material3SourceUrl/LoadingIndicator.kt",
         examples = LoadingIndicatorsExamples,
     )
@@ -325,7 +324,7 @@ private val Menus =
         description = "Menus display a list of choices on temporary surfaces.",
         preview = { MenusPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/menus",
-        docsUrl = "$PackageSummaryUrl#dropdownmenu",
+        docsUrl = "$DocsUrl/DropdownMenu.composable",
         sourceUrl = "$Material3SourceUrl/Menu.kt",
         examples = MenusExamples,
     )
@@ -339,7 +338,7 @@ private val NavigationBar =
                 "primary destinations in an app.",
         preview = { NavigationBarPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/navigation-bar",
-        docsUrl = "$PackageSummaryUrl#navigationbar",
+        docsUrl = "$DocsUrl/NavigationBar.composable",
         sourceUrl = "$Material3SourceUrl/NavigationBar.kt",
         examples = NavigationBarExamples,
     )
@@ -351,7 +350,7 @@ private val NavigationDrawer =
         description = "Navigation drawers provide ergonomic access to destinations in an app.",
         preview = { NavigationDrawerPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/navigation-drawer",
-        docsUrl = "$PackageSummaryUrl#navigationdrawer",
+        docsUrl = "$DocsUrl/ModalNavigationDrawer.composable",
         sourceUrl = "$Material3SourceUrl/NavigationDrawer.kt",
         examples = NavigationDrawerExamples,
     )
@@ -365,7 +364,7 @@ private val NavigationRail =
                 "tablet and desktop screens.",
         preview = { NavigationRailPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/navigation-rail",
-        docsUrl = "$PackageSummaryUrl#navigationrail",
+        docsUrl = "$DocsUrl/NavigationRail.composable",
         sourceUrl = "$Material3SourceUrl/NavigationRail.kt",
         examples = NavigationRailExamples,
     )
@@ -380,8 +379,8 @@ private val NavigationSuiteScaffold =
                 "NavigationSuiteType. \n\n" +
                 "Note: this sample is better experienced in a resizable emulator or foldable device.",
         preview = { NavigationSuiteScaffoldPreview() },
-        guidelinesUrl = "", // TODO: Add guidelines url when available
-        docsUrl = "", // TODO: Add docs url when available
+        guidelinesUrl = "$AdaptiveGuidelinesUrl/scaffold/overview",
+        docsUrl = "$DocsUrl/adaptive/navigationsuite/NavigationSuiteScaffold.composable",
         sourceUrl = "$AdaptiveNavigationSuiteMaterial3SourceUrl/NavigationSuiteScaffold.kt",
         examples = NavigationSuiteScaffoldExamples,
     )
@@ -395,7 +394,7 @@ private val ProgressIndicators =
                 "a process.",
         preview = { ProgressIndicatorsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/progress-indicators",
-        docsUrl = "$DocsUrl#circularprogressindicator",
+        docsUrl = "$DocsUrl/CircularProgressIndicator.composable",
         sourceUrl = "$Material3SourceUrl/ProgressIndicator.kt",
         examples = ProgressIndicatorsExamples,
     )
@@ -408,10 +407,9 @@ private val PullToRefreshIndicators =
             "Pull to refresh is a swipe gesture available at the beginning of lists, grid " +
                 "lists, and card collections where the most recent content appears ",
         preview = { PullToRefreshPreview() },
-        // TODO: Request component guidelines documentation from design.
-        guidelinesUrl = "",
-        docsUrl = "$DocsUrl#pulltorefreshcontainer",
-        sourceUrl = "$Material3SourceUrl/PullToRefresh.kt",
+        guidelinesUrl = "$ComponentGuidelinesUrl/loading-indicator",
+        docsUrl = "$DocsUrl/pulltorefresh/PullToRefreshBox.composable",
+        sourceUrl = "$Material3SourceUrl/pulltorefresh/PullToRefresh.kt",
         examples = PullToRefreshExamples,
     )
 
@@ -421,8 +419,8 @@ private val RadioButtons =
         name = "Radio buttons",
         description = "Radio buttons allow the user to select one option from a set.",
         preview = { RadioButtonsPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/radio-buttons",
-        docsUrl = "$DocsUrl#radiobutton",
+        guidelinesUrl = "$ComponentGuidelinesUrl/radio-button",
+        docsUrl = "$DocsUrl/RadioButton.composable",
         sourceUrl = "$Material3SourceUrl/RadioButton.kt",
         examples = RadioButtonsExamples,
     )
@@ -433,8 +431,8 @@ private val ScrollField =
         name = "Scroll field",
         description = "Scroll field allows the user to select a value, e.g. time.",
         preview = { ScrollFieldPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/scroll-field",
-        docsUrl = "", // TODO(b/441573791):  Add docs when available.
+        guidelinesUrl = "$ComponentGuidelinesUrl/scroll-fields",
+        docsUrl = "$DocsUrl/ScrollField.composable",
         sourceUrl = "$Material3SourceUrl/ScrollField.kt",
         examples = ScrollFieldExamples,
     )
@@ -447,8 +445,8 @@ private val SearchBars =
             "Search bars allow users to enter a keyword or phrase and get relevant " +
                 "information.",
         preview = { SearchBarsPreview() },
-        guidelinesUrl = "", // No guidelines yet
-        docsUrl = "", // No docs yet
+        guidelinesUrl = "$ComponentGuidelinesUrl/search",
+        docsUrl = "$DocsUrl/SearchBar.composable",
         sourceUrl = "$Material3SourceUrl/SearchBar.kt",
         examples = SearchBarExamples,
     )
@@ -460,8 +458,8 @@ private val SegmentedButtons =
         description =
             "Segmented buttons help people select options, switch views, or sort elements.",
         preview = { SegmentedButtonsPreview() },
-        guidelinesUrl = "", // No guidelines yet
-        docsUrl = "", // No docs yet
+        guidelinesUrl = "$ComponentGuidelinesUrl/segmented-buttons",
+        docsUrl = "$DocsUrl/SingleChoiceSegmentedButtonRow.composable",
         sourceUrl = "$Material3SourceUrl/SegmentedButton.kt",
         examples = SegmentedButtonExamples,
     )
@@ -472,8 +470,8 @@ private val ToggleButtons =
         name = "ToggleButtons",
         description = "Toggle buttons provide a selectable button that animates on press.",
         preview = { ToggleButtonsPreview() },
-        guidelinesUrl = "", // No guidelines yet
-        docsUrl = "", // No docs yet
+        guidelinesUrl = "$ComponentGuidelinesUrl/buttons",
+        docsUrl = "$DocsUrl/ToggleButton.composable",
         sourceUrl = "$Material3SourceUrl/ToggleButton.kt",
         examples = ToggleButtonsExamples,
     )
@@ -484,8 +482,8 @@ private val Sliders =
         name = "Sliders",
         description = "Sliders allow users to make selections from a range of values.",
         preview = { SlidersPreview() },
-        guidelinesUrl = "", // No guidelines yet
-        docsUrl = "", // No docs yet
+        guidelinesUrl = "$ComponentGuidelinesUrl/sliders",
+        docsUrl = "$DocsUrl/Slider.composable",
         sourceUrl = "$Material3SourceUrl/Slider.kt",
         examples = SlidersExamples,
     )
@@ -498,8 +496,8 @@ private val Snackbars =
             "Snackbars provide brief messages about app processes at the bottom of the " +
                 "screen.",
         preview = { SnackbarsPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/snackbars",
-        docsUrl = "$DocsUrl#snackbar",
+        guidelinesUrl = "$ComponentGuidelinesUrl/snackbar",
+        docsUrl = "$DocsUrl/Snackbar.composable",
         sourceUrl = "$Material3SourceUrl/Snackbar.kt",
         examples = SnackbarsExamples,
     )
@@ -510,8 +508,8 @@ private val SplitButtons =
         name = "Split Button",
         description = "Split buttons let user perform additional actions besides the main action",
         preview = { SplitButtonsPreview() },
-        guidelinesUrl = "", // No guidelines yet
-        docsUrl = "", // No docs yet
+        guidelinesUrl = "$ComponentGuidelinesUrl/split-button",
+        docsUrl = "$DocsUrl/SplitButtonLayout.composable",
         sourceUrl = "$Material3SourceUrl/SplitButton.kt",
         examples = SplitButtonExamples,
     )
@@ -522,9 +520,8 @@ private val Switches =
         name = "Switches",
         description = "Switches toggle the state of a single setting on or off.",
         preview = { SwitchesPreview() },
-        // No guidelines yet
-        guidelinesUrl = "",
-        docsUrl = "",
+        guidelinesUrl = "$ComponentGuidelinesUrl/switch",
+        docsUrl = "$DocsUrl/Switch.composable",
         sourceUrl = "$Material3SourceUrl/Switch.kt",
         examples = SwitchExamples,
     )
@@ -538,7 +535,7 @@ private val Tabs =
                 "interactions.",
         preview = { TabsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/tabs",
-        docsUrl = "$DocsUrl#tab",
+        docsUrl = "$DocsUrl/Tab.composable",
         sourceUrl = "$Material3SourceUrl/Tab.kt",
         examples = TabsExamples,
     )
@@ -550,7 +547,7 @@ private val TextFields =
         description = "Text fields let users enter and edit text.",
         preview = { TextFieldsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/text-fields",
-        docsUrl = "$DocsUrl#textfield",
+        docsUrl = "$DocsUrl/TextField.composable",
         sourceUrl = "$Material3SourceUrl/TextField.kt",
         examples = TextFieldsExamples,
     )
@@ -562,7 +559,7 @@ private val Tooltips =
         description = "Tooltips call user attention to an anchor component.",
         preview = { TooltipsPreview() },
         guidelinesUrl = "$ComponentGuidelinesUrl/tooltips",
-        docsUrl = "$PackageSummaryUrl#tooltip",
+        docsUrl = "$DocsUrl/TooltipBox.composable",
         sourceUrl = "$Material3SourceUrl/Tooltip.kt",
         examples = TooltipsExamples,
     )
@@ -573,8 +570,8 @@ private val TimePickers =
         name = "Time Picker",
         description = "Time picker allows the user to choose time of day.",
         preview = { TimePickersPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/time-picker",
-        docsUrl = "$DocsUrl#time-pickers",
+        guidelinesUrl = "$ComponentGuidelinesUrl/time-pickers",
+        docsUrl = "$DocsUrl/TimePicker.composable",
         sourceUrl = "$Material3SourceUrl/TimePicker.kt",
         examples = TimePickerExamples,
     )
@@ -585,8 +582,8 @@ private val TopAppBar =
         name = "Top app bar",
         description = "Top app bars display information and actions at the top of a screen.",
         preview = { TopAppBarPreview() },
-        guidelinesUrl = "$ComponentGuidelinesUrl/top-app-bar",
-        docsUrl = "$PackageSummaryUrl#smalltopappbar",
+        guidelinesUrl = "$ComponentGuidelinesUrl/app-bars",
+        docsUrl = "$DocsUrl/TopAppBar.composable",
         sourceUrl = "$Material3SourceUrl/AppBar.kt",
         examples = TopAppBarExamples,
     )
@@ -600,8 +597,8 @@ private val Transitions =
                 "spatial context through expressive motion, including gesture-driven " +
                 "predictive back.",
         preview = { TransitionsPreview() },
-        guidelinesUrl = "$StyleGuidelinesUrl/motion",
-        docsUrl = "", // No docs yet
+        guidelinesUrl = "$StyleGuidelinesUrl/motion/transitions",
+        docsUrl = "$DocsUrl/HorizontalSharedAxisNavigationTransitions",
         sourceUrl = "$Material3SourceUrl/NavigationTransitions.kt",
         examples = TransitionExamples,
     )
@@ -615,7 +612,7 @@ private val Typography =
                 "support the needs of your product and its content.",
         preview = { TypographyPreview() },
         guidelinesUrl = "$StyleGuidelinesUrl/typography",
-        docsUrl = "$PackageSummaryUrl#typography",
+        docsUrl = "$DocsUrl/Typography",
         sourceUrl = "$Material3SourceUrl/Typography.kt",
         examples = TypographyExamples,
     )
