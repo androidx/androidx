@@ -361,7 +361,8 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
      * to the {@link androidx.camera.core.ViewPort} settings.
      * The recorded video resolution can be determined by applying the
      * {@link ResolutionInfo#getRotationDegrees()} to the size of
-     * {@link ResolutionInfo#getCropRect()}.
+     * {@link ResolutionInfo#getCropRect()}, except during a persistent recording rebind where
+     * the crop rect may be scaled to match the ongoing recording resolution.
      *
      * <p>The resolution information may change if:
      * <ul>
@@ -703,17 +704,35 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
         }
     }
 
-    private @NonNull Rect adjustCropRectWithInProgressTransformation(
-            @NonNull CameraInternal camera,
-            @NonNull Rect cropRect,
-            int rotationDegrees) {
-        Rect adjustedCropRect = cropRect;
-        if (shouldCompensateTransformation(camera)) {
-            adjustedCropRect = TransformUtils.sizeToRect(TransformUtils.getRotatedSize(
-                    requireNonNull(mStreamInfo.getInProgressTransformationInfo()).getCropRect(),
-                    rotationDegrees));
+    private static @NonNull Rect adjustCropRectWithInProgressTransformation(
+            @NonNull Rect originalCropRect,
+            @NonNull Size targetCropSize) {
+        int originalWidth = originalCropRect.width();
+        int originalHeight = originalCropRect.height();
+        if (targetCropSize.getWidth() == originalWidth
+                && targetCropSize.getHeight() == originalHeight) {
+            return originalCropRect;
         }
-        return adjustedCropRect;
+        double targetAspectRatio =
+                ((double) targetCropSize.getWidth()) / targetCropSize.getHeight();
+        double originalAspectRatio = ((double) originalWidth) / originalHeight;
+        int cropWidth;
+        int cropHeight;
+        if (targetAspectRatio > originalAspectRatio) {
+            cropWidth = originalWidth;
+            cropHeight = (int) Math.round(originalWidth / targetAspectRatio);
+        } else {
+            cropHeight = originalHeight;
+            cropWidth = (int) Math.round(originalHeight * targetAspectRatio);
+        }
+        cropWidth = Math.max(1, cropWidth);
+        cropHeight = Math.max(1, cropHeight);
+        if (cropWidth == originalWidth && cropHeight == originalHeight) {
+            return originalCropRect;
+        }
+        int left = Math.round(originalCropRect.exactCenterX() - cropWidth / 2f);
+        int top = Math.round(originalCropRect.exactCenterY() - cropHeight / 2f);
+        return TransformUtils.sizeToRect(new Size(cropWidth, cropHeight), left, top);
     }
 
     /**
@@ -737,20 +756,6 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
             rotationDegrees = within360(rotationDegrees - inProgressDegrees);
         }
         return rotationDegrees;
-    }
-
-    private @NonNull Size adjustResolutionWithInProgressTransformation(
-            @NonNull CameraInternal camera,
-            @NonNull Size resolution,
-            @NonNull Rect originalCropRect,
-            @NonNull Rect targetCropRect) {
-        Size nodeResolution = resolution;
-        if (shouldCompensateTransformation(camera) && !targetCropRect.equals(originalCropRect)) {
-            float targetRatio = ((float) targetCropRect.height()) / originalCropRect.height();
-            nodeResolution = new Size((int) Math.ceil(resolution.getWidth() * targetRatio),
-                    (int) Math.ceil(resolution.getHeight() * targetRatio));
-        }
-        return nodeResolution;
     }
 
     @VisibleForTesting
@@ -811,33 +816,47 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
                 getOutput().getVideoEncoderInfoFinder(), mediaInfo.getVideoMimeInfo());
         mRotationDegrees = getCompensatedRotation(camera);
         Rect originalCropRect = calculateCropRect(resolution, videoEncoderInfo);
-        mCropRect = adjustCropRectWithInProgressTransformation(camera, originalCropRect,
-                mRotationDegrees);
-        Size nodeResolution = adjustResolutionWithInProgressTransformation(camera, resolution,
-                originalCropRect, mCropRect);
-        boolean isBufferRotationRequired =
-                mRotationDegrees != 0 && !MediaConfigUtil.canWriteOrientationMetadata(
-                        mediaInfo.getContainerInfo().getOutputFormat());
+        mCropRect = originalCropRect;
+        Rect inProgressCropRect = null;
         if (shouldCompensateTransformation(camera)) {
+            inProgressCropRect =
+                    requireNonNull(mStreamInfo.getInProgressTransformationInfo()).getCropRect();
+            Size targetCropSize = TransformUtils.getRotatedSize(
+                    inProgressCropRect, mRotationDegrees);
+            mCropRect = adjustCropRectWithInProgressTransformation(originalCropRect,
+                    targetCropSize);
             // If this pipeline is created with in-progress transformation, we need to reset the
             // pipeline when the transformation becomes invalid.
             mHasCompensatingTransformation = true;
         }
-        mCropRect = adjustCropRectByQuirk(
-                mCropRect,
-                mRotationDegrees,
-                isCreateNodeNeeded(camera, config, sessionType, mCropRect, resolution,
-                        isBufferRotationRequired),
-                videoEncoderInfo
-        );
+        boolean isBufferRotationRequired =
+                mRotationDegrees != 0 && !MediaConfigUtil.canWriteOrientationMetadata(
+                        mediaInfo.getContainerInfo().getOutputFormat());
+        // Skip quirk adjustment when compensating for an in-progress recording because the
+        // encoder keeps using inProgressCropRect's size, and mutating mCropRect alone can break
+        // the aspect-ratio invariant checked by SurfaceProcessorNode.
+        if (inProgressCropRect == null) {
+            mCropRect = adjustCropRectByQuirk(
+                    mCropRect,
+                    mRotationDegrees,
+                    isCreateNodeNeeded(camera, config, sessionType, mCropRect, resolution,
+                            isBufferRotationRequired),
+                    videoEncoderInfo
+            );
+        }
         mNode = createNodeIfNeeded(camera, config, sessionType, mCropRect, resolution,
                 dynamicRange, isBufferRotationRequired);
         boolean hasGlProcessing = !camera.getHasTransform() || mNode != null;
         Timebase timebase = resolveTimebase(camera, mNode);
+        Size outputSize = mNode != null
+                ? (inProgressCropRect != null
+                        ? TransformUtils.rectToSize(inProgressCropRect)
+                        : TransformUtils.getRotatedSize(mCropRect, mRotationDegrees))
+                : resolution;
         Logger.d(TAG, "expectedFrameRate = " + expectedFrameRate
                 + ", originalCropRect = " + originalCropRect
                 + ", mCropRect = " + mCropRect
-                + ", nodeResolution = " + nodeResolution
+                + ", outputSize = " + outputSize
                 + ", mRotationDegrees = " + mRotationDegrees
                 + ", isBufferRotationRequired = " + isBufferRotationRequired
                 + ", mHasCompensatingTransformation = " + mHasCompensatingTransformation
@@ -845,10 +864,9 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
                 + ", hasGlProcessing = " + hasGlProcessing
                 + ", processing timebase = " + timebase
         );
-        // Update the StreamSpec with new frame rate range and resolution.
+        // Update the StreamSpec with new frame rate range.
         StreamSpec updatedStreamSpec =
                 streamSpec.toBuilder()
-                        .setResolution(nodeResolution)
                         .setExpectedFrameRateRange(expectedFrameRate)
                         .build();
         // Make sure the previously created camera edge is cleared before creating a new one.
@@ -865,7 +883,14 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
                 shouldMirror(camera));
         mCameraEdge.addOnInvalidatedListener(onSurfaceInvalidated);
         if (mNode != null) {
-            OutConfig outConfig = OutConfig.of(mCameraEdge);
+            OutConfig outConfig = OutConfig.of(
+                    mCameraEdge.getTargets(),
+                    mCameraEdge.getFormat(),
+                    mCameraEdge.getCropRect(),
+                    outputSize,
+                    mCameraEdge.getRotationDegrees(),
+                    mCameraEdge.isMirroring(),
+                    /* shouldRespectInputCropRect= */ false);
             SurfaceProcessorNode.In nodeInput = SurfaceProcessorNode.In.of(
                     mCameraEdge,
                     singletonList(outConfig));
