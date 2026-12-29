@@ -1100,6 +1100,235 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
             .isEmpty()
     }
 
+    @Ignore(
+        "b/575390454: AppFunctionSignatureProcessor uses aggregating=true for adapter outputs, " +
+            "dirtying unrelated SimpleSignature.kt and regenerating " +
+            "SimpleSignature_HandleAppFunctionRequestAdapter.kt. " +
+            "Fix by switching isolating outputs to aggregating=false with complete Dependencies."
+    )
+    @Test
+    fun addSignature_preservesUnrelatedSignatureIsolation() {
+        setupProject()
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleSignature.kt",
+            content =
+                """
+                @file:OptIn(ExperimentalAppFunctionsApi::class)
+
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSignature
+                import androidx.appfunctions.ExperimentalAppFunctionsApi
+                import androidx.appfunctions.metadata.AppFunctionMetadata
+
+                @AppFunctionSignature(
+                    scope = AppFunctionMetadata.SCOPE_GLOBAL,
+                    appFunctionXmlFileName = "app_level_app_functions",
+                    isDescribedByKDoc = false,
+                )
+                fun interface SimpleSignature {
+                    suspend fun ping(input: String): String
+                }
+                """
+                    .trimIndent(),
+        )
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        val genSimpleAdapter =
+            findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SimpleSignature_HandleAppFunctionRequestAdapter.kt")
+                }
+                .single()
+        val initialSimpleAdapterContent = genSimpleAdapter.readText()
+        val initialSimpleAdapterTimestamp = genSimpleAdapter.lastModified()
+
+        // Add a new serializable + signature without touching SimpleSignature.
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/AddedInput.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSerializable
+
+                @AppFunctionSerializable(isDescribedByKDoc = false)
+                data class AddedInput(val flag: Boolean)
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/AddedSignature.kt",
+            content =
+                """
+                @file:OptIn(ExperimentalAppFunctionsApi::class)
+
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSignature
+                import androidx.appfunctions.ExperimentalAppFunctionsApi
+                import androidx.appfunctions.metadata.AppFunctionMetadata
+
+                @AppFunctionSignature(
+                    scope = AppFunctionMetadata.SCOPE_GLOBAL,
+                    appFunctionXmlFileName = "app_level_app_functions",
+                    isDescribedByKDoc = false,
+                )
+                fun interface AddedSignature {
+                    suspend fun runAdded(input: AddedInput): Boolean
+                }
+                """
+                    .trimIndent(),
+        )
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        // Unrelated isolating adapter output for SimpleSignature should remain untouched.
+        expect
+            .withMessage(
+                "Expected unrelated isolating output SimpleSignature_HandleAppFunctionRequestAdapter.kt not to be regenerated"
+            )
+            .that(genSimpleAdapter.lastModified())
+            .isEqualTo(initialSimpleAdapterTimestamp)
+        expect.that(genSimpleAdapter.readText()).isEqualTo(initialSimpleAdapterContent)
+        // Checking newly added signature generated files.
+        expect
+            .that(findGeneratedKotlinFiles("app") { it.name.endsWith("AddedInputFactory.kt") })
+            .hasSize(1)
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("AddedSignature_HandleAppFunctionRequestAdapter.kt")
+                }
+            )
+            .hasSize(1)
+        // Shared signature XML should contain both the existing and newly added signatures.
+        val xmlContent =
+            findGeneratedResourceFiles("app") { it.name == "app_level_app_functions.xml" }
+                .single()
+                .readText()
+        expect.that(xmlContent).contains("ping")
+        expect.that(xmlContent).contains("runAdded")
+    }
+
+    @Ignore(
+        "b/575390454: AppFunctionSignatureProcessor uses aggregating=true for adapter outputs, " +
+            "dirtying unrelated SimpleSignature.kt and regenerating " +
+            "SimpleSignature_HandleAppFunctionRequestAdapter.kt. " +
+            "Fix by switching isolating outputs to aggregating=false with complete Dependencies."
+    )
+    @Test
+    fun deleteSignature_removesGeneratedOutputsAndPreservesIsolation() {
+        setupProject()
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleSignature.kt",
+            content =
+                """
+                @file:OptIn(ExperimentalAppFunctionsApi::class)
+
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSignature
+                import androidx.appfunctions.ExperimentalAppFunctionsApi
+                import androidx.appfunctions.metadata.AppFunctionMetadata
+
+                @AppFunctionSignature(
+                    scope = AppFunctionMetadata.SCOPE_GLOBAL,
+                    appFunctionXmlFileName = "app_level_app_functions",
+                    isDescribedByKDoc = false,
+                )
+                fun interface SimpleSignature {
+                    suspend fun ping(input: String): String
+                }
+                """
+                    .trimIndent(),
+        )
+        val secondSignatureFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/SecondSignature.kt",
+                content =
+                    """
+                    @file:OptIn(ExperimentalAppFunctionsApi::class)
+
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionSignature
+                    import androidx.appfunctions.ExperimentalAppFunctionsApi
+                    import androidx.appfunctions.metadata.AppFunctionMetadata
+
+                    @AppFunctionSignature(
+                        scope = AppFunctionMetadata.SCOPE_GLOBAL,
+                        appFunctionXmlFileName = "second_app_functions",
+                        isDescribedByKDoc = false,
+                    )
+                    fun interface SecondSignature {
+                        suspend fun pong(input: String): String
+                    }
+                    """
+                        .trimIndent(),
+            )
+
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        val genSimpleAdapter =
+            findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SimpleSignature_HandleAppFunctionRequestAdapter.kt")
+                }
+                .single()
+        val initialSimpleAdapterContent = genSimpleAdapter.readText()
+        val initialSimpleAdapterTimestamp = genSimpleAdapter.lastModified()
+
+        assertThat(
+                findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SecondSignature_HandleAppFunctionRequestAdapter.kt")
+                }
+            )
+            .hasSize(1)
+        assertThat(findGeneratedResourceFiles("app") { it.name == "second_app_functions.xml" })
+            .hasSize(1)
+
+        // Delete SecondSignature.
+        assertThat(secondSignatureFile.delete()).isTrue()
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        // Unrelated isolating adapter output for SimpleSignature should remain untouched.
+        expect
+            .withMessage(
+                "Expected unrelated isolating output SimpleSignature_HandleAppFunctionRequestAdapter.kt not to be regenerated"
+            )
+            .that(genSimpleAdapter.lastModified())
+            .isEqualTo(initialSimpleAdapterTimestamp)
+        expect.that(genSimpleAdapter.readText()).isEqualTo(initialSimpleAdapterContent)
+        expect
+            .that(
+                findGeneratedResourceFiles("app") { it.name == "app_level_app_functions.xml" }
+                    .single()
+                    .readText()
+            )
+            .contains("ping")
+        // All generated outputs for the deleted signature should be removed.
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SecondSignature_HandleAppFunctionRequestAdapter.kt")
+                }
+            )
+            .isEmpty()
+        expect
+            .that(findGeneratedResourceFiles("app") { it.name == "second_app_functions.xml" })
+            .isEmpty()
+    }
+
     private fun setupProject(
         includeSchemaModule: Boolean = false,
         generateMetadataFromSchema: Boolean = false,
