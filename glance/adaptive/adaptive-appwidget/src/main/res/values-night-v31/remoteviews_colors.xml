@@ -34,5 +34,6 @@
     <color name="glance_adaptive_appwidget_remoteviews_primary_container">@android:color/system_accent1_700</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_primary_container">@android:color/system_accent1_100</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_secondary_container">@android:color/system_accent2_100</color>
+    <color name="glance_adaptive_appwidget_remoteviews_surface_container_lowest">@android:color/system_neutral1_900</color>
     <color name="glance_adaptive_appwidget_remoteviews_surface_container_highest">@android:color/system_neutral1_800</color>
 </resources>

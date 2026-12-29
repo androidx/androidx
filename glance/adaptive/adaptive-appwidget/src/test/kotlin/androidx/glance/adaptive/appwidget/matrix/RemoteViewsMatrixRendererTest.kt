@@ -20,6 +20,7 @@ import android.app.Application
 import android.content.Context
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -41,6 +42,7 @@ import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
 import androidx.glance.adaptive.appwidget.components.density
 import androidx.glance.adaptive.appwidget.components.dpToPx
+import androidx.glance.adaptive.appwidget.components.graph.GraphOverlay
 import androidx.glance.adaptive.appwidget.components.icon.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.iconbutton.buildRemoteViews
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
@@ -96,6 +98,78 @@ class RemoteViewsMatrixRendererTest {
             labels = listOf("T", "F", "S", "S", "M", "T", "W"),
             goal = 5_000f,
         )
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun graph_drawsTheGoalLineAndTheValuesAndTheFooter() {
+        fun content(overlay: GraphOverlay?, footer: TemplateText?) =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f),
+                hero = Graph(week.values, week.labels, week.goal),
+                actions = listOf(TemplateText("Goal 55%")),
+                graphOverlay = overlay,
+                footer = footer,
+                slotSpacing = 8.dp,
+            )
+        val size = GlanceSurfaceSize(352, 352)
+        val overlay =
+            GraphOverlay(
+                barValues = listOf(null, null, null, "7K", "9K", "12K", "14K"),
+                goalLabel = "10K GOAL",
+                goalFraction = 0.5f,
+            )
+        val root = render(content(overlay, TemplateText("Averaging more")), size)
+        val chart =
+            root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bar_chart)
+        val bars = root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
+        val label = root.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_goal_label)
+        val full =
+            bars
+                .getChildAt(6)
+                .findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_bar_fill)
+
+        fun center(view: View) =
+            Rect(0, 0, view.width, view.height)
+                .also { chart.offsetDescendantRectToMyCoords(view, it) }
+                .exactCenterY()
+        // The last bar is a full one, so its center is where a goal of half a bar is.
+        assertThat(center(label)).isWithin(2 * context.density).of(center(full))
+
+        fun value(bar: Int) =
+            bars
+                .getChildAt(bar)
+                .findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_bar_value)
+        assertThat(value(6).text.toString()).isEqualTo("14K")
+        assertThat(value(6).visibility).isEqualTo(View.VISIBLE)
+        assertThat(value(0).visibility).isEqualTo(View.GONE)
+
+        val footerId = R.id.glance_adaptive_appwidget_remoteviews_footer
+        assertThat(root.findViewById<TextView>(footerId).text.toString())
+            .isEqualTo("Averaging more")
+        assertThat(root.findViewById<TextView>(footerId).maxLines).isEqualTo(2)
+
+        // The host reapplies an update to the same views, which must not keep any of it.
+        RemoteViewsMatrixRenderer.renderRemoteViews(
+                context,
+                template,
+                content(overlay = null, footer = null),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(size),
+            )
+            .reapply(context, root)
+        assertThat(root.findViewById<View>(footerId).visibility).isEqualTo(View.GONE)
+        assertThat(
+                root.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_goal).visibility
+            )
+            .isEqualTo(View.GONE)
+        val updated = root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
+        assertThat(
+                updated
+                    .getChildAt(6)
+                    .findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_bar_value)
+                    .visibility
+            )
+            .isEqualTo(View.GONE)
+    }
 
     @Test
     fun graph_labelsAreTwelveSpAndNeverShortenedToDots() {

@@ -62,7 +62,9 @@ class AppWidgetSizeTiersTest {
         assertThat(AppWidgetSizeTiers.resolveHeightTier(154, surface)).isEqualTo(HeightTier.H3)
         assertThat(AppWidgetSizeTiers.resolveHeightTier(219, surface)).isEqualTo(HeightTier.H3)
         assertThat(AppWidgetSizeTiers.resolveHeightTier(220, surface)).isEqualTo(HeightTier.H4)
-        assertThat(AppWidgetSizeTiers.resolveHeightTier(500, surface)).isEqualTo(HeightTier.H4)
+        assertThat(AppWidgetSizeTiers.resolveHeightTier(307, surface)).isEqualTo(HeightTier.H4)
+        assertThat(AppWidgetSizeTiers.resolveHeightTier(308, surface)).isEqualTo(HeightTier.H5)
+        assertThat(AppWidgetSizeTiers.resolveHeightTier(500, surface)).isEqualTo(HeightTier.H5)
     }
 
     @Test

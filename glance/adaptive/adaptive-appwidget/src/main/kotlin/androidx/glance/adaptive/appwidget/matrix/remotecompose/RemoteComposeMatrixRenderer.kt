@@ -192,7 +192,7 @@ private fun renderMatrix(
 }
 
 /**
- * The main card: header, hero and action slots, top to bottom.
+ * The main card: header, hero, action and footer slots, top to bottom.
  *
  * The slots are distributed vertically by what is present:
  * - **Hero present**: it takes the layout weight and absorbs all the slack, so it grows with the
@@ -369,7 +369,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                                 ),
                         contentAlignment = RemoteAlignment.Center,
                     ) {
-                        hero.Content(taps, card.tiers, card.heroHeight)
+                        hero.Content(taps, card)
                     }
                 } else if (hasActions) {
                     RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
@@ -378,6 +378,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                 if (hasActions) {
                     ActionRow(taps, card)
                 }
+                card.footer?.let { Footer(it) }
             } else {
                 // Place the action rail beside the body under the full-width header so header slots
                 // keep the full card width while the rail and body stay aligned at the top edge.
@@ -401,7 +402,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                                         ),
                                 contentAlignment = RemoteAlignment.Center,
                             ) {
-                                hero.Content(taps, card.tiers, card.heroHeight)
+                                hero.Content(taps, card)
                             }
                         } else if (hasActions) {
                             RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
@@ -640,6 +641,22 @@ private fun ActionRow(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
     }
 }
 
+/** The footer: a sentence about the content above, on two lines at most. */
+@RemoteComposable
+@Composable
+private fun Footer(footer: TemplateText) {
+    RemoteBox(modifier = RemoteModifier.height(MatrixDefaults.FooterSpacing.rdp))
+    SlotText(
+        text = footer.value,
+        fontSize = MatrixDefaults.FooterTextSize,
+        fontWeight = RemoteComposeFonts.Medium,
+        color = RemoteComposePalette.onSurfaceVariant,
+        modifier = RemoteModifier.fillMaxWidth(),
+        maxLines = MatrixDefaults.FooterMaxLines,
+        textDecoration = footer.remoteTextDecoration(),
+    )
+}
+
 /** The bulb: its component, centered, with no card. */
 @RemoteComposable
 @Composable
@@ -769,11 +786,11 @@ private fun TrailingComponent.Content(
 
 @RemoteComposable
 @Composable
-private fun HeroComponent.Content(taps: RemoteComposeActions, tiers: SizeTiers, heroHeight: Dp?) {
+private fun HeroComponent.Content(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
     when (this) {
-        is Graph -> Content(tiers)
-        is IconGrid -> Content(taps, heroHeight)
-        is ItemList -> Content(taps, tiers)
+        is Graph -> Content(card.graphLayout)
+        is IconGrid -> Content(taps, card.heroHeight)
+        is ItemList -> Content(taps, card.tiers)
     }
 }
 

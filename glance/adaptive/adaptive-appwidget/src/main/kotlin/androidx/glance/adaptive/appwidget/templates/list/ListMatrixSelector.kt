@@ -367,7 +367,7 @@ public object ListMatrixSelector :
         val slotSpacing =
             when {
                 compactTrailingPill -> 0f
-                !isW1 && heightTier == HeightTier.H4 && heightDp >= H5_MIN_HEIGHT_DP ->
+                !isW1 && heightTier >= HeightTier.H4 && heightDp >= H5_MIN_HEIGHT_DP ->
                     TALL_SLOT_SPACING_DP
                 isW1 && heightTier >= HeightTier.H3 -> W1_EXPANDED_SLOT_SPACING_DP
                 else -> CARD_SLOT_SPACING_DP

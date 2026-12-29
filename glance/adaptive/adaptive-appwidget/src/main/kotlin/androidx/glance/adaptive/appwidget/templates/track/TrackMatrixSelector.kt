@@ -20,6 +20,7 @@ import androidx.annotation.RestrictTo
 import androidx.collection.MutableFloatList
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.glance.adaptive.appwidget.components.graph.GraphOverlay
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
@@ -35,6 +36,7 @@ import androidx.glance.adaptive.core.slots.ContainedRing
 import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.Ring
+import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.toSlotHero
 import androidx.glance.adaptive.core.templates.toSlotLeading
 import androidx.glance.adaptive.core.templates.toSlotSupporting
@@ -54,7 +56,7 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
  *   headline, and wider tiers place it beside the headline while progressively admitting more bars
  *   and action values.
  * - **Height** decides which rows appear: the actions, then the hero (with its captions where they
- *   fit).
+ *   fit), then the footer at H5.
  * - The narrowest, shortest containers have no room for a card, so the design draws the widget as a
  *   single ring with the metric inside: the bulb.
  */
@@ -133,6 +135,13 @@ public object TrackMatrixSelector :
             hero = hero,
             actions = actions,
             compactHeader = tiers.width == WidthTier.W2,
+            graphOverlay = (hero as? Graph)?.let { overlay(it, tiers) },
+            footer =
+                if (!isNarrow && tiers.height >= HeightTier.H5) {
+                    TemplateText(TrackHardcodedContent.Footer)
+                } else {
+                    null
+                },
             slotSpacing = if (isNarrow) null else SlotSpacing,
             hasDroppedSlots =
                 leading == null ||
@@ -141,6 +150,23 @@ public object TrackMatrixSelector :
                     actions.size < template.supporting.size,
         )
     }
+
+    /** What only the widest cards have room for over their bars: the goal, and the values at H5. */
+    private fun overlay(graph: Graph, tiers: SizeTiers): GraphOverlay? =
+        if (tiers.width < WidthTier.W4 || tiers.height < HeightTier.H4) {
+            null
+        } else {
+            GraphOverlay(
+                barValues =
+                    if (tiers.height >= HeightTier.H5) {
+                        TrackHardcodedContent.barValues(graph.values.size)
+                    } else {
+                        emptyList()
+                    },
+                goalLabel = TrackHardcodedContent.GoalLabel,
+                goalFraction = TrackHardcodedContent.GoalFraction,
+            )
+        }
 
     /** Most bars that a card at [width] draws wide enough to read. */
     private fun maxBars(width: WidthTier): Int =

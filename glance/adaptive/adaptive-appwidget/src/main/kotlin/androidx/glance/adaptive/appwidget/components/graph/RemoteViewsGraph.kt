@@ -26,9 +26,9 @@ import androidx.glance.adaptive.appwidget.components.density
 import androidx.glance.adaptive.appwidget.components.setHorizontalItemSpacing
 import androidx.glance.adaptive.appwidget.components.setMaxSize
 import androidx.glance.adaptive.appwidget.components.setOptionalText
+import androidx.glance.adaptive.appwidget.components.setText
 import androidx.glance.adaptive.appwidget.components.toPx
 import androidx.glance.adaptive.appwidget.components.visibility
-import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
 
@@ -42,10 +42,10 @@ import androidx.glance.adaptive.core.slots.Graph
  * the columns are added to a single row, one per value of the graph, however many there are.
  *
  * @param context Context the views are built for.
- * @param tiers Size tiers of the card, which decide the gaps.
+ * @param layout This graph laid out for its slot.
  * @return The graph's views.
  */
-internal fun Graph.buildRemoteViews(context: Context, tiers: SizeTiers): RemoteViews {
+internal fun Graph.buildRemoteViews(context: Context, layout: GraphLayout): RemoteViews {
     val views =
         RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_bar_chart)
 
@@ -54,9 +54,19 @@ internal fun Graph.buildRemoteViews(context: Context, tiers: SizeTiers): RemoteV
         views.addChild(
             R.id.glance_adaptive_appwidget_remoteviews_bars,
             stableId = index,
-            child = column(context, index, isLast = index == values.lastIndex, tiers),
+            child = column(context, index, isLast = index == values.lastIndex, layout),
         )
     }
+
+    val inset = layout.verticalInset.toPx(context.density)
+    views.setViewPadding(
+        R.id.glance_adaptive_appwidget_remoteviews_bar_chart,
+        0,
+        inset,
+        0,
+        inset,
+    )
+    views.setGoalLine(context, layout)
 
     views.setViewVisibility(
         R.id.glance_adaptive_appwidget_remoteviews_chart_description,
@@ -66,7 +76,7 @@ internal fun Graph.buildRemoteViews(context: Context, tiers: SizeTiers): RemoteV
         views.setViewPadding(
             R.id.glance_adaptive_appwidget_remoteviews_chart_description,
             0,
-            GraphDefaults.captionSpacing(tiers).toPx(context.density),
+            GraphDefaults.captionSpacing(layout.tiers).toPx(context.density),
             0,
             0,
         )
@@ -85,6 +95,23 @@ internal fun Graph.buildRemoteViews(context: Context, tiers: SizeTiers): RemoteV
         )
     }
     return views
+}
+
+/**
+ * Shows the goal line over the bars, or hides it. Like a bar, the space under its label is sized by
+ * the weight sum of its container.
+ */
+private fun RemoteViews.setGoalLine(context: Context, layout: GraphLayout) {
+    val goalId = R.id.glance_adaptive_appwidget_remoteviews_goal
+    setViewVisibility(goalId, visibility(layout.goalLabel != null))
+    if (layout.goalLabel == null) return
+    setText(
+        R.id.glance_adaptive_appwidget_remoteviews_goal_label,
+        layout.goalLabel,
+        GraphDefaults.LabelTextSize.value,
+    )
+    setViewPadding(goalId, 0, 0, 0, layout.goalBottomInset.toPx(context.density))
+    setFloat(goalId, "setWeightSum", 1f / layout.goalWeight)
 }
 
 private fun RemoteViews.bindCaption(
@@ -116,9 +143,9 @@ private fun Graph.column(
     context: Context,
     index: Int,
     isLast: Boolean,
-    tiers: SizeTiers,
+    layout: GraphLayout,
 ): RemoteViews {
-    val layout =
+    val layoutId =
         when {
             dotted && isDotFilledAt(index) ->
                 R.layout.glance_adaptive_appwidget_remoteviews_dot_column_emphasized
@@ -127,11 +154,11 @@ private fun Graph.column(
                 R.layout.glance_adaptive_appwidget_remoteviews_bar_column_emphasized
             else -> R.layout.glance_adaptive_appwidget_remoteviews_bar_column
         }
-    val views = RemoteViews(context.packageName, layout)
+    val views = RemoteViews(context.packageName, layoutId)
 
     views.setHorizontalItemSpacing(
         R.id.glance_adaptive_appwidget_remoteviews_bar_column,
-        gap = GraphDefaults.barSpacing(tiers),
+        gap = GraphDefaults.barSpacing(layout.tiers),
         isLast = isLast,
         density = context.density,
     )
@@ -142,6 +169,11 @@ private fun Graph.column(
             "setWeightSum",
             1f / fillFraction,
         )
+        views.setOptionalText(
+            R.id.glance_adaptive_appwidget_remoteviews_bar_value,
+            layout.barValues.getOrNull(index),
+            GraphDefaults.LabelTextSize.value,
+        )
     }
     views.setOptionalText(
         R.id.glance_adaptive_appwidget_remoteviews_bar_label,
@@ -151,7 +183,7 @@ private fun Graph.column(
     views.setViewPadding(
         R.id.glance_adaptive_appwidget_remoteviews_bar_label,
         0,
-        GraphDefaults.labelSpacing(tiers).toPx(context.density),
+        GraphDefaults.labelSpacing(layout.tiers).toPx(context.density),
         0,
         0,
     )

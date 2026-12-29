@@ -461,6 +461,18 @@ class ListMatrixSelectorTest {
         assertThat(w2h2.slotSpacing).isEqualTo(4.dp)
         assertThat(w2h2.hasDroppedSlots).isTrue()
 
+        // The tallest cards space their slots further apart, on both sides of the H5 tier's start.
+        for (heightDp in listOf(280, 307, 308, 352)) {
+            val tall =
+                ListMatrixSelector.select(
+                    template,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
+                        GlanceSurfaceSize(176, heightDp)
+                    ),
+                ) as MatrixCardContent
+            assertThat(tall.slotSpacing).isEqualTo(8.dp)
+        }
+
         // W3 and W4: full title, compact trailing pill, 4dp top padding compensation, and 0dp
         // slotSpacing (the 48dp pill's 8dp bottom touch inset provides the header-to-body gap).
         for (widthDp in listOf(264, 348)) {

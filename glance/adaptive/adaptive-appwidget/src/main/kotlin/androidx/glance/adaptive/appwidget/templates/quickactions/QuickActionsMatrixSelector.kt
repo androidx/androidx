@@ -194,7 +194,7 @@ public object QuickActionsMatrixSelector :
         val rows =
             when {
                 !template.hasHeader -> if (tiers.height >= HeightTier.H3) 2 else 1
-                tiers.height == HeightTier.H4 -> 2
+                tiers.height >= HeightTier.H4 -> 2
                 else -> 1
             }
         val showSecondary = tiers.height >= HeightTier.H3
@@ -222,7 +222,8 @@ public object QuickActionsMatrixSelector :
         val rows =
             when (tiers.height) {
                 HeightTier.H1 -> 0
-                HeightTier.H4 -> 2
+                HeightTier.H4,
+                HeightTier.H5 -> 2
                 else -> 1
             }
         val columns = columns(tiers.width)

@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
+import androidx.glance.adaptive.appwidget.matrix.resolve
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.Badge
@@ -172,6 +174,55 @@ class TrackMatrixSelectorTest {
         // An app with fewer bars keeps its own caption.
         val short = card(WidthTier.W2, HeightTier.H4, weekTemplate(bars = 4)).hero as Graph
         assertThat(short.startLabel?.text).isEqualTo(START_LABEL)
+    }
+
+    @Test
+    fun card_goalLineValuesAndFooterFollowTheSize() {
+        val week = weekTemplate(bars = 7)
+        for (width in listOf(WidthTier.W2, WidthTier.W3, WidthTier.W4)) {
+            for (height in listOf(HeightTier.H3, HeightTier.H4, HeightTier.H5)) {
+                val card = card(width, height, week)
+                val isWide = width == WidthTier.W4
+                assertThat(card.graphOverlay?.goalLabel != null)
+                    .isEqualTo(isWide && height >= HeightTier.H4)
+                assertThat(card.graphOverlay?.barValues.orEmpty().isNotEmpty())
+                    .isEqualTo(isWide && height == HeightTier.H5)
+                assertThat(card.footer != null).isEqualTo(height == HeightTier.H5)
+            }
+        }
+        assertThat(card(WidthTier.W1, HeightTier.H5, week).footer).isNull()
+    }
+
+    @Test
+    fun card_atTheShortestH5_fitsTheFooterTheGoalLineAndTheValues() {
+        // 308 dp is where H5 starts, and 312 dp is three rows of a Pixel Fold.
+        for (heightDp in listOf(308, 312)) {
+            for (widthDp in listOf(176, 264, 308, 352)) {
+                val surface =
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
+                        GlanceSurfaceSize(widthDp, heightDp)
+                    )
+                val content =
+                    TrackMatrixSelector.select(weekTemplate(bars = 7), surface) as MatrixCardContent
+                val headless =
+                    MatrixCardContent(
+                        leading = content.leading,
+                        hero = content.hero,
+                        actions = listOf(TemplateText(FIRST_SUPPORTING)),
+                        graphOverlay = content.graphOverlay,
+                        footer = content.footer,
+                        slotSpacing = content.slotSpacing,
+                    )
+                val card = resolve(headless, surface)
+                assertThat(card.footer).isNotNull()
+                assertThat((card.hero as Graph).hasDescription).isTrue()
+                if (widthDp >= 308) {
+                    assertThat(card.graphLayout.goalLabel).isNotNull()
+                    assertThat(card.graphLayout.barValues.filterNotNull())
+                        .containsExactly("7K", "9K", "12K", "10K", "14K")
+                }
+            }
+        }
     }
 
     private fun weekTemplate(bars: Int): TrackTemplate = trackTemplate {

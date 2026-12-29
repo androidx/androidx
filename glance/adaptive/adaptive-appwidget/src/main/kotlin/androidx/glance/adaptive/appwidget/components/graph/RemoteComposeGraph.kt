@@ -19,9 +19,11 @@ package androidx.glance.adaptive.appwidget.components.graph
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
+import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteColumnScope
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
@@ -30,10 +32,13 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxHeight
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
 import androidx.compose.remote.creation.compose.modifier.height
+import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.RemotePaint
+import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
@@ -42,7 +47,6 @@ import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteVectorGlyph
 import androidx.glance.adaptive.appwidget.components.SlotText
-import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
 
@@ -57,51 +61,29 @@ private const val CHART_CAPTION_ICON_GAP_DP = 2f
  * container's edges. A bar fills its fraction of the vertical space above its label from the bottom
  * up, while a dotted graph draws a circular dot at the bottom of its column instead.
  *
- * @param tiers Size tiers of the card, which decide the gaps.
+ * @param layout This graph laid out for its slot.
  */
 @RemoteComposable
 @Composable
-internal fun Graph.Content(tiers: SizeTiers) {
-    val barSpacing = GraphDefaults.barSpacing(tiers)
+internal fun Graph.Content(layout: GraphLayout) {
     RemoteColumn(
-        modifier = RemoteModifier.fillMaxSize(),
+        modifier = RemoteModifier.fillMaxSize().padding(vertical = layout.verticalInset.rdp),
         horizontalAlignment = RemoteAlignment.CenterHorizontally,
     ) {
-        RemoteRow(
-            modifier = RemoteModifier.weight(1f.rf).fillMaxWidth(),
-            verticalAlignment = RemoteAlignment.Bottom,
-        ) {
-            for (index in values.indices) {
-                if (index > 0) {
-                    RemoteBox(modifier = RemoteModifier.width(barSpacing.rdp))
-                }
-                RemoteColumn(
-                    modifier = RemoteModifier.weight(1f.rf).fillMaxHeight(),
-                    verticalArrangement = RemoteArrangement.Bottom,
-                    horizontalAlignment = RemoteAlignment.CenterHorizontally,
-                ) {
-                    GraphColumnIndicator(graph = this@Content, index = index)
-                    val label = labelAt(index)
-                    if (label != null) {
-                        RemoteBox(
-                            modifier = RemoteModifier.height(GraphDefaults.labelSpacing(tiers).rdp)
-                        )
-                        SlotText(
-                            text = label,
-                            fontSize = GraphDefaults.LabelTextSize,
-                            fontWeight = RemoteComposeFonts.Medium,
-                            color = RemoteComposePalette.onSecondaryContainer,
-                            // A letter wider than its column is cut by the player, but not replaced
-                            // by dots.
-                            overflow = RemoteTextOverflow.Visible,
-                        )
-                    }
-                }
+        val barsModifier = RemoteModifier.weight(1f.rf).fillMaxWidth()
+        if (layout.goalLabel == null) {
+            Bars(layout, barsModifier)
+        } else {
+            RemoteBox(modifier = barsModifier) {
+                Bars(layout, RemoteModifier.fillMaxSize())
+                GoalLine(layout.goalLabel, layout)
             }
         }
 
         if (hasDescription) {
-            RemoteBox(modifier = RemoteModifier.height(GraphDefaults.captionSpacing(tiers).rdp))
+            RemoteBox(
+                modifier = RemoteModifier.height(GraphDefaults.captionSpacing(layout.tiers).rdp)
+            )
             RemoteRow(
                 modifier = RemoteModifier.fillMaxWidth(),
                 verticalAlignment = RemoteAlignment.CenterVertically,
@@ -115,6 +97,98 @@ internal fun Graph.Content(tiers: SizeTiers) {
                 }
             }
         }
+    }
+}
+
+/** Draws the columns of this graph, each a bar or dot above its axis label. */
+@RemoteComposable
+@Composable
+private fun Graph.Bars(layout: GraphLayout, modifier: RemoteModifier) {
+    val barSpacing = GraphDefaults.barSpacing(layout.tiers)
+    RemoteRow(modifier = modifier, verticalAlignment = RemoteAlignment.Bottom) {
+        for (index in values.indices) {
+            if (index > 0) {
+                RemoteBox(modifier = RemoteModifier.width(barSpacing.rdp))
+            }
+            RemoteColumn(
+                modifier = RemoteModifier.weight(1f.rf).fillMaxHeight(),
+                verticalArrangement = RemoteArrangement.Bottom,
+                horizontalAlignment = RemoteAlignment.CenterHorizontally,
+            ) {
+                GraphColumnIndicator(
+                    graph = this@Bars,
+                    index = index,
+                    value = layout.barValues.getOrNull(index),
+                )
+                val label = labelAt(index)
+                if (label != null) {
+                    RemoteBox(
+                        modifier =
+                            RemoteModifier.height(GraphDefaults.labelSpacing(layout.tiers).rdp)
+                    )
+                    SlotText(
+                        text = label,
+                        fontSize = GraphDefaults.LabelTextSize,
+                        fontWeight = RemoteComposeFonts.Medium,
+                        color = RemoteComposePalette.onSecondaryContainer,
+                        // A letter wider than its column is cut by the player, but not replaced by
+                        // dots.
+                        overflow = RemoteTextOverflow.Visible,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Draws the dashed goal line over the bars, with its [label] at the end. */
+@RemoteComposable
+@Composable
+private fun GoalLine(label: String, layout: GraphLayout) {
+    val lineColor = RemoteComposePalette.primary
+    RemoteColumn(
+        modifier = RemoteModifier.fillMaxSize().padding(bottom = layout.goalBottomInset.rdp)
+    ) {
+        if (layout.goalWeight < 1f) {
+            RemoteBox(modifier = RemoteModifier.weight((1f - layout.goalWeight).rf))
+        }
+        RemoteBox(
+            modifier = RemoteModifier.fillMaxWidth(),
+            contentAlignment = RemoteAlignment.CenterEnd,
+        ) {
+            RemoteCanvas(
+                modifier = RemoteModifier.fillMaxWidth().height(GraphDefaults.GoalLineThickness.rdp)
+            ) {
+                val paint = RemotePaint {
+                    color = lineColor
+                    style = RemotePaintingStyle.Stroke
+                    strokeWidth = height
+                }
+                // The public API has no dashed stroke.
+                val y = height / 2f.rf
+                for (dash in 0 until layout.goalDashes) {
+                    drawLine(
+                        paint = paint,
+                        start = RemoteOffset(width * (dash.toFloat() / layout.goalDashes).rf, y),
+                        end = RemoteOffset(width * ((dash + 0.5f) / layout.goalDashes).rf, y),
+                    )
+                }
+            }
+            SlotText(
+                text = label,
+                fontSize = GraphDefaults.LabelTextSize,
+                fontWeight = RemoteComposeFonts.SemiBold,
+                color = RemoteComposePalette.primary,
+                modifier =
+                    RemoteModifier.clip(RemoteCircleShape)
+                        .background(RemoteComposePalette.surfaceContainerLowest)
+                        .padding(
+                            horizontal = GraphDefaults.GoalLabelHorizontalPadding.rdp,
+                            vertical = GraphDefaults.GoalLabelVerticalPadding.rdp,
+                        ),
+            )
+        }
+        RemoteBox(modifier = RemoteModifier.weight(layout.goalWeight.rf))
     }
 }
 
@@ -140,10 +214,10 @@ private fun ChartCaption(label: ChartLabel, textColor: RemoteColor) {
     }
 }
 
-/** Draws the bar or dot for column [index] above any axis label. */
+/** Draws the bar, with [value] in it, or the dot for column [index] above any axis label. */
 @RemoteComposable
 @Composable
-private fun RemoteColumnScope.GraphColumnIndicator(graph: Graph, index: Int) {
+private fun RemoteColumnScope.GraphColumnIndicator(graph: Graph, index: Int, value: String?) {
     if (graph.dotted) {
         val dotColor =
             if (graph.isDotFilledAt(index)) {
@@ -174,8 +248,20 @@ private fun RemoteColumnScope.GraphColumnIndicator(graph: Graph, index: Int) {
                     RemoteModifier.fillMaxWidth()
                         .fillMaxHeight(fillFraction.rf)
                         .clip(RemoteCircleShape)
-                        .background(barColor)
-            )
+                        .background(barColor),
+                contentAlignment = RemoteAlignment.BottomCenter,
+            ) {
+                if (value != null) {
+                    SlotText(
+                        text = value,
+                        fontSize = GraphDefaults.LabelTextSize,
+                        fontWeight = RemoteComposeFonts.SemiBold,
+                        color = RemoteComposePalette.onPrimary,
+                        modifier =
+                            RemoteModifier.padding(bottom = GraphDefaults.ValueBottomSpacing.rdp),
+                    )
+                }
+            }
         }
     }
 }

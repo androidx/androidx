@@ -148,7 +148,7 @@ private fun renderMatrix(
     }
 
 /**
- * The main card: header, hero and action slots, top to bottom.
+ * The main card: header, hero, action and footer slots, top to bottom.
  *
  * The slots are distributed vertically by what is present:
  * - **Hero present**: it takes the layout weight and absorbs all the slack, so it grows with the
@@ -206,7 +206,7 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
         } else {
             views.setSlot(
                 R.id.glance_adaptive_appwidget_remoteviews_slot_hero,
-                hero?.toRemoteViews(taps, card.tiers, card.heroHeight),
+                hero?.toRemoteViews(taps, card),
                 tappable = hero?.isTappable() == true,
             )
             R.id.glance_adaptive_appwidget_remoteviews_slot_hero.takeIf { hero != null }
@@ -257,6 +257,12 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
         R.id.glance_adaptive_appwidget_remoteviews_slot_supporting,
         List(actions.size) { i -> actions[i]?.toRemoteViews(taps, card.stacked) },
         tappable = List(actions.size) { i -> actions[i]?.isTappable(taps) == true },
+    )
+    // The cards for a list or an action rail have no footer, so this does nothing there.
+    views.setOptionalText(
+        R.id.glance_adaptive_appwidget_remoteviews_footer,
+        card.footer?.styledText(),
+        MatrixDefaults.FooterTextSize.value,
     )
     return views
 }
@@ -410,13 +416,12 @@ private fun TrailingComponent.toRemoteViews(
 
 private fun HeroComponent.toRemoteViews(
     taps: RemoteViewsActions,
-    tiers: SizeTiers,
-    heroHeight: Dp?,
+    card: ResolvedMatrixCard,
 ): RemoteViews =
     when (this) {
-        is Graph -> buildRemoteViews(taps.context, tiers)
-        is IconGrid -> buildRemoteViews(taps, heroHeight)
-        is ItemList -> buildRemoteViews(taps, tiers)
+        is Graph -> buildRemoteViews(taps.context, card.graphLayout)
+        is IconGrid -> buildRemoteViews(taps, card.heroHeight)
+        is ItemList -> buildRemoteViews(taps, card.tiers)
     }
 
 private fun ActionComponent.toRemoteViews(taps: RemoteViewsActions, narrow: Boolean): RemoteViews =

@@ -15,7 +15,7 @@
   limitations under the License.
   -->
 <!--
-  One goal-met hero chart column: bar and axis label.
+  One goal-met hero chart column: bar, with an optional value in it, and axis label.
 
   The bar has layout_height="0dp" and layout_weight="1", while the column's weightSum is set at
   runtime to 1 / fraction. With bottom gravity, the bar takes that fraction of the space above the
@@ -37,7 +37,20 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:background="@drawable/glance_adaptive_appwidget_remoteviews_pill"
-        android:backgroundTint="@color/glance_adaptive_appwidget_remoteviews_tertiary" />
+        android:backgroundTint="@color/glance_adaptive_appwidget_remoteviews_tertiary">
+
+        <!-- Value in the bar, shown only where it fits. -->
+        <TextView
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_value"
+            style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="6dp"
+            android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.SemiBold"
+            android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_primary"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <!--
       The negative margins, and drawing over the column's padding, let a letter wider than its column

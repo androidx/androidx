@@ -39,5 +39,6 @@
     <color name="glance_adaptive_appwidget_remoteviews_primary_container">#ffeaddff</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_primary_container">#ff4f378b</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_secondary_container">#ff4a4458</color>
+    <color name="glance_adaptive_appwidget_remoteviews_surface_container_lowest">#ffffffff</color>
     <color name="glance_adaptive_appwidget_remoteviews_surface_container_highest">#ffe6e0e9</color>
 </resources>
