@@ -1,4 +1,9 @@
 # Bug component: 483659
+
+# Primary owners (Pixel Biometrics)
+lbill@google.com
+
+# Backup owners (former Android Biometrics team)
 austindelgado@google.com
 diyab@google.com
 graciecheng@google.com
