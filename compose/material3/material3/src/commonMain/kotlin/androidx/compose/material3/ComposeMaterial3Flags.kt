@@ -59,6 +59,16 @@ public object ComposeMaterial3Flags {
     public var isSnackbarStylingFixEnabled: Boolean = false
 
     /**
+     * When `true`, [AlertDialog] and [DatePickerDialog] space stacked buttons by their visual
+     * bounds. [AlertDialog] also applies its outer padding to those bounds. Defaults to `false` to
+     * preserve the previous dialog layout.
+     */
+    // TODO: b/601213590
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isAlertDialogStylingFixEnabled: Boolean = false
+
+    /**
      * When this flag is true and a precision pointer is present, components are resized accordingly
      */
     // TODO: b/485970768
