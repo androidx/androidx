@@ -663,7 +663,146 @@ run_bash_suite() {
   reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
   assert_eq "bash runner comma-separated list short-name fallback" "androidx.xr.scenecore.DevicePanelTest,androidx.xr.scenecore.JavaSmokeTest" "$reply"
 
-  # 16. COMP_WORDBREAKS still untouched after all completion runs
+  # 16. Shell operators (`>`, `&&`, `;`, `|`): redirection and command chaining
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test > ")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash redirect > restores default completion" "-o default +o nospace" "$compopt_val"
+  assert_eq "bash redirect > returns empty COMPREPLY" "" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test > set")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash redirect > file prefix restores default completion" "-o default +o nospace" "$compopt_val"
+  assert_eq "bash redirect > file prefix returns empty COMPREPLY" "" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test >set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash redirect >file (no space) restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test>set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash redirect attached task>file restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test >> set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash append redirect >> restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test 2> set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash stderr redirect 2> restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test >")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash cursor directly after > restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test > out.txt --str")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash resumes gradlew completion after finished redirect" "--strict" "$reply"
+  assert_eq "bash resumed flag after redirect restores space" "+o nospace" "$compopt_val"
+
+  # Bash 3.2 fallback (no compopt) for output redirection
+  reply="$(
+    unset -f compopt
+    enable -n compopt
+    cd "$support_dir" || exit 1
+    COMP_LINE="./gradlew :core:core:test > set"
+    COMP_POINT=${#COMP_LINE}
+    COMP_CWORD=1
+    COMPREPLY=()
+    _androidx_gradlew_complete
+    join_lines "${COMPREPLY[@]}"
+  )"
+  assert_eq "bash 3.2 fallback completes filename after > " "settings.gradle" "$reply"
+
+  reply="$(
+    unset -f compopt
+    enable -n compopt
+    cd "$support_dir" || exit 1
+    COMP_LINE="./gradlew :core:core:test >set"
+    COMP_POINT=${#COMP_LINE}
+    COMP_CWORD=1
+    COMPREPLY=()
+    _androidx_gradlew_complete
+    join_lines "${COMPREPLY[@]}"
+  )"
+  assert_eq "bash 3.2 fallback completes filename after >file (no space)" "settings.gradle" "$reply"
+
+  reply="$(
+    unset -f compopt
+    enable -n compopt
+    cd "$support_dir" || exit 1
+    COMP_LINE="./gradlew :core:core:test >"
+    COMP_POINT=${#COMP_LINE}
+    COMP_CWORD=1
+    COMPREPLY=()
+    _androidx_gradlew_complete
+    join_lines "${COMPREPLY[@]}"
+  )"
+  assert_eq "bash 3.2 fallback leaves COMPREPLY empty directly on >" "" "$reply"
+
+  # Non-gradlew commands after &&, ;, | restore default completion
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test && ")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash && restores default completion" "-o default +o nospace" "$compopt_val"
+  assert_eq "bash && returns empty COMPREPLY" "" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test && ls set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash && non-gradlew command restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test ; ls set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash ; non-gradlew command restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test | tee set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash | non-gradlew command restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test && ./gradlew")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash && still typing ./gradlew command word restores default completion" "-o default +o nospace" "$compopt_val"
+
+  # Chained gradlew commands after &&, ;, | complete only within the active command
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test && ./gradlew :core:co")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash && chained ./gradlew completes project" "core|core-ktx" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test ; ./gradlew :core:co")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash ; chained ./gradlew completes project" "core|core-ktx" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test | ./gradlew :core:co")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash | chained ./gradlew completes project" "core|core-ktx" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test && PROJECT_PREFIX=:xr: ./gradlew :xr:sc")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash && chained env-prefixed ./gradlew completes project" "scenecore:" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test > out.txt && ./gradlew :core:co")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash redirect followed by && ./gradlew completes project" "core|core-ktx" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:test && ./gradlew :core:core:test > set")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash chained ./gradlew with > redirect restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:compose:compose:compose-samples:test && ./gradlew :xr:scenecore:scenecore:test --tests ")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash && scopes --tests project resolution to active command" "androidx.xr.scenecore." "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:compose:compose:compose-samples:test ; ./gradlew :xr:scenecore:scenecore:test --tests ")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash ; scopes --tests project resolution to active command" "androidx.xr.scenecore." "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:compose:compose:compose-samples:test | ./gradlew :xr:scenecore:scenecore:test --tests ")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash | scopes --tests project resolution to active command" "androidx.xr.scenecore." "$reply"
+
+  # 17. COMP_WORDBREAKS still untouched after all completion runs
   assert_eq "COMP_WORDBREAKS unchanged after completions" "$original_wordbreaks" "$COMP_WORDBREAKS"
 
   unset -f compopt
@@ -919,6 +1058,79 @@ run_zsh_suite() {
   output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=androidx.xr.scenecore.DevicePanelTest,Java")"
   compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
   assert_eq "zsh runner comma list short-name passes -U to compadd" "U:-Pandroid.testInstrumentationRunnerArguments.class=androidx.xr.scenecore.DevicePanelTest,androidx.xr.scenecore.JavaSmokeTest" "$compadd_val"
+
+  # 11. Zsh shell operators (`>`, `&&`, `;`, `|`): redirection and command chaining
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test > ")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh redirect > calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test > set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh redirect > file prefix calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test >set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh redirect >file (no space) calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test >> set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh append redirect >> calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test 2> set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh stderr redirect 2> calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test > out.txt --str")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh resumes gradlew completion after finished redirect" " :--strict" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test && ")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh && calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test && ls set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh && non-gradlew command calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test ; ls set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh ; non-gradlew command calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test | tee set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh | non-gradlew command calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test && ./gradlew :core:co")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh && chained ./gradlew completes project" ":core:core|:core:core-ktx" "$(printf '%s' "$compadd_val" | sed 's/^://; s/|:/|/g')"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test ; ./gradlew :core:co")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh ; chained ./gradlew completes project" ":core:core|:core:core-ktx" "$(printf '%s' "$compadd_val" | sed 's/^://; s/|:/|/g')"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test | ./gradlew :core:co")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh | chained ./gradlew completes project" ":core:core|:core:core-ktx" "$(printf '%s' "$compadd_val" | sed 's/^://; s/|:/|/g')"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test > out.txt && ./gradlew :core:co")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh redirect followed by && ./gradlew completes project" ":core:core|:core:core-ktx" "$(printf '%s' "$compadd_val" | sed 's/^://; s/|:/|/g')"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:test && ./gradlew :core:core:test > set")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh chained ./gradlew with > redirect calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:compose:compose:compose-samples:test && ./gradlew :xr:scenecore:scenecore:test --tests ")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh && scopes --tests project resolution to active command" ":androidx.xr.scenecore." "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:compose:compose:compose-samples:test ; ./gradlew :xr:scenecore:scenecore:test --tests ")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh ; scopes --tests project resolution to active command" ":androidx.xr.scenecore." "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:compose:compose:compose-samples:test | ./gradlew :xr:scenecore:scenecore:test --tests ")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh | scopes --tests project resolution to active command" ":androidx.xr.scenecore." "$compadd_val"
 
   export HOME="$saved_home"
 }

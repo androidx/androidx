@@ -1574,6 +1574,189 @@ _androidx_gradlew_complete_core() {
   fi
 }
 
+# Inspect the command line up to the cursor for shell command separators
+# (`&&`, `;`, `|`) and output redirection (`>`).
+#
+# - If a command separator appears before the cursor, scopes completion to the
+#   segment after the rightmost separator. If that segment is not a `gradlew`
+#   invocation (or is still on its command word), signals fallback to default
+#   shell completion.
+# - If the cursor is completing the target of a `>` redirection (e.g. `> file`,
+#   `>> file`, `2> file`, `>file`), signals fallback to default shell completion.
+#
+# Arguments:
+#   $1 (line): Command line prefix up to the cursor position.
+#   $2 (active_cmd): Active command word from the shell (COMP_WORDS[0] / words[1]),
+#                    used to recognize aliased invocations (e.g. `gw`).
+# Mutates caller-scoped:
+#   _androidx_gradlew_cmd_line: Active gradlew command segment up to cursor.
+#   _androidx_gradlew_cur: Current whitespace-delimited token in that segment.
+#   _androidx_gradlew_fallback_cur: Token fragment for Bash 3.2 filename fallback.
+#   _androidx_gradlew_fallback_allow_compgen: 1 to allow compgen -f in Bash 3.2,
+#     0 if the cursor is directly on an operator token (`>`, `&&`, `;`, `|`).
+# Returns:
+#   0 if gradlew completion should proceed; 1 if default shell completion should run.
+_androidx_gradlew_extract_command_context() {
+  if [[ -n "${ZSH_VERSION:-}" ]]; then
+    emulate -L ksh
+  fi
+
+  local line="$1"
+  local active_cmd="${2:-}"
+
+  local seg="$line"
+  local has_sep=0
+  if [[ "$seg" == *"&&"* || "$seg" == *";"* || "$seg" == *"|"* ]]; then
+    has_sep=1
+    local rest
+    rest="${seg##*&&}"
+    if [[ "${#rest}" -lt "${#seg}" ]]; then
+      seg="$rest"
+    fi
+    rest="${seg##*;}"
+    if [[ "${#rest}" -lt "${#seg}" ]]; then
+      seg="$rest"
+    fi
+    rest="${seg##*|}"
+    if [[ "${#rest}" -lt "${#seg}" ]]; then
+      seg="$rest"
+    fi
+  fi
+
+  local cur=""
+  case "$seg" in
+    ""|*[[:space:]])
+      cur=""
+      ;;
+    *)
+      cur="${seg##*[[:space:]]}"
+      ;;
+  esac
+
+  if [[ "$has_sep" -eq 1 ]]; then
+    local trimmed_seg="${seg#"${seg%%[![:space:]]*}"}"
+    local cmd_tok=""
+    local rem="$trimmed_seg"
+    while true; do
+      case "$rem" in
+        *[[:space:]]*)
+          cmd_tok="${rem%%[[:space:]]*}"
+          rem="${rem#"$cmd_tok"}"
+          rem="${rem#"${rem%%[![:space:]]*}"}"
+          # Skip leading VAR=val environment assignments (e.g. PROJECT_PREFIX=:xr:).
+          case "$cmd_tok" in
+            [A-Za-z_]*=*)
+              cmd_tok=""
+              continue
+              ;;
+          esac
+          break
+          ;;
+        *)
+          break
+          ;;
+      esac
+    done
+
+    local is_gradlew_cmd=0
+    case "$cmd_tok" in
+      gradlew|*/gradlew)
+        is_gradlew_cmd=1
+        ;;
+      *)
+        if [[ -n "$cmd_tok" && -n "$active_cmd" && "$cmd_tok" == "$active_cmd" ]]; then
+          is_gradlew_cmd=1
+        fi
+        ;;
+    esac
+
+    if [[ "$is_gradlew_cmd" -eq 0 ]]; then
+      # shellcheck disable=SC2034
+      _androidx_gradlew_fallback_cur="$cur"
+      # shellcheck disable=SC2034
+      _androidx_gradlew_fallback_allow_compgen=1
+      if [[ -z "$seg" ]]; then
+        # shellcheck disable=SC2034
+        _androidx_gradlew_fallback_allow_compgen=0
+      fi
+      return 1
+    fi
+  fi
+
+  local before_cur="${seg%"$cur"}"
+  local trimmed_before="${before_cur%"${before_cur##*[![:space:]]}"}"
+  local prev=""
+  case "$trimmed_before" in
+    *[[:space:]]*)
+      prev="${trimmed_before##*[[:space:]]}"
+      ;;
+    *)
+      prev="$trimmed_before"
+      ;;
+  esac
+
+  # Output redirection target after `>` (e.g. `> file`, `>> file`, `2> file`, `>file`).
+  if [[ "$cur" == *">"* || "$prev" == *">" ]]; then
+    if [[ "$cur" == *">" ]]; then
+      # shellcheck disable=SC2034
+      _androidx_gradlew_fallback_cur=""
+      # shellcheck disable=SC2034
+      _androidx_gradlew_fallback_allow_compgen=0
+    else
+      # shellcheck disable=SC2034
+      _androidx_gradlew_fallback_cur="${cur##*>}"
+      # shellcheck disable=SC2034
+      _androidx_gradlew_fallback_allow_compgen=1
+    fi
+    return 1
+  fi
+
+  # shellcheck disable=SC2034
+  _androidx_gradlew_cmd_line="$seg"
+  # shellcheck disable=SC2034
+  _androidx_gradlew_cur="$cur"
+  return 0
+}
+
+# Fall back to Bash's default filename/path completion (e.g. outside an AndroidX
+# checkout, after a `>` redirection, or after a non-gradlew command following
+# `&&`, `;`, or `|`).
+# Arguments:
+#   $1 (cur): Current token fragment to complete in the Bash 3.2 fallback.
+#   $2 (allow_compgen): 1 (default) to populate COMPREPLY via compgen -f when
+#                       `compopt` is unavailable; 0 to leave COMPREPLY empty.
+_androidx_gradlew_bash_default_complete() {
+  local cur="$1"
+  local allow_compgen="${2:-1}"
+  if type compopt >/dev/null 2>&1; then
+    # Bash 4+: `compopt` overrides the `complete` spec for this Tab press only,
+    # re-enabling default completion (`-o default`) and normal trailing spaces
+    # (`+o nospace`).
+    compopt -o default +o nospace 2>/dev/null || true
+  elif [[ "$allow_compgen" -eq 1 ]]; then
+    # Bash 3.2 fallback (macOS lacks `compopt`): manually populate filename
+    # matches via `compgen -f`, appending `/` to directories since `-o nospace`
+    # is active on the `complete` registration.
+    local match
+    while IFS= read -r match; do
+      if [[ -d "$match" ]]; then
+        COMPREPLY+=("$match/")
+      else
+        COMPREPLY+=("$match")
+      fi
+    done < <(compgen -f -- "$cur")
+  fi
+}
+
+# Fall back to Zsh's default filename/path completion.
+_androidx_gradlew_zsh_default_complete() {
+  if type _default >/dev/null 2>&1; then
+    _default
+    return $?
+  fi
+  return 1
+}
+
 # Main Bash programmable completion entrypoint registered via `complete -F`.
 # Reads Bash's built-in completion state variables:
 #   COMP_LINE  - Full text of the current command line.
@@ -1592,43 +1775,32 @@ _androidx_gradlew_complete() {
   # because COMP_WORDBREAKS normally splits words on ':', which would hide
   # earlier segments like `:core:` from `cur`.
   local full_line="${COMP_LINE:-}"
-  local line="${full_line:0:${COMP_POINT:-${#full_line}}}"
-  local cur=""
-  case "$line" in
-    *[[:space:]])
-      # Cursor immediately follows whitespace, so the current token is empty.
-      cur=""
-      ;;
-    *)
-      # `${line##*[[:space:]]}` strips everything up through the last whitespace,
-      # leaving the full whitespace-delimited token currently being typed.
-      cur="${line##*[[:space:]]}"
-      ;;
-  esac
+  local raw_line="${full_line:0:${COMP_POINT:-${#full_line}}}"
+  local active_cmd=""
+  if [[ -n "${COMP_WORDS+x}" ]]; then
+    active_cmd="${COMP_WORDS[0]:-}"
+  fi
+
+  local _androidx_gradlew_cmd_line=""
+  local _androidx_gradlew_cur=""
+  local _androidx_gradlew_fallback_cur=""
+  local _androidx_gradlew_fallback_allow_compgen=1
+  if ! _androidx_gradlew_extract_command_context "$raw_line" "$active_cmd"; then
+    _androidx_gradlew_bash_default_complete \
+      "$_androidx_gradlew_fallback_cur" \
+      "$_androidx_gradlew_fallback_allow_compgen"
+    return 0
+  fi
+
+  local line="$_androidx_gradlew_cmd_line"
+  local cur="$_androidx_gradlew_cur"
 
   local settings_file=""
   if ! settings_file="$(_androidx_gradlew_find_settings)"; then
     # Not in an AndroidX frameworks/support/ checkout: restore Bash's default
     # filename/path completion so other Gradle repos (and playground-projects)
     # still get normal tab completion.
-    if type compopt >/dev/null 2>&1; then
-      # Bash 4+: `compopt` overrides the `complete` spec for this Tab press only,
-      # re-enabling default completion (`-o default`) and normal trailing spaces
-      # (`+o nospace`).
-      compopt -o default +o nospace 2>/dev/null || true
-    else
-      # Bash 3.2 fallback (macOS lacks `compopt`): manually populate filename
-      # matches via `compgen -f`, appending `/` to directories since `-o nospace`
-      # is active on the `complete` registration.
-      local match
-      while IFS= read -r match; do
-        if [[ -d "$match" ]]; then
-          COMPREPLY+=("$match/")
-        else
-          COMPREPLY+=("$match")
-        fi
-      done < <(compgen -f -- "$cur")
-    fi
+    _androidx_gradlew_bash_default_complete "$cur"
     return 0
   fi
 
@@ -1668,26 +1840,28 @@ _androidx_gradlew_zsh_complete() {
   # shellcheck disable=SC2154
   local full_line="${BUFFER:-}"
   # shellcheck disable=SC2154
-  local line="${full_line:0:${CURSOR:-${#full_line}}}"
-  local cur=""
-  case "$line" in
-    *[[:space:]])
-      cur=""
-      ;;
-    *)
-      cur="${line##*[[:space:]]}"
-      ;;
-  esac
+  local raw_line="${full_line:0:${CURSOR:-${#full_line}}}"
+  # shellcheck disable=SC2154
+  local active_cmd="${words[1]:-}"
+
+  local _androidx_gradlew_cmd_line=""
+  local _androidx_gradlew_cur=""
+  local _androidx_gradlew_fallback_cur=""
+  local _androidx_gradlew_fallback_allow_compgen=1
+  if ! _androidx_gradlew_extract_command_context "$raw_line" "$active_cmd"; then
+    _androidx_gradlew_zsh_default_complete
+    return $?
+  fi
+
+  local line="$_androidx_gradlew_cmd_line"
+  local cur="$_androidx_gradlew_cur"
 
   local settings_file=""
   if ! settings_file="$(_androidx_gradlew_find_settings)"; then
     # Not in an AndroidX frameworks/support/ checkout: restore Zsh's default
     # filename/path completion.
-    if type _default >/dev/null 2>&1; then
-      _default
-      return $?
-    fi
-    return 1
+    _androidx_gradlew_zsh_default_complete
+    return $?
   fi
 
   local -a COMPREPLY
