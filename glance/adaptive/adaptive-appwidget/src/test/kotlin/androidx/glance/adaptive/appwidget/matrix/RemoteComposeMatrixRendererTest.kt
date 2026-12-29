@@ -288,6 +288,51 @@ class RemoteComposeMatrixRendererTest {
     }
 
     @Test
+    fun trackCard_w2PlacesSecondaryUnderPrimaryWithSameFontSize() = runTest {
+        val track = trackTemplate {
+            smallVisual(ProgressRing(0.55f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("11,056"))
+            secondary(AdaptiveText("Steps"))
+        }
+
+        val w2Size = GlanceSurfaceSize(176, 132)
+        val w2 =
+            render(
+                TrackMatrixSelector.select(
+                    track,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(w2Size),
+                ),
+                w2Size,
+            )
+        assertThat(w2.texts()).containsExactly("11056", "Steps").inOrder()
+        val w2HeaderChildren = w2.cardColumn().layoutChildren().single().layoutChildren()
+        // Leading ring + 8dp spacer + weighted vertical column [primary, secondary].
+        assertThat(w2HeaderChildren).hasSize(3)
+        val textChildren = w2HeaderChildren[2].layoutChildren()
+        assertThat(textChildren).hasSize(2)
+        assertThat(textChildren[1].y).isGreaterThan(textChildren[0].y)
+        assertThat(textChildren[1].x).isWithin(1f).of(textChildren[0].x)
+
+        // At W3, secondary stays to the right of primary in the header row, with the same text
+        // heights (unchanged font sizes).
+        val w3Size = GlanceSurfaceSize(264, 132)
+        val w3 =
+            render(
+                TrackMatrixSelector.select(
+                    track,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(w3Size),
+                ),
+                w3Size,
+            )
+        assertThat(w3.texts()).containsExactly("11,056", "Steps").inOrder()
+        val w3HeaderChildren = w3.cardColumn().layoutChildren().single().layoutChildren()
+        assertThat(w3HeaderChildren).hasSize(5)
+        assertThat(w3HeaderChildren[4].x).isGreaterThan(w3HeaderChildren[2].x)
+        assertThat(w2.coreText("11056").height).isWithin(1f).of(w3.coreText("11,056").height)
+        assertThat(w2.coreText("Steps").height).isWithin(1f).of(w3.coreText("Steps").height)
+    }
+
+    @Test
     fun header_shortensThePrimaryTextAtTheFontScaleOnlyWhenItNoLongerFits() = runTest {
         val content =
             MatrixCardContent(
