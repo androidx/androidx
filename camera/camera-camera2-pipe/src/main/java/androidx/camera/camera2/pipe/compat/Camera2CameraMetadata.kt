@@ -24,6 +24,7 @@ import android.util.ArrayMap
 import androidx.annotation.GuardedBy
 import androidx.camera.camera2.pipe.CameraExtensionMetadata
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.PlatformApiCompat
 import androidx.camera.camera2.pipe.core.Debug
 import androidx.camera.camera2.pipe.core.Log
 import androidx.camera.common.CameraId
@@ -42,8 +43,11 @@ internal class Camera2CameraMetadata(
     private val metadataProvider: Camera2MetadataProvider,
     private val metadata: Map<Metadata.Key<*>, Any?>,
     private val cacheBlocklist: Set<CameraCharacteristics.Key<*>>,
+    internal val platformApiCompat: PlatformApiCompat? = null,
 ) : CameraMetadata {
-    @GuardedBy("values") private val values = ArrayMap<CameraCharacteristics.Key<*>, Any?>()
+    // Caches both CameraCharacteristics.Key<*> and wrapped Metadata.Key<*> entries, which are
+    // disjoint key types.
+    @GuardedBy("values") private val values = ArrayMap<Any, Any?>()
 
     @GuardedBy("extensionCache")
     private val extensionCache = ArrayMap<Int, CameraExtensionMetadata>()
@@ -56,6 +60,41 @@ internal class Camera2CameraMetadata(
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any> getOrDefault(key: Metadata.Key<T>, default: T): T =
         metadata[key] as T? ?: default
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : Any, TActual : Any> get(
+        key: Metadata.Key<T>,
+        cameraCharacteristicKey: CameraCharacteristics.Key<TActual>,
+        wrapper: (TActual) -> T,
+    ): T? {
+        val metadataValue = metadata[key] as T?
+        if (metadataValue != null) {
+            return metadataValue
+        }
+
+        val isBlocklisted = cacheBlocklist.contains(cameraCharacteristicKey)
+        if (!isBlocklisted) {
+            val cached = synchronized(values) { values[key] } as T?
+            if (cached != null) {
+                return cached
+            }
+        }
+
+        val actual = get(cameraCharacteristicKey) ?: return null
+        val wrapped = wrapper(actual)
+        if (isBlocklisted) {
+            return wrapped
+        }
+        return synchronized(values) {
+            val existing = values[key] as T?
+            if (existing != null) {
+                existing
+            } else {
+                values[key] = wrapped
+                wrapped
+            }
+        }
+    }
 
     override val metadataKeys: Set<Metadata.Key<*>>
         get() = metadata.keys

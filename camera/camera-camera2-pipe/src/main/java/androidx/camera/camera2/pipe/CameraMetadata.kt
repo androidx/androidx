@@ -30,6 +30,7 @@ import androidx.annotation.RestrictTo
 import androidx.camera.camera2.pipe.compat.Api33Compat
 import androidx.camera.camera2.pipe.compat.Api34Compat
 import androidx.camera.camera2.pipe.compat.Api35Compat
+import androidx.camera.camera2.pipe.compat.Camera2CameraMetadata
 import androidx.camera.camera2.pipe.compat.Camera2ColorSpaceProfiles
 import androidx.camera.camera2.pipe.compat.Camera2MultiResolutionStreamConfigurationMap
 import androidx.camera.camera2.pipe.compat.Camera2StreamConfigurationMap
@@ -107,6 +108,33 @@ public interface CameraMetadata : CameraCharacteristicsWrapper {
     public suspend fun getExtensionMetadata(extension: Int): CameraExtensionMetadata
 
     public fun awaitExtensionMetadata(extension: Int): CameraExtensionMetadata
+
+    /**
+     * Retrieves the value for [key] if present, or otherwise reads [cameraCharacteristicKey],
+     * transforms it with [wrapper], and caches the wrapped value when supported by the
+     * implementation.
+     *
+     * Returns `null` if neither [key] nor [cameraCharacteristicKey] is present.
+     */
+    public fun <T : Any, TActual : Any> get(
+        key: Metadata.Key<T>,
+        cameraCharacteristicKey: CameraCharacteristics.Key<TActual>,
+        wrapper: (TActual) -> T,
+    ): T? = this[key] ?: this[cameraCharacteristicKey]?.let(wrapper)
+
+    /**
+     * Retrieves the value for [key] if present, or otherwise reads [cameraCharacteristicKey],
+     * transforms it with [wrapper], and caches the wrapped value when supported by the
+     * implementation.
+     *
+     * Returns [default] if neither [key] nor [cameraCharacteristicKey] is present.
+     */
+    public fun <T : Any, TActual : Any> getOrDefault(
+        key: Metadata.Key<T>,
+        cameraCharacteristicKey: CameraCharacteristics.Key<TActual>,
+        default: T,
+        wrapper: (TActual) -> T,
+    ): T = get(key, cameraCharacteristicKey, wrapper) ?: default
 
     public companion object {
 
@@ -291,34 +319,47 @@ public interface CameraMetadata : CameraCharacteristicsWrapper {
         public val CameraMetadata.availableColorSpaceProfiles: CameraColorSpaceProfiles?
             @JvmStatic
             get() =
-                this[CAMERA_AVAILABLE_COLOR_SPACE_PROFILES]
-                    ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        this[CameraCharacteristics.REQUEST_AVAILABLE_COLOR_SPACE_PROFILES]?.let {
-                            Camera2ColorSpaceProfiles(it)
-                        }
-                    } else {
-                        UnsupportedCameraColorSpaceProfiles
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    get(
+                        CAMERA_AVAILABLE_COLOR_SPACE_PROFILES,
+                        CameraCharacteristics.REQUEST_AVAILABLE_COLOR_SPACE_PROFILES,
+                    ) {
+                        Camera2ColorSpaceProfiles(it)
                     }
+                } else {
+                    getOrDefault(
+                        CAMERA_AVAILABLE_COLOR_SPACE_PROFILES,
+                        UnsupportedCameraColorSpaceProfiles,
+                    )
+                }
 
         public val CameraMetadata.streamConfigurationMap: CameraStreamConfigurationMap?
             @JvmStatic
             get() =
-                this[CAMERA_STREAM_CONFIGURATION_MAP]
-                    ?: this[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]?.let {
-                        Camera2StreamConfigurationMap(it)
-                    }
+                get(
+                    CAMERA_STREAM_CONFIGURATION_MAP,
+                    CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP,
+                ) {
+                    Camera2StreamConfigurationMap(it)
+                }
 
         public val CameraMetadata.multiResolutionStreamConfigurationMap:
             CameraMultiResolutionStreamConfigurationMap?
             @JvmStatic
             get() =
-                this[CAMERA_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP]
-                    ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        this[CameraCharacteristics.SCALER_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP]
-                            ?.let { Camera2MultiResolutionStreamConfigurationMap(it) }
-                    } else {
-                        null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    get(
+                        CAMERA_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP,
+                        CameraCharacteristics.SCALER_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP,
+                    ) {
+                        Camera2MultiResolutionStreamConfigurationMap(
+                            multiResolutionStreamConfigurationMap = it,
+                            platformApiCompat = (this as? Camera2CameraMetadata)?.platformApiCompat,
+                        )
                     }
+                } else {
+                    this[CAMERA_MULTI_RESOLUTION_STREAM_CONFIGURATION_MAP]
+                }
 
         public val CameraMetadata.supportsAutoFocusTrigger: Boolean
             @JvmStatic

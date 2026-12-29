@@ -21,6 +21,7 @@ import android.hardware.camera2.params.MultiResolutionStreamInfo
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.camera.camera2.pipe.CameraMultiResolutionStreamConfigurationMap
+import androidx.camera.camera2.pipe.PlatformApiCompat
 import androidx.camera.camera2.pipe.StreamFormat
 import java.lang.Class
 
@@ -34,7 +35,8 @@ import java.lang.Class
  */
 @RequiresApi(Build.VERSION_CODES.S)
 internal class Camera2MultiResolutionStreamConfigurationMap(
-    private val multiResolutionStreamConfigurationMap: MultiResolutionStreamConfigurationMap
+    private val multiResolutionStreamConfigurationMap: MultiResolutionStreamConfigurationMap,
+    private val platformApiCompat: PlatformApiCompat? = null,
 ) : CameraMultiResolutionStreamConfigurationMap {
 
     override fun getOutputFormats(): List<StreamFormat> {
@@ -61,6 +63,32 @@ internal class Camera2MultiResolutionStreamConfigurationMap(
             )
         } else {
             false
+        }
+    }
+
+    override fun getMixedRawOutputInfo(): List<MultiResolutionStreamInfo> {
+        return if (
+            platformApiCompat != null && platformApiCompat.isMultiResolutionRawFormatsEnabled()
+        ) {
+            platformApiCompat.getMixedRawOutputInfo(multiResolutionStreamConfigurationMap).toList()
+        } else {
+            emptyList()
+        }
+    }
+
+    override fun isMixedRawConcurrencySupported(): Boolean {
+        return platformApiCompat != null &&
+            platformApiCompat.isMultiResolutionRawFormatsEnabled() &&
+            platformApiCompat.isMixedRawConcurrencySupported(multiResolutionStreamConfigurationMap)
+    }
+
+    override fun getFormat(streamInfo: MultiResolutionStreamInfo): StreamFormat {
+        return if (
+            platformApiCompat != null && platformApiCompat.isMultiResolutionRawFormatsEnabled()
+        ) {
+            StreamFormat(platformApiCompat.getFormat(streamInfo))
+        } else {
+            StreamFormat.UNKNOWN
         }
     }
 

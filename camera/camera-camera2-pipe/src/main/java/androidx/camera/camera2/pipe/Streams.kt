@@ -83,8 +83,14 @@ internal constructor(public val id: StreamId, public val outputs: List<OutputStr
     ) {
         init {
             val firstOutput = outputs.first()
-            check(outputs.all { it.format == firstOutput.format }) {
-                "All outputs must have the same format!"
+            check(
+                if (firstOutput.format.isMultiResolutionRaw()) {
+                    outputs.all { it.format.isMultiResolutionRaw() }
+                } else {
+                    outputs.all { it.format == firstOutput.format }
+                }
+            ) {
+                "All outputs must have the same format, or all outputs must be RAW formats!"
             }
         }
 

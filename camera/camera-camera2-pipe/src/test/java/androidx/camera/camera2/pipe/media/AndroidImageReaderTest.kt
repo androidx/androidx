@@ -16,21 +16,26 @@
 
 package androidx.camera.camera2.pipe.media
 
+import android.graphics.ImageFormat
 import android.hardware.HardwareBuffer
 import android.hardware.camera2.MultiResolutionImageReader
 import android.hardware.camera2.params.MultiResolutionStreamInfo
 import android.media.Image
 import android.media.ImageReader
+import android.os.Build
 import android.util.Size
 import android.view.Surface
+import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.OutputStream
+import androidx.camera.camera2.pipe.PlatformApiCompat
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.compat.Api37Compat
 import androidx.camera.camera2.pipe.graph.StreamGraphImpl
 import androidx.camera.common.CameraId
 import androidx.camera.common.ImageWrapper
+import androidx.test.filters.SdkSuppress
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
@@ -580,5 +585,223 @@ class AndroidImageReaderTest {
             5L,
         )
         verify(mockExpectedOutputsListener).onExpectedOutputs(3000L, setOf(outputId, outputId2))
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Config(minSdk = Build.VERSION_CODES.S)
+    fun multiResolutionCreate_differingNonRawFormats_throws() {
+        val output1 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = outputId,
+                size = Size(640, 480),
+                format = StreamFormat.YUV_420_888,
+                camera = CameraId("0"),
+            )
+        val output2 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = OutputId(43),
+                size = Size(1280, 720),
+                format = StreamFormat.JPEG,
+                camera = CameraId("1"),
+            )
+        val rawOutput =
+            StreamGraphImpl.OutputStreamImpl(
+                id = OutputId(44),
+                size = Size(4000, 3000),
+                format = StreamFormat.RAW10,
+                camera = CameraId("0"),
+            )
+        val rawPrivateOutput =
+            StreamGraphImpl.OutputStreamImpl(
+                id = OutputId(45),
+                size = Size(2000, 1500),
+                format = StreamFormat.RAW_PRIVATE,
+                camera = CameraId("1"),
+            )
+        val platformApiCompat =
+            object : PlatformApiCompat {
+                override fun isMultiResolutionRawFormatsEnabled(): Boolean = true
+            }
+
+        assertThrows<IllegalArgumentException> {
+            AndroidMultiResolutionImageReader.create(
+                cameraStream = CameraStream(streamId, listOf(output1, output2)),
+                capacity = 10,
+                executor = { it.run() },
+                usageFlags = null,
+                enableConcurrentOutputs = false,
+                platformApiCompat = platformApiCompat,
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            AndroidMultiResolutionImageReader.create(
+                cameraStream = CameraStream(streamId, listOf(rawOutput, output1)),
+                capacity = 10,
+                executor = { it.run() },
+                usageFlags = null,
+                enableConcurrentOutputs = false,
+                platformApiCompat = platformApiCompat,
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            AndroidMultiResolutionImageReader.create(
+                cameraStream = CameraStream(streamId, listOf(rawOutput, rawPrivateOutput)),
+                capacity = 10,
+                executor = { it.run() },
+                usageFlags = null,
+                enableConcurrentOutputs = false,
+                platformApiCompat = platformApiCompat,
+            )
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Config(minSdk = Build.VERSION_CODES.S)
+    fun multiResolutionCreate_differingRawFormatsWhenDisabledOrCompatNull_throws() {
+        val output1 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = outputId,
+                size = Size(4000, 3000),
+                format = StreamFormat.RAW10,
+                camera = CameraId("0"),
+            )
+        val output2 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = OutputId(43),
+                size = Size(2000, 1500),
+                format = StreamFormat.RAW_SENSOR,
+                camera = CameraId("1"),
+            )
+        val cameraStream = CameraStream(streamId, listOf(output1, output2))
+
+        assertThrows<IllegalArgumentException> {
+            AndroidMultiResolutionImageReader.create(
+                cameraStream = cameraStream,
+                capacity = 10,
+                executor = { it.run() },
+                usageFlags = null,
+                enableConcurrentOutputs = false,
+                platformApiCompat = null,
+            )
+        }
+
+        val disabledCompat =
+            object : PlatformApiCompat {
+                override fun isMultiResolutionRawFormatsEnabled(): Boolean = false
+            }
+        assertThrows<IllegalArgumentException> {
+            AndroidMultiResolutionImageReader.create(
+                cameraStream = cameraStream,
+                capacity = 10,
+                executor = { it.run() },
+                usageFlags = null,
+                enableConcurrentOutputs = false,
+                platformApiCompat = disabledCompat,
+            )
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @Config(minSdk = Build.VERSION_CODES.BAKLAVA)
+    fun multiResolutionCreate_differingRawFormatsWhenEnabled_usesPlatformApiCompat() {
+        val output1 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = outputId,
+                size = Size(4000, 3000),
+                format = StreamFormat.RAW10,
+                camera = CameraId("0"),
+            )
+        val output2 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = OutputId(43),
+                size = Size(2000, 1500),
+                format = StreamFormat.RAW_SENSOR,
+                camera = CameraId("1"),
+            )
+        val output3 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = OutputId(44),
+                size = Size(1920, 1080),
+                format = StreamFormat.RAW12,
+                camera = CameraId("2"),
+            )
+        val output4 =
+            StreamGraphImpl.OutputStreamImpl(
+                id = OutputId(45),
+                size = Size(1280, 720),
+                format = StreamFormat.RAW14,
+                camera = CameraId("3"),
+            )
+        val createdStreamInfoParams = mutableListOf<List<Any>>()
+        var capturedStreams: Collection<MultiResolutionStreamInfo>? = null
+        var capturedMaxImages: Int? = null
+        var capturedUsage: Long? = null
+        var capturedConcurrentOutputsEnabled: Boolean? = null
+
+        val platformApiCompat =
+            object : PlatformApiCompat {
+                override fun isMultiResolutionRawFormatsEnabled(): Boolean = true
+
+                override fun newMultiResolutionStreamInfo(
+                    streamWidth: Int,
+                    streamHeight: Int,
+                    physicalCameraId: String,
+                    format: Int,
+                ): MultiResolutionStreamInfo {
+                    createdStreamInfoParams.add(
+                        listOf(streamWidth, streamHeight, physicalCameraId, format)
+                    )
+                    return MultiResolutionStreamInfo(streamWidth, streamHeight, physicalCameraId)
+                }
+
+                override fun buildMultiResolutionImageReader(
+                    streams: Collection<MultiResolutionStreamInfo>,
+                    maxImages: Int,
+                    usage: Long?,
+                    concurrentOutputsEnabled: Boolean?,
+                ): MultiResolutionImageReader {
+                    capturedStreams = streams.toList()
+                    capturedMaxImages = maxImages
+                    capturedUsage = usage
+                    capturedConcurrentOutputsEnabled = concurrentOutputsEnabled
+                    return MultiResolutionImageReader(streams, ImageFormat.RAW_SENSOR, maxImages)
+                }
+            }
+
+        val reader =
+            AndroidMultiResolutionImageReader.create(
+                cameraStream = CameraStream(streamId, listOf(output1, output2, output3, output4)),
+                capacity = 8,
+                executor = { it.run() },
+                usageFlags = 123L,
+                enableConcurrentOutputs = false,
+                platformApiCompat = platformApiCompat,
+            )
+        reader.use {
+            assertThat(createdStreamInfoParams)
+                .containsExactly(
+                    listOf(4000, 3000, "0", ImageFormat.RAW10),
+                    listOf(2000, 1500, "1", ImageFormat.RAW_SENSOR),
+                    listOf(1920, 1080, "2", ImageFormat.RAW12),
+                    listOf(1280, 720, "3", ImageFormat.RAW14),
+                )
+                .inOrder()
+            assertThat(capturedStreams)
+                .containsExactly(
+                    MultiResolutionStreamInfo(4000, 3000, "0"),
+                    MultiResolutionStreamInfo(2000, 1500, "1"),
+                    MultiResolutionStreamInfo(1920, 1080, "2"),
+                    MultiResolutionStreamInfo(1280, 720, "3"),
+                )
+                .inOrder()
+            assertThat(capturedMaxImages).isEqualTo(8)
+            assertThat(capturedUsage).isEqualTo(123L)
+            assertThat(capturedConcurrentOutputsEnabled).isFalse()
+            assertThat(reader.capacity).isEqualTo(8)
+            assertThat(reader.usageFlags).isEqualTo(123L)
+        }
     }
 }

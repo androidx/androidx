@@ -20,6 +20,7 @@ import android.hardware.camera2.params.OutputConfiguration
 import android.util.Size
 import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
+import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Test
@@ -187,5 +188,99 @@ internal class StreamTest {
         val disabledMemoryLimitsConfig =
             ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false }
         assertThat(disabledMemoryLimitsConfig.enforceMemoryLimits).isFalse()
+    }
+
+    @Test
+    fun streamFormat_isMultiResolutionRaw_returnsExpectedValues() {
+        assertThat(StreamFormat.RAW_SENSOR.isMultiResolutionRaw()).isTrue()
+        assertThat(StreamFormat.RAW10.isMultiResolutionRaw()).isTrue()
+        assertThat(StreamFormat.RAW12.isMultiResolutionRaw()).isTrue()
+        assertThat(StreamFormat.RAW14.isMultiResolutionRaw()).isTrue()
+
+        assertThat(StreamFormat.RAW_PRIVATE.isMultiResolutionRaw()).isFalse()
+        assertThat(StreamFormat.RAW_DEPTH.isMultiResolutionRaw()).isFalse()
+        assertThat(StreamFormat.RAW_DEPTH10.isMultiResolutionRaw()).isFalse()
+        assertThat(StreamFormat.YUV_420_888.isMultiResolutionRaw()).isFalse()
+        assertThat(StreamFormat.JPEG.isMultiResolutionRaw()).isFalse()
+        assertThat(StreamFormat.PRIVATE.isMultiResolutionRaw()).isFalse()
+        assertThat(StreamFormat.UNKNOWN.isMultiResolutionRaw()).isFalse()
+    }
+
+    @Test
+    fun cameraStreamConfig_allowsDifferingRawFormats() {
+        val rawOutputs =
+            listOf(
+                OutputStream.Config.create(Size(4000, 3000), StreamFormat.RAW_SENSOR),
+                OutputStream.Config.create(Size(2000, 1500), StreamFormat.RAW10),
+                OutputStream.Config.create(Size(1920, 1080), StreamFormat.RAW12),
+                OutputStream.Config.create(Size(1280, 720), StreamFormat.RAW14),
+            )
+
+        val config = CameraStream.Config.create(rawOutputs)
+
+        assertThat(config.outputs).containsExactlyElementsIn(rawOutputs)
+    }
+
+    @Test
+    fun cameraStreamConfig_allowsMatchingNonMultiResolutionRawFormats() {
+        val rawPrivateOutputs =
+            listOf(
+                OutputStream.Config.create(Size(4000, 3000), StreamFormat.RAW_PRIVATE),
+                OutputStream.Config.create(Size(2000, 1500), StreamFormat.RAW_PRIVATE),
+            )
+        val yuvOutputs =
+            listOf(
+                OutputStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888),
+                OutputStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888),
+            )
+
+        assertThat(CameraStream.Config.create(rawPrivateOutputs).outputs)
+            .containsExactlyElementsIn(rawPrivateOutputs)
+        assertThat(CameraStream.Config.create(yuvOutputs).outputs)
+            .containsExactlyElementsIn(yuvOutputs)
+    }
+
+    @Test
+    fun cameraStreamConfig_rejectsDifferingNonRawFormats() {
+        assertThrows<IllegalStateException> {
+            CameraStream.Config.create(
+                listOf(
+                    OutputStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888),
+                    OutputStream.Config.create(Size(1280, 720), StreamFormat.JPEG),
+                )
+            )
+        }
+        assertThrows<IllegalStateException> {
+            CameraStream.Config.create(
+                listOf(
+                    OutputStream.Config.create(Size(4000, 3000), StreamFormat.RAW10),
+                    OutputStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888),
+                )
+            )
+        }
+        assertThrows<IllegalStateException> {
+            CameraStream.Config.create(
+                listOf(
+                    OutputStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888),
+                    OutputStream.Config.create(Size(4000, 3000), StreamFormat.RAW10),
+                )
+            )
+        }
+        assertThrows<IllegalStateException> {
+            CameraStream.Config.create(
+                listOf(
+                    OutputStream.Config.create(Size(4000, 3000), StreamFormat.RAW10),
+                    OutputStream.Config.create(Size(2000, 1500), StreamFormat.RAW_PRIVATE),
+                )
+            )
+        }
+        assertThrows<IllegalStateException> {
+            CameraStream.Config.create(
+                listOf(
+                    OutputStream.Config.create(Size(2000, 1500), StreamFormat.RAW_PRIVATE),
+                    OutputStream.Config.create(Size(4000, 3000), StreamFormat.RAW10),
+                )
+            )
+        }
     }
 }

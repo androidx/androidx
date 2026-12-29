@@ -20,13 +20,15 @@ import android.graphics.ImageFormat
 import android.hardware.camera2.params.MultiResolutionStreamConfigurationMap
 import android.hardware.camera2.params.MultiResolutionStreamInfo
 import android.os.Build
+import androidx.camera.camera2.pipe.CameraMultiResolutionStreamConfigurationMap
+import androidx.camera.camera2.pipe.PlatformApiCompat
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.common.unwrapAs
 import com.google.common.truth.Truth.assertThat
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.junit.MockitoJUnit
 import org.mockito.junit.MockitoRule
@@ -46,9 +48,14 @@ class Camera2MultiResolutionStreamConfigurationMapTest {
 
     @Mock private lateinit var mockedConfigMap: MultiResolutionStreamConfigurationMap
 
-    @InjectMocks
     private lateinit var camera2MultiResolutionStreamConfigurationMap:
         Camera2MultiResolutionStreamConfigurationMap
+
+    @Before
+    fun setUp() {
+        camera2MultiResolutionStreamConfigurationMap =
+            Camera2MultiResolutionStreamConfigurationMap(mockedConfigMap)
+    }
 
     @Test
     fun getOutputFormats_returnsConvertedFormats() {
@@ -163,5 +170,99 @@ class Camera2MultiResolutionStreamConfigurationMapTest {
             .isFalse()
         verify(mockedConfigMap, times(1)).isConcurrentReadersSupported(ImageFormat.JPEG)
         verify(mockedConfigMap, times(1)).isConcurrentReadersSupported(ImageFormat.YUV_420_888)
+    }
+
+    @Test
+    fun mixedRawApis_withoutPlatformApiCompat_returnDefaults() {
+        val streamInfo = MultiResolutionStreamInfo(4000, 3000, "2")
+
+        assertThat(camera2MultiResolutionStreamConfigurationMap.getMixedRawOutputInfo()).isEmpty()
+        assertThat(camera2MultiResolutionStreamConfigurationMap.isMixedRawConcurrencySupported())
+            .isFalse()
+        assertThat(camera2MultiResolutionStreamConfigurationMap.getFormat(streamInfo))
+            .isEqualTo(StreamFormat.UNKNOWN)
+        verifyNoInteractions(mockedConfigMap)
+    }
+
+    @Test
+    fun mixedRawApis_whenPlatformApiCompatDisabled_returnDefaults() {
+        val streamInfo = MultiResolutionStreamInfo(4000, 3000, "2")
+        val disabledCompat =
+            object : PlatformApiCompat {
+                override fun isMultiResolutionRawFormatsEnabled(): Boolean = false
+            }
+        val configMap =
+            Camera2MultiResolutionStreamConfigurationMap(mockedConfigMap, disabledCompat)
+
+        assertThat(configMap.getMixedRawOutputInfo()).isEmpty()
+        assertThat(configMap.isMixedRawConcurrencySupported()).isFalse()
+        assertThat(configMap.getFormat(streamInfo)).isEqualTo(StreamFormat.UNKNOWN)
+        verifyNoInteractions(mockedConfigMap)
+    }
+
+    @Test
+    fun mixedRawApis_whenPlatformApiCompatEnabled_delegatesToPlatformApiCompat() {
+        val streamInfo1 = MultiResolutionStreamInfo(4000, 3000, "2")
+        val streamInfo2 = MultiResolutionStreamInfo(2000, 1500, "3")
+        val enabledCompat =
+            object : PlatformApiCompat {
+                override fun isMultiResolutionRawFormatsEnabled(): Boolean = true
+
+                override fun getMixedRawOutputInfo(
+                    multiResolutionStreamConfigurationMap: MultiResolutionStreamConfigurationMap
+                ): Collection<MultiResolutionStreamInfo> {
+                    assertThat(multiResolutionStreamConfigurationMap)
+                        .isSameInstanceAs(mockedConfigMap)
+                    return listOf(streamInfo1, streamInfo2)
+                }
+
+                override fun isMixedRawConcurrencySupported(
+                    multiResolutionStreamConfigurationMap: MultiResolutionStreamConfigurationMap
+                ): Boolean {
+                    assertThat(multiResolutionStreamConfigurationMap)
+                        .isSameInstanceAs(mockedConfigMap)
+                    return true
+                }
+
+                override fun getFormat(multiResolutionStreamInfo: MultiResolutionStreamInfo): Int =
+                    when (multiResolutionStreamInfo) {
+                        streamInfo1 -> StreamFormat.RAW10.value
+                        streamInfo2 -> StreamFormat.RAW14.value
+                        else -> StreamFormat.UNKNOWN.value
+                    }
+            }
+        val configMap = Camera2MultiResolutionStreamConfigurationMap(mockedConfigMap, enabledCompat)
+
+        assertThat(configMap.getMixedRawOutputInfo())
+            .containsExactly(streamInfo1, streamInfo2)
+            .inOrder()
+        assertThat(configMap.isMixedRawConcurrencySupported()).isTrue()
+        assertThat(configMap.getFormat(streamInfo1)).isEqualTo(StreamFormat.RAW10)
+        assertThat(configMap.getFormat(streamInfo2)).isEqualTo(StreamFormat.RAW14)
+    }
+
+    @Test
+    fun interfaceDefaultMixedRawMethods_returnDefaults() {
+        val streamInfo = MultiResolutionStreamInfo(4000, 3000, "2")
+        val minimalMap =
+            object : CameraMultiResolutionStreamConfigurationMap {
+                override fun getOutputFormats(): List<StreamFormat> = emptyList()
+
+                override fun getInputFormats(): List<StreamFormat> = emptyList()
+
+                override fun getOutputInfo(format: StreamFormat): List<MultiResolutionStreamInfo> =
+                    emptyList()
+
+                override fun getInputInfo(format: StreamFormat): List<MultiResolutionStreamInfo> =
+                    emptyList()
+
+                override fun isConcurrentReadersSupported(format: StreamFormat): Boolean = false
+
+                override fun <T : Any> unwrapAs(type: Class<T>): T? = null
+            }
+
+        assertThat(minimalMap.getMixedRawOutputInfo()).isEmpty()
+        assertThat(minimalMap.isMixedRawConcurrencySupported()).isFalse()
+        assertThat(minimalMap.getFormat(streamInfo)).isEqualTo(StreamFormat.UNKNOWN)
     }
 }

@@ -27,6 +27,7 @@ import androidx.annotation.RequiresApi
 import androidx.camera.camera2.pipe.CameraError
 import androidx.camera.camera2.pipe.CameraExtensionMetadata
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.camera2.pipe.DoNotDisturbException
 import androidx.camera.camera2.pipe.config.CameraPipeContext
 import androidx.camera.camera2.pipe.core.Debug
@@ -55,6 +56,7 @@ constructor(
     private val threads: Threads,
     private val permissions: Permissions,
     private val timeSource: TimeSource,
+    private val cameraPipeConfig: CameraPipe.Config? = null,
 ) : Camera2MetadataProvider {
 
     @GuardedBy("cache") private val cache = ArrayMap<String, CameraMetadata>()
@@ -202,6 +204,7 @@ constructor(
                         this,
                         emptyMap(),
                         cacheBlocklist,
+                        cameraPipeConfig?.platformApiCompat,
                     )
 
                 Log.info {
