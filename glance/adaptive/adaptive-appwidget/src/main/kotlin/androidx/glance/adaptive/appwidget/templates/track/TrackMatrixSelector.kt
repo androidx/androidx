@@ -46,8 +46,9 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
  * height tier. Everything about the container (padding, spacing, the header's width budget, the
  * slots a short container cannot fit, the hero's height) belongs to the matrix.
  *
- * - **Width** decides horizontal richness: W1 stacks the header, and wider tiers progressively
- *   admit the unit label and more action values.
+ * - **Width** decides horizontal richness: W1 stacks the header, W2 places the unit label under the
+ *   headline, and wider tiers place it beside the headline while progressively admitting more
+ *   action values.
  * - **Height** decides which rows appear: the actions, then the hero (with its description at H4).
  * - The narrowest, shortest containers have no room for a card, so the design draws the widget as a
  *   single ring with the metric inside: the bulb.
@@ -88,10 +89,9 @@ public object TrackMatrixSelector :
             )
         }
 
-        // W1 has a single column, so height alone decides whether the unit label fits.
-        val showSecondary =
-            if (isNarrow) tiers.height >= HeightTier.H3
-            else tiers.width == WidthTier.W3 || tiers.width == WidthTier.W4
+        // W1 has a single column, so height alone decides whether the unit label fits. Wider tiers
+        // place the unit label under (W2) or beside (W3-W4) the primary value.
+        val showSecondary = !isNarrow || tiers.height >= HeightTier.H3
         val actionCount =
             when {
                 isNarrow -> if (tiers.height >= HeightTier.H4) 1 else 0
@@ -126,6 +126,7 @@ public object TrackMatrixSelector :
             secondary = template.secondary?.takeIf { showSecondary }?.toSlotText(),
             hero = hero,
             actions = actions,
+            compactHeader = tiers.width == WidthTier.W2,
             hasDroppedSlots =
                 leading == null ||
                     (template.secondary != null && !showSecondary) ||

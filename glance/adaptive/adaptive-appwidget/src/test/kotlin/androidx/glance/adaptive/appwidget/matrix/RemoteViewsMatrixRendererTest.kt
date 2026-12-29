@@ -273,6 +273,51 @@ class RemoteViewsMatrixRendererTest {
     }
 
     @Test
+    fun trackCard_w2PlacesSecondaryUnderPrimaryWithSameFontSize() {
+        val track = trackTemplate {
+            smallVisual(ProgressRing(0.55f))
+            primary(AdaptiveText("11,056"))
+            secondary(AdaptiveText("Steps"))
+        }
+
+        val w2Size = GlanceSurfaceSize(176, 132)
+        val w2 =
+            render(
+                TrackMatrixSelector.select(
+                    track,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(w2Size),
+                ),
+                w2Size,
+            )
+        val w2Primary =
+            w2.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
+        val w2Secondary = secondary(w2)
+
+        assertThat(w2Primary.text.toString()).isEqualTo("11056")
+        assertThat(w2Secondary.visibility).isEqualTo(View.VISIBLE)
+        assertThat(w2Secondary.text.toString()).isEqualTo("Steps")
+        assertThat(w2Secondary.top).isAtLeast(w2Primary.bottom)
+        assertThat(w2Secondary.left).isEqualTo(w2Primary.left)
+
+        val w3Size = GlanceSurfaceSize(264, 132)
+        val w3 =
+            render(
+                TrackMatrixSelector.select(
+                    track,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(w3Size),
+                ),
+                w3Size,
+            )
+        val w3Primary =
+            w3.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
+        val w3Secondary = secondary(w3)
+
+        assertThat(w3Secondary.left).isAtLeast(w3Primary.right)
+        assertThat(w2Primary.textSize).isEqualTo(w3Primary.textSize)
+        assertThat(w2Secondary.textSize).isEqualTo(w3Secondary.textSize)
+    }
+
+    @Test
     fun header_showsSecondaryTextOnlyWhenPresent() {
         val withSecondary = render(fullCard(), GlanceSurfaceSize(348, 132))
         assertThat(secondary(withSecondary).visibility).isEqualTo(View.VISIBLE)
@@ -1491,11 +1536,11 @@ class RemoteViewsMatrixRendererTest {
             primary(AdaptiveText("11,056", redactedText = "--"))
         }
         val lockSurface =
-            AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 56))
+            AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(264, 56))
         val root =
             render(
                 TrackMatrixSelector.select(track, lockSurface),
-                GlanceSurfaceSize(176, 56),
+                GlanceSurfaceSize(264, 56),
                 surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
             )
 
@@ -1509,7 +1554,7 @@ class RemoteViewsMatrixRendererTest {
 
         // Resizing back to a nominal 88 dp home screen card restores the 56 dp header minHeight.
         val homeSurface =
-            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 88))
+            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 88))
         RemoteViewsMatrixRenderer.renderRemoteViews(
                 context,
                 track,

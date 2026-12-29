@@ -94,9 +94,17 @@ class TrackMatrixSelectorTest {
     fun card_secondaryFollowsWidthAndNarrowHeight() {
         assertThat(card(WidthTier.W1, HeightTier.H2).secondary).isNull()
         assertThat(card(WidthTier.W1, HeightTier.H3).secondary).isNotNull()
-        assertThat(card(WidthTier.W2, HeightTier.H4).secondary).isNull()
+        assertThat(card(WidthTier.W1, HeightTier.H3).compactHeader).isFalse()
+        assertThat(card(WidthTier.W2, HeightTier.H1).secondary).isNotNull()
+        assertThat(card(WidthTier.W2, HeightTier.H1).compactHeader).isTrue()
+        assertThat(card(WidthTier.W2, HeightTier.H4).secondary).isNotNull()
+        assertThat(card(WidthTier.W2, HeightTier.H4).compactHeader).isTrue()
+        assertThat(card(WidthTier.W2, HeightTier.H4, fullTemplate(secondaryText = null)).secondary)
+            .isNull()
         assertThat(card(WidthTier.W3, HeightTier.H2).secondary).isNotNull()
+        assertThat(card(WidthTier.W3, HeightTier.H2).compactHeader).isFalse()
         assertThat(card(WidthTier.W4, HeightTier.H2).secondary).isNotNull()
+        assertThat(card(WidthTier.W4, HeightTier.H2).compactHeader).isFalse()
         assertThat(card(WidthTier.W4, HeightTier.H2, fullTemplate(secondaryText = null)).secondary)
             .isNull()
     }
@@ -170,13 +178,7 @@ class TrackMatrixSelectorTest {
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
-                val expectedDropped =
-                    when (width) {
-                        WidthTier.W1 -> height < HeightTier.H3
-                        WidthTier.W2 -> true
-                        WidthTier.W3,
-                        WidthTier.W4 -> false
-                    }
+                val expectedDropped = width == WidthTier.W1 && height < HeightTier.H3
                 assertThat(select(width, height, template).hasDroppedSlots)
                     .isEqualTo(expectedDropped)
             }
@@ -236,7 +238,7 @@ class TrackMatrixSelectorTest {
             for (height in HeightTier.entries) {
                 val bothFit =
                     (width == WidthTier.W1 && height == HeightTier.H4) ||
-                        (width >= WidthTier.W3 && height >= HeightTier.H2)
+                        (width >= WidthTier.W2 && height >= HeightTier.H2)
                 assertThat(select(width, height, template).hasDroppedSlots).isEqualTo(!bothFit)
             }
         }
