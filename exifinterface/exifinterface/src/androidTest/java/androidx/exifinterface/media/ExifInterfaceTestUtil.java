@@ -22,13 +22,20 @@ import androidx.annotation.RawRes;
 
 import com.google.common.io.ByteStreams;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 /** Shared helpers for {@link ExifInterface} instrumentation tests. */
 final class ExifInterfaceTestUtil {
+    private static final int TAG_EXIF_IFD_POINTER_NUMBER = 0x8769;
+    static final int IFD_FORMAT_STRING = 2;
+    private static final int IFD_FORMAT_ULONG = 4;
+
     private ExifInterfaceTestUtil() {}
 
     static void copyFromResourceToFile(@RawRes int resourceId, File file) throws IOException {
@@ -37,6 +44,65 @@ final class ExifInterfaceTestUtil {
                 FileOutputStream outputStream = new FileOutputStream(file)) {
             ByteStreams.copy(inputStream, outputStream);
         }
+    }
+
+    /**
+     * Builds a minimal JPEG with an APP1 Exif segment containing a single inline (<= 4 byte) tag
+     * in the Exif SubIFD.
+     */
+    static InputStream createJpegWithSingleExifTag(
+            ByteOrder byteOrder, int tagNumber, int format, byte[] valueBytes) {
+        return new ByteArrayInputStream(
+                buildJpegWithSingleExifTag(byteOrder, tagNumber, format, valueBytes));
+    }
+
+    private static byte[] buildJpegWithSingleExifTag(
+            ByteOrder byteOrder, int tagNumber, int format, byte[] valueBytes) {
+        if (valueBytes.length > 4) {
+            throw new IllegalArgumentException(
+                    "Inline IFD value must be at most 4 bytes, got " + valueBytes.length);
+        }
+        int tiffSize = 44;
+        int app1Length = 2 + ExifInterface.IDENTIFIER_EXIF_APP1.length + tiffSize;
+        ByteBuffer buffer =
+                ByteBuffer.allocate(ExifInterface.JPEG_SIGNATURE.length + 1 + app1Length + 2);
+        buffer.order(ByteOrder.BIG_ENDIAN);
+        buffer.put(ExifInterface.JPEG_SIGNATURE);
+        buffer.put(ExifInterface.MARKER_APP1);
+        buffer.putShort((short) app1Length);
+        buffer.put(ExifInterface.IDENTIFIER_EXIF_APP1);
+
+        // TIFF Header
+        byte alignByte = byteOrder == ByteOrder.LITTLE_ENDIAN ? (byte) 'I' : (byte) 'M';
+        buffer.put(alignByte);
+        buffer.put(alignByte);
+        buffer.order(byteOrder);
+        buffer.putShort(ExifInterface.START_CODE);
+        buffer.putInt(8);
+
+        // IFD0: 1 entry pointing to Exif SubIFD at TIFF offset 26
+        buffer.putShort((short) 1);
+        buffer.putShort((short) TAG_EXIF_IFD_POINTER_NUMBER);
+        buffer.putShort((short) IFD_FORMAT_ULONG);
+        buffer.putInt(1);
+        buffer.putInt(26);
+        buffer.putInt(0);
+
+        // Exif SubIFD at TIFF offset 26: 1 entry for the target 1-byte-per-component tag
+        buffer.putShort((short) 1);
+        buffer.putShort((short) tagNumber);
+        buffer.putShort((short) format);
+        buffer.putInt(valueBytes.length);
+        buffer.put(valueBytes);
+        for (int i = valueBytes.length; i < 4; i++) {
+            buffer.put((byte) 0);
+        }
+        buffer.putInt(0);
+
+        // JPEG EOI
+        buffer.put((byte) 0xFF);
+        buffer.put((byte) 0xD9);
+        return buffer.array();
     }
 
     /**
