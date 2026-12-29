@@ -585,6 +585,269 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
         expect.that(content).contains("secondAction")
     }
 
+    // Completeness guardrail for switching processors from aggregating=true to aggregating=false:
+    // this KDoc-only edit (no ABI change on Inner) ensures transitive same-module KSFile
+    // Dependencies (Inner.kt -> Outer.kt -> EntryPoint / Signature) are not dropped.
+    @Test
+    fun modifyTransitiveSerializableKDoc_updatesXmlAndRegistry() {
+        setupProject()
+        val innerFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/Inner.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionSerializable
+
+                    /** Initial inner description. */
+                    @AppFunctionSerializable(isDescribedByKDoc = true)
+                    data class Inner(
+                        /** Initial inner value description. */
+                        val value: String,
+                    )
+                    """
+                        .trimIndent(),
+            )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/Outer.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSerializable
+
+                /** Outer serializable wrapping Inner. */
+                @AppFunctionSerializable(isDescribedByKDoc = true)
+                data class Outer(
+                    /** Nested inner property. */
+                    val inner: Inner,
+                )
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionDeclaration
+                import androidx.appfunctions.AppFunctionService
+                import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                abstract class SimpleEntryPoint : AppFunctionService() {
+                    /**
+                     * A simple function.
+                     *
+                     * @param outer Transitive serializable input.
+                     * @return Result string.
+                     */
+                    // Reference only Outer (not outer.inner) so SimpleEntryPoint depends on Inner
+                    // purely transitively through Outer.
+                    @AppFunctionDeclaration(isDescribedByKDoc = true)
+                    internal fun simpleFunction(outer: Outer): String = outer.toString()
+                }
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleSignature.kt",
+            content =
+                """
+                @file:OptIn(ExperimentalAppFunctionsApi::class)
+
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSignature
+                import androidx.appfunctions.ExperimentalAppFunctionsApi
+                import androidx.appfunctions.metadata.AppFunctionMetadata
+
+                // Serializable KDoc in XML is controlled by Inner's isDescribedByKDoc=true.
+                @AppFunctionSignature(
+                    scope = AppFunctionMetadata.SCOPE_GLOBAL,
+                    appFunctionXmlFileName = "app_level_app_functions",
+                    isDescribedByKDoc = false,
+                )
+                fun interface SimpleSignature {
+                    suspend fun processOuter(outer: Outer): String
+                }
+                """
+                    .trimIndent(),
+        )
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        innerFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionSerializable
+
+            /** Updated inner description. */
+            @AppFunctionSerializable(isDescribedByKDoc = true)
+            data class Inner(
+                /** Updated inner value description. */
+                val value: String,
+            )
+            """
+                .trimIndent()
+        )
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        val serviceXmlContent =
+            findGeneratedResourceFiles("app") { it.name == "my_simple_service.xml" }
+                .single()
+                .readText()
+        expect.that(serviceXmlContent).doesNotContain("Initial inner description.")
+        expect.that(serviceXmlContent).contains("Updated inner description.")
+
+        val signatureXmlContent =
+            findGeneratedResourceFiles("app") { it.name == "app_level_app_functions.xml" }
+                .single()
+                .readText()
+        expect.that(signatureXmlContent).doesNotContain("Initial inner description.")
+        expect.that(signatureXmlContent).contains("Updated inner description.")
+
+        val registryContent =
+            findGeneratedKotlinFiles("app") { it.name.contains("SerializableComponentRegistry") }
+                .single()
+                .readText()
+        expect.that(registryContent).doesNotContain("Initial inner description.")
+        expect.that(registryContent).contains("Updated inner description.")
+        expect.that(registryContent).contains("Updated inner value description.")
+    }
+
+    // Completeness guardrail verifying that adding a property to a transitive serializable updates
+    // Inventory and XML metadata without touching Outer, SimpleEntryPoint, or SimpleSignature.
+    @Test
+    fun modifyTransitiveSerializableProperty_updatesInventoryAndXml() {
+        setupProject()
+        val innerFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/Inner.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionSerializable
+
+                    @AppFunctionSerializable(isDescribedByKDoc = false)
+                    data class Inner(val value: String)
+                    """
+                        .trimIndent(),
+            )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/Outer.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSerializable
+
+                @AppFunctionSerializable(isDescribedByKDoc = false)
+                data class Outer(val inner: Inner)
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionDeclaration
+                import androidx.appfunctions.AppFunctionService
+                import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                abstract class SimpleEntryPoint : AppFunctionService() {
+                    // Reference only Outer (not outer.inner) so SimpleEntryPoint depends on Inner
+                    // purely transitively through Outer.
+                    @AppFunctionDeclaration(isDescribedByKDoc = false)
+                    internal fun simpleFunction(outer: Outer): String = outer.toString()
+                }
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleSignature.kt",
+            content =
+                """
+                @file:OptIn(ExperimentalAppFunctionsApi::class)
+
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSignature
+                import androidx.appfunctions.ExperimentalAppFunctionsApi
+                import androidx.appfunctions.metadata.AppFunctionMetadata
+
+                @AppFunctionSignature(
+                    scope = AppFunctionMetadata.SCOPE_GLOBAL,
+                    appFunctionXmlFileName = "app_level_app_functions",
+                    isDescribedByKDoc = false,
+                )
+                fun interface SimpleSignature {
+                    suspend fun processOuter(outer: Outer): String
+                }
+                """
+                    .trimIndent(),
+        )
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        innerFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionSerializable
+
+            @AppFunctionSerializable(isDescribedByKDoc = false)
+            data class Inner(val value: String, val addedCount: Int = 0)
+            """
+                .trimIndent()
+        )
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") {
+                        it.name.endsWith("SimpleEntryPoint_AppFunctionInventory.kt")
+                    }
+                    .single()
+                    .readText()
+            )
+            .contains("addedCount")
+        expect
+            .that(
+                findGeneratedResourceFiles("app") { it.name == "my_simple_service.xml" }
+                    .single()
+                    .readText()
+            )
+            .contains("addedCount")
+        expect
+            .that(
+                findGeneratedResourceFiles("app") { it.name == "app_level_app_functions.xml" }
+                    .single()
+                    .readText()
+            )
+            .contains("addedCount")
+    }
+
     private fun setupProject(
         includeSchemaModule: Boolean = false,
         generateMetadataFromSchema: Boolean = false,
