@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -75,6 +76,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -97,9 +99,11 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -1270,18 +1274,28 @@ public fun BottomAppBar(
  *   [containerColor] is not a color from the theme.
  * @param contentPadding the padding applied to the content of this BottomAppBar
  * @param horizontalArrangement the horizontal arrangement of the content inside this BottomAppBar
- * @param expandedHeight the maximum height this bottom bar can reach when fully expanded. If a
- *   [scrollBehavior] is provided, the bar might collapse or expand based on scrolling. In that
- *   case, this value sets the upper limit for the bar's height during expansion. This [Dp] value
+ * @param expandedHeight the height of this bottom bar when fully expanded, or its minimum expanded
+ *   height when [maxExpandedHeight] allows growth beyond this value. This height includes
+ *   [contentPadding] and excludes [windowInsets] (which are added on top of the bar height). If a
+ *   [scrollBehavior] is provided, the bar collapses and expands based on scrolling. This [Dp] value
  *   must be specified, finite, and greater than zero; otherwise,
- *   [BottomAppBarDefaults.FlexibleBottomAppBarHeight] will be used as a default. In case the
- *   [scrollBehavior] is `null`, this value will simply be the fixed height of the bottom bar.
+ *   [BottomAppBarDefaults.FlexibleBottomAppBarHeight] is used.
  * @param windowInsets a window insets that app bar will respect.
  * @param scrollBehavior a [BottomAppBarScrollBehavior] which holds various offset values that will
  *   be applied by this bottom app bar to set up its height. A scroll behavior is designed to work
  *   in conjunction with a scrolled content to change the bottom app bar appearance as the content
  *   scrolls. Note that the bottom app bar will not react to scrolling in case a touch exploration
  *   service (e.g., TalkBack) is active. See [BottomAppBarScrollBehavior.nestedScrollConnection].
+ * @param maxExpandedHeight the maximum height this bottom bar can grow to when expanded to fit its
+ *   content (for example, under large font scaling). Like [expandedHeight], this height includes
+ *   [contentPadding] and excludes [windowInsets]. Defaults to the resolved [expandedHeight],
+ *   keeping the bar at a fixed height. Pass [Dp.Unspecified] or [Dp.Infinity] to allow unbounded
+ *   content-driven growth above the resolved [expandedHeight]. Non-positive values or values less
+ *   than the resolved [expandedHeight] are coerced to the resolved [expandedHeight]. Note that when
+ *   [maxExpandedHeight] allows growth, children using
+ *   [androidx.compose.foundation.layout.fillMaxHeight] (including [VerticalDivider]) will stretch
+ *   up to [maxExpandedHeight], or fill all available screen height when unbounded, unless given an
+ *   explicit height.
  * @param content the content of this BottomAppBar. The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  *
@@ -1298,15 +1312,30 @@ public fun FlexibleBottomAppBar(
     expandedHeight: Dp = BottomAppBarDefaults.FlexibleBottomAppBarHeight,
     windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
+    maxExpandedHeight: Dp =
+        if (expandedHeight.isFinite && expandedHeight.isSpecified && expandedHeight > 0.dp) {
+            expandedHeight
+        } else {
+            BottomAppBarDefaults.FlexibleBottomAppBarHeight
+        },
     content: @Composable RowScope.() -> Unit,
 ) {
+    val minContainerHeight =
+        if (expandedHeight.isFinite && expandedHeight.isSpecified && expandedHeight > 0.dp) {
+            expandedHeight
+        } else {
+            BottomAppBarDefaults.FlexibleBottomAppBarHeight
+        }
+    val maxContainerHeight =
+        when {
+            maxExpandedHeight == Dp.Unspecified || maxExpandedHeight == Dp.Infinity -> Dp.Infinity
+            maxExpandedHeight.isFinite && maxExpandedHeight > 0.dp ->
+                maxExpandedHeight.coerceAtLeast(minContainerHeight)
+            else -> minContainerHeight
+        }
     BottomAppBarLayout(
-        containerHeight =
-            if (expandedHeight.isFinite && expandedHeight.isSpecified && expandedHeight > 0.dp) {
-                expandedHeight
-            } else {
-                BottomAppBarDefaults.FlexibleBottomAppBarHeight
-            },
+        containerHeight = minContainerHeight,
+        maxContainerHeight = maxContainerHeight,
         horizontalArrangement = horizontalArrangement,
         modifier = modifier,
         containerColor = containerColor,
@@ -1319,6 +1348,32 @@ public fun FlexibleBottomAppBar(
     )
 }
 
+@Deprecated(message = "Maintained for binary compatibility", level = DeprecationLevel.HIDDEN)
+@Composable
+public fun FlexibleBottomAppBar(
+    modifier: Modifier = Modifier,
+    containerColor: Color = BottomAppBarDefaults.containerColor,
+    contentColor: Color = contentColorFor(containerColor),
+    contentPadding: PaddingValues = BottomAppBarDefaults.FlexibleContentPadding,
+    horizontalArrangement: Arrangement.Horizontal =
+        BottomAppBarDefaults.FlexibleHorizontalArrangement,
+    expandedHeight: Dp = BottomAppBarDefaults.FlexibleBottomAppBarHeight,
+    windowInsets: WindowInsets = BottomAppBarDefaults.windowInsets,
+    scrollBehavior: BottomAppBarScrollBehavior? = null,
+    content: @Composable RowScope.() -> Unit,
+): Unit =
+    FlexibleBottomAppBar(
+        modifier = modifier,
+        containerColor = containerColor,
+        contentColor = contentColor,
+        contentPadding = contentPadding,
+        horizontalArrangement = horizontalArrangement,
+        expandedHeight = expandedHeight,
+        windowInsets = windowInsets,
+        scrollBehavior = scrollBehavior,
+        content = content,
+    )
+
 @Composable
 private fun BottomAppBarLayout(
     containerHeight: Dp,
@@ -1330,6 +1385,7 @@ private fun BottomAppBarLayout(
     contentPadding: PaddingValues,
     windowInsets: WindowInsets,
     scrollBehavior: BottomAppBarScrollBehavior?,
+    maxContainerHeight: Dp = containerHeight,
     content: @Composable RowScope.() -> Unit,
 ) {
     val touchExplorationServiceEnabled by rememberTouchExplorationService()
@@ -1356,41 +1412,128 @@ private fun BottomAppBarLayout(
             Modifier
         }
 
+    val heightModifier =
+        if (maxContainerHeight == containerHeight) {
+            Modifier.height(containerHeight)
+        } else {
+            Modifier.heightIn(
+                min = containerHeight,
+                max = if (maxContainerHeight.isFinite) maxContainerHeight else Dp.Unspecified,
+            )
+        }
+
+    val scrollModifier =
+        if (activeScrollBehavior != null) {
+            BottomAppBarScrollBehaviorElement(activeScrollBehavior.state)
+        } else {
+            Modifier
+        }
+
     // Compose a Surface with a Row content.
-    // The height of the app bar is determined by subtracting the bar's height offset from the
-    // app bar's defined constant height value (i.e. the ContainerHeight token).
+    // The height of the app bar is determined by subtracting the bar's height offset from its
+    // measured height.
     Surface(
         color = containerColor,
         contentColor = contentColor,
         tonalElevation = tonalElevation,
         // TODO(b/209583788): Consider adding a shape parameter if updated design guidance allows
         shape = BottomAppBarTokens.ContainerShape.value,
-        modifier =
-            modifier
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-
-                    // Sets the app bar's height offset to collapse the entire bar's height when
-                    // content is scrolled.
-                    activeScrollBehavior?.state?.heightOffsetLimit = -placeable.height.toFloat()
-
-                    val height =
-                        (placeable.height + (activeScrollBehavior?.state?.heightOffset ?: 0f))
-                            .coerceAtLeast(0f)
-                    layout(placeable.width, height.roundToInt()) { placeable.place(0, 0) }
-                }
-                .then(appBarDragModifier),
+        modifier = modifier.then(scrollModifier).then(appBarDragModifier),
     ) {
         Row(
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(windowInsets)
-                .height(containerHeight)
+                .then(heightModifier)
                 .padding(contentPadding),
             horizontalArrangement = horizontalArrangement,
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
     }
+}
+
+private class BottomAppBarScrollBehaviorElement(private val state: BottomAppBarState) :
+    ModifierNodeElement<BottomAppBarScrollBehaviorNode>() {
+
+    override fun create(): BottomAppBarScrollBehaviorNode = BottomAppBarScrollBehaviorNode(state)
+
+    override fun update(node: BottomAppBarScrollBehaviorNode) {
+        node.state = state
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "bottomAppBarScrollBehavior"
+        properties["state"] = state
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is BottomAppBarScrollBehaviorElement) return false
+        return state == other.state
+    }
+
+    override fun hashCode(): Int = state.hashCode()
+}
+
+private class BottomAppBarScrollBehaviorNode(var state: BottomAppBarState) :
+    LayoutModifierNode, Modifier.Node() {
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+
+        // Sets the app bar's height offset limit to collapse the entire bar's height when
+        // content is scrolled. When height changes dynamically, preserve a fully collapsed bar
+        // and clamp heightOffset within [heightOffsetLimit, 0f].
+        if (!isLookingAhead) {
+            Snapshot.withoutReadObservation {
+                val newLimit = if (placeable.height == 0) 0f else -placeable.height.toFloat()
+                val oldLimit = state.heightOffsetLimit
+                if (oldLimit != newLimit) {
+                    val currentOffset = state.heightOffset
+                    val wasCollapsed =
+                        oldLimit < 0f && oldLimit != -Float.MAX_VALUE && currentOffset <= oldLimit
+                    state.heightOffsetLimit = newLimit
+                    val updatedOffset = state.heightOffset
+                    if (wasCollapsed) {
+                        if (updatedOffset != newLimit) {
+                            state.heightOffset = newLimit
+                        }
+                    } else if (!updatedOffset.isNaN()) {
+                        val clampedOffset = updatedOffset.coerceIn(newLimit, 0f)
+                        if (clampedOffset != updatedOffset) {
+                            state.heightOffset = clampedOffset
+                        }
+                    }
+                }
+            }
+        }
+
+        val layoutHeight = (placeable.height + state.heightOffset).coerceAtLeast(0f).roundToInt()
+        return layout(placeable.width, layoutHeight) { placeable.place(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(
+        measurable: IntrinsicMeasurable,
+        height: Int,
+    ): Int = measurable.minIntrinsicWidth(height)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurable: IntrinsicMeasurable,
+        height: Int,
+    ): Int = measurable.maxIntrinsicWidth(height)
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(
+        measurable: IntrinsicMeasurable,
+        width: Int,
+    ): Int = measurable.minIntrinsicHeight(width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(
+        measurable: IntrinsicMeasurable,
+        width: Int,
+    ): Int = measurable.maxIntrinsicHeight(width)
 }
 
 /**
@@ -2452,13 +2595,16 @@ public interface BottomAppBarState {
      * The bottom app bar's height offset limit in pixels, which represents the limit that a bottom
      * app bar is allowed to collapse to.
      *
-     * Use this limit to coerce the [heightOffset] value when it's updated.
+     * Use this limit to coerce the [heightOffset] value when it's updated. Implementations should
+     * also coerce [heightOffset] into the range `[heightOffsetLimit, 0f]` when updating
+     * [heightOffsetLimit] to a non-positive value.
      */
     public var heightOffsetLimit: Float
 
     /**
      * The bottom app bar's current height offset in pixels. This height offset is applied to the
-     * fixed height of the app bar to control the displayed height when content is being scrolled.
+     * measured expanded height of the app bar to control the displayed height when content is being
+     * scrolled.
      *
      * Updates to the [heightOffset] value are coerced between zero and [heightOffsetLimit].
      */
@@ -2521,7 +2667,21 @@ private class BottomAppBarStateImpl(
     initialContentOffset: Float,
 ) : BottomAppBarState {
 
-    override var heightOffsetLimit by mutableFloatStateOf(initialHeightOffsetLimit)
+    private val _heightOffsetLimit = mutableFloatStateOf(initialHeightOffsetLimit)
+    override var heightOffsetLimit: Float
+        get() = _heightOffsetLimit.floatValue
+        set(newLimit) {
+            _heightOffsetLimit.floatValue = newLimit
+            if (newLimit <= 0f) {
+                val currentOffset = Snapshot.withoutReadObservation { _heightOffset.floatValue }
+                if (!currentOffset.isNaN()) {
+                    val coerced = currentOffset.coerceIn(minimumValue = newLimit, maximumValue = 0f)
+                    if (coerced != currentOffset) {
+                        _heightOffset.floatValue = coerced
+                    }
+                }
+            }
+        }
 
     override var heightOffset: Float
         get() = _heightOffset.floatValue
