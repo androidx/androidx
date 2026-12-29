@@ -30,7 +30,6 @@ import androidx.compose.remote.creation.compose.modifier.clip
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.widthIn
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
-import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
@@ -74,14 +73,13 @@ internal fun Ring.Content(size: Dp) {
         ProgressRingCanvas(
             progress = progress,
             size = size,
-            strokeRatio = RingDefaults.StrokeRatio,
-            trackColor = RemoteComposePalette.ringTrack,
-            containerColor = RemoteComposePalette.secondaryContainer,
+            strokeRatio = RingDefaults.strokeRatio(size),
+            gapDegrees = RingDefaults.gapDegrees(size),
         )
         icon?.let { iconRes ->
             RemoteVectorGlyph(
                 icon = iconRes,
-                size = (size.value * RingDefaults.IconRatio).dp,
+                size = RingDefaults.iconSize(size),
                 tint = RemoteComposePalette.primary,
             )
         }
@@ -113,8 +111,6 @@ internal fun ContainedRing.Content(containerSize: Dp) {
             progress = progress,
             size = geometry.ringSize,
             strokeRatio = RingDefaults.ContainedStrokeRatio,
-            trackColor = RemoteComposePalette.outlineVariant,
-            containerColor = RemoteComposePalette.widgetBackground,
             gapDegrees = RingDefaults.ContainedGapDegrees,
         )
         // The glyph sits over the end of the value.
@@ -157,32 +153,22 @@ internal fun ContainedRing.Content(containerSize: Dp) {
     }
 }
 
-/**
- * Draws the circular fill, track ring and round-capped progress arc natively on a [RemoteCanvas].
- */
+/** Draws the track ring and round-capped progress arc natively on a [RemoteCanvas]. */
 @RemoteComposable
 @Composable
 private fun ProgressRingCanvas(
     @FloatRange(from = 0.0, to = 1.0) progress: Float?,
     size: Dp,
     strokeRatio: Float,
-    trackColor: RemoteColor,
-    containerColor: RemoteColor,
-    gapDegrees: Float = 0f,
+    gapDegrees: Float,
 ) {
     val progressSweep = (progress ?: 0f).coerceIn(0f, 1f) * FULL_SWEEP_DEGREES
     val trackSweep = RingDefaults.trackSweep(progressSweep, gapDegrees)
+    val trackColor = RemoteComposePalette.outlineVariant
     val primaryColor = RemoteComposePalette.primary
     RemoteCanvas(modifier = RemoteModifier.size(size.rdp)) {
         val diameter = min(width, height)
         val strokePx = max(diameter * strokeRatio.rf, 1f.rf)
-        val fillRadius = max(diameter / 2f.rf - strokePx, 0f.rf)
-        drawCircle(
-            paint = RemotePaint { color = containerColor },
-            radius = fillRadius,
-            center = center,
-        )
-
         val arcDiameter = max(diameter - strokePx, 0f.rf)
         val arcTopLeft = RemoteOffset((width - arcDiameter) / 2f.rf, (height - arcDiameter) / 2f.rf)
         val arcSize = RemoteSize(arcDiameter, arcDiameter)

@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Covers the size clamping in [createProgressRingBitmap], which has to survive degenerate sizes.
@@ -60,6 +61,14 @@ class ProgressRingBitmapTest {
         assertThat(ring(sizePx = 56, strokeWidthPx = 4f, progress = null).width).isEqualTo(56)
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun createProgressRingBitmap_leavesTheInsideEmpty() {
+        val bitmap = ring(sizePx = 56, strokeWidthPx = 5f)
+        assertThat(bitmap.getPixel(28, 28)).isEqualTo(Color.TRANSPARENT)
+        assertThat(bitmap.getPixel(53, 28)).isEqualTo(Color.BLUE)
+    }
+
     private fun ring(sizePx: Int, strokeWidthPx: Float, progress: Float? = 0.5f) =
         createProgressRingBitmap(
             sizePx = sizePx,
@@ -67,6 +76,5 @@ class ProgressRingBitmapTest {
             progress = progress,
             trackColor = Color.LTGRAY,
             progressColor = Color.BLUE,
-            containerColor = Color.WHITE,
         )
 }

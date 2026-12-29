@@ -36,7 +36,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:background="@drawable/glance_adaptive_appwidget_remoteviews_pill"
-        android:backgroundTint="@color/glance_adaptive_appwidget_remoteviews_bar_muted" />
+        android:backgroundTint="@color/glance_adaptive_appwidget_remoteviews_primary" />
 
     <TextView
         android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_label"
@@ -45,5 +45,5 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
-        android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_surface_variant" />
+        android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
 </LinearLayout>

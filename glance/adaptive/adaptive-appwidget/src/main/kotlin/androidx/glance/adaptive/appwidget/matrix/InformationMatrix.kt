@@ -93,10 +93,13 @@ internal object MatrixDefaults {
     val HeaderSpacing: Dp = 8.dp
 
     /**
-     * Edge length of the leading component, from the design's 56 dp progress ring. A stacked header
-     * gives it less only in a column too narrow for it, and never more.
+     * Edge length of the leading component beside the header's texts, from the design's 56 dp
+     * progress ring, and of a contained trailing one.
      */
     val LeadingSize: Dp = 56.dp
+
+    /** Edge length of the leading component above the header's texts, unless its column is less. */
+    val StackedLeadingSize: Dp = 48.dp
 
     /**
      * Padding between the widget bounds and the slots of a card that sets none of its own: 8 dp for
@@ -315,7 +318,8 @@ internal class LiveResizeSpec(
  *   as the bottom edge.
  * @property slotSpacing Vertical gap between the slots, or `null` for [MatrixDefaults.slotSpacing].
  * @property leadingSize Edge length of the leading component, or `null` for
- *   [MatrixDefaults.LeadingSize]. A stacked header still shrinks it to fit its column.
+ *   [MatrixDefaults.LeadingSize], or [MatrixDefaults.StackedLeadingSize] in a stacked header, which
+ *   still shrinks it to fit its column.
  * @property primaryTextSize Type size of the primary text, or `null` for
  *   [MatrixDefaults.primaryTextSize].
  * @property wideHeadline Whether the primary text is the card's headline metric, drawn in the
@@ -525,7 +529,10 @@ internal fun resolve(
     //  pick, so a RemoteCompose renderer can redact at runtime. fitTo must then keep the
     //  replacement too, and fit it separately.
     val locked = surface == AppWidgetSurface.MOBILE_LOCK_SCREEN
-    val leadingDefaultDp = (content.leadingSize ?: MatrixDefaults.LeadingSize).value
+    val leadingDefaultDp =
+        (content.leadingSize
+                ?: if (stacked) MatrixDefaults.StackedLeadingSize else MatrixDefaults.LeadingSize)
+            .value
     val availableSecondary = content.secondary?.shownOn(locked)
     // A compact header runs the secondary text under the primary one rather than beside it.
     val compactHeader = content.compactHeader

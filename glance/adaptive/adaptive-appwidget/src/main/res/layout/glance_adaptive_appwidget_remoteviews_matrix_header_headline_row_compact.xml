@@ -59,7 +59,7 @@
             android:layout_marginTop="2dp"
             android:gravity="center_vertical|start"
             android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
-            android:textColor="@color/glance_adaptive_appwidget_remoteviews_primary" />
+            android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_surface_variant" />
     </LinearLayout>
 
     <!--

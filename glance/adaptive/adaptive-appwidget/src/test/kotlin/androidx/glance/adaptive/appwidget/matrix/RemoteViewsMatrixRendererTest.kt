@@ -96,6 +96,62 @@ class RemoteViewsMatrixRendererTest {
         )
 
     @Test
+    fun colors_followTheDesignsRoles() {
+        fun color(id: Int) = context.getColor(id)
+        fun textColor(root: View, id: Int) = root.findViewById<TextView>(id).currentTextColor
+
+        val headline =
+            render(
+                MatrixCardContent(
+                    primary = TemplateText("48"),
+                    secondary = TemplateText("Steps"),
+                    wideHeadline = true,
+                    hero =
+                        Graph(
+                            values = floatListOf(1f, 2f),
+                            labels = listOf("M", "T"),
+                            startLabel = ChartLabel("7 Day Avg"),
+                            endLabel = ChartLabel("13,843"),
+                        ),
+                ),
+                GlanceSurfaceSize(352, 264),
+            )
+        assertThat(secondary(headline).currentTextColor)
+            .isEqualTo(color(R.color.glance_adaptive_appwidget_remoteviews_on_surface_variant))
+        val onSecondaryContainer =
+            color(R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container)
+        assertThat(textColor(headline, R.id.glance_adaptive_appwidget_remoteviews_bar_label))
+            .isEqualTo(onSecondaryContainer)
+        assertThat(
+                textColor(
+                    headline,
+                    R.id.glance_adaptive_appwidget_remoteviews_chart_caption_end,
+                )
+            )
+            .isEqualTo(onSecondaryContainer)
+        val primary = color(R.color.glance_adaptive_appwidget_remoteviews_primary)
+        assertThat(
+                textColor(
+                    headline,
+                    R.id.glance_adaptive_appwidget_remoteviews_chart_caption_start,
+                )
+            )
+            .isEqualTo(primary)
+        val bar = headline.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_bar_fill)
+        assertThat(bar.backgroundTintList?.defaultColor).isEqualTo(primary)
+
+        val plain =
+            render(
+                MatrixCardContent(
+                    primary = TemplateText("48"),
+                    secondary = TemplateText("Steps"),
+                ),
+                GlanceSurfaceSize(352, 264),
+            )
+        assertThat(secondary(plain).currentTextColor).isEqualTo(primary)
+    }
+
+    @Test
     fun graph_allBarsHaveConsistentWidthAndFlushOuterEdges() {
         for (widthDp in listOf(176, 264, 348)) {
             for (heightDp in listOf(176, 264)) {

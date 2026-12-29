@@ -45,5 +45,5 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
-        android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_surface_variant" />
+        android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
 </LinearLayout>

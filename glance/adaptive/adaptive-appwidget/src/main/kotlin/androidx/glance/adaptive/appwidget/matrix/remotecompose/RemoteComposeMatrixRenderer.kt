@@ -45,6 +45,7 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -478,11 +479,18 @@ private fun StackedHeader(card: ResolvedMatrixCard) {
             RemoteBox(modifier = RemoteModifier.height(MatrixDefaults.HeaderSpacing.rdp))
             secondary.SecondaryContent(
                 maxWidth = null,
-                color = RemoteComposePalette.primary,
+                color = card.unitLabelColor(),
             )
         }
     }
 }
+
+/** Color of the secondary text beside or under the primary one: neutral next to a headline. */
+@Composable
+@ReadOnlyComposable
+private fun ResolvedMatrixCard.unitLabelColor(): RemoteColor =
+    if (headlineFont != null) RemoteComposePalette.onSurfaceVariant
+    else RemoteComposePalette.primary
 
 @RemoteComposable
 @Composable
@@ -531,7 +539,7 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
                     maxWidth = card.secondaryMaxWidth,
                     color =
                         if (isHeadline) {
-                            RemoteComposePalette.primary
+                            card.unitLabelColor()
                         } else {
                             RemoteComposePalette.onSecondaryContainer
                         },
@@ -576,7 +584,7 @@ private fun RowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
             RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
             secondary.SecondaryContent(
                 maxWidth = card.secondaryMaxWidth,
-                color = RemoteComposePalette.primary,
+                color = card.unitLabelColor(),
             )
         }
         card.trailing?.let { trailing -> HeaderTrailingSlot(taps, card, trailing) }

@@ -17,7 +17,6 @@
 package androidx.glance.adaptive.appwidget.components
 
 import android.content.Context
-import android.graphics.Color
 import android.os.Build
 import android.text.SpannableString
 import android.text.Spanned
@@ -61,10 +60,6 @@ internal fun Dp.toPx(density: Float): Int = value.dpToPx(density)
 
 /** [View.VISIBLE] if [visible], otherwise [View.GONE]. */
 internal fun visibility(visible: Boolean): Int = if (visible) View.VISIBLE else View.GONE
-
-/** This ARGB color with its alpha replaced by [alpha], in `[0.0, 1.0]`. */
-internal fun Int.withAlpha(alpha: Float): Int =
-    Color.argb((alpha * 255f).roundToInt(), Color.red(this), Color.green(this), Color.blue(this))
 
 /**
  * Sets a text size in SP.

@@ -99,11 +99,11 @@ class InformationMatrixTest {
         val nominal = resolve(content, at(88, 176))
         assertThat(nominal.stacked).isTrue()
         assertThat(nominal.padding).isEqualTo(8.dp)
-        assertThat(nominal.leadingSize).isEqualTo(56.dp)
+        assertThat(nominal.leadingSize).isEqualTo(48.dp)
 
-        val narrow = resolve(content, at(68, 176))
+        val narrow = resolve(content, at(56, 176))
         assertThat(narrow.padding).isEqualTo(8.dp)
-        assertThat(narrow.leadingSize).isEqualTo(52.dp)
+        assertThat(narrow.leadingSize).isEqualTo(40.dp)
     }
 
     @Test

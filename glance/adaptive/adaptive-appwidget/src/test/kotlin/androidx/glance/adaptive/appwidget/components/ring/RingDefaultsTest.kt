@@ -27,6 +27,30 @@ import org.junit.runners.JUnit4
 class RingDefaultsTest {
 
     @Test
+    fun leadingRing_keepsItsWeightAndIconAtBothOfTheDesignsSizes() {
+        for (size in listOf(48.dp, 56.dp)) {
+            assertThat(RingDefaults.strokeRatio(size) * size.value).isWithin(0.01f).of(5.09f)
+            assertThat(RingDefaults.iconSize(size).value).isWithin(0.01f).of(24f)
+            // The round ends are 1 dp apart, so their centers are 1 dp more than the stroke.
+            val radius = (size.value - 5.09f) / 2f
+            val gap = Math.toRadians(RingDefaults.gapDegrees(size).toDouble()) * radius
+            assertThat(gap).isWithin(0.01).of(6.09)
+        }
+        // The lock screen's 40 dp ring shrinks its icon, whose corners stay inside the stroke.
+        val innerRadius = 40f / 2f - 5.09f
+        val halfDiagonal = RingDefaults.iconSize(40.dp).value * 0.7071f
+        assertThat(halfDiagonal).isLessThan(innerRadius)
+    }
+
+    @Test
+    fun leadingRing_isValidWithoutASize() {
+        assertThat(RingDefaults.strokeRatio(0.dp)).isEqualTo(0f)
+        assertThat(RingDefaults.strokeRatio(5.dp)).isEqualTo(0.5f)
+        assertThat(RingDefaults.iconSize(8.dp)).isEqualTo(0.dp)
+        assertThat(RingDefaults.gapDegrees(0.dp)).isEqualTo(0f)
+    }
+
+    @Test
     fun containedRingGeometry_scalesItsValueDownWithASmallerRing() {
         val design = RingDefaults.containedRingGeometry(88.dp)
         assertThat(design.ringSize).isEqualTo(80.dp)

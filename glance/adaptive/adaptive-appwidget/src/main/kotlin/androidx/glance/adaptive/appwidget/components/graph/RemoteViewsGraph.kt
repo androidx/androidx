@@ -118,7 +118,7 @@ private fun Graph.column(
             dotted -> R.layout.glance_adaptive_appwidget_remoteviews_dot_column_muted
             isEmphasizedAt(index) ->
                 R.layout.glance_adaptive_appwidget_remoteviews_bar_column_emphasized
-            else -> R.layout.glance_adaptive_appwidget_remoteviews_bar_column_muted
+            else -> R.layout.glance_adaptive_appwidget_remoteviews_bar_column
         }
     val views = RemoteViews(context.packageName, layout)
 
