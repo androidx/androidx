@@ -56,19 +56,24 @@ internal fun estimateTextWidthDp(text: String, fontSizeDp: Float): Float =
  *
  * @param value The metric as the app formatted it, e.g. `11,056`.
  * @param maxWidthDp Room available for the metric.
- * @param fontSizeDp Drawn type size in DP (after applying font scaling, if originally in SP).
+ * @param widthDp Width of a text as it is drawn, in DP; [estimateTextWidthDp] where it cannot be
+ *   measured.
  * @return The longest candidate that fits, or the shortest one if none does.
  */
-internal fun fitMetric(value: String, maxWidthDp: Float, fontSizeDp: Float): String {
-    if (estimateTextWidthDp(value, fontSizeDp) <= maxWidthDp) return value
+internal fun fitMetric(value: String, maxWidthDp: Float, widthDp: (text: String) -> Float): String {
+    if (widthDp(value) <= maxWidthDp) return value
 
     val candidates = abbreviations(value) ?: return value
     for (i in candidates.indices) {
         val candidate = candidates[i]
-        if (estimateTextWidthDp(candidate, fontSizeDp) <= maxWidthDp) return candidate
+        if (widthDp(candidate) <= maxWidthDp) return candidate
     }
     return candidates[candidates.size - 1]
 }
+
+/** As [fitMetric] above, with the width of the text estimated at a type size of [fontSizeDp]. */
+internal fun fitMetric(value: String, maxWidthDp: Float, fontSizeDp: Float): String =
+    fitMetric(value, maxWidthDp) { estimateTextWidthDp(it, fontSizeDp) }
 
 /**
  * Progressively shorter renderings of [value], or `null` if it is not a plain integer.

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.appwidget.components.fitMetric
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
@@ -114,9 +115,10 @@ internal object MatrixDefaults {
     /** Type size of the primary text, which grows with the width tier. */
     fun primaryTextSize(tiers: SizeTiers): TextUnit =
         when (tiers.width) {
-            WidthTier.W1 -> 20.sp
+            WidthTier.W1,
+            WidthTier.W2 -> 20.sp
+            WidthTier.W3 -> 30.sp
             WidthTier.W4 -> 40.sp
-            else -> 30.sp
         }
 
     /**
@@ -172,6 +174,9 @@ internal object MatrixDefaults {
     fun uncontainedTrailingHeight(tiers: SizeTiers, compactHeader: Boolean = false): Dp =
         if (compactHeader && tiers.height <= HeightTier.H1) UncontainedTrailingGlyphSize
         else UncontainedTrailingWidth
+
+    /** Gap between a headline and the secondary text under it, mirrored from the backends. */
+    val HeadlineSpacing: Dp = 2.dp
 
     /** Least height of a header in a row, which the backends declare in its layout. */
     val HeaderRowMinHeight: Dp = 56.dp
@@ -313,6 +318,8 @@ internal class LiveResizeSpec(
  *   [MatrixDefaults.LeadingSize]. A stacked header still shrinks it to fit its column.
  * @property primaryTextSize Type size of the primary text, or `null` for
  *   [MatrixDefaults.primaryTextSize].
+ * @property wideHeadline Whether the primary text is the card's headline metric, drawn in the
+ *   design's heavy, wide type (see [WideEmphasizedFont]).
  * @property compactHeader Whether to lay out the header as a compact label (no minimum height of
  *   its own; secondary text stacked under primary in a row). Defaults to `leadingSize != null`.
  * @property headerHorizontalPadding Extra horizontal inset applied to a row header (for example, to
@@ -340,6 +347,7 @@ internal class MatrixCardContent(
     val slotSpacing: Dp? = null,
     val leadingSize: Dp? = null,
     val primaryTextSize: TextUnit? = null,
+    val wideHeadline: Boolean = false,
     val compactHeader: Boolean = leadingSize != null,
     val headerHorizontalPadding: Dp = 0.dp,
     val stackHeaderInNarrowWidth: Boolean = true,
@@ -407,6 +415,7 @@ internal class MatrixBulbContent(
  * @property primary Component in the primary slot, already fitted to its width budget, or `null`
  *   when empty.
  * @property primaryTextSize Type size of [primary].
+ * @property headlineFont Font [primary] is drawn with, or `null` for the default bold one.
  * @property secondary Component in the secondary slot, or `null` when hidden.
  * @property secondaryMaxWidth Widest [secondary] may be drawn before it is ellipsized, or `null`
  *   when it has the whole content width to itself.
@@ -442,6 +451,7 @@ internal class ResolvedMatrixCard(
     val compactHeader: Boolean,
     val primary: PrimaryComponent?,
     val primaryTextSize: TextUnit,
+    val headlineFont: WideEmphasizedFont?,
     val secondary: SecondaryComponent?,
     val secondaryMaxWidth: Dp?,
     val trailing: TrailingComponent?,
@@ -492,6 +502,8 @@ internal class ResolvedMatrixBulb(val component: BulbComponent, val containerSiz
  * @param fontScale The user's font scale, by which text lines are taller in height estimates.
  * @param spToDp Converts a text size from SP to DP, for width estimates. The platform does not
  *   scale every size alike from API 34, so the renderers pass its own conversion.
+ * @param headlineFontFor Font the backend draws a [MatrixCardContent.wideHeadline] with at a width.
+ * @param headlineWidthDp Width of a headline in a font at a type size, both in DP.
  * @return The laid out card.
  */
 internal fun resolve(
@@ -499,6 +511,8 @@ internal fun resolve(
     surface: AppWidgetSurface,
     fontScale: Float = 1f,
     spToDp: (Float) -> Float = { it * fontScale },
+    headlineFontFor: (WidthTier) -> WideEmphasizedFont = { WideEmphasizedFont.Default },
+    headlineWidthDp: (WideEmphasizedFont, String, Float) -> Float = WideEmphasizedFont::textWidthDp,
 ): ResolvedMatrixCard {
     val dimensions = surface.dimensions
     val tiers = SizeTiers.from(dimensions, surface)
@@ -512,7 +526,7 @@ internal fun resolve(
     //  replacement too, and fit it separately.
     val locked = surface == AppWidgetSurface.MOBILE_LOCK_SCREEN
     val leadingDefaultDp = (content.leadingSize ?: MatrixDefaults.LeadingSize).value
-    val secondary = content.secondary?.shownOn(locked)
+    val availableSecondary = content.secondary?.shownOn(locked)
     // A compact header runs the secondary text under the primary one rather than beside it.
     val compactHeader = content.compactHeader
     // A stacked header has no room beside its slots for a trailing component.
@@ -521,7 +535,7 @@ internal fun resolve(
         content.compactTrailingPill && (trailing as? IconButton)?.contained == true
     val uncontainedTrailing = (trailing as? IconButton)?.contained == false
     val hasHeader =
-        leading != null || content.primary != null || secondary != null || trailing != null
+        leading != null || content.primary != null || availableSecondary != null || trailing != null
     val railHidesHeader =
         content.quickActions is CardQuickActions.AdaptiveRail && content.quickActions.hideHeader
 
@@ -568,6 +582,18 @@ internal fun resolve(
 
     val headerHorizontalPadding = if (stacked) 0.dp else content.headerHorizontalPadding
     val rowHeaderWidthDp = (contentWidthDp - 2 * headerHorizontalPadding.value).coerceAtLeast(0f)
+    val primaryTextSize = content.primaryTextSize ?: MatrixDefaults.primaryTextSize(tiers)
+    val isHeadline = content.wideHeadline
+    // Under a headline in a row, the secondary text gives way where both lines have no room.
+    val secondary = availableSecondary?.takeIf {
+        !isHeadline ||
+            !compactHeader ||
+            stacked ||
+            heightDp <= 0f ||
+            lineHeightDp(primaryTextSize.value, fontScale) +
+                MatrixDefaults.HeadlineSpacing.value +
+                lineHeightDp(MatrixDefaults.SecondaryTextSize.value, fontScale) <= contentHeightDp
+    }
     val secondaryBeside = !stacked && !compactHeader
     // A stacked secondary text has a line to itself, and an unsized container has no width to
     // share.
@@ -577,7 +603,6 @@ internal fun resolve(
         } else {
             null
         }
-    val primaryTextSize = content.primaryTextSize ?: MatrixDefaults.primaryTextSize(tiers)
     val resolvedTrailingSizeDp =
         when {
             trailing == null -> 0f
@@ -655,6 +680,7 @@ internal fun resolve(
                             primaryTextSizeSp =
                                 if (content.primary != null) primaryTextSize.value else 0f,
                             hasSecondary = secondary != null,
+                            isHeadline = isHeadline,
                             fontScale = fontScale,
                         )
             }
@@ -666,6 +692,20 @@ internal fun resolve(
             null
         }
 
+    val primary = content.primary?.shownOn(locked)
+    val primaryTextSizeDp = spToDp(primaryTextSize.value)
+    fun primaryWidthDp(font: WideEmphasizedFont?): (String) -> Float = { text ->
+        if (font != null) headlineWidthDp(font, text, primaryTextSizeDp)
+        else estimateTextWidthDp(text, primaryTextSizeDp)
+    }
+    var headlineFont = if (isHeadline) headlineFontFor(tiers.width) else null
+    // On the narrower W4 cards, the type of W3 keeps digits that the wider one has no room for.
+    if (tiers.width == WidthTier.W4 && headlineFont != null && primary is TemplateText) {
+        if (primaryWidthDp(headlineFont)(primary.value) > primaryMaxWidthDp) {
+            headlineFont = headlineFontFor(WidthTier.W3)
+        }
+    }
+
     return ResolvedMatrixCard(
         tiers = tiers,
         padding = paddingDp.dp,
@@ -674,11 +714,9 @@ internal fun resolve(
         leading = leading,
         leadingSize = leadingSizeDp.dp,
         compactHeader = compactHeader,
-        primary =
-            content.primary
-                ?.shownOn(locked)
-                ?.fitTo(primaryMaxWidthDp, spToDp(primaryTextSize.value)),
+        primary = primary?.fitTo(primaryMaxWidthDp, primaryWidthDp(headlineFont)),
         primaryTextSize = primaryTextSize,
+        headlineFont = headlineFont,
         secondary = secondary,
         secondaryMaxWidth = secondaryMaxWidthDp?.dp,
         trailing = trailing,
@@ -697,15 +735,15 @@ internal fun resolve(
     )
 }
 
-/** This component shortened to fit [maxWidthDp] in text drawn [textSizeDp] large. */
+/** This component shortened to fit [maxWidthDp] in text whose width [widthDp] tells. */
 private fun PrimaryComponent.fitTo(
     maxWidthDp: Float,
-    textSizeDp: Float,
+    widthDp: (text: String) -> Float,
 ): PrimaryComponent =
     when (this) {
         is TemplateText ->
             TemplateText(
-                fitMetric(value, maxWidthDp, textSizeDp),
+                fitMetric(value, maxWidthDp, widthDp),
                 isStruckThrough = isStruckThrough,
             )
     }
@@ -986,6 +1024,7 @@ private fun estimatedHeaderHeightDp(
     trailingSizeDp: Float,
     primaryTextSizeSp: Float,
     hasSecondary: Boolean,
+    isHeadline: Boolean,
     fontScale: Float,
 ): Float {
     val primaryDp = if (primaryTextSizeSp > 0f) lineHeightDp(primaryTextSizeSp, fontScale) else 0f
@@ -997,7 +1036,15 @@ private fun estimatedHeaderHeightDp(
                 if (leadingSizeDp > 0f) leadingSizeDp + MatrixDefaults.HeaderSpacing.value else 0f
             leadingDp + primaryDp + secondaryDp
         }
-        compact -> maxOf(leadingSizeDp, trailingSizeDp, primaryDp + secondaryDp)
+        compact -> {
+            val spacingDp =
+                if (isHeadline && primaryDp > 0f && secondaryDp > 0f) {
+                    MatrixDefaults.HeadlineSpacing.value
+                } else {
+                    0f
+                }
+            maxOf(leadingSizeDp, trailingSizeDp, primaryDp + spacingDp + secondaryDp)
+        }
         else ->
             maxOf(
                 headerRowMinHeightDp,

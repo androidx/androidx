@@ -86,6 +86,7 @@ class TrackMatrixSelectorTest {
                 val card = card(width, height)
                 assertThat((card.leading as Ring).progress).isEqualTo(PROGRESS)
                 assertThat((card.primary as TemplateText).value).isEqualTo(PRIMARY)
+                assertThat(card.wideHeadline).isTrue()
             }
         }
     }

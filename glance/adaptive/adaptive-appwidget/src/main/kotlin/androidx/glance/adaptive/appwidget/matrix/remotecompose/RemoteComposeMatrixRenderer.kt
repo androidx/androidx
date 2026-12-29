@@ -43,6 +43,7 @@ import androidx.compose.remote.creation.compose.state.RemoteConfiguration
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
@@ -53,6 +54,7 @@ import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteComposeTierBreakpoints
 import androidx.glance.adaptive.appwidget.components.SlotText
+import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
 import androidx.glance.adaptive.appwidget.components.actionrail.TrailingActionRail
 import androidx.glance.adaptive.appwidget.components.badge.Content
@@ -174,7 +176,14 @@ private fun renderMatrix(
             return {
                 val resources = LocalResources.current
                 val fontScale = resources.configuration.fontScale
-                val card = resolve(content, surface, fontScale, resources.displayMetrics::spToDp)
+                val card =
+                    resolve(
+                        content,
+                        surface,
+                        fontScale,
+                        resources.displayMetrics::spToDp,
+                        headlineFontFor = { WideEmphasizedFont.forRemoteCompose() },
+                    )
                 MatrixCard(taps, card)
             }
         }
@@ -458,6 +467,7 @@ private fun StackedHeader(card: ResolvedMatrixCard) {
                 fontSize = card.primaryTextSize,
                 fontWeight = RemoteComposeFonts.Bold,
                 color = RemoteComposePalette.primary,
+                font = card.headlineFont,
             )
         } else if (card.secondary != null) {
             // Keep the primary slot's vertical place when absent so the secondary does not jump
@@ -483,6 +493,7 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
         } else {
             RemoteModifier.fillMaxWidth()
         }
+    val isHeadline = card.headlineFont != null
     RemoteRow(
         modifier = rowModifier,
         verticalAlignment = RemoteAlignment.CenterVertically,
@@ -499,16 +510,31 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
             if (primary != null) {
                 primary.PrimaryContent(
                     fontSize = card.primaryTextSize,
-                    fontWeight = RemoteComposeFonts.SemiBold,
-                    color = RemoteComposePalette.onPrimaryContainer,
+                    fontWeight =
+                        if (isHeadline) RemoteComposeFonts.Bold else RemoteComposeFonts.SemiBold,
+                    color =
+                        if (isHeadline) {
+                            RemoteComposePalette.primary
+                        } else {
+                            RemoteComposePalette.onPrimaryContainer
+                        },
+                    font = card.headlineFont,
                 )
             } else if (card.secondary != null) {
                 RemoteBox(modifier = RemoteModifier.height(card.primaryTextSize.value.rdp))
             }
             card.secondary?.let { secondary ->
+                if (isHeadline) {
+                    RemoteBox(modifier = RemoteModifier.height(MatrixDefaults.HeadlineSpacing.rdp))
+                }
                 secondary.SecondaryContent(
                     maxWidth = card.secondaryMaxWidth,
-                    color = RemoteComposePalette.onSecondaryContainer,
+                    color =
+                        if (isHeadline) {
+                            RemoteComposePalette.primary
+                        } else {
+                            RemoteComposePalette.onSecondaryContainer
+                        },
                 )
             }
         }
@@ -543,6 +569,7 @@ private fun RowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                 fontSize = card.primaryTextSize,
                 fontWeight = RemoteComposeFonts.Bold,
                 color = RemoteComposePalette.primary,
+                font = card.headlineFont,
             )
         }
         card.secondary?.let { secondary ->
@@ -659,15 +686,17 @@ private fun PrimaryComponent.PrimaryContent(
     fontSize: TextUnit,
     fontWeight: RemoteFontWeight,
     color: RemoteColor,
+    font: WideEmphasizedFont? = null,
 ) {
     when (this) {
         is TemplateText ->
             SlotText(
                 text = value,
                 fontSize = fontSize,
-                fontWeight = fontWeight,
+                fontWeight = if (font != null) RemoteComposeFonts.Black else fontWeight,
                 color = color,
                 textDecoration = remoteTextDecoration(),
+                style = font?.remoteTextStyle() ?: RemoteTextStyle.Default,
             )
     }
 }

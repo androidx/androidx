@@ -20,6 +20,7 @@ import android.app.Activity
 import androidx.collection.floatListOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
@@ -172,12 +173,80 @@ class InformationMatrixTest {
     }
 
     @Test
+    fun card_secondaryTextStaysUnderAHeadlineOnlyWhereBothFit() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.5f),
+                secondary = TemplateText("Steps"),
+                wideHeadline = true,
+                compactHeader = true,
+            )
+        val nominal = resolve(content, at(176, 88))
+        assertThat(nominal.secondary).isNotNull()
+        // 176 dp less the padding, the ring and the gap after it.
+        assertThat(nominal.secondaryMaxWidth).isEqualTo(88.dp)
+        assertThat(resolve(content, at(176, 132), fontScale = 2f).secondary).isNotNull()
+
+        // The lock screen's slot leaves 40 dp, less than both lines need.
+        val short = resolve(content, at(176, 56, AppWidgetSurface.MOBILE_LOCK_SCREEN))
+        assertThat(short.secondary).isNull()
+    }
+
+    @Test
+    fun card_primaryTextGrowsWithTheWidth() {
+        val sizes = listOf(88, 176, 264, 352).map { resolve(MatrixCardContent(), at(it, 176)) }
+        assertThat(sizes.map { it.primaryTextSize }).isEqualTo(listOf(20.sp, 20.sp, 30.sp, 40.sp))
+    }
+
+    @Test
+    fun card_wideHeadlineKeepsItsDigitsInTheNextFontBeforeItIsShortened() {
+        val wide = WideEmphasizedFont.GoogleSansFlexExtraWide
+        val regular = WideEmphasizedFont.GoogleSansFlex
+        fun card(widthDp: Int) =
+            resolve(
+                MatrixCardContent(
+                    leading = Ring(progress = 0.5f),
+                    primary = TemplateText("11,056"),
+                    secondary = TemplateText("Steps"),
+                    wideHeadline = true,
+                ),
+                at(widthDp, 132),
+                headlineFontFor = { if (it == WidthTier.W4) wide else regular },
+                // Close to the real widths, about 198 and 148 dp for "11,056" at 40 sp.
+                headlineWidthDp = { font, text, sizeDp ->
+                    text.length * sizeDp * if (font == wide) 0.83f else 0.62f
+                },
+            )
+
+        for ((widthDp, font) in listOf(352 to wide, 328 to regular, 308 to regular)) {
+            assertThat(card(widthDp).headlineFont).isEqualTo(font)
+            assertThat((card(widthDp).primary as TemplateText).value).isEqualTo("11,056")
+        }
+        assertThat((card(224).primary as TemplateText).value).isEqualTo("11056")
+    }
+
+    @Test
+    fun card_wideHeadlineIsDrawnWithTheBackendsFontUnlessTheHeaderIsCompact() {
+        fun font(content: MatrixCardContent) =
+            resolve(content, at(352, 132), headlineFontFor = { WideEmphasizedFont.RobotoFlex })
+                .headlineFont
+
+        assertThat(font(MatrixCardContent(wideHeadline = true)))
+            .isEqualTo(WideEmphasizedFont.RobotoFlex)
+        assertThat(font(MatrixCardContent(wideHeadline = true, compactHeader = true)))
+            .isEqualTo(WideEmphasizedFont.RobotoFlex)
+        assertThat(font(MatrixCardContent(compactHeader = true))).isNull()
+        assertThat(font(MatrixCardContent())).isNull()
+    }
+
+    @Test
     fun card_rowHeaderShortensThePrimaryTextToItsBudgetAtTheFontScale() {
         val content =
             MatrixCardContent(leading = Ring(progress = 0.5f), primary = TemplateText("11,056"))
 
-        assertThat((resolve(content, at(176, 88)).primary as TemplateText).value).isEqualTo("11056")
-        val scaled = resolve(content, at(176, 88), fontScale = 1.15f)
+        assertThat((resolve(content, at(176, 88)).primary as TemplateText).value)
+            .isEqualTo("11,056")
+        val scaled = resolve(content, at(176, 88), fontScale = 1.6f)
         assertThat((scaled.primary as TemplateText).value).isEqualTo("11K")
     }
 

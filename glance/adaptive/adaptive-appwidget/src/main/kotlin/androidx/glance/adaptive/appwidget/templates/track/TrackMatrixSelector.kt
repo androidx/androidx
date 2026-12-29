@@ -123,6 +123,7 @@ public object TrackMatrixSelector :
         return MatrixCardContent(
             leading = cardLeading,
             primary = primaryText,
+            wideHeadline = true,
             secondary = template.secondary?.takeIf { showSecondary }?.toSlotText(),
             hero = hero,
             actions = actions,

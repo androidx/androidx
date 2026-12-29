@@ -273,7 +273,7 @@ class RemoteViewsMatrixRendererTest {
     }
 
     @Test
-    fun trackCard_w2PlacesSecondaryUnderPrimaryWithSameFontSize() {
+    fun trackCard_w2PlacesSecondaryUnderPrimary() {
         val track = trackTemplate {
             smallVisual(ProgressRing(0.55f))
             primary(AdaptiveText("11,056"))
@@ -293,7 +293,7 @@ class RemoteViewsMatrixRendererTest {
             w2.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
         val w2Secondary = secondary(w2)
 
-        assertThat(w2Primary.text.toString()).isEqualTo("11056")
+        assertThat(w2Primary.text.toString()).isEqualTo("11,056")
         assertThat(w2Secondary.visibility).isEqualTo(View.VISIBLE)
         assertThat(w2Secondary.text.toString()).isEqualTo("Steps")
         assertThat(w2Secondary.top).isAtLeast(w2Primary.bottom)
@@ -313,7 +313,7 @@ class RemoteViewsMatrixRendererTest {
         val w3Secondary = secondary(w3)
 
         assertThat(w3Secondary.left).isAtLeast(w3Primary.right)
-        assertThat(w2Primary.textSize).isEqualTo(w3Primary.textSize)
+        assertThat(w2Primary.textSize).isLessThan(w3Primary.textSize)
         assertThat(w2Secondary.textSize).isEqualTo(w3Secondary.textSize)
     }
 
@@ -349,7 +349,7 @@ class RemoteViewsMatrixRendererTest {
         assertThat(primary.width).isGreaterThan(0)
     }
 
-    // The platform draws 30 sp text no larger at font scale 1.5, and 35 dp large at 1.8.
+    // The platform draws 20 sp text 28 dp large at font scale 1.5, and 32 dp large at 1.8.
 
     @Test
     @Config(fontScale = 1.5f)
@@ -363,6 +363,38 @@ class RemoteViewsMatrixRendererTest {
     @Config(fontScale = 1.8f)
     fun header_shortensThePrimaryTextThatNoLongerFitsAtTheFontScale() {
         assertThat(primaryText(GlanceSurfaceSize(176, 88), secondary = null)).isEqualTo("11K")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun header_drawsAWideHeadlineInFullFromW2() {
+        fun content(size: GlanceSurfaceSize) =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f),
+                primary = TemplateText("11,056"),
+                secondary = TemplateText("Steps"),
+                wideHeadline = true,
+                compactHeader = size.widthDp == 176,
+            )
+        for ((size, expected) in
+            listOf(
+                GlanceSurfaceSize(88, 176) to "11K",
+                GlanceSurfaceSize(176, 88) to "11,056",
+                GlanceSurfaceSize(264, 88) to "11,056",
+                GlanceSurfaceSize(352, 88) to "11,056",
+            )) {
+            val root = render(content(size), size)
+            val headline =
+                root.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
+            assertThat(headline.text.toString()).isEqualTo(expected)
+            val spans =
+                (headline.text as Spanned).getSpans(
+                    0,
+                    headline.text.length,
+                    TextAppearanceSpan::class.java,
+                )
+            assertThat(spans).hasLength(1)
+        }
     }
 
     private fun primaryText(dimensions: GlanceSurfaceSize, secondary: String?): String {
@@ -1587,7 +1619,10 @@ class RemoteViewsMatrixRendererTest {
             .isEqualTo(56f.dpToPx(density) - 30f.dpToPx(density))
         assertThat(icon.contentDescription).isNull()
         assertThat(
-                root.findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary).text
+                root
+                    .findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_primary)
+                    .text
+                    .toString()
             )
             .isEqualTo("4,000")
     }

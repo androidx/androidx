@@ -16,10 +16,15 @@
 package androidx.glance.adaptive.appwidget.components
 
 import android.content.Context
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StrikethroughSpan
+import android.text.style.TextAppearanceSpan
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +89,31 @@ class WideEmphasizedFontTest {
                 )
             assertThat(px / metrics.density).isWithin(0.05f).of(18f)
         }
+    }
+
+    @Test
+    fun textWidthDp_growsWithTheTextAndItsSize() {
+        val width = font.textWidthDp("11,056", 20f)
+        assertThat(width).isGreaterThan(font.textWidthDp("11K", 20f))
+        assertThat(font.textWidthDp("11,056", 40f)).isWithin(0.01f).of(2 * width)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun styledText_setsTheDesignsAxesAndKeepsTheTextsOwnSpans() {
+        val struck =
+            SpannableString("11,056").apply {
+                setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        val styled =
+            WideEmphasizedFont.GoogleSansFlexExtraWide.styledText(
+                ApplicationProvider.getApplicationContext(),
+                struck,
+            ) as Spanned
+        assertThat(styled.getSpans(0, styled.length, StrikethroughSpan::class.java)).hasLength(1)
+        val font = styled.getSpans(0, styled.length, TextAppearanceSpan::class.java).single()
+        assertThat(font.fontVariationSettings)
+            .isEqualTo("'wght' 900, 'wdth' 151, 'ROND' 100, 'opsz' 80")
     }
 
     private fun fit(
