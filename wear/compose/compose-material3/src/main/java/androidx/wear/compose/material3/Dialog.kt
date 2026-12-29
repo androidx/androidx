@@ -443,13 +443,16 @@ private fun BaseDialog(
             // statusBarState.coordinatorModifier acts as a terminal coordinator within the dialog,
             // allowing descendant Modifier.suppressStatusBar() nodes to coordinate locally rather
             // than falling back to creating redundant standalone StatusBarOrchestrator instances.
-            // Delegate to the enclosing ScaffoldState when present; otherwise suppress the status
-            // bar directly on the dialog's standalone window.
-            if (scaffoldState != null) {
-                scaffoldState.StatusBarRegistration(statusBarState)
+            // Delegate to a shared enclosing ScaffoldState (e.g. AppScaffoldState) when present;
+            // otherwise suppress the status bar directly on the dialog's own window and dispose
+            // without restoring the baseline so dismissal does not flash the status bar.
+            val sharedScaffoldState = scaffoldState?.sharedStateForChildScreen
+            if (sharedScaffoldState != null) {
+                sharedScaffoldState.StatusBarRegistration(statusBarState)
             } else {
                 StandaloneStatusBarSuppression(
-                    isSuppressed = { statusBarState.isStandaloneSuppressed }
+                    isSuppressed = { statusBarState.isStandaloneSuppressed },
+                    restoreBaselineOnDispose = false,
                 )
             }
 

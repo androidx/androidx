@@ -2416,8 +2416,68 @@ class StatusBarTest {
     }
 
     @Test
-    fun dialog_insideStandaloneScreenScaffold_suppressesAndRestoresStatusBar() {
-        var showDialog by mutableStateOf(false)
+    fun dialog_standalone_onDismiss_disposesWithoutRestoringBaseline() {
+        var showDialog by mutableStateOf(true)
+        var dialogView: View? = null
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
+                Dialog(visible = showDialog, onDismissRequest = { showDialog = false }) {
+                    dialogView = LocalView.current
+                    Text("StandaloneDialog")
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("StandaloneDialog").assertIsDisplayed()
+        val dialogOrchestrator = awaitMutatedOrchestrator(expectedHandleCount = 1) { dialogView }
+
+        composeTestRule.runOnUiThread { showDialog = false }
+
+        composeTestRule.onNodeWithText("StandaloneDialog").assertDoesNotExist()
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, dialogOrchestrator.activeHandleCount)
+            Assert.assertTrue(
+                "Standalone Dialog dismissal must dispose without restoring baseline",
+                dialogOrchestrator.hasMutatedStatusBar,
+            )
+        }
+    }
+
+    @Test
+    fun dialog_standaloneWithSuppressedInnerScreenScaffold_onDismiss_disposesWithoutRestoringBaseline() {
+        var showDialog by mutableStateOf(true)
+        var dialogView: View? = null
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
+                Dialog(visible = showDialog, onDismissRequest = { showDialog = false }) {
+                    dialogView = LocalView.current
+                    ScreenScaffold(
+                        modifier = Modifier.suppressStatusBar(),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text("StandaloneDialogWithInnerScaffold")
+                    }
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("StandaloneDialogWithInnerScaffold").assertIsDisplayed()
+        val dialogOrchestrator = awaitMutatedOrchestrator(expectedHandleCount = 2) { dialogView }
+
+        composeTestRule.runOnUiThread { showDialog = false }
+
+        composeTestRule.onNodeWithText("StandaloneDialogWithInnerScaffold").assertDoesNotExist()
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, dialogOrchestrator.activeHandleCount)
+            Assert.assertTrue(
+                "Standalone Dialog with suppressed inner ScreenScaffold must dispose without " +
+                    "restoring baseline",
+                dialogOrchestrator.hasMutatedStatusBar,
+            )
+        }
+    }
+
+    @Test
+    fun dialog_insideStandaloneScreenScaffold_suppressesAndDisposesWithoutRestoring() {
+        var showDialog by mutableStateOf(true)
         var scaffoldState: ScaffoldState? = null
         var hostView: View? = null
         var dialogView: View? = null
@@ -2433,32 +2493,21 @@ class StatusBarTest {
                 }
             }
         }
-
-        // Verify standalone ScreenScaffold provides ScreenScaffoldState
+        composeTestRule.onNodeWithText("DialogInStandaloneScaffold").assertIsDisplayed()
+        val dialogOrchestrator = awaitMutatedOrchestrator(expectedHandleCount = 1) { dialogView }
         composeTestRule.runOnIdle {
             Assert.assertEquals(ScreenScaffoldState::class.java, scaffoldState?.javaClass)
+            Assert.assertNotSame(hostView, checkNotNull(dialogView))
         }
 
-        // Open dialog and verify standalone suppression count increments to 1
-        composeTestRule.runOnUiThread { showDialog = true }
-        composeTestRule.onNodeWithText("DialogInStandaloneScaffold").assertIsDisplayed()
-        composeTestRule.runOnIdle {
-            val capturedDialogView = checkNotNull(dialogView)
-            Assert.assertNotSame(hostView, capturedDialogView)
-            Assert.assertEquals(
-                1,
-                StandaloneStatusBarCoordinator.getOrCreate(capturedDialogView).suppressionCount,
-            )
-        }
-
-        // Dismiss dialog and verify standalone suppression count returns to 0
         composeTestRule.runOnUiThread { showDialog = false }
+
         composeTestRule.onNodeWithText("DialogInStandaloneScaffold").assertDoesNotExist()
         composeTestRule.runOnIdle {
-            Assert.assertEquals(
-                0,
-                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
-                    .suppressionCount,
+            Assert.assertEquals(0, dialogOrchestrator.activeHandleCount)
+            Assert.assertTrue(
+                "Dialog inside standalone ScreenScaffold must dispose without restoring baseline",
+                dialogOrchestrator.hasMutatedStatusBar,
             )
         }
     }
@@ -2611,48 +2660,39 @@ class StatusBarTest {
             }
         }
 
-        // Verify dialog registers on appScaffoldState with zero standalone suppression
+        // Verify dialog registers on appScaffoldState with zero standalone window handles
         composeTestRule.onNodeWithText("HandoffDialog").assertIsDisplayed()
         composeTestRule.runOnIdle {
             val capturedDialogView = checkNotNull(dialogView)
             Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
             Assert.assertEquals(
                 0,
-                StandaloneStatusBarCoordinator.getOrCreate(capturedDialogView).suppressionCount,
+                WindowStatusBarOrchestrator.getIfAttached(capturedDialogView)?.activeHandleCount
+                    ?: 0,
             )
         }
 
-        // Switch to screenScaffoldState and verify handoff to standalone suppression
+        // Switch to screenScaffoldState and verify handoff to standalone window suppression
         composeTestRule.runOnUiThread { currentScaffoldState = screenScaffoldState }
+        val dialogOrchestrator = awaitMutatedOrchestrator(expectedHandleCount = 1) { dialogView }
         composeTestRule.runOnIdle {
             Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
-            Assert.assertEquals(
-                1,
-                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
-                    .suppressionCount,
-            )
         }
 
         // Switch to null scaffoldState and verify standalone suppression remains active
         composeTestRule.runOnUiThread { currentScaffoldState = null }
         composeTestRule.runOnIdle {
             Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
-            Assert.assertEquals(
-                1,
-                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
-                    .suppressionCount,
-            )
+            Assert.assertEquals(1, dialogOrchestrator.activeHandleCount)
+            Assert.assertTrue(dialogOrchestrator.hasMutatedStatusBar)
         }
 
-        // Switch back to appScaffoldState and verify handoff back to scaffold layer
+        // Switch back to appScaffoldState and verify handoff disposes without restoring baseline
         composeTestRule.runOnUiThread { currentScaffoldState = appScaffoldState }
         composeTestRule.runOnIdle {
             Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
-            Assert.assertEquals(
-                0,
-                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
-                    .suppressionCount,
-            )
+            Assert.assertEquals(0, dialogOrchestrator.activeHandleCount)
+            Assert.assertTrue(dialogOrchestrator.hasMutatedStatusBar)
         }
 
         // Dismiss dialog and verify all registrations are disposed
@@ -2660,11 +2700,7 @@ class StatusBarTest {
         composeTestRule.onNodeWithText("HandoffDialog").assertDoesNotExist()
         composeTestRule.runOnIdle {
             Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
-            Assert.assertEquals(
-                0,
-                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
-                    .suppressionCount,
-            )
+            Assert.assertEquals(0, dialogOrchestrator.activeHandleCount)
         }
     }
 
@@ -2721,9 +2757,9 @@ class StatusBarTest {
             }
         }
 
-        // Verify no coordinator creation or suppression initially
+        // Verify no orchestrator creation or suppression initially
         composeTestRule.runOnIdle {
-            // While unsuppressed, StandaloneStatusBarSuppression skips coordinator creation.
+            // While unsuppressed, StandaloneStatusBarSuppression skips orchestrator creation.
             Assert.assertEquals(0, standaloneView.attachListenerCount)
             Assert.assertEquals(0, directStandaloneView.attachListenerCount)
             Assert.assertEquals(0, standaloneView.testController.hideCount)
@@ -2751,13 +2787,16 @@ class StatusBarTest {
             Assert.assertEquals(0, modalView.testController.showCount)
         }
 
-        // Disable all suppressions and verify show() restores all views
+        // Disable all suppressions and verify show() restores all views and clears listeners
         composeTestRule.runOnUiThread {
             suppressStandalone = false
             suppressDirectStandalone = false
             showModal = false
         }
         composeTestRule.runOnIdle {
+            Assert.assertEquals(0, standaloneView.attachListenerCount)
+            Assert.assertEquals(0, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(0, modalView.attachListenerCount)
             Assert.assertEquals(1, standaloneView.testController.hideCount)
             Assert.assertEquals(1, standaloneView.testController.showCount)
             Assert.assertEquals(1, directStandaloneView.testController.hideCount)
@@ -4315,26 +4354,44 @@ class StatusBarTest {
     }
 
     @Test
-    fun standaloneStatusBarCoordinator_onAttachedToWindow_disposesPreviousOrchestrator() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val testView = TestView(context)
-        val mockInsets =
-            WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
-        testView.mockRootWindowInsets = mockInsets
-        testView.simulateAttach()
-        val coordinator = StandaloneStatusBarCoordinator.getOrCreate(testView)
+    fun statusBarOrchestrator_restoreBaselineOnDetach_reattachedToNewWindow_restoresPreviousAndAppliesToNew() {
+        val window1 = createAttachedTestView()
+        val window2 = createAttachedTestView()
+        val childView =
+            createAttachedTestView().apply {
+                mockRootView = window1
+                controllerProvider = { window1.testController }
+            }
+        val orchestrator = StatusBarOrchestrator(childView, restoreBaselineOnDetach = true)
+        orchestrator.hide()
 
-        // Acquire suppression and verify hide() is called
-        coordinator.acquireSuppression()
-        Assert.assertEquals(1, testView.testController.hideCount)
+        childView.mockRootView = window2
+        childView.controllerProvider = { window2.testController }
+        childView.simulateAttach()
 
-        // Re-attach to window; disposes old orchestrator and creates new one
-        testView.simulateAttach()
-        Assert.assertEquals(2, testView.testController.hideCount)
+        Assert.assertEquals(1, window1.testController.showCount)
+        Assert.assertEquals(1, window2.testController.hideCount)
+    }
 
-        // Release suppression; restores status bar through active orchestrator
-        coordinator.releaseSuppression()
-        Assert.assertEquals(1, testView.testController.showCount)
+    @Test
+    fun statusBarOrchestrator_restoreBaselineOnDetach_restoreAfterReattach_restoresNewWindowAndClearsListener() {
+        val window1 = createAttachedTestView()
+        val window2 = createAttachedTestView()
+        val childView =
+            createAttachedTestView().apply {
+                mockRootView = window1
+                controllerProvider = { window1.testController }
+            }
+        val orchestrator = StatusBarOrchestrator(childView, restoreBaselineOnDetach = true)
+        orchestrator.hide()
+        childView.mockRootView = window2
+        childView.controllerProvider = { window2.testController }
+        childView.simulateAttach()
+
+        orchestrator.restoreInitialStatusBarState()
+
+        Assert.assertEquals(1, window2.testController.showCount)
+        Assert.assertEquals(0, childView.attachListenerCount)
     }
 
     @Test
@@ -4430,7 +4487,7 @@ class StatusBarTest {
         Assert.assertEquals(0, testView.testController.hideCount)
 
         // Suppress standalone HorizontalPagerScaffold; coordinates directly with
-        // StandaloneStatusBarCoordinator to hide status bar without AppScaffold
+        // WindowStatusBarOrchestrator to hide status bar without AppScaffold
         composeTestRule.runOnUiThread { suppress = true }
         composeTestRule.waitForIdle()
         Assert.assertTrue(testView.testController.hideCount > 0)
@@ -4492,9 +4549,8 @@ class StatusBarTest {
     }
 
     @Test
-    fun standaloneStatusBarCoordinator_doesNotLeakViewReference() {
-        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
-        val weakView = createWeakViewAndRegisterCoordinator(targetContext)
+    fun statusBarOrchestrator_restoreBaselineOnDetach_doesNotLeakViewReference() {
+        val weakView = createWeakViewAndRegisterDetachObservingOrchestrator()
 
         // Trigger garbage collection
         var gcAttempts = 0
@@ -4506,43 +4562,119 @@ class StatusBarTest {
         }
 
         Assert.assertNull(
-            "View registered with StandaloneStatusBarCoordinator must be garbage collectable " +
-                "when external strong references are cleared (no cyclic value-to-key leak)",
+            "View registered with detach-observing StatusBarOrchestrator must be garbage " +
+                "collectable when external strong references are cleared (no cyclic " +
+                "value-to-key leak)",
             weakView.get(),
         )
     }
 
-    private fun createWeakViewAndRegisterCoordinator(
-        context: Context
-    ): java.lang.ref.WeakReference<View> {
-        val testView = TestView(context)
-        StandaloneStatusBarCoordinator.getOrCreate(testView)
+    private fun createWeakViewAndRegisterDetachObservingOrchestrator():
+        java.lang.ref.WeakReference<View> {
+        val testView = createAttachedTestView()
+        val orchestrator = StatusBarOrchestrator(testView, restoreBaselineOnDetach = true)
+        orchestrator.hide()
+        Assert.assertEquals(1, testView.attachListenerCount)
         return java.lang.ref.WeakReference(testView)
     }
 
     @Test
-    fun standaloneStatusBarCoordinator_viewDetachedFromWindow_disposesOrchestratorAndClearsListeners() {
-        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
-        val testView =
-            TestView(targetContext).apply {
-                mockIsAttachedToWindow = true
-                mockRootWindowInsets =
-                    WindowInsets.Builder().setVisible(WindowInsets.Type.statusBars(), true).build()
-            }
-        val coordinator = StandaloneStatusBarCoordinator.getOrCreate(testView)
+    fun statusBarOrchestrator_restoreBaselineOnDetach_viewDetachedFromWindow_restoresAndClearsLifecycleObserver() {
+        val testView = createAttachedTestView()
+        val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        testView.setViewTreeLifecycleOwner(lifecycleOwner)
+        val orchestrator = StatusBarOrchestrator(testView, restoreBaselineOnDetach = true)
+        orchestrator.hide()
+        check(lifecycleOwner.registry.observerCount == 1)
 
-        // Acquire suppression and verify active suppression with attached listeners
-        coordinator.acquireSuppression()
-        testView.simulateLayout()
-        Assert.assertTrue(testView.testController.hideCount > 0)
-        Assert.assertTrue(testView.layoutListenerCount > 0 || testView.attachListenerCount > 0)
-
-        // Simulate view detachment and verify listeners cleared and baseline restored
         testView.simulateDetach()
-        // Verify orchestrator.dispose() cleared all view listeners, suppression is released,
-        // and baseline is restored
+
+        Assert.assertEquals(1, testView.attachListenerCount)
+        Assert.assertEquals(0, lifecycleOwner.registry.observerCount)
+        Assert.assertEquals(1, testView.testController.showCount)
+    }
+
+    @Test
+    fun statusBarOrchestrator_restoreBaselineOnDetach_detachBeforeReady_clearsLayoutListener() {
+        val testView =
+            TestView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
+                mockIsAttachedToWindow = true
+            }
+        val orchestrator = StatusBarOrchestrator(testView, restoreBaselineOnDetach = true)
+        orchestrator.hide()
+        check(testView.layoutListenerCount == 1)
+
+        testView.simulateDetach()
+
         Assert.assertEquals(0, testView.layoutListenerCount)
-        Assert.assertTrue(testView.testController.showCount > 0)
+        Assert.assertEquals(1, testView.attachListenerCount)
+    }
+
+    @Test
+    fun statusBarOrchestrator_restoreBaselineOnDetach_restoreAfterDetach_clearsAttachListenerWithoutRestoringAgain() {
+        val testView = createAttachedTestView()
+        val orchestrator = StatusBarOrchestrator(testView, restoreBaselineOnDetach = true)
+        orchestrator.hide()
+        testView.simulateDetach()
+
+        orchestrator.restoreInitialStatusBarState()
+
+        Assert.assertEquals(0, testView.attachListenerCount)
+        Assert.assertEquals(1, testView.testController.showCount)
+    }
+
+    @Test
+    fun statusBarOrchestrator_restoreBaselineOnDetach_reattachAfterDetach_rebindsLifecycleObserver() {
+        val testView = createAttachedTestView()
+        val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        val orchestrator = StatusBarOrchestrator(testView, restoreBaselineOnDetach = true)
+        orchestrator.update(visible = false, lifecycle = lifecycleOwner.lifecycle)
+        testView.simulateDetach()
+        check(lifecycleOwner.registry.observerCount == 0)
+
+        testView.simulateAttach()
+
+        Assert.assertEquals(1, lifecycleOwner.registry.observerCount)
+        Assert.assertEquals(2, testView.testController.hideCount)
+    }
+
+    @Test
+    fun statusBarOrchestrator_restoreBaselineOnDetach_reattachAfterViewTreeLifecycleDestroyed_remainsActive() {
+        val testView = createAttachedTestView()
+        val sibling = StatusBarOrchestrator(testView)
+        sibling.show()
+        val oldLifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        testView.setViewTreeLifecycleOwner(oldLifecycle)
+        val orchestrator = StatusBarOrchestrator(testView, restoreBaselineOnDetach = true)
+        orchestrator.hide()
+        testView.mockIsAttachedToWindow = false
+        testView.mockRootWindowInsets = null
+        testView.simulateDetach()
+        oldLifecycle.registry.currentState = Lifecycle.State.DESTROYED
+        testView.setViewTreeLifecycleOwner(null)
+        testView.mockIsAttachedToWindow = true
+        testView.testController.hideCount = 0
+
+        testView.simulateAttach()
+
+        Assert.assertEquals(1, testView.testController.hideCount)
+    }
+
+    @Test
+    fun statusBarOrchestrator_restoreBaselineOnDetach_reattachWithDestroyedExplicitLifecycle_remainsInactive() {
+        val testView = createAttachedTestView()
+        val sibling = StatusBarOrchestrator(testView)
+        sibling.show()
+        val explicitLifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        val orchestrator = StatusBarOrchestrator(testView, restoreBaselineOnDetach = true)
+        orchestrator.update(visible = false, lifecycle = explicitLifecycle.lifecycle)
+        explicitLifecycle.registry.currentState = Lifecycle.State.DESTROYED
+        testView.simulateDetach()
+        testView.testController.hideCount = 0
+
+        testView.simulateAttach()
+
+        Assert.assertEquals(0, testView.testController.hideCount)
     }
 
     @Test
@@ -4569,13 +4701,15 @@ class StatusBarTest {
         val initialHideCount = testView.testController.hideCount
 
         // Simulate view detachment -> window baseline is restored while detached
-        testView.simulateDetach()
+        composeTestRule.runOnUiThread { testView.simulateDetach() }
         Assert.assertTrue(testView.testController.showCount > 0)
 
         // Simulate view re-attachment -> suppression is automatically re-applied
         // without requiring artificial Compose state mutations
-        testView.simulateAttach()
-        testView.simulateLayout()
+        composeTestRule.runOnUiThread {
+            testView.simulateAttach()
+            testView.simulateLayout()
+        }
         // Verify suppression was successfully re-applied on the re-attached window
         Assert.assertTrue(testView.testController.hideCount > initialHideCount)
     }
@@ -5725,6 +5859,122 @@ class StatusBarTest {
     }
 
     @Test
+    fun standaloneScreenScaffold_sameViewDifferentLocalLifecycleOwners_respectsPerDestinationLifecycle() {
+        val decorView = createAttachedTestView()
+        val activityLifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        decorView.setViewTreeLifecycleOwner(activityLifecycle)
+        val destination1Lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        val destination2Lifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalView provides decorView,
+            ) {
+                CompositionLocalProvider(LocalLifecycleOwner provides destination1Lifecycle) {
+                    AppScaffold { ScreenScaffold { Box(modifier = Modifier.fillMaxSize()) } }
+                }
+                CompositionLocalProvider(LocalLifecycleOwner provides destination2Lifecycle) {
+                    ScreenScaffold(modifier = Modifier.suppressStatusBar()) {
+                        Box(modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+
+        // STARTED standalone ScreenScaffold on the same View must not override RESUMED AppScaffold
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, decorView.testController.showCount)
+            Assert.assertEquals(0, decorView.testController.hideCount)
+        }
+
+        // Navigate to Destination 2 (Destination 1 -> STARTED, Destination 2 -> RESUMED)
+        composeTestRule.runOnUiThread {
+            decorView.testController.showCount = 0
+            decorView.testController.hideCount = 0
+            destination1Lifecycle.registry.currentState = Lifecycle.State.STARTED
+            destination2Lifecycle.registry.currentState = Lifecycle.State.RESUMED
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, decorView.testController.hideCount)
+            Assert.assertEquals(0, decorView.testController.showCount)
+        }
+
+        // Navigate back to Destination 1 (Destination 2 -> STARTED, Destination 1 -> RESUMED)
+        composeTestRule.runOnUiThread {
+            decorView.testController.showCount = 0
+            decorView.testController.hideCount = 0
+            destination2Lifecycle.registry.currentState = Lifecycle.State.STARTED
+            destination1Lifecycle.registry.currentState = Lifecycle.State.RESUMED
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, decorView.testController.showCount)
+            Assert.assertEquals(0, decorView.testController.hideCount)
+        }
+    }
+
+    @Test
+    fun suppressStatusBar_sameViewDifferentLocalLifecycleOwners_respectsPerDestinationLifecycle() {
+        val decorView = createAttachedTestView()
+        val activityLifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        decorView.setViewTreeLifecycleOwner(activityLifecycle)
+        val destination1Lifecycle = TestLifecycleOwner(Lifecycle.State.RESUMED)
+        val destination2Lifecycle = TestLifecycleOwner(Lifecycle.State.STARTED)
+        var showDestination2 by mutableStateOf(false)
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalView provides decorView,
+            ) {
+                CompositionLocalProvider(LocalLifecycleOwner provides destination1Lifecycle) {
+                    AppScaffold { ScreenScaffold { Box(modifier = Modifier.fillMaxSize()) } }
+                }
+                if (showDestination2) {
+                    CompositionLocalProvider(LocalLifecycleOwner provides destination2Lifecycle) {
+                        Box(modifier = Modifier.suppressStatusBar())
+                    }
+                }
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, decorView.testController.showCount)
+            Assert.assertEquals(0, decorView.testController.hideCount)
+        }
+
+        // Pre-compose STARTED standalone leaf on the same View; RESUMED AppScaffold stays in
+        // control
+        composeTestRule.runOnUiThread { showDestination2 = true }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, decorView.testController.showCount)
+            Assert.assertEquals(0, decorView.testController.hideCount)
+        }
+
+        // Navigate to Destination 2 (Destination 1 -> STARTED, Destination 2 -> RESUMED)
+        composeTestRule.runOnUiThread {
+            decorView.testController.showCount = 0
+            decorView.testController.hideCount = 0
+            destination1Lifecycle.registry.currentState = Lifecycle.State.STARTED
+            destination2Lifecycle.registry.currentState = Lifecycle.State.RESUMED
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, decorView.testController.hideCount)
+            Assert.assertEquals(0, decorView.testController.showCount)
+        }
+
+        // Navigate back to Destination 1 (Destination 2 -> STARTED, Destination 1 -> RESUMED)
+        composeTestRule.runOnUiThread {
+            decorView.testController.showCount = 0
+            decorView.testController.hideCount = 0
+            destination2Lifecycle.registry.currentState = Lifecycle.State.STARTED
+            destination1Lifecycle.registry.currentState = Lifecycle.State.RESUMED
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, decorView.testController.showCount)
+            Assert.assertEquals(0, decorView.testController.hideCount)
+        }
+    }
+
+    @Test
     fun multipleAppScaffoldsInSameWindow_sameViewDifferentLocalLifecycleOwners_respectsPerDestinationLifecycle() {
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         val decorView = TestView(targetContext)
@@ -5954,6 +6204,30 @@ class StatusBarTest {
 
         handle1.dispose()
         handle2.dispose()
+    }
+
+    private fun awaitMutatedOrchestrator(
+        expectedHandleCount: Int,
+        viewProvider: () -> View?,
+    ): WindowStatusBarOrchestrator {
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.runOnUiThread {
+                val orchestrator =
+                    viewProvider()?.let { WindowStatusBarOrchestrator.getIfAttached(it) }
+                orchestrator != null &&
+                    orchestrator.hasMutatedStatusBar &&
+                    orchestrator.activeHandleCount == expectedHandleCount
+            }
+        }
+        return composeTestRule.runOnIdle {
+            val orchestrator =
+                checkNotNull(
+                    WindowStatusBarOrchestrator.getIfAttached(checkNotNull(viewProvider()))
+                )
+            Assert.assertEquals(expectedHandleCount, orchestrator.activeHandleCount)
+            Assert.assertTrue(orchestrator.hasMutatedStatusBar)
+            orchestrator
+        }
     }
 
     private class TestWindowInsetsController : WindowInsetsController {
