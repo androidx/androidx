@@ -23,6 +23,7 @@ import java.io.File
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -848,9 +849,261 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
             .contains("addedCount")
     }
 
+    @Ignore(
+        "b/575390454: Inventory/XML/signature/serializable processors use aggregating=true, " +
+            "dirtying unrelated SimpleEntryPoint.kt and regenerating MySimpleService.kt. " +
+            "Fix by switching isolating outputs to aggregating=false with complete Dependencies."
+    )
+    @Test
+    fun modifyEntryPoint_preservesUnrelatedServiceIsolation() {
+        setupProject()
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionDeclaration
+                import androidx.appfunctions.AppFunctionService
+                import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                abstract class SimpleEntryPoint : AppFunctionService() {
+                    @AppFunctionDeclaration(isDescribedByKDoc = false)
+                    internal fun simpleFunction(input: String): String = input
+                }
+                """
+                    .trimIndent(),
+        )
+        val secondEntryPointFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/SecondEntryPoint.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionDeclaration
+                    import androidx.appfunctions.AppFunctionService
+                    import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                    @AppFunctionServiceEntryPoint("MySecondService", "my_second_service")
+                    abstract class SecondEntryPoint : AppFunctionService() {
+                        @AppFunctionDeclaration(isDescribedByKDoc = false)
+                        internal fun secondFunction(message: String): String = message
+                    }
+                    """
+                        .trimIndent(),
+            )
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        val genSimpleService =
+            findGeneratedKotlinFiles("app") { it.name == "MySimpleService.kt" }.single()
+        val genSimpleInventory =
+            findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SimpleEntryPoint_AppFunctionInventory.kt")
+                }
+                .single()
+        val genSimpleXml =
+            findGeneratedResourceFiles("app") { it.name == "my_simple_service.xml" }.single()
+        val initialSimpleServiceContent = genSimpleService.readText()
+        val initialSimpleServiceTimestamp = genSimpleService.lastModified()
+        val initialSimpleInventoryTimestamp = genSimpleInventory.lastModified()
+        val initialSimpleXmlTimestamp = genSimpleXml.lastModified()
+
+        // Modify SecondEntryPoint without touching SimpleEntryPoint.
+        secondEntryPointFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionDeclaration
+            import androidx.appfunctions.AppFunctionService
+            import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+            @AppFunctionServiceEntryPoint("MySecondService", "my_second_service")
+            abstract class SecondEntryPoint : AppFunctionService() {
+                @AppFunctionDeclaration(isDescribedByKDoc = false)
+                internal fun secondFunction(message: String): String = message
+
+                @AppFunctionDeclaration(isDescribedByKDoc = false)
+                internal fun secondCount(count: Int): Int = count
+            }
+            """
+                .trimIndent()
+        )
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        // Unrelated isolating outputs for SimpleEntryPoint should remain untouched.
+        expect
+            .withMessage(
+                "Expected unrelated isolating output MySimpleService.kt not to be regenerated"
+            )
+            .that(genSimpleService.lastModified())
+            .isEqualTo(initialSimpleServiceTimestamp)
+        expect.that(genSimpleService.readText()).isEqualTo(initialSimpleServiceContent)
+        expect
+            .withMessage(
+                "Expected unrelated isolating output SimpleEntryPoint_AppFunctionInventory.kt not to be regenerated"
+            )
+            .that(genSimpleInventory.lastModified())
+            .isEqualTo(initialSimpleInventoryTimestamp)
+        expect
+            .withMessage(
+                "Expected unrelated isolating output my_simple_service.xml not to be regenerated"
+            )
+            .that(genSimpleXml.lastModified())
+            .isEqualTo(initialSimpleXmlTimestamp)
+        // Checking second service entry point generated files.
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") {
+                        it.name.endsWith("SecondEntryPoint_AppFunctionInventory.kt")
+                    }
+                    .single()
+                    .readText()
+            )
+            .contains("secondCount")
+        expect
+            .that(
+                findGeneratedResourceFiles("app") { it.name == "my_second_service.xml" }
+                    .single()
+                    .readText()
+            )
+            .contains("secondCount")
+    }
+
+    @Ignore(
+        "b/575390454: Inventory/XML/signature/serializable processors use aggregating=true, " +
+            "dirtying unrelated SimpleEntryPoint.kt and regenerating MySimpleService.kt. " +
+            "Fix by switching isolating outputs to aggregating=false with complete Dependencies."
+    )
+    @Test
+    fun deleteEntryPoint_removesGeneratedOutputsAndPreservesIsolation() {
+        setupProject(generateV1Xml = true)
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionDeclaration
+                import androidx.appfunctions.AppFunctionService
+                import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                abstract class SimpleEntryPoint : AppFunctionService() {
+                    @AppFunctionDeclaration(isDescribedByKDoc = false)
+                    internal fun simpleFunction(input: String): String = input
+                }
+                """
+                    .trimIndent(),
+        )
+        val secondEntryPointFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/SecondEntryPoint.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionDeclaration
+                    import androidx.appfunctions.AppFunctionService
+                    import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                    @AppFunctionServiceEntryPoint("MySecondService", "my_second_service")
+                    abstract class SecondEntryPoint : AppFunctionService() {
+                        @AppFunctionDeclaration(isDescribedByKDoc = false)
+                        internal fun secondFunction(message: String): String = message
+                    }
+                    """
+                        .trimIndent(),
+            )
+
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        val genSimpleService =
+            findGeneratedKotlinFiles("app") { it.name == "MySimpleService.kt" }.single()
+        val genSimpleInventory =
+            findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SimpleEntryPoint_AppFunctionInventory.kt")
+                }
+                .single()
+        val genSimpleXml =
+            findGeneratedResourceFiles("app") { it.name == "my_simple_service.xml" }.single()
+        val genSimpleV1Xml =
+            findGeneratedResourceFiles("app") { it.name == "my_simple_service-v1.xml" }.single()
+        val initialSimpleServiceContent = genSimpleService.readText()
+        val initialSimpleServiceTimestamp = genSimpleService.lastModified()
+        val initialSimpleInventoryTimestamp = genSimpleInventory.lastModified()
+        val initialSimpleXmlTimestamp = genSimpleXml.lastModified()
+        val initialSimpleV1XmlTimestamp = genSimpleV1Xml.lastModified()
+
+        assertThat(findGeneratedKotlinFiles("app") { it.name == "MySecondService.kt" }).hasSize(1)
+        assertThat(findGeneratedResourceFiles("app") { it.name == "my_second_service.xml" })
+            .hasSize(1)
+        assertThat(findGeneratedResourceFiles("app") { it.name == "my_second_service-v1.xml" })
+            .hasSize(1)
+
+        // Delete SecondEntryPoint.
+        assertThat(secondEntryPointFile.delete()).isTrue()
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        // Unrelated isolating outputs for SimpleEntryPoint should remain untouched.
+        expect
+            .withMessage(
+                "Expected unrelated isolating output MySimpleService.kt not to be regenerated"
+            )
+            .that(genSimpleService.lastModified())
+            .isEqualTo(initialSimpleServiceTimestamp)
+        expect.that(genSimpleService.readText()).isEqualTo(initialSimpleServiceContent)
+        expect
+            .withMessage(
+                "Expected unrelated isolating output SimpleEntryPoint_AppFunctionInventory.kt not to be regenerated"
+            )
+            .that(genSimpleInventory.lastModified())
+            .isEqualTo(initialSimpleInventoryTimestamp)
+        expect
+            .withMessage(
+                "Expected unrelated isolating output my_simple_service.xml not to be regenerated"
+            )
+            .that(genSimpleXml.lastModified())
+            .isEqualTo(initialSimpleXmlTimestamp)
+        expect
+            .withMessage(
+                "Expected unrelated isolating output my_simple_service-v1.xml not to be regenerated"
+            )
+            .that(genSimpleV1Xml.lastModified())
+            .isEqualTo(initialSimpleV1XmlTimestamp)
+        // All generated outputs for the deleted entry point should be removed.
+        expect.that(findGeneratedKotlinFiles("app") { it.name == "MySecondService.kt" }).isEmpty()
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SecondEntryPoint_AppFunctionInventory.kt")
+                }
+            )
+            .isEmpty()
+        expect
+            .that(findGeneratedResourceFiles("app") { it.name == "my_second_service.xml" })
+            .isEmpty()
+        expect
+            .that(findGeneratedResourceFiles("app") { it.name == "my_second_service-v1.xml" })
+            .isEmpty()
+    }
+
     private fun setupProject(
         includeSchemaModule: Boolean = false,
         generateMetadataFromSchema: Boolean = false,
+        generateV1Xml: Boolean = false,
     ) {
         val projectRoot = projectSetup.rootDir
         val repositoriesBlock = buildString {
@@ -929,10 +1182,17 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
                     appendLine("apply plugin: 'com.google.devtools.ksp'")
                     appendLine()
                     appendLine(androidConfigBlock(namespace = "appfunctions.testapp"))
-                    if (generateMetadataFromSchema) {
+                    if (generateMetadataFromSchema || generateV1Xml) {
                         appendLine()
                         appendLine("ksp {")
-                        appendLine("    arg(\"appfunctions:generateMetadataFromSchema\", \"true\")")
+                        if (generateMetadataFromSchema) {
+                            appendLine(
+                                "    arg(\"appfunctions:generateMetadataFromSchema\", \"true\")"
+                            )
+                        }
+                        if (generateV1Xml) {
+                            appendLine("    arg(\"appfunctions:generateV1Xml\", \"true\")")
+                        }
                         appendLine("}")
                     }
                     appendLine()
