@@ -17,7 +17,6 @@
 package androidx.glance.adaptive.samples
 
 import androidx.glance.adaptive.core.templates.AdaptiveIcon
-import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
 import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.BarChart
 import androidx.glance.adaptive.core.templates.ChartBar
@@ -60,9 +59,9 @@ internal object TrackSample {
             )
         )
         supporting {
-            add(AdaptiveText("78%", redactedText = "--"))
+            add(AdaptiveText("Goal 78%", redactedText = "--"))
             add(AdaptiveText("3,118 to go", redactedText = "--"))
-            add(AdaptiveStatusTag("Z2"))
+            add(AdaptiveText("Avg 13.8K", redactedText = "--"))
         }
     }
 }

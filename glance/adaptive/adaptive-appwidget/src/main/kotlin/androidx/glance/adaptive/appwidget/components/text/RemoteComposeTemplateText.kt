@@ -17,6 +17,9 @@
 package androidx.glance.adaptive.appwidget.components.text
 
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.runtime.Composable
 import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
@@ -26,17 +29,26 @@ import androidx.glance.adaptive.core.slots.TemplateText
 
 /**
  * Draws this text as a supporting value, for an action slot — the RemoteCompose counterpart of
- * [TemplateText.buildSupportingRemoteViews]. Every supporting value has the same style: the primary
- * color blended at 70% over the card background, truncated to a single line.
+ * [TemplateText.buildSupportingRemoteViews]. Every supporting value is drawn in the color of the
+ * card's text.
+ *
+ * @param narrow Whether the card is a narrow column, which has room for a small label only.
+ * @param fillsRow Whether the text takes the whole row, with its lines centered in it.
  */
 @RemoteComposable
 @Composable
-internal fun TemplateText.SupportingContent() {
+internal fun TemplateText.SupportingContent(narrow: Boolean, fillsRow: Boolean) {
     SlotText(
         text = value,
-        fontSize = TemplateTextDefaults.SupportingTextSize,
-        fontWeight = RemoteComposeFonts.SemiBold,
-        color = RemoteComposePalette.supportingText,
+        fontSize = TemplateTextDefaults.supportingTextSize(narrow),
+        fontWeight = if (narrow) RemoteComposeFonts.Medium else RemoteComposeFonts.SemiBold,
+        color = RemoteComposePalette.onSurface,
+        maxLines = TemplateTextDefaults.supportingMaxLines(narrow),
+        // Some players center a text in the width it could have had, then cut it to the width it
+        // has,
+        // so it takes all of it.
+        modifier = if (fillsRow) RemoteModifier.fillMaxWidth() else RemoteModifier,
+        textAlign = if (fillsRow) RemoteTextAlign.Center else null,
         textDecoration = remoteTextDecoration(),
     )
 }

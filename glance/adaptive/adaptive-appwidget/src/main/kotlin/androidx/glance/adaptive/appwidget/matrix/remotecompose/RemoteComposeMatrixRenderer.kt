@@ -105,9 +105,6 @@ import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.slots.TrailingComponent
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
-/** Minimum height of the bottom action row, free to grow with the font scale. */
-private const val ACTION_ROW_MIN_HEIGHT_DP = 24f
-
 /** Header-to-body gap restored when live resize collapses a 48dp compact trailing pill. */
 private const val COLLAPSED_PILL_HEADER_GAP_DP = 4f
 
@@ -380,7 +377,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                 }
 
                 if (hasActions) {
-                    ActionRow(taps, card.actions)
+                    ActionRow(taps, card)
                 }
             } else {
                 // Place the action rail beside the body under the full-width header so header slots
@@ -411,7 +408,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                             RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
                         }
                         if (hasActions) {
-                            ActionRow(taps, card.actions)
+                            ActionRow(taps, card)
                         }
                     }
                     // Wrap the collapsing rail row in a sibling box so its showActionRail
@@ -615,32 +612,31 @@ private fun HeaderTrailingSlot(
 }
 
 /**
- * Supporting positions along the bottom of the card: a single position centers, while two or more
- * spread to the edges separated by weighted spacers so absent positions keep their place.
+ * Supporting positions along the bottom of the card: a single position centers or starts (see
+ * [ResolvedMatrixCard.centersActions]), while two or more spread to the edges separated by weighted
+ * spacers so absent positions keep their place. At least as tall as the design's row, and free to
+ * grow with the font scale.
  */
 @RemoteComposable
 @Composable
-private fun ActionRow(taps: RemoteComposeActions, actions: List<ActionComponent?>) {
-    if (actions.size == 1) {
-        RemoteRow(
-            modifier = RemoteModifier.fillMaxWidth().heightIn(min = ACTION_ROW_MIN_HEIGHT_DP.rdp),
-            horizontalArrangement = RemoteArrangement.Center,
-            verticalAlignment = RemoteAlignment.CenterVertically,
-        ) {
-            actions[0]?.Content(taps)
-        }
-        return
-    }
-
+private fun ActionRow(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
+    val actions = card.actions
     RemoteRow(
-        modifier = RemoteModifier.fillMaxWidth().heightIn(min = ACTION_ROW_MIN_HEIGHT_DP.rdp),
+        modifier =
+            RemoteModifier.fillMaxWidth().heightIn(min = MatrixDefaults.ActionRowMinHeight.rdp),
+        horizontalArrangement =
+            if (card.centersActions) RemoteArrangement.Center else RemoteArrangement.Start,
         verticalAlignment = RemoteAlignment.CenterVertically,
     ) {
         for (index in actions.indices) {
             if (index > 0) {
                 RemoteBox(modifier = RemoteModifier.weight(1f.rf))
             }
-            actions[index]?.Content(taps)
+            actions[index]?.Content(
+                taps,
+                narrow = card.stacked,
+                fillsRow = card.stacked && card.centersActions,
+            )
         }
     }
 }
@@ -784,9 +780,13 @@ private fun HeroComponent.Content(taps: RemoteComposeActions, tiers: SizeTiers, 
 
 @RemoteComposable
 @Composable
-private fun ActionComponent.Content(taps: RemoteComposeActions) {
+private fun ActionComponent.Content(
+    taps: RemoteComposeActions,
+    narrow: Boolean,
+    fillsRow: Boolean,
+) {
     when (this) {
-        is TemplateText -> SupportingContent()
+        is TemplateText -> SupportingContent(narrow, fillsRow)
         is Badge -> Content()
         is IconButton ->
             Content(

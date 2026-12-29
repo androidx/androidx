@@ -173,23 +173,98 @@ class InformationMatrixTest {
     }
 
     @Test
-    fun card_secondaryTextStaysUnderAHeadlineOnlyWhereBothFit() {
+    fun card_columnTooShortForItsActionKeepsTheHeader() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.5f),
+                primary = TemplateText("48"),
+                actions = listOf(TemplateText("Goal 55%")),
+            )
+        assertThat(resolve(content, at(88, 132)).actions).hasSize(1)
+        assertThat(resolve(content, at(88, 132), fontScale = 1.3f).actions).hasSize(1)
+        assertThat(resolve(content, at(88, 110)).actions).isEmpty()
+        // A slimmer column needs two lines for it.
+        assertThat(resolve(content, at(63, 205)).actions).hasSize(1)
+        assertThat(resolve(content, at(63, 120)).actions).isEmpty()
+        assertThat(resolve(content, at(88, 132), fontScale = 2f).actions).isEmpty()
+    }
+
+    @Test
+    fun card_columnCountsTheSecondaryTextBeforeItKeepsItsAction() {
+        // Without a primary text, whose width a plain JUnit test cannot measure.
         val content =
             MatrixCardContent(
                 leading = Ring(progress = 0.5f),
                 secondary = TemplateText("Steps"),
+                actions = listOf(TemplateText("Goal 55%")),
+                wideHeadline = true,
+            )
+        // 48 dp of ring, 8 dp above and 8 dp below the empty headline, 16 dp of text, and the row.
+        assertThat(resolve(content, at(88, 121)).actions).hasSize(1)
+        assertThat(resolve(content, at(88, 119)).actions).isEmpty()
+    }
+
+    @Test
+    fun card_leavesOutTheLastActionsButNeverTheOnlyOne() {
+        val long = TemplateText("A value far too long for its card")
+        val actions = resolve(MatrixCardContent(actions = listOf(null, long)), at(176, 132)).actions
+        assertThat(actions).containsExactly(null, long).inOrder()
+    }
+
+    @Test
+    fun card_leavesOutTheLastActionsThatHaveNoRoomBesideTheOthers() {
+        val actions = listOf("Goal 55%", "3,118 to go", "Avg 13.8K").map { TemplateText(it) }
+        fun shown(count: Int, widthDp: Int, fontScale: Float) =
+            resolve(MatrixCardContent(actions = actions.take(count)), at(widthDp, 132), fontScale)
+                .actions
+                .size
+
+        assertThat(shown(3, widthDp = 352, fontScale = 1f)).isEqualTo(3)
+        assertThat(shown(3, widthDp = 352, fontScale = 1.3f)).isEqualTo(2)
+        assertThat(shown(2, widthDp = 264, fontScale = 1.3f)).isEqualTo(2)
+        assertThat(shown(2, widthDp = 264, fontScale = 2f)).isEqualTo(1)
+    }
+
+    @Test
+    fun card_centersItsOnlyActionUnlessItIsUnderAHero() {
+        val action = listOf(TemplateText("Goal 55%"))
+        val hero = Graph(floatListOf(1f, 2f))
+        val withoutHero = MatrixCardContent(actions = action)
+        val withHero = MatrixCardContent(hero = hero, actions = action)
+
+        assertThat(resolve(withoutHero, at(176, 132)).centersActions).isTrue()
+        assertThat(resolve(withHero, at(176, 264)).centersActions).isFalse()
+        assertThat(resolve(withHero, at(88, 264)).centersActions).isTrue()
+        assertThat(
+                resolve(MatrixCardContent(actions = action + action), at(264, 132)).centersActions
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun card_secondaryTextStaysUnderAHeadlineOnlyWhereBothFit() {
+        fun content(actions: List<TemplateText> = emptyList()) =
+            MatrixCardContent(
+                leading = Ring(progress = 0.5f),
+                secondary = TemplateText("Steps"),
+                actions = actions,
                 wideHeadline = true,
                 compactHeader = true,
             )
-        val nominal = resolve(content, at(176, 88))
+        val nominal = resolve(content(), at(176, 88))
         assertThat(nominal.secondary).isNotNull()
         // 176 dp less the padding, the ring and the gap after it.
         assertThat(nominal.secondaryMaxWidth).isEqualTo(88.dp)
-        assertThat(resolve(content, at(176, 132), fontScale = 2f).secondary).isNotNull()
 
         // The lock screen's slot leaves 40 dp, less than both lines need.
-        val short = resolve(content, at(176, 56, AppWidgetSurface.MOBILE_LOCK_SCREEN))
+        val short = resolve(content(), at(176, 56, AppWidgetSurface.MOBILE_LOCK_SCREEN))
         assertThat(short.secondary).isNull()
+
+        // The supporting value keeps its place at a large font scale, and this text gives way.
+        val withAction = content(listOf(TemplateText("Goal 55%")))
+        assertThat(resolve(withAction, at(176, 132)).secondary).isNotNull()
+        assertThat(resolve(withAction, at(176, 132), fontScale = 2f).secondary).isNull()
+        assertThat(resolve(content(), at(176, 132), fontScale = 2f).secondary).isNotNull()
     }
 
     @Test

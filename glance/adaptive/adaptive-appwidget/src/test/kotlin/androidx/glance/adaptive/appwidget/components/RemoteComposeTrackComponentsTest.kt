@@ -20,7 +20,6 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.collection.floatListOf
 import androidx.collection.intListOf
-import androidx.compose.remote.core.operations.ColorExpression
 import androidx.compose.remote.core.operations.ColorTheme
 import androidx.compose.remote.core.operations.DrawArc
 import androidx.compose.remote.core.operations.DrawCircle
@@ -284,13 +283,20 @@ class RemoteComposeTrackComponentsTest {
     fun supportingText_and_badge_renderExpectedLayoutAndPillOutline() = runTest {
         val supporting =
             captureAndRender(context, widthDp = 120, heightDp = 32) {
-                TemplateText("1,982 Cal").SupportingContent()
+                TemplateText("1,982 Cal").SupportingContent(narrow = false, fillsRow = false)
             }
         assertThat(supporting.texts()).containsExactly("1,982 Cal")
-        val blendedColorOp = supporting.operationsOfType<ColorExpression>().first()
-        val blendedArgb = supporting.textContext.getColor(blendedColorOp.mId)
-        assertThat(blendedArgb ushr 24).isEqualTo(0xFF)
-        assertThat(blendedArgb and 0x00FFFFFF).isNotEqualTo(0)
+        assertThat(supporting.coreText("1,982 Cal").fontWeightValue).isEqualTo(650f)
+        // The text color is exposed for host theme updates.
+        assertThat(supporting.document.themedColors).hasSize(1)
+        val narrow =
+            captureAndRender(context, widthDp = 72, heightDp = 32) {
+                TemplateText("1,982 Cal").SupportingContent(narrow = true, fillsRow = true)
+            }
+        assertThat(narrow.coreText("1,982 Cal").fontWeightValue).isEqualTo(500f)
+        // It has the whole width to center in, for the players that need it.
+        assertThat(narrow.coreText("1,982 Cal").width).isWithin(1f).of(72.dpToPx(context))
+        assertThat(supporting.coreText("1,982 Cal").width).isLessThan(119.dpToPx(context))
 
         val outlineColor = 0xFFFFE347.toInt()
         val badgeWithDots =

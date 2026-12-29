@@ -94,7 +94,7 @@ public object TrackMatrixSelector :
         val showSecondary = !isNarrow || tiers.height >= HeightTier.H3
         val actionCount =
             when {
-                isNarrow -> if (tiers.height >= HeightTier.H4) 1 else 0
+                isNarrow -> if (tiers.height >= HeightTier.H2) 1 else 0
                 tiers.height < HeightTier.H2 -> 0
                 tiers.width == WidthTier.W2 -> 1
                 tiers.width == WidthTier.W3 -> 2

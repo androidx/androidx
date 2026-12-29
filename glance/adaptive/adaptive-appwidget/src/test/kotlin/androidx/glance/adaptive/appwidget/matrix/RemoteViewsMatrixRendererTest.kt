@@ -26,6 +26,8 @@ import android.os.Build
 import android.os.Bundle
 import android.text.Spanned
 import android.text.style.TextAppearanceSpan
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -94,6 +96,29 @@ class RemoteViewsMatrixRendererTest {
             labels = listOf("T", "F", "S", "S", "M", "T", "W"),
             goal = 5_000f,
         )
+
+    @Test
+    fun supportingValue_isASmallCenteredLabelOnlyInANarrowColumn() {
+        fun value(size: GlanceSurfaceSize, hero: Graph? = null): TextView =
+            render(MatrixCardContent(hero = hero, actions = listOf(TemplateText("Goal 55%"))), size)
+                .findViewById(R.id.glance_adaptive_appwidget_remoteviews_supporting_value)
+
+        val narrow = value(GlanceSurfaceSize(88, 176))
+        assertThat(narrow.textSize).isWithin(0.5f).of(spToPx(12f))
+        assertThat(narrow.maxLines).isEqualTo(2)
+        assertThat(narrow.gravity and Gravity.HORIZONTAL_GRAVITY_MASK)
+            .isEqualTo(Gravity.CENTER_HORIZONTAL)
+
+        val wide = value(GlanceSurfaceSize(176, 264), hero = week)
+        assertThat(wide.textSize).isWithin(0.5f).of(spToPx(16f))
+        assertThat(wide.maxLines).isEqualTo(1)
+        for (text in listOf(narrow, wide)) {
+            assertThat(text.currentTextColor)
+                .isEqualTo(
+                    context.getColor(R.color.glance_adaptive_appwidget_remoteviews_on_surface)
+                )
+        }
+    }
 
     @Test
     fun colors_followTheDesignsRoles() {
@@ -1787,6 +1812,13 @@ class RemoteViewsMatrixRendererTest {
 
     private fun tile(row: ViewGroup, column: Int): View =
         row.getChildAt(column).findViewById(R.id.glance_adaptive_appwidget_remoteviews_icon_tile)
+
+    private fun spToPx(sizeSp: Float): Float =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            sizeSp,
+            context.resources.displayMetrics,
+        )
 
     private fun secondary(root: View): TextView =
         root.findViewById(R.id.glance_adaptive_appwidget_remoteviews_secondary)

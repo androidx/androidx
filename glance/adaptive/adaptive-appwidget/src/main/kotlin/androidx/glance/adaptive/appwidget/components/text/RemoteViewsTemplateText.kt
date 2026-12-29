@@ -24,23 +24,32 @@ import androidx.glance.adaptive.appwidget.components.styledText
 import androidx.glance.adaptive.core.slots.TemplateText
 
 /**
- * Draws this text as a supporting value, for an action slot — the [RemoteViews] counterpart of the
- * Glance `SupportingValueBlock`. Every supporting value has the same style: the primary color at
- * 70% opacity, truncated to a single line.
+ * Draws this text as a supporting value, for an action slot. Every supporting value is drawn in the
+ * color of the card's text.
  *
  * @param context Context the views are built for.
+ * @param narrow Whether the card is a narrow column, which has room for a small label only.
  * @return The value's views.
  */
-internal fun TemplateText.buildSupportingRemoteViews(context: Context): RemoteViews {
+internal fun TemplateText.buildSupportingRemoteViews(
+    context: Context,
+    narrow: Boolean,
+): RemoteViews {
     val views =
         RemoteViews(
             context.packageName,
-            R.layout.glance_adaptive_appwidget_remoteviews_supporting_value,
+            if (narrow) R.layout.glance_adaptive_appwidget_remoteviews_supporting_label
+            else R.layout.glance_adaptive_appwidget_remoteviews_supporting_value,
         )
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_supporting_value,
+        "setMaxLines",
+        TemplateTextDefaults.supportingMaxLines(narrow),
+    )
     views.setText(
         R.id.glance_adaptive_appwidget_remoteviews_supporting_value,
         styledText(),
-        TemplateTextDefaults.SupportingTextSize.value,
+        TemplateTextDefaults.supportingTextSize(narrow).value,
     )
     return views
 }
