@@ -65,8 +65,6 @@ HSPLandroidx/wear/compose/material3/DialogKt**->**(**)**
 SPLandroidx/wear/compose/material3/DialogVisibility;->**(**)**
 SPLandroidx/wear/compose/material3/DisplayState;->**(**)**
 SPLandroidx/wear/compose/material3/DynamicColorSchemeKt**->**(**)**
-SPLandroidx/wear/compose/material3/DynamicHeightElement;->**(**)**
-SPLandroidx/wear/compose/material3/DynamicHeightNode;->**(**)**
 SPLandroidx/wear/compose/material3/EdgeButtonKt**->**(**)**
 SPLandroidx/wear/compose/material3/EdgeButtonShape;->**(**)**
 SPLandroidx/wear/compose/material3/EdgeButtonSize;->**(**)**
@@ -99,8 +97,6 @@ SPLandroidx/wear/compose/material3/MinimumInteractiveModifier;->**(**)**
 SPLandroidx/wear/compose/material3/MinimumInteractiveModifierNode;->**(**)**
 SPLandroidx/wear/compose/material3/MotionScheme;->**(**)**
 SPLandroidx/wear/compose/material3/MotionSchemeKt**->**(**)**
-SPLandroidx/wear/compose/material3/OffsetOverscrollEffect;->**(**)**
-SPLandroidx/wear/compose/material3/OffsetOverscrollFactory;->**(**)**
 PLandroidx/wear/compose/material3/OpenOnPhoneDialogColors;->**(**)**
 PLandroidx/wear/compose/material3/OpenOnPhoneDialogDefaults;->**(**)**
 PLandroidx/wear/compose/material3/OpenOnPhoneDialogKt**->**(**)**
@@ -143,7 +139,6 @@ PLandroidx/wear/compose/material3/RadioButtonColors;->**(**)**
 PLandroidx/wear/compose/material3/RadioButtonDefaults;->**(**)**
 PLandroidx/wear/compose/material3/RadioButtonKt**->**(**)**
 PLandroidx/wear/compose/material3/RangeSemanticsKt**->**(**)**
-SPLandroidx/wear/compose/material3/ReplacePaddingValues;->**(**)**
 PLandroidx/wear/compose/material3/RevealActionType;->**(**)**
 PLandroidx/wear/compose/material3/RevealDirection;->**(**)**
 PLandroidx/wear/compose/material3/RevealState;->**(**)**
@@ -175,7 +170,6 @@ SPLandroidx/wear/compose/material3/ShapesKt**->**(**)**
 PLandroidx/wear/compose/material3/SliderColors;->**(**)**
 PLandroidx/wear/compose/material3/SliderDefaults;->**(**)**
 PLandroidx/wear/compose/material3/SliderKt**->**(**)**
-SPLandroidx/wear/compose/material3/SlotsEnum;->**(**)**
 PLandroidx/wear/compose/material3/SplitCheckboxButtonColors;->**(**)**
 PLandroidx/wear/compose/material3/SplitRadioButtonColors;->**(**)**
 PLandroidx/wear/compose/material3/SplitSwitchButtonColors;->**(**)**
@@ -227,6 +221,14 @@ PLandroidx/wear/compose/material3/internal/Plurals;->**(**)**
 SPLandroidx/wear/compose/material3/internal/Strings;->**(**)**
 SPLandroidx/wear/compose/material3/internal/StringsKt**->**(**)**
 PLandroidx/wear/compose/material3/internal/WristOrientation;->**(**)**
+SPLandroidx/wear/compose/material3/internal/scaffold/DynamicHeightElement;->**(**)**
+SPLandroidx/wear/compose/material3/internal/scaffold/DynamicHeightNode;->**(**)**
+SPLandroidx/wear/compose/material3/internal/scaffold/OffsetOverscrollEffect;->**(**)**
+HSPLandroidx/wear/compose/material3/internal/scaffold/OffsetOverscrollEffectKt**->**(**)**
+SPLandroidx/wear/compose/material3/internal/scaffold/OffsetOverscrollFactory;->**(**)**
+SPLandroidx/wear/compose/material3/internal/scaffold/ReplacePaddingValues;->**(**)**
+HSPLandroidx/wear/compose/material3/internal/scaffold/ScreenScaffoldEdgeButtonKt**->**(**)**
+SPLandroidx/wear/compose/material3/internal/scaffold/SlotsEnum;->**(**)**
 PLandroidx/wear/compose/material3/lazy/BackgroundPainter;->**(**)**
 SPLandroidx/wear/compose/material3/lazy/ResponsiveTransformationSpec;->**(**)**
 SPLandroidx/wear/compose/material3/lazy/ResponsiveTransformationSpecDefaults;->**(**)**

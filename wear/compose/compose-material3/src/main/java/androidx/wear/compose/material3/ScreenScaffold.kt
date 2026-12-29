@@ -16,13 +16,8 @@
 
 package androidx.wear.compose.material3
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.OverscrollEffect
-import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,50 +32,27 @@ import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.layout.Measurable
-import androidx.compose.ui.layout.MeasureResult
-import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.node.DelegatableNode
-import androidx.compose.ui.node.LayoutModifierNode
-import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.util.fastMap
 import androidx.wear.compose.foundation.ScrollInfoProvider
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
+import androidx.wear.compose.material3.internal.scaffold.ScreenScaffoldEdgeButtonContent
+import androidx.wear.compose.material3.internal.scaffold.WrapWithOverscrollFactoryIfRequired
 
 /**
  * [ScreenScaffold] is one of the Wear Material3 scaffold components.
@@ -1249,17 +1221,6 @@ public fun ScreenScaffold(
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
     content: @Composable BoxScope.(PaddingValues) -> Unit,
 ) {
-    val localDensity = LocalDensity.current
-    val effectiveEdgeButtonSpacing =
-        (edgeButtonSpacing - ScreenScaffoldDefaults.EdgeButtonMinSpacing).coerceAtLeast(0.dp)
-    // Adds the gap between content and edge button.
-    val lastItemOffsetCorrection = with(localDensity) { effectiveEdgeButtonSpacing.toPx() }
-    val edgeButtonHeightAnimationThresholdPx =
-        with(localDensity) { EDGE_BUTTON_HEIGHT_ANIMATION_THRESHOLD.toPx() }
-    // Previews render a single frame, so the edge button would never be revealed by the height
-    // animation below. Show it at its target height directly instead.
-    val isInspectionMode = LocalInspectionMode.current
-
     ScreenScaffold(
         modifier = modifier,
         contentPadding = contentPadding,
@@ -1268,123 +1229,15 @@ public fun ScreenScaffold(
         scrollIndicator = scrollIndicator,
         overscrollEffect = overscrollEffect,
         content = { innerContentPadding ->
-            var intrinsicButtonHeight by remember(edgeButton) { mutableStateOf<Float?>(null) }
-            // Shared between derivedStateOf (for the animation snapshotFlow below) and
-            // dynamicHeight (which calls it directly in inspection mode because subcomposing
-            // SlotsEnum.Main after measuring SlotsEnum.EdgeButton advances the global snapshot
-            // mid-measure and drops DynamicHeightNode's subscription to derivedStateOf).
-            val calculateEdgeButtonTargetHeightFn =
-                remember(scrollInfoProvider, lastItemOffsetCorrection) {
-                    {
-                        (scrollInfoProvider.lastItemOffset - lastItemOffsetCorrection)
-                            .coerceAtLeast(0f)
-                    }
-                }
-            val currentEdgeButtonTargetHeight by
-                remember(calculateEdgeButtonTargetHeightFn) {
-                    derivedStateOf(calculateEdgeButtonTargetHeightFn)
-                }
-            val edgeButtonAnimatedHeight = remember { Animatable(currentEdgeButtonTargetHeight) }
-
-            // Remember lambdas to avoid re-evaluations on recomposition.
-            val edgeButtonContent: @Composable () -> Unit =
-                remember(edgeButton, calculateEdgeButtonTargetHeightFn, isInspectionMode) {
-                    {
-                        Box(
-                            contentAlignment = Alignment.BottomCenter,
-                            content = edgeButton,
-                            modifier =
-                                Modifier.align(Alignment.BottomCenter).dynamicHeight(
-                                    onIntrinsicHeightMeasured = {
-                                        if (intrinsicButtonHeight != it) {
-                                            intrinsicButtonHeight = it
-                                        }
-                                    }
-                                ) {
-                                    if (isInspectionMode) {
-                                        calculateEdgeButtonTargetHeightFn()
-                                    } else {
-                                        edgeButtonAnimatedHeight.value
-                                    }
-                                },
-                        )
-                    }
-                }
-            val mainContent: @Composable () -> Unit =
-                remember(innerContentPadding, effectiveEdgeButtonSpacing, content) {
-                    {
-                        content(
-                            // Replace bottom content padding adjusted for the edge button.
-                            ReplacePaddingValues(
-                                innerContentPadding,
-                                with(localDensity) {
-                                    (intrinsicButtonHeight?.toDp() ?: 0.dp) +
-                                        effectiveEdgeButtonSpacing
-                                },
-                            )
-                        )
-                    }
-                }
-
-            SubcomposeLayout() { constraints ->
-                // Measure the EdgeButton first, to ensure that intrinsicButtonHeight is updated
-                // before we measure the rest of the content.
-                val edgeButtonMeasurable =
-                    subcompose(SlotsEnum.EdgeButton, edgeButtonContent).first().measure(constraints)
-
-                val mainMeasurables =
-                    subcompose(SlotsEnum.Main, mainContent).fastMap { it.measure(constraints) }
-
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    mainMeasurables.fastForEach { it.place(0, 0) }
-                    edgeButtonMeasurable.place(0, 0)
-                }
-            }
-
-            if (!isInspectionMode) {
-                LaunchedEffect(
-                    scrollInfoProvider,
-                    lastItemOffsetCorrection,
-                    edgeButtonAnimatedHeight,
-                    edgeButtonHeightAnimationThresholdPx,
-                ) {
-                    snapshotFlow {
-                        Pair(scrollInfoProvider.isScrollInProgress, currentEdgeButtonTargetHeight)
-                    }
-                        .collectLatest { (isScrollInProgress, edgeButtonTargetHeight) ->
-                            if (isScrollInProgress) {
-                                // During a scroll, we add no animations, just keep the animated
-                                // height updated with the target.
-                                edgeButtonAnimatedHeight.snapTo(edgeButtonTargetHeight)
-                            } else if (
-                                // Start an animation if we are far off the required target, or
-                                // retarget an animation if we have one already in progress, to
-                                // ensure we end where we need.
-                                abs(edgeButtonTargetHeight - edgeButtonAnimatedHeight.value) >
-                                    edgeButtonHeightAnimationThresholdPx ||
-                                    edgeButtonAnimatedHeight.isRunning
-                            ) {
-                                launch {
-                                    edgeButtonAnimatedHeight.animateTo(
-                                        targetValue = edgeButtonTargetHeight,
-                                        animationSpec = DEFAULT_EDGE_BUTTON_ANIMATION_SPEC,
-                                    )
-                                }
-                            } else if (edgeButtonAnimatedHeight.value != edgeButtonTargetHeight) {
-                                // We are close enough, and no animation is running, just snap to
-                                // the target value.
-                                edgeButtonAnimatedHeight.snapTo(edgeButtonTargetHeight)
-                            }
-                        }
-                }
-            }
+            ScreenScaffoldEdgeButtonContent(
+                scrollInfoProvider = scrollInfoProvider,
+                edgeButton = edgeButton,
+                edgeButtonSpacing = edgeButtonSpacing,
+                innerContentPadding = innerContentPadding,
+                content = content,
+            )
         },
     )
-}
-
-private enum class SlotsEnum {
-    Main,
-    EdgeButton,
 }
 
 /**
@@ -1598,104 +1451,6 @@ public object ScreenScaffoldDefaults {
             )
 }
 
-// Sets the height that will be used down the line, using a state as parameter, to avoid
-// recompositions when the height changes.
-internal fun Modifier.dynamicHeight(
-    onIntrinsicHeightMeasured: (Float) -> Unit,
-    heightState: () -> Float,
-) = this.then(DynamicHeightElement(onIntrinsicHeightMeasured, heightState))
-
-@Composable
-private fun WrapWithOverscrollFactoryIfRequired(
-    overscrollEffect: OverscrollEffect?,
-    content: @Composable (() -> Unit),
-) {
-    val screenWidth =
-        with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
-
-    val overscrollFactory =
-        LocalOverscrollFactory.current?.let { factory ->
-            overscrollEffect?.let { effect ->
-                OffsetOverscrollFactory(factory, effect, screenWidth)
-            }
-        }
-
-    if (overscrollFactory != null) {
-        CompositionLocalProvider(
-            LocalOverscrollFactory provides overscrollFactory,
-            content = content,
-        )
-    } else content()
-}
-
-// Following classes 'inspired' by 'WrapContentElement' / 'WrapContentNode'
-private class DynamicHeightElement(
-    val onIntrinsicHeightMeasured: (Float) -> Unit,
-    val heightState: () -> Float,
-) : ModifierNodeElement<DynamicHeightNode>() {
-    override fun create(): DynamicHeightNode =
-        DynamicHeightNode(onIntrinsicHeightMeasured, heightState)
-
-    override fun update(node: DynamicHeightNode) {
-        node.heightState = heightState
-        node.onIntrinsicHeightMeasured = onIntrinsicHeightMeasured
-        // Ensure we reset this if the node is reused in a different part of the tree.
-        node.lastMeasuredIntrinsicHeight = -1
-    }
-
-    override fun InspectorInfo.inspectableProperties() {
-        name = "DynamicHeightElement"
-    }
-
-    override fun equals(other: Any?) =
-        other is DynamicHeightElement &&
-            heightState === other.heightState &&
-            onIntrinsicHeightMeasured === other.onIntrinsicHeightMeasured
-
-    override fun hashCode() = 31 * heightState.hashCode() + onIntrinsicHeightMeasured.hashCode()
-}
-
-private class DynamicHeightNode(
-    var onIntrinsicHeightMeasured: (Float) -> Unit,
-    var heightState: () -> Float,
-) : LayoutModifierNode, Modifier.Node() {
-    var lastMeasuredIntrinsicHeight: Int = -1
-
-    // This modifier is similar to .fillMaxWidth().height(heightState.value) but we observe the
-    // state in the measurement pass, not on Composition.
-    override fun MeasureScope.measure(
-        measurable: Measurable,
-        constraints: Constraints,
-    ): MeasureResult {
-        val intrinsicHeight = measurable.maxIntrinsicHeight(constraints.maxWidth)
-        if (lastMeasuredIntrinsicHeight != intrinsicHeight) {
-            onIntrinsicHeightMeasured(intrinsicHeight.toFloat())
-            lastMeasuredIntrinsicHeight = intrinsicHeight
-        }
-
-        val height = heightState().roundToInt()
-        val wrappedConstraints =
-            Constraints(constraints.maxWidth, constraints.maxWidth, height, height)
-        val placeable = measurable.measure(wrappedConstraints)
-        // Report that we take the full space, and BottomCenter align the content.
-        val wrapperWidth = constraints.maxWidth
-        val wrapperHeight = constraints.maxHeight
-        return layout(wrapperWidth, wrapperHeight) {
-            val position =
-                IntOffset(
-                    x = (wrapperWidth - placeable.width) / 2,
-                    y = wrapperHeight - placeable.height,
-                )
-            placeable.place(position)
-        }
-    }
-}
-
-private class ReplacePaddingValues(paddingValues: PaddingValues, val bottomPadding: Dp) :
-    PaddingValues by paddingValues {
-    override fun calculateBottomPadding(): Dp = bottomPadding
-}
-
 /**
  * A [WindowInsets] whose values can change without changing the instance. This is useful to avoid
  * recomposition when [WindowInsets] can change.
@@ -1721,100 +1476,6 @@ private class MutableWindowInsets(initialInsets: WindowInsets = WindowInsets(0, 
         insets.getRight(density, layoutDirection)
 
     override fun getBottom(density: Density): Int = insets.getBottom(density)
-}
-
-/**
- * A proxy class that wraps an [OverscrollEffect] and monitors the amount of overscroll applied.
- * This proxy does not have a visual effect, and it is not attached to the node tree hierarchy.
- */
-internal class OffsetOverscrollEffect(
-    private val innerOverscrollEffect: OverscrollEffect,
-    private val viewportHeight: Int,
-) : OverscrollEffect {
-
-    /**
-     * The fraction representing the overscroll offset. It indicates how far the content has been
-     * overscrolled. A value of 0.0f signifies no overscroll. Positive or negative values indicate
-     * overscroll in the respective direction. The value can be any number in the inclusive range
-     * from -1.0f to 1.0f. Components such as [ScrollIndicator] use this value to adjust their
-     * behavior in response to overscroll.
-     */
-    val overscrollFraction: Float
-        get() = if (viewportHeight != 0) overscrollOffset.y / viewportHeight.toFloat() else 0f
-
-    private var overscrollOffset by mutableStateOf(Offset.Zero)
-
-    override fun applyToScroll(
-        delta: Offset,
-        source: NestedScrollSource,
-        performScroll: (Offset) -> Offset,
-    ): Offset =
-        innerOverscrollEffect.applyToScroll(delta, source) {
-            val consumed = performScroll(it)
-            val remaining = delta - consumed
-            if (remaining.y != 0f) {
-                overscrollOffset += remaining
-            }
-            return@applyToScroll consumed
-        }
-
-    override suspend fun applyToFling(
-        velocity: Velocity,
-        performFling: suspend (Velocity) -> Velocity,
-    ) {
-        innerOverscrollEffect.applyToFling(velocity) {
-            val consumed = performFling(it)
-            overscrollOffset = Offset.Zero
-            return@applyToFling consumed
-        }
-    }
-
-    override val isInProgress: Boolean
-        get() = innerOverscrollEffect.isInProgress
-
-    override val node: DelegatableNode = object : Modifier.Node() {}
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is OffsetOverscrollEffect) return false
-
-        if (innerOverscrollEffect != other.innerOverscrollEffect) return false
-        if (viewportHeight != other.viewportHeight) return false
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = innerOverscrollEffect.hashCode()
-        result = 31 * result + viewportHeight.hashCode()
-        return result
-    }
-}
-
-private class OffsetOverscrollFactory(
-    private val overscrollFactory: OverscrollFactory,
-    private val overscrollEffect: OverscrollEffect,
-    viewportHeight: Int,
-) : OverscrollFactory {
-    val withOverscrollProxy = OffsetOverscrollEffect(overscrollEffect, viewportHeight)
-
-    override fun createOverscrollEffect(): OverscrollEffect {
-        return withOverscrollProxy
-    }
-
-    override fun hashCode(): Int {
-        var result = overscrollFactory.hashCode()
-        result = 31 * result + overscrollEffect.hashCode()
-        return result
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is OffsetOverscrollFactory) return false
-
-        if (overscrollFactory != other.overscrollFactory) return false
-        if (overscrollEffect != other.overscrollEffect) return false
-        return true
-    }
 }
 
 @Stable
@@ -1863,7 +1524,3 @@ private class ScreenScaffoldPaddingValues(
         return result
     }
 }
-
-private val EDGE_BUTTON_HEIGHT_ANIMATION_THRESHOLD = 16.dp
-private val DEFAULT_EDGE_BUTTON_ANIMATION_SPEC: AnimationSpec<Float> =
-    spring(stiffness = Spring.StiffnessMediumLow)
