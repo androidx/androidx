@@ -204,13 +204,24 @@ public class SurfaceProcessorImpl implements SurfaceProcessor,
         if (mIsReleased) {
             return;
         }
+        if (!requireNonNull(sInputSurfaces.get()).containsKey(surfaceTexture)) {
+            // Input surface has already been released. Skip.
+            return;
+        }
+        // Latch the frame even when no output surface is ready; otherwise SurfaceTexture stops
+        // notifying onFrameAvailable() for subsequent frames once an output surface arrives.
+        try {
+            surfaceTexture.updateTexImage();
+        } catch (RuntimeException e) {
+            Logger.w(TAG, "Failed to updateTexImage: " + e);
+            return;
+        }
         if (mOutputSurfacePair == null) {
             // Output surface not ready. Skip.
             return;
         }
 
         // Get the GL transform.
-        surfaceTexture.updateTexImage();
         surfaceTexture.getTransformMatrix(mTextureTransform);
         Surface surface = requireNonNull(mOutputSurfacePair.second);
         SurfaceOutput surfaceOutput = requireNonNull(mOutputSurfacePair.first);

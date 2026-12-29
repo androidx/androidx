@@ -47,6 +47,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -420,6 +422,113 @@ class SurfaceProcessorImplDeviceTest {
         }
     }
 
+    @Test
+    fun frameBeforeOutputSurface_zeroQueueDepth_subsequentFramesDrawnToOutput() = runBlocking {
+        val drawCount = AtomicInteger(0)
+        processor = SurfaceProcessorImpl(0, glHandler)
+        processor.setOnDrawListener {
+            drawCount.incrementAndGet()
+            true
+        }
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onInputSurface(surfaceRequest)
+        }
+        val inputSurface = surfaceRequest.deferrableSurface.surface.get()
+
+        // Draw a frame before an output Surface arrives; it should be latched and dropped cleanly.
+        drawSurface(inputSurface)
+        assertThat(drawCount.get()).isEqualTo(0)
+
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onOutputSurface(surfaceOutput)
+        }
+        val latch = getTextureUpdateLatch(outputTexture)
+        drawSurface(inputSurface)
+
+        assertThat(latch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)).isTrue()
+        assertThat(drawCount.get()).isGreaterThan(0)
+    }
+
+    @Test
+    fun frameBeforeOutputSurface_nonZeroQueueDepth_subsequentFramesDrawnToOutput() = runBlocking {
+        processor = SurfaceProcessorImpl(1, glHandler)
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onInputSurface(surfaceRequest)
+        }
+        val inputSurface = surfaceRequest.deferrableSurface.surface.get()
+
+        // Draw a frame before an output Surface arrives.
+        drawSurface(inputSurface)
+
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onOutputSurface(surfaceOutput)
+        }
+        val latch = getTextureUpdateLatch(outputTexture)
+        drawSurface(inputSurface)
+        drawSurface(inputSurface)
+
+        assertThat(latch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)).isTrue()
+    }
+
+    @Test
+    fun frameWhileOutputSurfaceClosed_recoversWhenNewOutputSurfaceProvided() = runBlocking {
+        processor = SurfaceProcessorImpl(0, glHandler)
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onInputSurface(surfaceRequest)
+            processor.onOutputSurface(surfaceOutput)
+        }
+        val inputSurface = surfaceRequest.deferrableSurface.surface.get()
+
+        val firstLatch = getTextureUpdateLatch(outputTexture)
+        drawSurface(inputSurface)
+        assertThat(firstLatch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)).isTrue()
+
+        // Close the current output Surface and draw a frame while no output Surface is active.
+        (surfaceOutput as SurfaceOutputImpl).requestClose()
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {}
+        drawSurface(inputSurface)
+
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onOutputSurface(surfaceOutput2)
+        }
+        val secondLatch = getTextureUpdateLatch(outputTexture2)
+        drawSurface(inputSurface)
+        assertThat(secondLatch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)).isTrue()
+    }
+
+    @Test
+    fun staleFrameAfterInputSurfaceReleased_doesNotCrashAndSubsequentInputWorks() = runBlocking {
+        processor = SurfaceProcessorImpl(0, glHandler)
+        val updateTexImageCalled = AtomicBoolean(false)
+        val staleTexture =
+            object : SurfaceTexture(99) {
+                    override fun updateTexImage() {
+                        updateTexImageCalled.set(true)
+                        super.updateTexImage()
+                    }
+                }
+                .apply {
+                    detachFromGLContext()
+                    release()
+                }
+        // Simulate a stale callback from an untracked/released input SurfaceTexture both before
+        // and after an output Surface arrives; sInputSurfaces guard must skip updateTexImage().
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onFrameAvailable(staleTexture)
+            processor.onOutputSurface(surfaceOutput)
+            processor.onFrameAvailable(staleTexture)
+        }
+        assertThat(updateTexImageCalled.get()).isFalse()
+
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            processor.onInputSurface(surfaceRequest)
+        }
+        val latch = getTextureUpdateLatch(outputTexture)
+        val inputSurface = surfaceRequest.deferrableSurface.surface.get()
+        drawSurface(inputSurface)
+        assertThat(latch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)).isTrue()
+    }
+
     /** Renders the input surface to a bitmap and asserts that the color of the bitmap. */
     private suspend fun assertOutputColor(color: Int) {
         val matrix = FloatArray(16)
@@ -483,13 +592,28 @@ class SurfaceProcessorImplDeviceTest {
     private class SurfaceOutputImpl(private val surface: Surface, val surfaceSize: Size) :
         SurfaceOutput {
 
+        private var closeExecutor: Executor? = null
+        private var closeListener: Consumer<SurfaceOutput.Event>? = null
+
         override fun close() {}
 
         override fun getSurface(
             executor: Executor,
             listener: Consumer<SurfaceOutput.Event>,
         ): Surface {
+            closeExecutor = executor
+            closeListener = listener
             return surface
+        }
+
+        fun requestClose() {
+            val executor = requireNotNull(closeExecutor)
+            val listener = requireNotNull(closeListener)
+            executor.execute {
+                listener.accept(
+                    SurfaceOutput.Event.of(SurfaceOutput.Event.EVENT_REQUEST_CLOSE, this)
+                )
+            }
         }
 
         override fun getTargets(): Int {
