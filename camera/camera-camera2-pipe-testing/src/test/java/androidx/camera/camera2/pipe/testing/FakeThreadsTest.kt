@@ -21,6 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -38,18 +39,47 @@ class FakeThreadsTest {
 
     @Test
     fun fakeThreadsUseDelaySkipping() = testScope.runTest {
+        launch(fakeThreads.blockingDispatcher) { delay(1000.seconds) }.join()
         launch(fakeThreads.backgroundDispatcher) { delay(1000.seconds) }.join()
         launch(fakeThreads.lightweightDispatcher) { delay(1000.seconds) }.join()
         fakeThreads.cameraPipeScope.launch { delay(1000.seconds) }.join()
 
+        var blockingTaskExecuted = false
         var backgroundTaskExecuted = false
         var lightweightTaskExecuted = false
+        fakeThreads.blockingExecutor.execute { blockingTaskExecuted = true }
         fakeThreads.backgroundExecutor.execute { backgroundTaskExecuted = true }
         fakeThreads.lightweightExecutor.execute { lightweightTaskExecuted = true }
         advanceUntilIdle()
 
+        assertThat(blockingTaskExecuted).isTrue()
         assertThat(backgroundTaskExecuted).isTrue()
         assertThat(lightweightTaskExecuted).isTrue()
+    }
+
+    @Test
+    fun fromDispatcherWiresAllDispatchersAndExecutors() = testScope.runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val threads = FakeThreads.fromDispatcher(dispatcher)
+
+        assertThat(threads.blockingDispatcher).isSameInstanceAs(dispatcher)
+        assertThat(threads.backgroundDispatcher).isSameInstanceAs(dispatcher)
+        assertThat(threads.lightweightDispatcher).isSameInstanceAs(dispatcher)
+
+        var blockingTaskExecuted = false
+        var backgroundTaskExecuted = false
+        var lightweightTaskExecuted = false
+        var scopeTaskExecuted = false
+        threads.blockingExecutor.execute { blockingTaskExecuted = true }
+        threads.backgroundExecutor.execute { backgroundTaskExecuted = true }
+        threads.lightweightExecutor.execute { lightweightTaskExecuted = true }
+        threads.cameraPipeScope.launch { scopeTaskExecuted = true }
+        advanceUntilIdle()
+
+        assertThat(blockingTaskExecuted).isTrue()
+        assertThat(backgroundTaskExecuted).isTrue()
+        assertThat(lightweightTaskExecuted).isTrue()
+        assertThat(scopeTaskExecuted).isTrue()
     }
 
     @Test

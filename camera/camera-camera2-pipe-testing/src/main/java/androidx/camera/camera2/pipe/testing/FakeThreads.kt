@@ -28,27 +28,35 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 
 public object FakeThreads {
-    public fun fromDispatcher(
-        dispatcher: CoroutineDispatcher,
-        blockingDispatcher: CoroutineDispatcher? = null,
-    ): Threads {
+    /**
+     * Creates a [Threads] instance backed by [dispatcher] for all executors and dispatchers,
+     * including [Threads.blockingDispatcher] and [Threads.backgroundDispatcher].
+     *
+     * Pass a real multi-threaded dispatcher (such as `Dispatchers.IO`) when testing code that calls
+     * [Threads.runBlockingChecked] or [Threads.runBlockingCheckedOrNull]. A
+     * [StandardTestDispatcher] deadlocks those calls indefinitely, and a single-threaded dispatcher
+     * can hang past the timeout.
+     */
+    public fun fromDispatcher(dispatcher: CoroutineDispatcher): Threads {
         val scope = CoroutineScope(dispatcher + CoroutineName("CXCP-TestScope"))
-        return create(scope, dispatcher, blockingDispatcher)
+        return create(scope, dispatcher)
     }
 
-    public fun fromTestScope(
-        scope: TestScope,
-        blockingDispatcher: CoroutineDispatcher? = null,
-    ): Threads {
+    /**
+     * Creates a [Threads] instance backed by a [StandardTestDispatcher] sharing
+     * [TestScope.testScheduler].
+     *
+     * Do not use this factory for tests that call [Threads.runBlockingChecked] or
+     * [Threads.runBlockingCheckedOrNull]: they block the test thread on the paused
+     * [StandardTestDispatcher], so the test hangs and the timeout does not fire. Use
+     * [fromDispatcher] with a real multi-threaded dispatcher such as `Dispatchers.IO` instead.
+     */
+    public fun fromTestScope(scope: TestScope): Threads {
         val dispatcher = StandardTestDispatcher(scope.testScheduler, "CXCP-TestScope")
-        return create(scope, dispatcher, blockingDispatcher)
+        return create(scope, dispatcher)
     }
 
-    private fun create(
-        scope: CoroutineScope,
-        dispatcher: CoroutineDispatcher,
-        blockingDispatcher: CoroutineDispatcher?,
-    ): Threads {
+    private fun create(scope: CoroutineScope, dispatcher: CoroutineDispatcher): Threads {
         val cameraPipeDispatchScope =
             CoroutineScope(SupervisorJob() + CoroutineName("CXCP-Dispatch"))
         val executor = dispatcher.asExecutor()
@@ -62,8 +70,8 @@ public object FakeThreads {
         return Threads(
             cameraPipeScope = scope,
             cameraPipeDispatchScope = cameraPipeDispatchScope,
-            blockingExecutor = blockingDispatcher?.asExecutor() ?: executor,
-            blockingDispatcher = blockingDispatcher ?: dispatcher,
+            blockingExecutor = executor,
+            blockingDispatcher = dispatcher,
             backgroundExecutor = executor,
             backgroundDispatcher = dispatcher,
             lightweightExecutor = executor,

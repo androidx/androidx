@@ -44,12 +44,12 @@ import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.common.CameraId
 import com.google.common.truth.Truth.assertThat
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -57,6 +57,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -370,7 +371,7 @@ class CaptureSessionStateTest {
 
     @Test
     fun captureSessionStateClosesCaptureSessionWhenQuirkIsEnabled() = runTest {
-        val fakeThreads = FakeThreads.fromTestScope(this, Dispatchers.IO)
+        val fakeThreads = FakeThreads.fromDispatcher(Dispatchers.IO)
         val state =
             CaptureSessionState(
                 fakeGraphListener,
@@ -403,14 +404,16 @@ class CaptureSessionStateTest {
         // And the state is then disconnected
         state.shutdown()
 
-        // Then make sure we do close the capture session.
-        advanceUntilIdle()
-        verify(fakeCaptureSession, times(1)).close()
+        // Then make sure we close the capture session before notifying onGraphStopped.
+        val inOrder = inOrder(fakeCaptureSession, fakeGraphListener)
+        inOrder.verify(fakeCaptureSession, times(1)).close()
+        inOrder.verify(fakeGraphListener, times(1)).onGraphStopped(any())
     }
 
     @Test
     fun captureSessionStateSkipsAwaitSessionWhenSessionCreationFails() = runTest {
-        val fakeThreads = FakeThreads.fromTestScope(this, Dispatchers.IO)
+        val fakeThreads = FakeThreads.fromDispatcher(Dispatchers.IO)
+        var finalizeElapsed: Duration? = null
 
         // Create a fake capture session factory that fails session creation early.
         val fakeSessionFactory =
@@ -422,7 +425,7 @@ class CaptureSessionStateTest {
                 ): CaptureSessionFactory.Result {
                     // When session configuration fails, the factory would invoke onSessionFinalized
                     // before returning the failed result.
-                    captureSessionState.onSessionFinalized()
+                    finalizeElapsed = measureTime { captureSessionState.onSessionFinalized() }
                     return CaptureSessionFactory.Result.Failed
                 }
             }
@@ -445,11 +448,12 @@ class CaptureSessionStateTest {
         state.cameraDevice = fakeCameraDevice
         state.configureSurfaceMap(mapOf(stream1 to surface1, stream2 to surface2))
 
-        // When CaptureSessionState is finalized, and closing the capture session is needed, we'll
-        // wait for the capture session creation for 3s. However, if session creation fails early,
-        // we should skip the wait early. Use 1s here, which should get us past the shutdown if
-        // the wait was skipped.
-        advanceTimeBy(1.seconds)
+        // When CaptureSessionState is finalized and closing the capture session is needed,
+        // disconnect() waits up to CAPTURE_SESSION_TIMEOUT for session creation. When creation
+        // fails early, onSessionFinalized() signals the latch so disconnect() returns without
+        // waiting for the timeout.
+        advanceUntilIdle()
+        assertThat(requireNotNull(finalizeElapsed)).isLessThan(CAPTURE_SESSION_TIMEOUT)
         verify(fakeGraphListener, times(1)).onGraphStopping()
         verify(fakeGraphListener, times(1)).onGraphStopped(null)
     }
