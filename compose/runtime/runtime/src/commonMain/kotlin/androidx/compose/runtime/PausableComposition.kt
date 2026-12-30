@@ -604,7 +604,13 @@ private class ComposePausableCompositionException(
                     }
 
                     REUSE -> {
-                        "reuse ${reused[currentReused++]}"
+                        val reusedNode =
+                            if (currentReused < reused.size) {
+                                reused[currentReused++]
+                            } else {
+                                "<not executed>"
+                            }
+                        "reuse $reusedNode"
                     }
 
                     RECOMPOSE_PENDING -> {
