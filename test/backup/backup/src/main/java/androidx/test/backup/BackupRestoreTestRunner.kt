@@ -72,6 +72,9 @@ public class BackupRestoreTestRunner : Instrumentation() {
         call()
     }
 
+    /** Saves the code coverage of the process; replaceable in tests to verify when it runs. */
+    internal var saveCoverage: () -> Unit = { saveCoverageData() }
+
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         this.arguments = arguments
@@ -151,6 +154,7 @@ public class BackupRestoreTestRunner : Instrumentation() {
                 },
                 sendStatus = ::sendStatus,
             )
+        saveCoverage()
         endRun(
             results,
             shellFailure,

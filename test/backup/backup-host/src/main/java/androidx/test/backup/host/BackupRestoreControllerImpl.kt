@@ -144,6 +144,9 @@ internal class BackupRestoreControllerImpl(
 
     @Volatile internal var cachedDeviceFacts: DeviceFacts? = null
 
+    /** Collects the code coverage of the app, or null if the test suite doesn't ask for it. */
+    @Volatile internal var coverage: BackupCoverageCollector? = null
+
     /**
      * Whether the device library in the test APK predates the action that runs several storage
      * actions in one device run.
@@ -498,7 +501,7 @@ internal class BackupRestoreControllerImpl(
                 "Timed out after ${timeout.toKotlinDuration()}; force-stopping $applicationId."
             )
             try {
-                withTimeoutOrNull(cleanupTimeout) { stopApp() }
+                withTimeoutOrNull(cleanupTimeout) { shell.forceStop(applicationId) }
                     ?: logger.warning("Force-stopping $applicationId did not complete.")
             } catch (e: CancellationException) {
                 throw e
@@ -529,14 +532,18 @@ internal class BackupRestoreControllerImpl(
             beforeRun = { it.recordActionArgs(args) },
             actionFailureExtractor = { (it as? BackupActionResult.Failure)?.errorMessage },
         ) {
-            withinTimeout(timeout) {
-                runAction(
-                    actionClassName,
-                    args,
-                    waitForDebugger,
-                    timeout.toKotlinDuration() + INSTRUMENT_TIMEOUT_HEADROOM,
-                )
-            } ?: BackupActionResult.Failure("Timed out after ${timeout.toKotlinDuration()}")
+            coverage?.beforeStart()
+            val result =
+                withinTimeout(timeout) {
+                    runAction(
+                        actionClassName,
+                        args,
+                        waitForDebugger,
+                        timeout.toKotlinDuration() + INSTRUMENT_TIMEOUT_HEADROOM,
+                    )
+                } ?: BackupActionResult.Failure("Timed out after ${timeout.toKotlinDuration()}")
+            if (result is BackupActionResult.Success) coverage?.afterAction()
+            result
         }
 
     /*
@@ -751,6 +758,7 @@ internal class BackupRestoreControllerImpl(
             beforeRun = { it.markBackupStarted(serialNumber, mode) },
             afterStepRecorded = { cap, path -> recordBackupArchive(cap, mode, path) },
         ) {
+            coverage?.beforeStart()
             withinTimeout(timeout) {
                 // Give `bmgr backupnow` headroom so withinTimeout enforces the deadline and stops
                 // the app without racing the inner shell timeout.
@@ -909,6 +917,7 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { "Restore" },
             callLabel = "performRestore(backupFile)",
         ) {
+            coverage?.beforeStart()
             withinTimeout(timeout) {
                 // Give `bmgr restore` headroom so withinTimeout enforces the deadline and stops the
                 // app without racing the inner shell timeout.
@@ -918,6 +927,7 @@ internal class BackupRestoreControllerImpl(
                     BackupErrorCode.RESTORE_POLL_TIMEOUT,
                     "Restore timed out after ${timeout.toKotlinDuration()}",
                 )
+            coverage?.afterRestore()
             this
         }
 
@@ -1275,6 +1285,7 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { it.deriveStepPhase(isClearLike = true) },
             callLabel = "clearAppData()",
         ) {
+            coverage?.save()
             shell.clearPackageData(applicationId)
             this
         }
@@ -1331,6 +1342,7 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { it.deriveStepPhase(isClearLike = false) },
             callLabel = "installApk(\"${apkFile.fileName}\")",
         ) {
+            coverage?.beforeUninstall()
             cachedRunner = null
             shell.installPackage(apkFile, options)
             this
@@ -1345,6 +1357,7 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { it.deriveStepPhase(isClearLike = true) },
             callLabel = "uninstallApp()",
         ) {
+            coverage?.beforeUninstall()
             cachedRunner = null
             shell.uninstallPackage(applicationId)
             restoreWindowTracker.clear(serialNumber)
@@ -1361,6 +1374,7 @@ internal class BackupRestoreControllerImpl(
             callLabel = "reinstallApp()",
         ) {
             checkHasTestedApks()
+            coverage?.beforeUninstall()
             cachedRunner = null
             shell.uninstallPackage(applicationId)
             restoreWindowTracker.clear(serialNumber)
@@ -1415,6 +1429,7 @@ internal class BackupRestoreControllerImpl(
                 if (activityClass != null) "launchApp(\"${activityClass.substringAfterLast('.')}\")"
                 else "launchApp()",
         ) {
+            coverage?.beforeStart()
             // Keeps the launched app visible on the device screen.
             shell.wakeAndDismissKeyguard()
             if (shell.isKeyguardShowing() == true) {
@@ -1455,6 +1470,7 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { it.deriveStepPhase(isClearLike = false) },
             callLabel = "stopApp()",
         ) {
+            coverage?.save()
             shell.forceStop(applicationId)
             this
         }
@@ -1495,6 +1511,9 @@ internal class BackupRestoreControllerImpl(
     private fun progressListener(operation: String): BackupProgressListener =
         BackupProgressListener { step ->
             logger.fine("$operation step ${step.step}/${step.totalSteps}: ${step.text}")
+            // Before this step, the backup service deletes the data of the app, and the coverage
+            // agent with it. Copying the agent again counts towards the timeout of the restore.
+            if (step.text == "Restoring $applicationId") coverage?.beforeStart(5.seconds)
         }
 
     // --- ListenableFuture / Java interoperability implementations ---
