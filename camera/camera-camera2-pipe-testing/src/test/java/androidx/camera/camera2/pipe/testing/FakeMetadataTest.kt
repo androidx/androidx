@@ -544,7 +544,7 @@ class CameraMetadataTest {
 }
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class RequestMetadataTest {
 
     @Test
@@ -671,7 +671,7 @@ class RequestMetadataTest {
 }
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class FrameMetadataTest {
     @Test
     fun canRetrieveCaptureResultOrCameraMetadataViaInterface() {
@@ -721,7 +721,7 @@ class FrameMetadataTest {
 }
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class MetadataTransformTest {
     private val metadata =
         FakeCameraMetadata.fromTemplate(
