@@ -85,8 +85,8 @@ private val INLINE_CHECK_TITLE_IDS =
  * on API 24–31. Android's `RemoteViews` forbids direct `fromPendingIntent` click bindings on
  * collection adapter items across all API levels, so both paths attach per-item fill-in intents and
  * route `setPendingIntentTemplate` through [AdaptiveListClickActivity] when any item starts an
- * activity (`LaunchAction` / `DeeplinkAction`) or [AdaptiveListClickReceiver] for callback-only
- * lists.
+ * activity (`LaunchAction` / `DeeplinkAction` / `OpenAppAction`) or [AdaptiveListClickReceiver] for
+ * callback-only lists.
  */
 internal fun RemoteViews.bindScrollableList(
     @IdRes listId: Int,
@@ -130,7 +130,8 @@ internal fun clickTemplateFor(context: Context, itemList: ItemList): PendingInte
         val action = items[i].action
         if (
             action is GlanceAdaptiveAction.LaunchAction ||
-                action is GlanceAdaptiveAction.DeeplinkAction
+                action is GlanceAdaptiveAction.DeeplinkAction ||
+                action is GlanceAdaptiveAction.OpenAppAction
         ) {
             return AdaptiveListClickActivity.pendingIntentTemplate(context)
         }
