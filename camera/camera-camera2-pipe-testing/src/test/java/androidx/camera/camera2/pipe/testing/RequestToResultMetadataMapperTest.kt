@@ -18,16 +18,16 @@ package androidx.camera.camera2.pipe.testing
 
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
+import android.os.Build
 import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY
 import androidx.camera.common.CameraId
-import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@Config(sdk = [Config.ALL_SDKS])
 class RequestToResultMetadataMapperTest {
     private val physicalCamera5 = CameraId("5")
     private val physicalCamera6 = CameraId("6")
@@ -40,7 +40,7 @@ class RequestToResultMetadataMapperTest {
         assertThat(RequestToResultMetadataMapper.mapRequestToResult(requestMetadata)).isEmpty()
     }
 
-    @SdkSuppress(minSdkVersion = 29)
+    @Config(minSdk = Build.VERSION_CODES.Q)
     @Test
     fun mapRequestToResult_mapsSupportedKeysAndOmitsNullValues() {
         val unmappedKey = CaptureRequest.Key("vendor.test.unmapped", Int::class.java)
@@ -137,7 +137,7 @@ class RequestToResultMetadataMapperTest {
         assertThat(mapped[physicalCamera6]).containsExactly(CaptureResult.LENS_FOCAL_LENGTH, null)
     }
 
-    @SdkSuppress(minSdkVersion = 29)
+    @Config(minSdk = Build.VERSION_CODES.Q)
     @Test
     fun mapPhysicalRequestToResult_omitsCamerasWithNoMappedResultKeys() {
         val unmappedKey = CaptureRequest.Key("vendor.test.unmapped", Int::class.java)
@@ -156,7 +156,7 @@ class RequestToResultMetadataMapperTest {
         assertThat(mapped).isEmpty()
     }
 
-    @SdkSuppress(minSdkVersion = 31)
+    @Config(minSdk = Build.VERSION_CODES.S)
     @Test
     fun mapPhysicalRequestToResult_mapsSensorPixelMode() {
         val requestMetadata =
