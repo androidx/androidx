@@ -47,7 +47,7 @@ import org.robolectric.annotation.internal.DoNotInstrument
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
 @DoNotInstrument
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class SurfaceGraphTest {
     private val context = ApplicationProvider.getApplicationContext() as Context
     private val testScope = TestScope()

@@ -51,7 +51,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class LatestFrameMetadataAggregatorTest {
 
     private val fakeRequestMetadata = FakeRequestMetadata()

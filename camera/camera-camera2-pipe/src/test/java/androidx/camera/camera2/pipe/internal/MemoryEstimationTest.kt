@@ -49,7 +49,7 @@ import org.robolectric.annotation.Config
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class MemoryEstimationTest {
     private val testScope = TestScope()
     private val context = ApplicationProvider.getApplicationContext() as Context

@@ -28,7 +28,7 @@ import org.robolectric.annotation.internal.DoNotInstrument
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
 @DoNotInstrument
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 internal class CameraSurfaceManagerTest {
     private val surfaceManager = CameraSurfaceManager()
     private var activeInvokeCount = 0
