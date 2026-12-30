@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.testutils.WithTouchSlop
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -41,6 +43,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -691,6 +695,80 @@ class PickerTest {
         rule
             .onNode(expectValue(SemanticsProperties.Role, Role.ValuePicker), useUnmergedTree = true)
             .assertExists()
+    }
+
+    @Test
+    fun touchExplorationEnabled_userScrollDisabled_doesNotScroll() {
+        val initialOption = 5
+        val talkBackOn = TouchExplorationStateProvider { rememberUpdatedState(true) }
+        lateinit var state: PickerState
+        rule.setContent {
+            CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOn) {
+                WithTouchSlop(0f) {
+                    Picker(
+                        state =
+                            rememberPickerState(
+                                    initialNumberOfOptions = 10,
+                                    initiallySelectedIndex = initialOption,
+                                )
+                                .also { state = it },
+                        userScrollEnabled = false,
+                        contentDescription = { CONTENT_DESCRIPTION },
+                        modifier = Modifier.testTag(TEST_TAG).requiredSize(itemSizeDp * 5),
+                    ) {
+                        Box(Modifier.requiredSize(itemSizeDp))
+                    }
+                }
+            }
+        }
+        val initialCenterItemIndex = rule.runOnIdle { state.scalingLazyListState.centerItemIndex }
+
+        rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(state.scalingLazyListState.centerItemIndex).isEqualTo(initialCenterItemIndex)
+        }
+    }
+
+    @Test
+    fun touchExplorationEnabled_userScrollEnabled_scrollsAndSnaps() {
+        val initialOption = 5
+        val talkBackOn = TouchExplorationStateProvider { rememberUpdatedState(true) }
+        lateinit var state: PickerState
+        rule.setContent {
+            CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOn) {
+                WithTouchSlop(0f) {
+                    Picker(
+                        state =
+                            rememberPickerState(
+                                    initialNumberOfOptions = 10,
+                                    initiallySelectedIndex = initialOption,
+                                )
+                                .also { state = it },
+                        userScrollEnabled = true,
+                        contentDescription = { CONTENT_DESCRIPTION },
+                        modifier = Modifier.testTag(TEST_TAG).requiredSize(itemSizeDp * 5),
+                    ) {
+                        Box(Modifier.requiredSize(itemSizeDp))
+                    }
+                }
+            }
+        }
+        val initialCenterItemIndex = rule.runOnIdle { state.scalingLazyListState.centerItemIndex }
+
+        // Swipe in the outer Box margin outside the centered ScalingLazyColumn so the test
+        // exercises Picker's scrollableForTouchExploration modifier rather than ScalingLazyColumn.
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            swipe(start = Offset(left + 1f, bottom), end = Offset(left + 1f, top))
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(state.scalingLazyListState.centerItemIndex)
+                .isGreaterThan(initialCenterItemIndex)
+            assertThat(state.scalingLazyListState.centerItemScrollOffset).isEqualTo(0)
+        }
     }
 
     private fun animateScrollTo(

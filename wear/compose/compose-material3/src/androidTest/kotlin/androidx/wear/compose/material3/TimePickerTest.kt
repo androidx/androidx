@@ -21,6 +21,7 @@ import android.os.Build
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -43,6 +44,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
@@ -853,6 +856,76 @@ class TimePickerTest {
                     ),
             )
         }
+    }
+
+    @Test
+    fun timePicker_touchExplorationEnabled_noSelection_swipeDoesNotChangeTime() {
+        val initialTime = LocalTime.of(/* hour= */ 10, /* minute= */ 20)
+        lateinit var pickedTime: LocalTime
+        val talkBackOn = TouchExplorationStateProvider { rememberUpdatedState(true) }
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOn) {
+                TimePicker(
+                    onTimePicked = { pickedTime = it },
+                    initialTime = initialTime,
+                    timePickerType = TimePickerType.HoursMinutes24H,
+                )
+            }
+        }
+        rule.waitForIdle()
+
+        rule
+            .onNodeWithTimeValue(
+                selectedValue = initialTime.hour,
+                selectionMode = SelectionMode.Hour,
+                talkBackEnabled = true,
+            )
+            .performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.confirmButton().performClick()
+        rule.waitForIdle()
+
+        assertThat(pickedTime).isEqualTo(initialTime)
+    }
+
+    @Test
+    fun timePicker_touchExplorationEnabled_swipeOnUnselectedColumn_scrollsSelectedColumnOnly() {
+        val initialTime = LocalTime.of(/* hour= */ 10, /* minute= */ 20)
+        lateinit var pickedTime: LocalTime
+        val talkBackOn = TouchExplorationStateProvider { rememberUpdatedState(true) }
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOn) {
+                TimePicker(
+                    onTimePicked = { pickedTime = it },
+                    initialTime = initialTime,
+                    timePickerType = TimePickerType.HoursMinutes24H,
+                )
+            }
+        }
+        rule
+            .onNodeWithTimeValue(
+                selectedValue = initialTime.minute,
+                selectionMode = SelectionMode.Minute,
+                talkBackEnabled = true,
+            )
+            .performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+
+        // Once a column is selected, TimePicker reports the plural value description even while
+        // touch exploration remains enabled, which onNodeWithTimeValue selects when false.
+        rule
+            .onNodeWithTimeValue(
+                selectedValue = initialTime.hour,
+                selectionMode = SelectionMode.Hour,
+                talkBackEnabled = false,
+            )
+            .performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.confirmButton().performClick()
+        rule.waitForIdle()
+
+        assertThat(pickedTime.hour).isEqualTo(initialTime.hour)
+        assertThat(pickedTime.minute).isNotEqualTo(initialTime.minute)
     }
 
     private fun SemanticsNodeInteractionsProvider.onNodeWithContentDescription(

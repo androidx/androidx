@@ -210,7 +210,7 @@ public fun Picker(
             modifier
                 .semantics(mergeDescendants = true) {}
                 .then(
-                    if (touchExplorationServicesEnabled) {
+                    if (touchExplorationServicesEnabled && userScrollEnabled) {
                         Modifier.scrollableForTouchExploration(state)
                     } else {
                         Modifier
