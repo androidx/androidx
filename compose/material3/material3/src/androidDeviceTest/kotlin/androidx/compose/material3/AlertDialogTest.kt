@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -45,6 +46,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +64,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -752,6 +756,79 @@ class AlertDialogTest(private val isAlertDialogStylingFixEnabled: Boolean) {
         rule.runOnIdle {
             assertThat(width).isEqualTo(Constraints.Infinity)
             assertThat(height).isEqualTo(40)
+        }
+    }
+
+    @Test
+    fun alertDialogFlowRow_stackedButtons_oddMicsPixelDifference_usesVisualBounds() {
+        var height = 0
+        var confirm = Rect.Zero
+        var dismiss = Rect.Zero
+        rule.setMaterialContent(lightColorScheme()) {
+            // This tests the row directly because a dialog window provides its own LocalDensity.
+            // At density 1.75, 48dp = 84px and 44dp = 77px, so MICS adds 4px above each button and
+            // 3px below it.
+            CompositionLocalProvider(LocalDensity provides Density(1.75f)) {
+                Layout(
+                    content = {
+                        AlertDialogFlowRow(
+                            mainAxisSpacing = 8.dp,
+                            crossAxisSpacing = 8.dp,
+                            excludeOuterMinimumInteractiveSpace = true,
+                        ) {
+                            // DatePickerDialog wraps its buttons in a Box, so the alignment lines
+                            // must propagate through it.
+                            Box {
+                                TextButton(
+                                    onClick = {},
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Text(
+                                        "Confirm",
+                                        Modifier.onGloballyPositioned {
+                                                confirm = it.boundsInRoot()
+                                            }
+                                            .height(44.dp),
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {},
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Text(
+                                    "Dismiss",
+                                    Modifier.onGloballyPositioned { dismiss = it.boundsInRoot() }
+                                        .height(44.dp),
+                                )
+                            }
+                        }
+                    }
+                ) { measurables, _ ->
+                    val buttons = measurables.single().measure(Constraints(maxWidth = 350))
+                    height = buttons.height
+                    layout(buttons.width, buttons.height) { buttons.place(0, 0) }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            if (isAlertDialogStylingFixEnabled) {
+                // 8dp = 14px between the visual bounds, and no space outside of them.
+                assertThat(confirm.top).isEqualTo(0f)
+                assertThat(confirm.bottom).isEqualTo(77f)
+                assertThat(dismiss.top).isEqualTo(91f)
+                assertThat(dismiss.bottom).isEqualTo(168f)
+            } else {
+                // The 84px touch targets are stacked without extra spacing.
+                assertThat(confirm.top).isEqualTo(4f)
+                assertThat(confirm.bottom).isEqualTo(81f)
+                assertThat(dismiss.top).isEqualTo(88f)
+                assertThat(dismiss.bottom).isEqualTo(165f)
+            }
+            assertThat(height).isEqualTo(168)
         }
     }
 
