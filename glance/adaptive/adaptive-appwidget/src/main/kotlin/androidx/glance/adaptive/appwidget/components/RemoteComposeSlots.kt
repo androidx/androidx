@@ -63,7 +63,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
-import androidx.glance.adaptive.appwidget.components.ring.RingDefaults
 import androidx.glance.adaptive.core.slots.TemplateText
 import kotlin.enums.enumEntries
 
@@ -75,8 +74,8 @@ import kotlin.enums.enumEntries
 /** Opacity of supporting action values blended over the card background. */
 private const val SUPPORTING_TEXT_ALPHA = 0.7f
 
-/** Opacity of chart bars and dots that are not emphasized. */
-private const val BAR_MUTED_ALPHA = 0.35f
+/** Opacity of chart dots that are not filled. */
+private const val DOT_MUTED_ALPHA = 0.35f
 
 /** Opacity of an icon tile's secondary state subtitle blended over its tile background. */
 private const val TILE_SUBTITLE_ALPHA = 0.5f
@@ -242,11 +241,8 @@ internal object RemoteComposePalette {
                 darkFallback = Color(0xFF36343B),
             )
 
-    val barMuted: RemoteColor
-        @Composable @ReadOnlyComposable get() = primary.copy(alpha = BAR_MUTED_ALPHA.rf)
-
-    val ringTrack: RemoteColor
-        @Composable @ReadOnlyComposable get() = primary.copy(alpha = RingDefaults.TrackAlpha.rf)
+    val dotMuted: RemoteColor
+        @Composable @ReadOnlyComposable get() = primary.copy(alpha = DOT_MUTED_ALPHA.rf)
 
     val outlineVariant: RemoteColor
         @Composable

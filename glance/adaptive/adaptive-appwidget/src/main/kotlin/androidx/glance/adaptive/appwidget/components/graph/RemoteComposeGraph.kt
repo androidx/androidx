@@ -33,6 +33,7 @@ import androidx.compose.remote.creation.compose.modifier.height
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
+import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Composable
@@ -95,7 +96,7 @@ internal fun Graph.Content(barSpacing: Dp) {
                             text = label,
                             fontSize = GraphDefaults.LabelTextSize,
                             fontWeight = RemoteComposeFonts.Medium,
-                            color = RemoteComposePalette.onSurfaceVariant,
+                            color = RemoteComposePalette.onSecondaryContainer,
                         )
                     }
                 }
@@ -108,22 +109,22 @@ internal fun Graph.Content(barSpacing: Dp) {
                 modifier = RemoteModifier.fillMaxWidth(),
                 verticalAlignment = RemoteAlignment.CenterVertically,
             ) {
-                startLabel?.let { ChartCaption(label = it) }
+                startLabel?.let { ChartCaption(it, RemoteComposePalette.primary) }
                 RemoteBox(
                     modifier = RemoteModifier.weight(1f.rf),
                     contentAlignment = RemoteAlignment.CenterEnd,
                 ) {
-                    endLabel?.let { ChartCaption(label = it) }
+                    endLabel?.let { ChartCaption(it, RemoteComposePalette.onSecondaryContainer) }
                 }
             }
         }
     }
 }
 
-/** Draws one description caption ([ChartLabel]) with its optional leading icon. */
+/** Draws one description caption ([ChartLabel]) in [textColor], with its optional leading icon. */
 @RemoteComposable
 @Composable
-private fun ChartCaption(label: ChartLabel) {
+private fun ChartCaption(label: ChartLabel, textColor: RemoteColor) {
     RemoteRow(verticalAlignment = RemoteAlignment.CenterVertically) {
         label.icon?.let { iconRes ->
             RemoteVectorGlyph(
@@ -137,7 +138,7 @@ private fun ChartCaption(label: ChartLabel) {
             text = label.text,
             fontSize = GraphDefaults.CaptionTextSize,
             fontWeight = RemoteComposeFonts.Medium,
-            color = RemoteComposePalette.primary,
+            color = textColor,
         )
     }
 }
@@ -151,7 +152,7 @@ private fun RemoteColumnScope.GraphColumnIndicator(graph: Graph, index: Int) {
             if (graph.isDotFilledAt(index)) {
                 RemoteComposePalette.tertiary
             } else {
-                RemoteComposePalette.barMuted
+                RemoteComposePalette.dotMuted
             }
         RemoteBox(
             modifier =
@@ -162,7 +163,7 @@ private fun RemoteColumnScope.GraphColumnIndicator(graph: Graph, index: Int) {
             if (graph.isEmphasizedAt(index)) {
                 RemoteComposePalette.tertiary
             } else {
-                RemoteComposePalette.barMuted
+                RemoteComposePalette.primary
             }
         val fillFraction = graph.fractionAt(index).coerceIn(GraphDefaults.MinBarFraction, 1f)
         RemoteBox(

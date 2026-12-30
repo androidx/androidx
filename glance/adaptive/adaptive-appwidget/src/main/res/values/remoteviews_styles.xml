@@ -59,6 +59,7 @@
         <item name="android:textStyle">bold</item>
     </style>
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.GoogleSansFlex" />
+    <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.GoogleSansFlexExtraWide" />
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.RobotoFlex" />
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.WideEmphasized.Default" />
     <style name="GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium" parent="">

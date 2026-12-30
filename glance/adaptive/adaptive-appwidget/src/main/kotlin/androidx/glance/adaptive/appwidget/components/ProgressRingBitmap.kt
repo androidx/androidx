@@ -43,16 +43,14 @@ private const val START_ANGLE_DEGREES = -90f
 /**
  * Rasterizes a determinate circular progress ring onto a [Bitmap] for [android.widget.RemoteViews].
  *
- * `RemoteViews` does not provide a built-in circular determinate ring view with rounded stroke caps
- * and an inner container fill, so the arc is drawn onto a [Bitmap] and bound to an `ImageView` (see
- * `RemoteViewsRing`).
+ * `RemoteViews` does not provide a built-in circular determinate ring view with rounded stroke
+ * caps, so the arc is drawn onto a [Bitmap] and bound to an `ImageView` (see `RemoteViewsRing`).
  *
  * @param sizePx Requested edge length in pixels; clamped to [MAX_RING_SIZE_PX].
  * @param strokeWidthPx Ring thickness in pixels.
  * @param progress Normalized progress in `[0.0, 1.0]`, or `null` to draw the track only.
  * @param trackColor Color of the unfilled remainder of the ring.
  * @param progressColor Color of the filled arc.
- * @param containerColor Fill behind the ring, drawn inside the stroke.
  * @param gapDegrees Sweep left clear between the ends of the filled arc and the track, or `0` to
  *   draw the track all the way around, under the arc.
  * @return A freshly allocated [Bitmap] containing the ring.
@@ -63,7 +61,6 @@ internal fun createProgressRingBitmap(
     @FloatRange(from = 0.0, to = 1.0) progress: Float?,
     @ColorInt trackColor: Int,
     @ColorInt progressColor: Int,
-    @ColorInt containerColor: Int,
     gapDegrees: Float = 0f,
 ): Bitmap {
     val edge = sizePx.coerceIn(2, MAX_RING_SIZE_PX)
@@ -75,14 +72,8 @@ internal fun createProgressRingBitmap(
     val stroke = strokeWidthPx.coerceIn(1f, maxOf(1f, edge / 2f))
     val inset = stroke / 2f
     val bounds = RectF(inset, inset, edge - inset, edge - inset)
-    val center = edge / 2f
 
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    // Container sits inside the stroke so the ring reads as an outline around it, not on top of it.
-    paint.style = Paint.Style.FILL
-    paint.color = containerColor
-    canvas.drawCircle(center, center, center - stroke, paint)
 
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = stroke

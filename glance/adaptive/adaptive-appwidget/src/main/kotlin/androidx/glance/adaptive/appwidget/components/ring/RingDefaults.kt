@@ -17,6 +17,7 @@ package androidx.glance.adaptive.appwidget.components.ring
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.core.slots.ContainedRing
@@ -27,25 +28,26 @@ import androidx.glance.adaptive.core.slots.Ring
  */
 internal object RingDefaults {
 
-    /** Ratio of icon edge to ring edge, from the design's 30.5 dp glyph inside a 56 dp ring. */
-    const val IconRatio: Float = 0.545f
+    /** Thickness of the leading ring, whatever its diameter. */
+    private val StrokeWidth: Dp = 5.09.dp
+
+    /** Largest edge length of the icon inside the leading ring, that of the design's symbol. */
+    private val IconSize: Dp = 24.dp
+
+    /** Smallest ring the design draws, below which the icon shrinks with the space inside it. */
+    private val MinDesignSize: Dp = 48.dp
+
+    /** Clear space between the round ends of the leading ring's progress and its track. */
+    private val EndSpacing: Dp = 1.dp
 
     /**
      * Ratio of icon edge to ring edge inside the contained ring, from the design's 16 dp glyph
      * inside an 80 dp ring.
      *
-     * Far smaller than [IconRatio] because here the glyph shares the ring with the value rather
-     * than filling it alone.
+     * Far smaller than the leading ring's because here the glyph shares the ring with the value
+     * rather than filling it alone.
      */
     const val ContainedIconRatio: Float = 0.2f
-
-    /** Opacity of the unfilled remainder of the progress ring. */
-    const val TrackAlpha: Float = 0.18f
-
-    /**
-     * Ring thickness as a fraction of its diameter, from the design's 4 dp stroke on a 56 dp ring.
-     */
-    const val StrokeRatio: Float = 4f / 56f
 
     /**
      * Thickness of the contained ring as a fraction of its diameter, from the design's 5.09 dp
@@ -91,6 +93,23 @@ internal object RingDefaults {
      * Room added to [ContainedRingValueWidthDp] so that rounding never ellipsizes a fitted value.
      */
     private const val ContainedRingValueSlackDp: Float = 1f
+
+    /** Thickness of a leading ring [size] across, as a fraction of its diameter. */
+    fun strokeRatio(size: Dp): Float =
+        if (size.value > 0f) (StrokeWidth / size).coerceAtMost(0.5f) else 0f
+
+    /** Edge length of the icon in a leading ring [size] across. */
+    fun iconSize(size: Dp): Dp {
+        val innerSize = (size - StrokeWidth * 2).coerceAtLeast(0.dp)
+        return minOf(IconSize, innerSize * (IconSize / (MinDesignSize - StrokeWidth * 2)))
+    }
+
+    /** Sweep between the centers of the round ends of a leading ring's progress and its track. */
+    fun gapDegrees(size: Dp): Float {
+        val radius = (size - StrokeWidth) / 2f
+        if (radius.value <= 0f) return 0f
+        return Math.toDegrees(((StrokeWidth + EndSpacing) / radius).toDouble()).toFloat()
+    }
 
     /**
      * Resolves the layout of a [ContainedRing] inside a circle [containerSize] across.

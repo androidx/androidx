@@ -87,7 +87,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="end"
                 android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
-                android:textColor="@color/glance_adaptive_appwidget_remoteviews_primary" />
+                android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

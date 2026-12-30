@@ -15,7 +15,7 @@
   limitations under the License.
   -->
 <!--
-  Fill of a chart bar that has not reached its goal: the primary color at 35% opacity. A color
+  Fill of a chart dot that is not filled: the primary color at 35% opacity. A color
   state list rather than a color computed in code, so the host resolves it like every other color.
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">

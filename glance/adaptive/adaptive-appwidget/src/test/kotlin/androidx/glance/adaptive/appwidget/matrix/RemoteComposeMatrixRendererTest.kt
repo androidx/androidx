@@ -82,6 +82,32 @@ class RemoteComposeMatrixRendererTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun header_drawsOnlyAWideHeadlineInTheWideType() = runTest {
+        for ((width, height, expected) in
+            listOf(Triple(176, 88, "11,056"), Triple(88, 176, "11K"))) {
+            fun content(wide: Boolean) =
+                MatrixCardContent(
+                    leading = Ring(progress = 0.55f, icon = TEST_VECTOR_GLYPH),
+                    primary = TemplateText("11,056"),
+                    wideHeadline = wide,
+                )
+            val headline =
+                render(content(wide = true), GlanceSurfaceSize(width, height)).coreText(expected)
+            assertThat(headline.fontWeightValue).isEqualTo(900f)
+            // Robolectric has no Roboto Flex, so these are the axes of the default font.
+            assertThat(headline.fontAxisValues?.toList())
+                .containsExactly(900f, 120f, 100f, 30f)
+                .inOrder()
+
+            val plain =
+                render(content(wide = false), GlanceSurfaceSize(width, height)).coreText(expected)
+            assertThat(plain.fontWeightValue).isEqualTo(700f)
+            assertThat(plain.fontAxisValues).isNull()
+        }
+    }
+
+    @Test
     fun fullCard_absorbsSlackInHeroAndSpreadsActionsAcrossBottom() = runTest {
         val content =
             MatrixCardContent(
@@ -288,7 +314,8 @@ class RemoteComposeMatrixRendererTest {
     }
 
     @Test
-    fun trackCard_w2PlacesSecondaryUnderPrimaryWithSameFontSize() = runTest {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun trackCard_w2PlacesSecondaryUnderPrimary() = runTest {
         val track = trackTemplate {
             smallVisual(ProgressRing(0.55f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
             primary(AdaptiveText("11,056"))
@@ -304,17 +331,17 @@ class RemoteComposeMatrixRendererTest {
                 ),
                 w2Size,
             )
-        assertThat(w2.texts()).containsExactly("11056", "Steps").inOrder()
+        assertThat(w2.texts()).containsExactly("11,056", "Steps").inOrder()
         val w2HeaderChildren = w2.cardColumn().layoutChildren().single().layoutChildren()
-        // Leading ring + 8dp spacer + weighted vertical column [primary, secondary].
+        // Leading ring + 8dp spacer + weighted vertical column [primary, gap, secondary].
         assertThat(w2HeaderChildren).hasSize(3)
         val textChildren = w2HeaderChildren[2].layoutChildren()
-        assertThat(textChildren).hasSize(2)
-        assertThat(textChildren[1].y).isGreaterThan(textChildren[0].y)
-        assertThat(textChildren[1].x).isWithin(1f).of(textChildren[0].x)
+        assertThat(textChildren).hasSize(3)
+        assertThat(textChildren[2].y).isGreaterThan(textChildren[0].y)
+        assertThat(textChildren[2].x).isWithin(1f).of(textChildren[0].x)
 
-        // At W3, secondary stays to the right of primary in the header row, with the same text
-        // heights (unchanged font sizes).
+        // At W3, secondary stays to the right of primary in the header row. The headline is larger
+        // there, and the secondary text is not.
         val w3Size = GlanceSurfaceSize(264, 132)
         val w3 =
             render(
@@ -328,7 +355,7 @@ class RemoteComposeMatrixRendererTest {
         val w3HeaderChildren = w3.cardColumn().layoutChildren().single().layoutChildren()
         assertThat(w3HeaderChildren).hasSize(5)
         assertThat(w3HeaderChildren[4].x).isGreaterThan(w3HeaderChildren[2].x)
-        assertThat(w2.coreText("11056").height).isWithin(1f).of(w3.coreText("11,056").height)
+        assertThat(w2.coreText("11,056").height).isLessThan(w3.coreText("11,056").height)
         assertThat(w2.coreText("Steps").height).isWithin(1f).of(w3.coreText("Steps").height)
     }
 
@@ -340,8 +367,8 @@ class RemoteComposeMatrixRendererTest {
                 primary = TemplateText("11,056"),
             )
 
-        // The platform draws 30 sp text no larger at font scale 1.5, and 35 dp large at 1.8.
-        for ((fontScale, expected) in listOf(1f to "11056", 1.5f to "11056", 1.8f to "11K")) {
+        // The platform draws 20 sp text 28 dp large at font scale 1.5, and 32 dp large at 1.8.
+        for ((fontScale, expected) in listOf(1f to "11,056", 1.5f to "11056", 1.8f to "11K")) {
             val rendered =
                 render(
                     content,

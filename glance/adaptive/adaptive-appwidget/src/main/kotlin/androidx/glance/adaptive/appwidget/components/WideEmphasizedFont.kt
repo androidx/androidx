@@ -31,6 +31,7 @@ import androidx.compose.remote.creation.compose.text.RemoteFontVariation
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.glance.adaptive.appwidget.R
+import androidx.glance.adaptive.core.selection.WidthTier
 import java.io.File
 import kotlin.math.sqrt
 
@@ -84,25 +85,41 @@ internal fun dpToSp(sizeDp: Float, metrics: DisplayMetrics): Float {
  *
  * @property family System font family, or `null` for the default one.
  * @property width The `wdth` axis.
+ * @property opticalSize The `opsz` axis.
  * @property appearance Text appearance that draws the font with RemoteViews.
  */
 internal enum class WideEmphasizedFont(
     private val family: String?,
     private val width: Float,
+    private val opticalSize: Float,
     @StyleRes private val appearance: Int,
 ) {
     /** The design's font. */
     GoogleSansFlex(
         family = "google-sans-flex",
         width = 120f,
+        opticalSize = 30f,
         appearance =
             R.style.GlanceAdaptiveAppwidgetRemoteviews_TextAppearance_WideEmphasized_GoogleSansFlex,
+    ),
+
+    /**
+     * The design's font as its `extra-large-wide-emphasized` type draws it, on the widest cards.
+     */
+    GoogleSansFlexExtraWide(
+        family = "google-sans-flex",
+        width = 151f,
+        opticalSize = 80f,
+        appearance =
+            R.style
+                .GlanceAdaptiveAppwidgetRemoteviews_TextAppearance_WideEmphasized_GoogleSansFlexExtraWide,
     ),
 
     /** Not rounded, and narrower than the design's font at the same `wdth`, so drawn wider. */
     RobotoFlex(
         family = "roboto-flex",
         width = 151f,
+        opticalSize = 30f,
         appearance =
             R.style.GlanceAdaptiveAppwidgetRemoteviews_TextAppearance_WideEmphasized_RobotoFlex,
     ),
@@ -111,6 +128,7 @@ internal enum class WideEmphasizedFont(
     Default(
         family = null,
         width = 120f,
+        opticalSize = 30f,
         appearance =
             R.style.GlanceAdaptiveAppwidgetRemoteviews_TextAppearance_WideEmphasized_Default,
     );
@@ -141,21 +159,26 @@ internal enum class WideEmphasizedFont(
                     RemoteFontVariation.weight(WEIGHT.toFloat().rf),
                     RemoteFontVariation.width(width.rf),
                     RemoteFontVariation.Setting("ROND", ROUNDNESS.rf),
-                    RemoteFontVariation.opticalSizing(OPTICAL_SIZE.rf),
+                    RemoteFontVariation.opticalSizing(opticalSize.rf),
                 ),
         )
 
     /**
      * The type for RemoteViews. A span, since RemoteViews cannot set a view's font. Below API 29,
-     * where a span has no axes, the view's own bold text appearance is left to draw [text].
+     * where a span has no axes, the view's own bold text appearance is left to draw [text]. Any
+     * spans [text] has already are kept.
      */
-    fun styledText(context: Context, text: String): CharSequence {
+    fun styledText(context: Context, text: CharSequence): CharSequence {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return text
         val span = TextAppearanceSpan(context, appearance)
         return SpannableString(text).apply {
             setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
+
+    /** Width, in DP, of [text] drawn [textSizeDp] large. */
+    fun textWidthDp(text: String, textSizeDp: Float): Float =
+        measuringPaint().measureText(text) * textSizeDp / MEASURE_TEXT_SIZE
 
     /**
      * Returns the size, in DP, to draw [text] at below a glyph: [fontSize] at the user's font
@@ -206,7 +229,7 @@ internal enum class WideEmphasizedFont(
                 if (family != null) Typeface.create(family, Typeface.NORMAL)
                 else Typeface.create(Typeface.DEFAULT, WEIGHT, false)
             paint.fontVariationSettings =
-                "'wght' $WEIGHT, 'wdth' $width, 'ROND' $ROUNDNESS, 'opsz' $OPTICAL_SIZE"
+                "'wght' $WEIGHT, 'wdth' $width, 'ROND' $ROUNDNESS, 'opsz' $opticalSize"
         }
         return paint
     }
@@ -221,12 +244,15 @@ internal enum class WideEmphasizedFont(
 
         private const val WEIGHT = 900
         private const val ROUNDNESS = 100f
-        private const val OPTICAL_SIZE = 30f
 
-        /** The closest font to the design's that this device's RemoteViews hosts can draw. */
-        fun forRemoteViews(): WideEmphasizedFont =
+        /**
+         * The closest font to the design's that this device's RemoteViews hosts can draw, on a
+         * widget [width] wide.
+         */
+        fun forRemoteViews(width: WidthTier = WidthTier.W1): WideEmphasizedFont =
             when {
-                GoogleSansFlex.isAvailable -> GoogleSansFlex
+                GoogleSansFlex.isAvailable ->
+                    if (width == WidthTier.W4) GoogleSansFlexExtraWide else GoogleSansFlex
                 RobotoFlex.isAvailable -> RobotoFlex
                 else -> Default
             }

@@ -24,6 +24,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
+import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.actionrail.buildActionRailRemoteViews
 import androidx.glance.adaptive.appwidget.components.badge.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.density
@@ -141,6 +142,7 @@ private fun renderMatrix(
                     surface,
                     taps.context.resources.configuration.fontScale,
                     taps.context.resources.displayMetrics::spToDp,
+                    WideEmphasizedFont::forRemoteViews,
                 ),
             )
         is MatrixBulbContent -> matrixBulb(taps, resolve(content, surface))
@@ -267,7 +269,13 @@ private fun header(taps: RemoteViewsActions, card: ResolvedMatrixCard): RemoteVi
     val context = taps.context
     val layout =
         when {
+            card.stacked && card.headlineFont != null ->
+                R.layout.glance_adaptive_appwidget_remoteviews_matrix_header_headline_stacked
             card.stacked -> R.layout.glance_adaptive_appwidget_remoteviews_matrix_header_stacked
+            card.compactHeader && card.headlineFont != null ->
+                R.layout.glance_adaptive_appwidget_remoteviews_matrix_header_headline_row_compact
+            card.headlineFont != null ->
+                R.layout.glance_adaptive_appwidget_remoteviews_matrix_header_headline_row
             card.compactHeader ->
                 R.layout.glance_adaptive_appwidget_remoteviews_matrix_header_row_compact
             else -> R.layout.glance_adaptive_appwidget_remoteviews_matrix_header_row
@@ -284,7 +292,14 @@ private fun header(taps: RemoteViewsActions, card: ResolvedMatrixCard): RemoteVi
         R.id.glance_adaptive_appwidget_remoteviews_primary,
         if (primary != null) View.VISIBLE else View.INVISIBLE,
     )
-    primary?.bind(views, card.primaryTextSize.value)
+    primary?.let {
+        val text = it.text()
+        views.setText(
+            R.id.glance_adaptive_appwidget_remoteviews_primary,
+            card.headlineFont?.styledText(context, text) ?: text,
+            card.primaryTextSize.value,
+        )
+    }
     views.setOptionalText(
         R.id.glance_adaptive_appwidget_remoteviews_secondary,
         card.secondary?.text(),
@@ -357,17 +372,11 @@ private fun LeadingComponent.toRemoteViews(context: Context, size: Dp): RemoteVi
         is Icon -> buildRemoteViews(context, size)
     }
 
-/** Shows this component in the header's primary text view, at [textSizeSp]. */
-private fun PrimaryComponent.bind(views: RemoteViews, textSizeSp: Float) {
+/** Text this component shows in the header's primary text view. */
+private fun PrimaryComponent.text(): CharSequence =
     when (this) {
-        is TemplateText ->
-            views.setText(
-                R.id.glance_adaptive_appwidget_remoteviews_primary,
-                styledText(),
-                textSizeSp,
-            )
+        is TemplateText -> styledText()
     }
-}
 
 /** Text this component shows in the header's secondary text view. */
 private fun SecondaryComponent.text(): CharSequence =

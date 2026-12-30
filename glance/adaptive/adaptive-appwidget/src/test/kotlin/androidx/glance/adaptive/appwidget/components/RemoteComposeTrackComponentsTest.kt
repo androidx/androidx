@@ -78,8 +78,8 @@ class RemoteComposeTrackComponentsTest {
         assertThat(ringBox.width).isWithin(1f).of(56.dpToPx(context))
         assertThat(ringBox.height).isWithin(1f).of(56.dpToPx(context))
         assertThat(ringBox.layoutChildren()).hasSize(2)
-        // Fill circle + full track arc + 55% progress arc.
-        assertThat(withGlyph.operationsOfType<DrawCircle>()).hasSize(1)
+        // Track arc + 55% progress arc, and no fill.
+        assertThat(withGlyph.operationsOfType<DrawCircle>()).isEmpty()
         assertThat(withGlyph.operationsOfType<DrawArc>()).hasSize(2)
 
         val zeroProgress =
@@ -87,11 +87,10 @@ class RemoteComposeTrackComponentsTest {
                 Ring(progress = 0f, icon = null).Content(56.dp)
             }
         assertThat(zeroProgress.firstLayoutChild().layoutChildren()).hasSize(1)
-        // Fill circle + full track arc only (no progress arc when progress is 0).
-        assertThat(zeroProgress.operationsOfType<DrawCircle>()).hasSize(1)
+        // Full track arc only (no progress arc when progress is 0).
         assertThat(zeroProgress.operationsOfType<DrawArc>()).hasSize(1)
-        // Both secondaryContainer (fill) and primary (track) are exposed for host theme updates.
-        assertThat(checkNotNull(zeroProgress.document.themedColors)).hasSize(2)
+        // Only the track's color is drawn, and exposed for host theme updates.
+        assertThat(checkNotNull(zeroProgress.document.themedColors)).hasSize(1)
     }
 
     @Test
@@ -141,7 +140,6 @@ class RemoteComposeTrackComponentsTest {
             .inOrder()
         // Robolectric has no Roboto Flex, so this is the default font's width.
         assertThat(value.fontAxisValues?.toList()).containsExactly(900f, 120f, 100f, 30f).inOrder()
-        assertThat(nominal.operationsOfType<DrawCircle>()).hasSize(1)
         assertThat(nominal.operationsOfType<DrawArc>()).hasSize(2)
 
         val compact =
