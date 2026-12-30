@@ -29,7 +29,6 @@ import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
 import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.common.CameraFrameNumber
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -144,7 +143,8 @@ class LatestFrameListenerTests {
         assertThat(latestFrameNumber?.value).isEqualTo(3)
     }
 
-    fun latestFrameInfoListenerSkipsOutOfOrderRequests() = runTest {
+    @Test
+    fun latestFrameInfoListenerSkipsOutOfOrderRequests() {
         val frame2Metadata = FakeFrameMetadata(frameNumber = CameraFrameNumber(2))
         val frame2Info =
             FakeFrameInfo(metadata = frame2Metadata, requestMetadata = fakeRequestMetadata)
