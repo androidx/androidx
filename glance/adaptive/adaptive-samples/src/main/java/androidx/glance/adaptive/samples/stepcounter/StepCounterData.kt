@@ -25,10 +25,7 @@ import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.BarChart
 import androidx.glance.adaptive.core.templates.ChartBar
 import androidx.glance.adaptive.core.templates.ChartLabel
-import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.ProgressRing
-import androidx.glance.adaptive.core.templates.TemplateIcon
-import androidx.glance.adaptive.core.templates.quickactions.quickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.glance.adaptive.samples.R
@@ -48,7 +45,7 @@ import kotlinx.coroutines.CancellationException
 private const val TAG = "StepCounterData"
 private const val STEP_GOAL = 10_000L
 
-/** Reads daily step counts from Health Connect and maps them to a [GlanceAdaptiveTemplate]. */
+/** Reads daily step counts from Health Connect and maps them to a [TrackTemplate]. */
 internal object StepCounterData {
     private val ReadStepsPermission: String = HealthPermission.getReadPermission(StepsRecord::class)
 
@@ -67,7 +64,7 @@ internal object StepCounterData {
         }
     }
 
-    suspend fun loadTemplate(context: Context): GlanceAdaptiveTemplate {
+    suspend fun loadTemplate(context: Context): TrackTemplate {
         if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) {
             return unavailableTemplate("Unavailable")
         }
@@ -169,24 +166,20 @@ internal object StepCounterData {
                     )
                 )
             }
+            action(GlanceAdaptiveAction.LaunchAction<StepCounterActivity>())
         }
     }
 
-    private fun permissionNeededTemplate(): GlanceAdaptiveTemplate = quickActionsTemplate {
+    private fun permissionNeededTemplate(): TrackTemplate = trackTemplate {
         val grantAction =
             GlanceAdaptiveAction.LaunchAction<StepCounterActivity>(
                 Bundle().apply {
                     putBoolean(StepCounterActivity.EXTRA_AUTO_REQUEST_PERMISSION, true)
                 }
             )
-        leading { icon(TemplateIcon.fromResource(R.drawable.ic_permission)) }
-        primary { text("Permission needed") }
-        secondary { text("Health Connect steps") }
-        actions {
-            action(TemplateIcon.fromResource(R.drawable.ic_permission), "Grant permission") {
-                onClick(grantAction)
-            }
-        }
+        smallVisual(AdaptiveIcon.fromResource(R.drawable.ic_permission))
+        primary(AdaptiveText("Grant access"))
+        action(grantAction)
     }
 
     private fun unavailableTemplate(message: String): TrackTemplate = trackTemplate {
@@ -195,5 +188,6 @@ internal object StepCounterData {
         )
         primary(AdaptiveText("--"))
         secondary(AdaptiveText(message))
+        action(GlanceAdaptiveAction.LaunchAction<StepCounterActivity>())
     }
 }

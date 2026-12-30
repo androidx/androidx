@@ -16,6 +16,7 @@
 
 package androidx.glance.adaptive.samples
 
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.templates.AdaptiveIcon
 import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.BarChart
@@ -63,5 +64,6 @@ internal object TrackSample {
             add(AdaptiveText("3,118 to go", redactedText = "--"))
             add(AdaptiveText("Avg 13.8K", redactedText = "--"))
         }
+        action(GlanceAdaptiveAction.OpenAppAction)
     }
 }
