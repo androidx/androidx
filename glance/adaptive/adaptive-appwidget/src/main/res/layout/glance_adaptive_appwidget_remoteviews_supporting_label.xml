@@ -14,10 +14,12 @@
   See the License for the specific language governing permissions and
   limitations under the License.
   -->
-<!--
-  Supporting values: the primary color at 70% opacity, as in the design. A color state list rather
-  than a color computed in code, so the host resolves it like every other color.
--->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:alpha="0.7" android:color="@color/glance_adaptive_appwidget_remoteviews_primary" />
-</selector>
+<!-- Supporting value slot component of a narrow card, which draws it as a small label. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_adaptive_appwidget_remoteviews_supporting_value"
+    style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
+    android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_surface" />

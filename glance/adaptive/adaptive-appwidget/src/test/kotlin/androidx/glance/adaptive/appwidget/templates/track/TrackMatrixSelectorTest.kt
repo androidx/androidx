@@ -127,8 +127,9 @@ class TrackMatrixSelectorTest {
         assertThat((w4Actions[0] as TemplateText).value).isEqualTo(FIRST_SUPPORTING)
         assertThat((w4Actions[1] as TemplateText).value).isEqualTo(SECOND_SUPPORTING)
         assertThat((w4Actions[2] as Badge).label).isEqualTo(BADGE_LABEL)
-        assertThat(card(WidthTier.W1, HeightTier.H3).actions).isEmpty()
-        assertThat(card(WidthTier.W1, HeightTier.H4).actions).hasSize(1)
+        for (height in listOf(HeightTier.H2, HeightTier.H3, HeightTier.H4)) {
+            assertThat(card(WidthTier.W1, height).actions).containsExactly(expectedFirst)
+        }
     }
 
     @Test
@@ -196,15 +197,8 @@ class TrackMatrixSelectorTest {
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
-                val expectedDropped =
-                    when (width) {
-                        WidthTier.W1 -> height < HeightTier.H4
-                        WidthTier.W2,
-                        WidthTier.W3,
-                        WidthTier.W4 -> height < HeightTier.H2
-                    }
                 assertThat(select(width, height, template).hasDroppedSlots)
-                    .isEqualTo(expectedDropped)
+                    .isEqualTo(height < HeightTier.H2)
             }
         }
     }
@@ -238,7 +232,7 @@ class TrackMatrixSelectorTest {
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
                 val bothFit =
-                    (width == WidthTier.W1 && height == HeightTier.H4) ||
+                    (width == WidthTier.W1 && height >= HeightTier.H3) ||
                         (width >= WidthTier.W2 && height >= HeightTier.H2)
                 assertThat(select(width, height, template).hasDroppedSlots).isEqualTo(!bothFit)
             }

@@ -22,8 +22,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
+import androidx.glance.adaptive.appwidget.components.badge.BadgeDefaults
 import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.appwidget.components.fitMetric
+import androidx.glance.adaptive.appwidget.components.text.TemplateTextDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.from
@@ -67,6 +69,18 @@ private const val MATRIX_SECONDARY_MAX_WIDTH_FRACTION = 0.4f
 
 /** Line height of the matrix's text as a multiple of its type size, for height estimates. */
 private const val LINE_HEIGHT_RATIO = 1.25f
+
+/** As [LINE_HEIGHT_RATIO], with the font padding that RemoteViews adds. */
+private const val PADDED_LINE_HEIGHT_RATIO = 1.33f
+
+/** Width of a supporting value, which mixes words and digits, compared to a run of bold digits. */
+private const val SUPPORTING_WIDTH_RATIO = 0.97f
+
+/** Width that each dot beside a badge takes, with the gap to the next one. */
+private const val BADGE_DOT_SLOT_DP = 8.4f
+
+/** Least gap between two actions of the bottom row. */
+private const val MIN_ACTION_SPACING_DP = 8f
 
 /** Least padding a card gives up to keep its header slots at their full size. */
 private const val MIN_HEADER_PADDING_DP = 8f
@@ -184,8 +198,11 @@ internal object MatrixDefaults {
     /** Least height of a header in a row, which the backends declare in its layout. */
     val HeaderRowMinHeight: Dp = 56.dp
 
-    /** Height of the bottom action row, as tall as an icon button's touch target. */
+    /** Height of the bottom action row with an icon button, whose touch target it holds. */
     val ActionRowHeight: Dp = 48.dp
+
+    /** Least height of the bottom action row, which the backends declare in its layout. */
+    val ActionRowMinHeight: Dp = 24.dp
 
     /** Whether the header stacks: W1 is too narrow for the leading component beside the primary. */
     fun isStacked(tiers: SizeTiers): Boolean = tiers.width == WidthTier.W1
@@ -471,7 +488,14 @@ internal class ResolvedMatrixCard(
     val liveResize: LiveResizeSpec? = null,
     val bottomPadding: Dp = padding,
     val topPadding: Dp = bottomPadding,
-)
+) {
+    /**
+     * Whether the bottom action row centers its only action. It starts at the card's edge under a
+     * hero, whose captions do too; more than one action always spreads to the edges.
+     */
+    val centersActions: Boolean
+        get() = actions.size == 1 && (stacked || hero == null)
+}
 
 /**
  * A [MatrixBulbContent] laid out for its container.
@@ -591,6 +615,21 @@ internal fun resolve(
     val rowHeaderWidthDp = (contentWidthDp - 2 * headerHorizontalPadding.value).coerceAtLeast(0f)
     val primaryTextSize = content.primaryTextSize ?: MatrixDefaults.primaryTextSize(tiers)
     val isHeadline = content.wideHeadline
+    val actionsWidthDp = if (widthDp > 0f) contentWidthDp else Float.MAX_VALUE
+    val supportingTextSizeDp =
+        spToDp(TemplateTextDefaults.supportingTextSize(narrow = stacked).value)
+    val badgeTextSizeDp = spToDp(BadgeDefaults.LabelTextSize.value)
+    val shownActions =
+        List(content.actions.size) { i -> content.actions[i]?.shownOn(locked) }
+            .fitToWidth(actionsWidthDp, supportingTextSizeDp, badgeTextSizeDp)
+    val actionRowHeightDp =
+        estimatedActionRowHeightDp(
+            actions = shownActions,
+            widthDp = actionsWidthDp,
+            textSizeDp = supportingTextSizeDp,
+            badgeTextSizeDp = badgeTextSizeDp,
+            maxLines = TemplateTextDefaults.supportingMaxLines(narrow = stacked),
+        )
     // Under a headline in a row, the secondary text gives way where both lines have no room.
     val secondary = availableSecondary?.takeIf {
         !isHeadline ||
@@ -599,7 +638,8 @@ internal fun resolve(
             heightDp <= 0f ||
             lineHeightDp(primaryTextSize.value, fontScale) +
                 MatrixDefaults.HeadlineSpacing.value +
-                lineHeightDp(MatrixDefaults.SecondaryTextSize.value, fontScale) <= contentHeightDp
+                lineHeightDp(MatrixDefaults.SecondaryTextSize.value, fontScale) +
+                actionRowHeightDp <= contentHeightDp
     }
     val secondaryBeside = !stacked && !compactHeader
     // A stacked secondary text has a line to itself, and an unsized container has no width to
@@ -669,31 +709,38 @@ internal fun resolve(
             secondaryBesideMaxWidthDp
         }
 
-    val actions = List(content.actions.size) { i -> content.actions[i]?.shownOn(locked) }
+    val hasShownHeader =
+        leading != null || content.primary != null || secondary != null || trailing != null
+    val headerHeightDp =
+        if (hasShownHeader && !railHidesHeader) {
+            estimatedHeaderHeightDp(
+                stacked = stacked,
+                compact = compactHeader,
+                headerRowMinHeightDp = headerRowMinHeightDp,
+                leadingSizeDp = if (leading != null) leadingSizeDp else 0f,
+                trailingSizeDp = resolvedTrailingSizeDp,
+                primaryTextSizeSp = if (content.primary != null) primaryTextSize.value else 0f,
+                hasSecondary = secondary != null,
+                isHeadline = isHeadline,
+                fontScale = fontScale,
+            )
+        } else {
+            null
+        }
+    // A column too short for its header and its action keeps the header, rather than clip either.
+    val actionsFit =
+        !stacked ||
+            content.hero != null ||
+            heightDp <= 0f ||
+            (headerHeightDp ?: 0f) + actionRowHeightDp <= contentHeightDp
+    val actions = if (actionsFit) shownActions else emptyList()
     val quickActions = content.quickActions?.redactedIf(locked)
     val resolvedContentHeightDp = if (heightDp > 0f) contentHeightDp else null
     val heroHeightDp =
         if (content.hero != null && resolvedContentHeightDp != null) {
             var available = resolvedContentHeightDp
-            if (hasHeader && !railHidesHeader) {
-                available -=
-                    spacingDp +
-                        estimatedHeaderHeightDp(
-                            stacked = stacked,
-                            compact = compactHeader,
-                            headerRowMinHeightDp = headerRowMinHeightDp,
-                            leadingSizeDp = if (leading != null) leadingSizeDp else 0f,
-                            trailingSizeDp = resolvedTrailingSizeDp,
-                            primaryTextSizeSp =
-                                if (content.primary != null) primaryTextSize.value else 0f,
-                            hasSecondary = secondary != null,
-                            isHeadline = isHeadline,
-                            fontScale = fontScale,
-                        )
-            }
-            if (actions.indices.any { actions[it] != null }) {
-                available -= spacingDp + MatrixDefaults.ActionRowHeight.value
-            }
+            if (headerHeightDp != null) available -= spacingDp + headerHeightDp
+            if (actionRowHeightDp > 0f) available -= spacingDp + actionRowHeightDp
             available.coerceAtLeast(0f)
         } else {
             null
@@ -1041,7 +1088,15 @@ private fun estimatedHeaderHeightDp(
         stacked -> {
             val leadingDp =
                 if (leadingSizeDp > 0f) leadingSizeDp + MatrixDefaults.HeaderSpacing.value else 0f
-            leadingDp + primaryDp + secondaryDp
+            if (isHeadline) {
+                // What is under it fits itself to the height that is left, so this one has to count
+                // everything.
+                val spacingDp = if (hasSecondary) MatrixDefaults.HeaderSpacing.value else 0f
+                val textDp = primaryDp + secondaryDp
+                leadingDp + textDp * PADDED_LINE_HEIGHT_RATIO / LINE_HEIGHT_RATIO + spacingDp
+            } else {
+                leadingDp + primaryDp + secondaryDp
+            }
         }
         compact -> {
             val spacingDp =
@@ -1062,6 +1117,71 @@ private fun estimatedHeaderHeightDp(
             )
     }
 }
+
+/**
+ * Height of the bottom row of [actions] on a card [widthDp] wide inside its padding, in DP, or `0`
+ * when it has none. A text too long for the card takes up to [maxLines].
+ */
+private fun estimatedActionRowHeightDp(
+    actions: List<ActionComponent?>,
+    widthDp: Float,
+    textSizeDp: Float,
+    badgeTextSizeDp: Float,
+    maxLines: Int,
+): Float {
+    var height = 0f
+    for (i in actions.indices) {
+        val action = actions[i] ?: continue
+        height =
+            maxOf(
+                height,
+                MatrixDefaults.ActionRowMinHeight.value,
+                when (action) {
+                    is IconButton -> MatrixDefaults.ActionRowHeight.value
+                    is TemplateText -> {
+                        val fitsOneLine = action.supportingWidthDp(textSizeDp) <= widthDp
+                        val lines = if (fitsOneLine) 1 else maxLines
+                        lines * textSizeDp * PADDED_LINE_HEIGHT_RATIO
+                    }
+                    is Badge -> badgeTextSizeDp * PADDED_LINE_HEIGHT_RATIO
+                },
+            )
+    }
+    return height
+}
+
+/** Width of this text as a supporting value, in DP. */
+private fun TemplateText.supportingWidthDp(textSizeDp: Float): Float =
+    estimateTextWidthDp(value, textSizeDp) * SUPPORTING_WIDTH_RATIO
+
+/** These actions without the last ones that a row [widthDp] wide cannot hold beside the first. */
+private fun List<ActionComponent?>.fitToWidth(
+    widthDp: Float,
+    textSizeDp: Float,
+    badgeTextSizeDp: Float,
+): List<ActionComponent?> {
+    var usedDp = 0f
+    var hasShown = false
+    for (i in indices) {
+        if (i > 0) usedDp += MIN_ACTION_SPACING_DP
+        val action = this[i] ?: continue
+        usedDp +=
+            when (action) {
+                is TemplateText -> action.supportingWidthDp(textSizeDp)
+                is Badge -> action.widthDp(badgeTextSizeDp)
+                is IconButton -> MatrixDefaults.ActionRowHeight.value
+            }
+        if (hasShown && usedDp > widthDp) return subList(0, i).dropLastWhile { it == null }
+        hasShown = true
+    }
+    return this
+}
+
+/** Width of this badge: its label in the pill, and a dot for each color beside it. */
+private fun Badge.widthDp(textSizeDp: Float): Float =
+    estimateTextWidthDp(label, textSizeDp) * SUPPORTING_WIDTH_RATIO +
+        2 * BadgeDefaults.HorizontalPadding.value +
+        dotColors.size * BADGE_DOT_SLOT_DP
 
 /** Width this component takes beside the primary slot, in DP. */
 private fun SecondaryComponent.estimatedWidthDp(spToDp: (Float) -> Float): Float =

@@ -121,7 +121,7 @@ class TrackRemoteComposeScreenshotTest(private val case: Case) {
                     )
                 )
                 supporting {
-                    add(AdaptiveText("80%", redactedText = sensitiveReplacement))
+                    add(AdaptiveText("Goal 80%", redactedText = sensitiveReplacement))
                     add(AdaptiveText("12 min left", redactedText = sensitiveReplacement))
                     add(
                         AdaptiveStatusTag(

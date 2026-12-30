@@ -71,9 +71,6 @@ import kotlin.enums.enumEntries
  * that host them.
  */
 
-/** Opacity of supporting action values blended over the card background. */
-private const val SUPPORTING_TEXT_ALPHA = 0.7f
-
 /** Opacity of chart dots that are not filled. */
 private const val DOT_MUTED_ALPHA = 0.35f
 
@@ -254,11 +251,6 @@ internal object RemoteComposePalette {
                 lightFallback = Color(0xFFCAC4D0),
                 darkFallback = Color(0xFF49454F),
             )
-
-    val supportingText: RemoteColor
-        @Composable
-        @ReadOnlyComposable
-        get() = lerp(widgetBackground, primary, SUPPORTING_TEXT_ALPHA.rf)
 
     val tileSubtitle: RemoteColor
         @Composable

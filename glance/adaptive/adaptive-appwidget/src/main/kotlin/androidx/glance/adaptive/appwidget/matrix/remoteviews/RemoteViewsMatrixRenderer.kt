@@ -247,9 +247,7 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
         R.id.glance_adaptive_appwidget_remoteviews_slot_supporting_spacer,
         visibility(hasActions && hero == null),
     )
-    // A single position centers; more spread to the edges, which is how the design distributes
-    // them.
-    val horizontalGravity = if (actions.size == 1) Gravity.CENTER_HORIZONTAL else Gravity.START
+    val horizontalGravity = if (card.centersActions) Gravity.CENTER_HORIZONTAL else Gravity.START
     views.setInt(
         R.id.glance_adaptive_appwidget_remoteviews_slot_supporting,
         "setGravity",
@@ -258,7 +256,7 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
     views.setSpreadSlot(
         context,
         R.id.glance_adaptive_appwidget_remoteviews_slot_supporting,
-        List(actions.size) { i -> actions[i]?.toRemoteViews(taps) },
+        List(actions.size) { i -> actions[i]?.toRemoteViews(taps, card.stacked) },
         tappable = List(actions.size) { i -> actions[i]?.isTappable(taps) == true },
     )
     return views
@@ -422,9 +420,9 @@ private fun HeroComponent.toRemoteViews(
         is ItemList -> buildRemoteViews(taps, tiers)
     }
 
-private fun ActionComponent.toRemoteViews(taps: RemoteViewsActions): RemoteViews =
+private fun ActionComponent.toRemoteViews(taps: RemoteViewsActions, narrow: Boolean): RemoteViews =
     when (this) {
-        is TemplateText -> buildSupportingRemoteViews(taps.context)
+        is TemplateText -> buildSupportingRemoteViews(taps.context, narrow)
         is Badge -> buildRemoteViews(taps.context)
         is IconButton ->
             buildRemoteViews(

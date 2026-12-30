@@ -16,13 +16,11 @@
 
 package androidx.glance.adaptive.appwidget.screenshot
 
-import androidx.collection.intListOf
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.appwidget.test.R as TestR
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.templates.AdaptiveIcon
-import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
 import androidx.glance.adaptive.core.templates.AdaptiveText
 import androidx.glance.adaptive.core.templates.BarChart
 import androidx.glance.adaptive.core.templates.ChartBar
@@ -88,7 +86,12 @@ class TrackScreenshotTest(private val case: Case) {
 
         /** Daily steps: a ring, the step count, a week of steps and supporting values. */
         private val Steps =
-            track(primary = "11,056", secondary = "Steps", progress = 0.55f, supporting = "55%")
+            track(
+                primary = "11,056",
+                secondary = "Steps",
+                progress = 0.55f,
+                supporting = "Goal 55%",
+            )
 
         /**
          * Builds a Track Steps payload using semantic slot components matching the design's
@@ -135,18 +138,7 @@ class TrackScreenshotTest(private val case: Case) {
             supporting {
                 add(AdaptiveText(supporting))
                 add(AdaptiveText("3,118 to go"))
-                add(
-                    AdaptiveStatusTag(
-                        label = "Z2",
-                        outlineColor = 0xFFFFE347.toInt(),
-                        dotColors =
-                            intListOf(
-                                0xFFFFA4A4.toInt(),
-                                0xFFA0FF47.toInt(),
-                                0xFF47A6FF.toInt(),
-                            ),
-                    )
-                )
+                add(AdaptiveText("Avg 13.8K"))
             }
         }
 
