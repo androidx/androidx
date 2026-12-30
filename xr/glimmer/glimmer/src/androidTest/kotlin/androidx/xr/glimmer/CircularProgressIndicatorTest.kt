@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -37,6 +39,7 @@ import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -172,6 +175,31 @@ class CircularProgressIndicatorTest {
         }
 
         rule.onNodeWithTag(IndicatorTag).assertLeftEdgeColor(Color.Red)
+    }
+
+    @Test
+    fun determinate_rtl_sweepsClockwiseFromTop() {
+        rule.setGlimmerThemeContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CircularProgressIndicator(
+                    progress = { 0.25f },
+                    modifier = Modifier.testTag(IndicatorTag),
+                    color = Color.Blue,
+                    trackColor = Color.Red,
+                )
+            }
+        }
+
+        val strokeWidthPx =
+            with(rule.density) { CircularProgressIndicatorDefaults.StrokeWidth.toPx() }
+        val inset = (strokeWidthPx / 2).toInt()
+        val pixelMap = rule.onNodeWithTag(IndicatorTag).captureToImage().toPixelMap()
+        val centerX = pixelMap.width / 2
+        val centerY = pixelMap.height / 2
+        assertThat(pixelMap[centerX, inset]).isEqualTo(Color.Blue)
+        assertThat(pixelMap[pixelMap.width - inset - 1, centerY]).isEqualTo(Color.Blue)
+        assertThat(pixelMap[centerX, pixelMap.height - inset - 1]).isEqualTo(Color.Red)
+        assertThat(pixelMap[inset, centerY]).isEqualTo(Color.Red)
     }
 
     @Test
@@ -420,6 +448,55 @@ class CircularProgressIndicatorTest {
             .assertHeightIsEqualTo(ExpectedDefaultSize)
         assertThat(rule.onNodeWithTag(IndicatorTag).captureToImage().toIntArray())
             .isNotEqualTo(rule.onNodeWithTag(ControlIndicatorTag).captureToImage().toIntArray())
+    }
+
+    @Test
+    fun wavyDeterminate_rtl_sweepsClockwiseFromTop() {
+        rule.mainClock.autoAdvance = false
+        rule.setGlimmerThemeContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CircularWavyProgressIndicator(
+                    progress = { 0.25f },
+                    modifier = Modifier.testTag(IndicatorTag),
+                    color = Color.Blue,
+                    trackColor = Color.Red,
+                )
+            }
+        }
+
+        rule.mainClock.advanceTimeByFrame()
+
+        val strokeWidthPx =
+            with(rule.density) { CircularWavyProgressIndicatorDefaults.StrokeWidth.toPx() }
+        val inset = (strokeWidthPx / 2).toInt()
+        val axisMargin = (strokeWidthPx * 1.5f).toInt()
+        val pixelMap = rule.onNodeWithTag(IndicatorTag).captureToImage().toPixelMap()
+        val centerX = pixelMap.width / 2
+        val centerY = pixelMap.height / 2
+        var topRightHasProgress = false
+        var topRightHasTrack = false
+        for (y in 0 until centerY - axisMargin) {
+            for (x in centerX + axisMargin until pixelMap.width) {
+                val pixel = pixelMap[x, y]
+                if (pixel == Color.Blue) topRightHasProgress = true
+                if (pixel == Color.Red) topRightHasTrack = true
+            }
+        }
+        var topLeftHasProgress = false
+        var topLeftHasTrack = false
+        for (y in 0 until centerY - axisMargin) {
+            for (x in 0 until centerX - axisMargin) {
+                val pixel = pixelMap[x, y]
+                if (pixel == Color.Blue) topLeftHasProgress = true
+                if (pixel == Color.Red) topLeftHasTrack = true
+            }
+        }
+        assertThat(topRightHasProgress).isTrue()
+        assertThat(topRightHasTrack).isFalse()
+        assertThat(topLeftHasTrack).isTrue()
+        assertThat(topLeftHasProgress).isFalse()
+        assertThat(pixelMap[centerX, pixelMap.height - inset - 1]).isEqualTo(Color.Red)
+        assertThat(pixelMap[inset, centerY]).isEqualTo(Color.Red)
     }
 
     @Test
