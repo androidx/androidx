@@ -44,6 +44,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assume.assumeFalse
@@ -140,6 +142,72 @@ class PdfViewFormFillingTest {
 
         pdfClickPoint = requireNotNull(pdfClickPoint)
         // Confirm that fakePdfDocument.applyEdit is called.
+        assertThat(formEditInfos).hasSize(1)
+        assertThat(formEditInfos[0])
+            .isEqualTo(
+                FormEditInfo.createClick(
+                    widgetIndex = 0,
+                    clickPoint =
+                        PdfPoint(
+                            pdfClickPoint.pageNum,
+                            formWidgetRect.centerX().toFloat(),
+                            formWidgetRect.centerY().toFloat(),
+                        ),
+                )
+            )
+    }
+
+    @Test
+    fun testInteractionWithClickTypeFormWidget_withMouseClick() = runTest {
+        val formWidgetRect = Rect(10, 10, 100, 100)
+        val fakePdfDocument =
+            FakePdfDocument(
+                pages = List(10) { Point(DEFAULT_WIDTH, DEFAULT_HEIGHT) },
+                formType = PdfDocument.PDF_FORM_TYPE_ACRO_FORM,
+                pageFormWidgetInfos =
+                    mapOf(
+                        0 to
+                            listOf(
+                                FormWidgetInfo.createRadioButton(
+                                    widgetIndex = 0,
+                                    widgetRect = formWidgetRect,
+                                    textValue = "TextField",
+                                    accessibilityLabel = "TextField",
+                                    isReadOnly = false,
+                                )
+                            )
+                    ),
+            )
+        setupPdfView(fakePdfDocument = fakePdfDocument, enableFormFilling = true)
+
+        var pdfClickPoint: PdfPoint? = null
+        val editReceived = CountDownLatch(1)
+        ActivityScenario.launch(PdfViewTestActivity::class.java).use {
+            fakePdfDocument.waitForRender(untilPage = 0)
+            fakePdfDocument.waitForLayout(untilPage = 0)
+            fakePdfDocument.waitForFormDataFetch(untilPage = 0)
+            val viewClickPoint = PointF(25f, 25f)
+            Espresso.onView(withId(PDF_VIEW_ID)).check { view, noViewFoundException ->
+                view ?: throw noViewFoundException
+                val pdfView = view as PdfView
+                pdfView.addOnFormWidgetInfoUpdatedListener(
+                    object : PdfView.OnFormWidgetInfoUpdatedListener {
+                        override fun onFormWidgetInfoUpdated(formEditInfo: FormEditInfo) {
+                            editReceived.countDown()
+                        }
+                    }
+                )
+                pdfClickPoint = requireNotNull(pdfView.viewToPdfPoint(viewClickPoint))
+            }
+
+            Espresso.onView(withId(PDF_VIEW_ID))
+                .perform(performMouseClickOnCoords(viewClickPoint.x, viewClickPoint.y))
+
+            assertThat(editReceived.await(5, TimeUnit.SECONDS)).isTrue()
+        }
+
+        pdfClickPoint = requireNotNull(pdfClickPoint)
+        // Verify that the listener received exactly one click for the radio button.
         assertThat(formEditInfos).hasSize(1)
         assertThat(formEditInfos[0])
             .isEqualTo(
