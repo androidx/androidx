@@ -72,6 +72,20 @@
                 android:resource="@xml/track_widget_info" />
         </receiver>
         <receiver
+            android:name=".MinimalTrackRemoteComposeWidgetReceiver"
+            android:enabled="@bool/remotecompose_widgets_enabled"
+            android:exported="false"
+            android:label="@string/track_minimal_remotecompose_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/minimal_track_widget_info" />
+        </receiver>
+        <receiver
             android:name=".WorkoutsQuickActionsWidgetReceiver"
             android:enabled="true"
             android:exported="false"
@@ -98,6 +112,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_actions_contacts_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MinimalQuickActionsWidgetReceiver"
+            android:enabled="@bool/remotecompose_widgets_enabled"
+            android:exported="false"
+            android:label="@string/quick_actions_minimal_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_actions_minimal_widget_info" />
         </receiver>
 
         <activity
@@ -258,6 +286,21 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/checklist_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MinimalListWidgetReceiver"
+            android:enabled="@bool/remotecompose_widgets_enabled"
+            android:exported="false"
+            android:label="@string/minimal_list_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/minimal_list_widget_info" />
         </receiver>
 
         <service
