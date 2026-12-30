@@ -389,6 +389,7 @@ class OutputDistributorTest {
 
         assertThat(pendingOutput2.output).isNull()
         assertThat(pendingOutput2.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(pendingOutput2.completedOutputNumber).isEqualTo(-1L)
     }
 
     @Test
@@ -428,6 +429,7 @@ class OutputDistributorTest {
 
         assertThat(pendingOutput2.output).isNull()
         assertThat(pendingOutput2.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(pendingOutput2.completedOutputNumber).isEqualTo(-1L)
     }
 
     @Test
@@ -445,6 +447,7 @@ class OutputDistributorTest {
         assertThat(pendingOutput1.isComplete).isTrue()
         assertThat(pendingOutput1.output).isNull()
         assertThat(pendingOutput1.outputStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(pendingOutput1.completedOutputNumber).isEqualTo(pendingOutput1.outputNumber)
     }
 
     @Test
@@ -717,6 +720,7 @@ class OutputDistributorTest {
             get() = _complete.value
 
         var outputSequence: Long? = null
+        var completedOutputNumber: Long? = null
         var output: FakeOutput? = null
         var outputStatus: OutputStatus? = null
 
@@ -731,12 +735,24 @@ class OutputDistributorTest {
             assertThat(_complete.compareAndSet(expect = false, update = true)).isTrue()
 
             // Assert that the parameters in the invoked callback match the expected values.
-            assertThat(cameraFrameNumber).isEqualTo(cameraFrameNumber)
-            assertThat(cameraTimestamp).isEqualTo(cameraTimestamp)
-            assertThat(outputNumber).isEqualTo(outputNumber)
+            assertThat(cameraFrameNumber).isEqualTo(this.cameraFrameNumber)
+            assertThat(cameraTimestamp).isEqualTo(this.cameraTimestamp)
+            when (outputResult.status) {
+                OutputStatus.AVAILABLE,
+                OutputStatus.ERROR_OUTPUT_DROPPED ->
+                    assertThat(outputNumber).isEqualTo(this.outputNumber)
+                OutputStatus.ERROR_OUTPUT_MISSING,
+                OutputStatus.ERROR_OUTPUT_ABORTED -> assertThat(outputNumber).isEqualTo(-1L)
+                OutputStatus.ERROR_OUTPUT_FAILED ->
+                    // -1L when no output was matched, or the cached output number when a
+                    // previously cached output was finalized on failure.
+                    assertThat(outputNumber).isAnyOf(-1L, this.outputNumber)
+                else -> assertThat(outputNumber).isEqualTo(this.outputNumber)
+            }
 
             // Record the actual output and outputSequence for future checks.
             this.outputSequence = cameraOutputSequence
+            this.completedOutputNumber = outputNumber
             this.outputStatus = outputResult.status
             this.output = outputResult.output
         }
