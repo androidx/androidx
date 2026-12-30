@@ -20,7 +20,6 @@ import android.content.res.Resources
 import android.content.res.TypedArray
 import android.util.AttributeSet
 import android.util.TypedValue
-import android.view.InflateException
 import android.view.animation.PathInterpolator
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -276,21 +275,16 @@ internal fun XmlPullParser.parseObjectAnimator(
             val pathData =
                 oa.getString(AndroidVectorResources.STYLEABLE_PROPERTY_ANIMATOR_PATH_DATA)
             if (pathData != null) {
-                // 2D path animation.
-                val xPropertyName =
-                    oa.getString(AndroidVectorResources.STYLEABLE_PROPERTY_ANIMATOR_PROPERTY_X_NAME)
-                val yPropertyName =
-                    oa.getString(AndroidVectorResources.STYLEABLE_PROPERTY_ANIMATOR_PROPERTY_Y_NAME)
-                if (xPropertyName == null && yPropertyName == null) {
-                    throw InflateException(
-                        "${attrs.positionDescription}: propertyXName or propertyYName is needed " +
-                            "for pathData"
-                    )
-                }
+                // 2D; This <objectAnimator> has `pathData`. It should also have `propertyXName`
+                // and `propertyYName`.
                 holders.add(
                     PropertyValuesHolder2D(
-                        xPropertyName,
-                        yPropertyName,
+                        oa.getString(
+                            AndroidVectorResources.STYLEABLE_PROPERTY_ANIMATOR_PROPERTY_X_NAME
+                        )!!,
+                        oa.getString(
+                            AndroidVectorResources.STYLEABLE_PROPERTY_ANIMATOR_PROPERTY_Y_NAME
+                        )!!,
                         addPathNodes(pathData),
                         interpolator,
                     )
