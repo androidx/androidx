@@ -178,13 +178,11 @@ internal constructor(
 
             val imageSource = fakeImageSources[stream.id]
             if (imageSource != null) {
-                println("Using FakeImageSource ${imageSource.surface} for ${stream.id}")
                 continue
             }
 
             val imageReader = fakeImageReaders[stream.id]
             if (imageReader != null) {
-                println("Using FakeImageReader ${imageReader.surface} for ${stream.id}")
                 realCameraGraph.setSurface(stream.id, imageReader.surface)
                 continue
             }
@@ -193,7 +191,6 @@ internal constructor(
             val minOutput = stream.outputs.minBy { it.size.width * it.size.height }
             val surface = fakeSurfaces.createFakeSurface(minOutput.size)
 
-            println("Using Fake $surface for ${stream.id}")
             realCameraGraph.setSurface(stream.id, surface)
         }
     }
