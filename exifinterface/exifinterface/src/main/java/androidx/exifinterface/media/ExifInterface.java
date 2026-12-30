@@ -939,8 +939,8 @@ public class ExifInterface {
      * <p>Note: For backwards compatibility this attribute is returned from {@link
      * #getAttribute(String)} in decimal form (i.e. the format produced by {@link
      * Double#toString(double)}). It is accepted into {@link #setAttribute(String, String)} in both
-     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is anything accepted by
-     * {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
+     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is any non-negative
+     * finite value accepted by {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
      *
      * <ul>
      *   <li>Tag = 33434
@@ -957,8 +957,8 @@ public class ExifInterface {
      * <p>Note: For backwards compatibility this attribute is returned from {@link
      * #getAttribute(String)} in decimal form (i.e. the format produced by {@link
      * Double#toString(double)}). It is accepted into {@link #setAttribute(String, String)} in both
-     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is anything accepted by
-     * {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
+     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is any non-negative
+     * finite value accepted by {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
      *
      * <ul>
      *   <li>Tag = 33437
@@ -1192,8 +1192,8 @@ public class ExifInterface {
      * <p>Note: For backwards compatibility this attribute is returned from {@link
      * #getAttribute(String)} in decimal form (i.e. the format produced by {@link
      * Double#toString(double)}). It is accepted into {@link #setAttribute(String, String)} in both
-     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is anything accepted by
-     * {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
+     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is any non-negative
+     * finite value accepted by {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
      *
      * <ul>
      *   <li>Tag = 37382
@@ -1541,8 +1541,8 @@ public class ExifInterface {
      * <p>Note: For backwards compatibility this attribute is returned from {@link
      * #getAttribute(String)} in decimal form (i.e. the format produced by {@link
      * Double#toString(double)}). It is accepted into {@link #setAttribute(String, String)} in both
-     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is anything accepted by
-     * {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
+     * rational (e.g. {@code "1/3"}) and decimal forms. The decimal format is any non-negative
+     * finite value accepted by {@link Double#parseDouble(String)}, e.g. {@code "0.125"}.
      *
      * <ul>
      *   <li>Tag = 41988
@@ -3257,10 +3257,16 @@ public class ExifInterface {
         }
 
         /**
-         * Creates a new {@code Rational} which approximates the provided {@code double} value by
-         * using <a href="https://en.wikipedia.org/wiki/Continued_fraction">continued fractions</a>.
+         * Creates a new {@code Rational} which approximates the provided finite {@code double}
+         * value by using <a href="https://en.wikipedia.org/wiki/Continued_fraction">continued
+         * fractions</a>.
+         *
+         * @throws IllegalArgumentException If {@code value} is {@code NaN} or infinite.
          */
         public static @NonNull Rational createFromDouble(double value) {
+            if (!Double.isFinite(value)) {
+                throw new IllegalArgumentException("Value must be finite: " + value);
+            }
             if (value >= Long.MAX_VALUE || value <= Long.MIN_VALUE) {
                 // value is too large to represent as a long, so just return the max/min value.
                 return new Rational(
@@ -3269,6 +3275,11 @@ public class ExifInterface {
             }
 
             double absoluteValue = Math.abs(value);
+            if (absoluteValue < 1.0 / Long.MAX_VALUE) {
+                // value is too small to represent with a long denominator without overflowing the
+                // continued-fraction loop, so clamp to 0/1.
+                return new Rational(/* numerator= */ 0, /* denominator= */ 1);
+            }
             double threshold = 0.00000001 * absoluteValue;
             double remainingValue = absoluteValue;
             long numerator = 1;
@@ -4553,6 +4564,10 @@ public class ExifInterface {
                 // consumed as floating point values for backwards compatibility.
                 try {
                     double doubleValue = Double.parseDouble(value);
+                    if (!Double.isFinite(doubleValue) || doubleValue < 0) {
+                        Log.w(TAG, "Invalid value for " + tag + " : " + value);
+                        return;
+                    }
                     value = Rational.createFromDouble(doubleValue).toString();
                 } catch (NumberFormatException e) {
                     Log.w(TAG, "Invalid value for " + tag + " : " + value);
@@ -5445,26 +5460,45 @@ public class ExifInterface {
      *
      * @param location the {@link Location} object returned by GPS service.
      * @throws IllegalArgumentException If {@code location}'s latitude or longitude is outside the
-     *     valid range or {@code NaN}, without modifying existing GPS attributes.
+     *     valid range or {@code NaN}, or if its selected altitude or speed is {@code NaN} or
+     *     infinite, without modifying existing GPS attributes.
      */
     public void setGpsInfo(@Nullable Location location) {
         if (location == null) {
             return;
         }
+        boolean hasAltitude = false;
+        double altitude = 0.0;
+        if (Build.VERSION.SDK_INT >= 34 && location.hasMslAltitude()) {
+            hasAltitude = true;
+            altitude = location.getMslAltitudeMeters();
+        } else if (location.hasAltitude()) {
+            hasAltitude = true;
+            altitude = location.getAltitude();
+        }
+        if (hasAltitude && !Double.isFinite(altitude)) {
+            throw new IllegalArgumentException("Altitude value " + altitude + " is not valid.");
+        }
+        boolean hasSpeed = location.hasSpeed();
+        double speedKmph = 0.0;
+        if (hasSpeed) {
+            float speed = location.getSpeed();
+            if (!Float.isFinite(speed)) {
+                throw new IllegalArgumentException("Speed value " + speed + " is not valid.");
+            }
+            // Location objects store speeds in m/sec. Promote to double to avoid float
+            // overflow and precision loss when translating to km/hr.
+            speedKmph = speed * (double) TimeUnit.HOURS.toSeconds(1) / 1000.0;
+        }
         setLatLong(location.getLatitude(), location.getLongitude());
         setAttribute(TAG_GPS_PROCESSING_METHOD, location.getProvider());
-        if (Build.VERSION.SDK_INT >= 34 && location.hasMslAltitude()) {
-            setAltitude(location.getMslAltitudeMeters());
-        } else if (location.hasAltitude()) {
-            setAltitude(location.getAltitude());
+        if (hasAltitude) {
+            setAltitude(altitude);
         } else {
             setAttribute(TAG_GPS_ALTITUDE, null);
             setAttribute(TAG_GPS_ALTITUDE_REF, null);
         }
-        if (location.hasSpeed()) {
-            // Location objects store speeds in m/sec. Promote to double to avoid float
-            // overflow and precision loss when translating to km/hr.
-            double speedKmph = location.getSpeed() * (double) TimeUnit.HOURS.toSeconds(1) / 1000.0;
+        if (hasSpeed) {
             setAttribute(TAG_GPS_SPEED_REF, GPS_SPEED_KILOMETERS_PER_HOUR);
             setAttribute(TAG_GPS_SPEED, Rational.createFromDouble(speedKmph).toString());
         } else {
@@ -5524,8 +5558,13 @@ public class ExifInterface {
 
     /**
      * Sets the altitude in meters.
+     *
+     * @throws IllegalArgumentException If {@code altitude} is {@code NaN} or infinite.
      */
     public void setAltitude(double altitude) {
+        if (!Double.isFinite(altitude)) {
+            throw new IllegalArgumentException("Altitude value " + altitude + " is not valid.");
+        }
         String ref = altitude >= 0 ? "0" : "1";
         setAttribute(TAG_GPS_ALTITUDE, Rational.createFromDouble(Math.abs(altitude)).toString());
         setAttribute(TAG_GPS_ALTITUDE_REF, ref);
@@ -8422,8 +8461,13 @@ public class ExifInterface {
             String[] rationalNumber = entryValue.split("/", -1);
             if (rationalNumber.length == 2) {
                 try {
-                    long numerator = (long) Double.parseDouble(rationalNumber[0]);
-                    long denominator = (long) Double.parseDouble(rationalNumber[1]);
+                    double numeratorDouble = Double.parseDouble(rationalNumber[0]);
+                    double denominatorDouble = Double.parseDouble(rationalNumber[1]);
+                    if (!Double.isFinite(numeratorDouble) || !Double.isFinite(denominatorDouble)) {
+                        return new Pair<>(IFD_FORMAT_STRING, -1);
+                    }
+                    long numerator = (long) numeratorDouble;
+                    long denominator = (long) denominatorDouble;
                     if (numerator < 0L || denominator < 0L) {
                         return new Pair<>(IFD_FORMAT_SRATIONAL, -1);
                     }
