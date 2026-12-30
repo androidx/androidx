@@ -40,6 +40,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -512,6 +513,90 @@ class PickerGroupTest {
             val finalLeft = rule.onNodeWithTag(TEST_TAG_2).fetchSemanticsNode().boundsInRoot.left
             assertThat(finalLeft).isLessThan(midLeft)
             assertThat(recorder.eventsInMaterial3File("PickerGroup.kt")).isEmpty()
+        }
+    }
+
+    @Test
+    fun touchExplorationEnabled_swipeOnUnselectedPicker_scrollsSelectedPickerOnly() {
+        val initialIndex1 = 5
+        val initialIndex2 = 5
+        val pickerState1 =
+            PickerState(10, initiallySelectedIndex = initialIndex1, shouldRepeatOptions = false)
+        val pickerState2 =
+            PickerState(10, initiallySelectedIndex = initialIndex2, shouldRepeatOptions = false)
+        val talkBackOn = overrideTalkBackState(touchExplorationServiceState = true)
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOn) {
+                PickerGroup(selectedPickerState = pickerState1) {
+                    PickerGroupItem(
+                        pickerState = pickerState1,
+                        selected = true,
+                        onSelected = {},
+                        modifier = Modifier.testTag(TEST_TAG_1),
+                    ) { index: Int, _: Boolean ->
+                        Box(modifier = Modifier.size(100.dp)) { Text(text = "$index") }
+                    }
+                    PickerGroupItem(
+                        pickerState = pickerState2,
+                        selected = false,
+                        onSelected = {},
+                        modifier = Modifier.testTag(TEST_TAG_2),
+                    ) { index: Int, _: Boolean ->
+                        Box(modifier = Modifier.size(100.dp)) { Text(text = "$index") }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(TEST_TAG_2).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(pickerState2.selectedOptionIndex).isEqualTo(initialIndex2)
+            assertThat(pickerState1.selectedOptionIndex).isGreaterThan(initialIndex1)
+        }
+    }
+
+    @Test
+    fun touchExplorationEnabled_noSelectedPicker_swipeDoesNotScrollAnyPicker() {
+        val initialIndex1 = 5
+        val initialIndex2 = 5
+        val pickerState1 =
+            PickerState(10, initiallySelectedIndex = initialIndex1, shouldRepeatOptions = false)
+        val pickerState2 =
+            PickerState(10, initiallySelectedIndex = initialIndex2, shouldRepeatOptions = false)
+        val talkBackOn = overrideTalkBackState(touchExplorationServiceState = true)
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalTouchExplorationStateProvider provides talkBackOn) {
+                PickerGroup(selectedPickerState = null) {
+                    PickerGroupItem(
+                        pickerState = pickerState1,
+                        selected = false,
+                        onSelected = {},
+                        modifier = Modifier.testTag(TEST_TAG_1),
+                    ) { index: Int, _: Boolean ->
+                        Box(modifier = Modifier.size(100.dp)) { Text(text = "$index") }
+                    }
+                    PickerGroupItem(
+                        pickerState = pickerState2,
+                        selected = false,
+                        onSelected = {},
+                        modifier = Modifier.testTag(TEST_TAG_2),
+                    ) { index: Int, _: Boolean ->
+                        Box(modifier = Modifier.size(100.dp)) { Text(text = "$index") }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.onNodeWithTag(TEST_TAG_2).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(pickerState1.selectedOptionIndex).isEqualTo(initialIndex1)
+            assertThat(pickerState2.selectedOptionIndex).isEqualTo(initialIndex2)
         }
     }
 }
