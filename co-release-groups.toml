@@ -1,0 +1,31 @@
+# Libraries with independent [versions] keys in libraryversions.toml that
+# permanently release together from one shared release branch.
+# Changes require root OWNERS approval.
+
+[[coReleaseGroup]]
+id = "camera"
+versions = ["CAMERA", "CAMERA_FEATURE_COMBINATION_QUERY", "CAMERA_VIEWFINDER"]
+
+[[coReleaseGroup]]
+id = "constraintlayout"
+versions = ["CONSTRAINTLAYOUT", "CONSTRAINTLAYOUT_COMPOSE", "CONSTRAINTLAYOUT_CORE"]
+
+[[coReleaseGroup]]
+id = "hilt"
+versions = ["HILT", "HILT_NAVIGATION", "HILT_NAVIGATION_COMPOSE"]
+
+[[coReleaseGroup]]
+id = "leanback"
+versions = ["LEANBACK", "LEANBACK_GRID"]
+
+[[coReleaseGroup]]
+id = "security-app-authenticator"
+versions = ["SECURITY_APP_AUTHENTICATOR", "SECURITY_APP_AUTHENTICATOR_TESTING"]
+
+[[coReleaseGroup]]
+id = "wear-input"
+versions = ["WEAR_INPUT", "WEAR_INPUT_TESTING"]
+
+[[coReleaseGroup]]
+id = "wear-tiles"
+versions = ["WEAR_TILES", "WEAR_PROTOLAYOUT"]

@@ -36,6 +36,7 @@ internal data class LibraryCoordinates(
     val artifactId: String,
     val version: Version? = null,
     val versionGroup: String? = null,
+    val coReleaseGroup: String? = null,
 ) : Serializable {
     val coordinate: String
         get() = "$groupId:$artifactId"
@@ -44,7 +45,11 @@ internal data class LibraryCoordinates(
         get() = projectPath == null
 
     fun releasesTogetherWith(other: LibraryCoordinates): Boolean =
-        versionGroup != null && versionGroup == other.versionGroup
+        (versionGroup != null && versionGroup == other.versionGroup) ||
+            (!isPinned &&
+                !other.isPinned &&
+                coReleaseGroup != null &&
+                coReleaseGroup == other.coReleaseGroup)
 }
 
 /** An entry in [EXEMPTIONS_FILE_NAME]. */

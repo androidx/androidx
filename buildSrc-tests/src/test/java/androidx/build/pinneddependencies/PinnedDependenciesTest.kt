@@ -451,4 +451,31 @@ class PinnedDependenciesTest {
             .hasMessageThat()
             .contains("exemption[0] is not a table")
     }
+
+    @Test
+    fun coReleaseGroupAllowsTipOfTreeButNotAlphaPin() {
+        val tiles =
+            LibraryCoordinates(
+                ":wear:tiles:tiles",
+                "androidx.wear.tiles",
+                "tiles",
+                Version.parse("1.7.0-alpha01"),
+                versionGroup = "WEAR_TILES",
+                coReleaseGroup = "wear-tiles",
+            )
+        val proto =
+            LibraryCoordinates(
+                ":wear:protolayout:protolayout",
+                "androidx.wear.protolayout",
+                "protolayout",
+                Version.parse("1.5.0"),
+                versionGroup = "WEAR_PROTOLAYOUT",
+                coReleaseGroup = "wear-tiles",
+            )
+        assertThat(findVerificationErrors(tiles, listOf(proto), emptyList())).isEmpty()
+        assertThat(findVerificationErrors(proto, listOf(tiles), emptyList())).isEmpty()
+
+        val pinnedAlpha = proto.copy(projectPath = null, version = Version.parse("1.5.0-alpha01"))
+        assertThat(findVerificationErrors(tiles, listOf(pinnedAlpha), emptyList())).hasSize(1)
+    }
 }

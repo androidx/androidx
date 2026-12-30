@@ -223,12 +223,14 @@ internal fun Project.getLibraryCoordinates(
     val projectArtifact = name
     val mavenVersionGroup = parse().mavenVersionGroup
     return libraryVersionsService.map { service ->
+        val versionGroup = service.versionGroupFor(projectPath, projectGroup, mavenVersionGroup)
         LibraryCoordinates(
             projectPath = projectPath,
             groupId = projectGroup,
             artifactId = projectArtifact,
             version = projectVersion,
-            versionGroup = service.versionGroupFor(projectPath, projectGroup, mavenVersionGroup),
+            versionGroup = versionGroup,
+            coReleaseGroup = service.coReleaseGroupFor(versionGroup),
         )
     }
 }
@@ -266,11 +268,13 @@ internal fun Project.getExemptionCandidates(
     return libraryVersionService.map { service ->
         declaredDependencies
             .map { dependency ->
+                val versionGroup =
+                    dependency.projectPath?.let {
+                        service.versionGroupFor(it, dependency.groupId, dependency.versionGroup)
+                    }
                 dependency.copy(
-                    versionGroup =
-                        dependency.projectPath?.let {
-                            service.versionGroupFor(it, dependency.groupId, dependency.versionGroup)
-                        }
+                    versionGroup = versionGroup,
+                    coReleaseGroup = service.coReleaseGroupFor(versionGroup),
                 )
             }
             .toSet()
