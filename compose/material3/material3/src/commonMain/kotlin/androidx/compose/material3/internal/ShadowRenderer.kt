@@ -113,6 +113,9 @@ constructor(
     }
 }
 
+private val EmptyShadows: Array<Shadow?> = emptyArray()
+private val EmptyPainters: Array<Painter?> = emptyArray()
+
 /**
  * Draws shadow layers with painters from [create], keeping one painter per layer.
  *
@@ -121,8 +124,8 @@ constructor(
  */
 private class ShadowLayerCache(private val create: (Shape, Shadow) -> Painter) {
     private var lastShape: Shape? = null
-    private var lastShadows: Array<Shadow?> = arrayOfNulls(0)
-    private var cachedPainters: Array<Painter?> = arrayOfNulls(0)
+    private var lastShadows: Array<Shadow?> = EmptyShadows
+    private var cachedPainters: Array<Painter?> = EmptyPainters
 
     fun draw(drawScope: DrawScope, shape: Shape, shadows: List<Shadow>) {
         if (shadows.isEmpty()) return
