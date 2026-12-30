@@ -40,7 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 internal class AndroidImageWriterTest {
     private val streamId = StreamId(1)
     private val outputId = OutputId(2)

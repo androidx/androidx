@@ -45,7 +45,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 class PhysicalCameraSimulatorTest {
     private val testScope = TestScope()
     private val context = ApplicationProvider.getApplicationContext() as Context

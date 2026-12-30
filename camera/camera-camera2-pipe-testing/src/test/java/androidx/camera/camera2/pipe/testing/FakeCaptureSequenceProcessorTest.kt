@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 class FakeCaptureSequenceProcessorTest {
     private val logicalCamera = CameraId("0")
     private val physicalCamera5 = CameraId("5")
