@@ -52,8 +52,6 @@ dependencies {
     testImplementation(project(":internal-testutils-truth"))
     testImplementation(libs.kotlinCoroutinesCore)
 
-    kspTest(libs.daggerCompiler)
-
     androidTestImplementation(libs.testExtJunit)
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.junit)

@@ -23,6 +23,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -31,13 +32,28 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricCameraPipeTestRunner::class)
 @Config(sdk = [Config.ALL_SDKS])
 internal class CameraPipeTest {
+    private val cameraGraphs = mutableListOf<CameraGraph>()
+    private val cameraPipes = mutableListOf<CameraPipe>()
+
+    @After
+    fun tearDown() {
+        for (cameraGraph in cameraGraphs) {
+            cameraGraph.close()
+        }
+        cameraGraphs.clear()
+        for (cameraPipe in cameraPipes) {
+            cameraPipe.shutdown()
+        }
+        cameraPipes.clear()
+        RobolectricCameras.clear()
+    }
 
     @Test
     fun createCameraPipe() {
         val context = ApplicationProvider.getApplicationContext() as Context
         assertThat(context).isNotNull()
 
-        val cameraPipe = CameraPipe(CameraPipe.Config(context))
+        val cameraPipe = CameraPipe(CameraPipe.Config(context)).also(cameraPipes::add)
         assertThat(cameraPipe).isNotNull()
     }
 
@@ -45,15 +61,17 @@ internal class CameraPipeTest {
     fun createCameraGraph() {
         val fakeCameraId = RobolectricCameras.create()
         val context = ApplicationProvider.getApplicationContext() as Context
-        val cameraPipe = CameraPipe(CameraPipe.Config(context))
+        val cameraPipe = CameraPipe(CameraPipe.Config(context)).also(cameraPipes::add)
         val cameraGraph =
-            cameraPipe.createCameraGraph(
-                CameraGraph.Config(
-                    camera = fakeCameraId,
-                    streams = listOf(),
-                    defaultTemplate = RequestTemplate(0),
+            cameraPipe
+                .createCameraGraph(
+                    CameraGraph.Config(
+                        camera = fakeCameraId,
+                        streams = listOf(),
+                        defaultTemplate = RequestTemplate(0),
+                    )
                 )
-            )
+                .also(cameraGraphs::add)
         assertThat(cameraGraph).isNotNull()
     }
 
@@ -61,7 +79,7 @@ internal class CameraPipeTest {
     fun iterateCameraIds() = runTest {
         val fakeCameraId = RobolectricCameras.create()
         val context = ApplicationProvider.getApplicationContext() as Context
-        val cameraPipe = CameraPipe(CameraPipe.Config(context))
+        val cameraPipe = CameraPipe(CameraPipe.Config(context)).also(cameraPipes::add)
         val cameras = cameraPipe.cameras()
         val cameraList = cameras.getCameraIds()
 

@@ -16,21 +16,13 @@
 
 package androidx.camera.camera2.pipe.compat
 
-import android.content.Context
 import android.hardware.camera2.params.OutputConfiguration
 import android.os.Build
 import android.os.Looper
 import android.util.Size
 import android.view.Surface
-import androidx.camera.camera2.pipe.CameraBackend
-import androidx.camera.camera2.pipe.CameraContext
-import androidx.camera.camera2.pipe.CameraController
-import androidx.camera.camera2.pipe.CameraExtensionMetadata
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraGraph.Flags.FinalizeSessionOnCloseBehavior
-import androidx.camera.camera2.pipe.CameraGraphId
-import androidx.camera.camera2.pipe.CameraMetadata
-import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.CameraSurfaceManager
 import androidx.camera.camera2.pipe.CaptureSequenceProcessor
@@ -41,17 +33,10 @@ import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.StrictMode
-import androidx.camera.camera2.pipe.config.Camera2ControllerScope
-import androidx.camera.camera2.pipe.config.CameraGraphScope
-import androidx.camera.camera2.pipe.config.CameraPipeModule
-import androidx.camera.camera2.pipe.config.DefaultCameraBackend
-import androidx.camera.camera2.pipe.config.SharedCameraGraphModules
-import androidx.camera.camera2.pipe.config.ThreadConfigModule
 import androidx.camera.camera2.pipe.core.SystemTimeSource
 import androidx.camera.camera2.pipe.graph.StreamGraphImpl
 import androidx.camera.camera2.pipe.internal.CameraErrorListener
-import androidx.camera.camera2.pipe.testing.CameraControllerSimulator
-import androidx.camera.camera2.pipe.testing.FakeCameraBackend
+import androidx.camera.camera2.pipe.testing.FakeCamera2MetadataProvider
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequence
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor
 import androidx.camera.camera2.pipe.testing.FakeGraphProcessor
@@ -59,14 +44,10 @@ import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.FakeThreads
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.pipe.testing.RobolectricCameras
-import androidx.camera.common.CameraId
-import androidx.test.core.app.ApplicationProvider
+import androidx.test.filters.SdkSuppress
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
-import dagger.Component
-import dagger.Module
-import dagger.Provides
-import javax.inject.Singleton
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -78,12 +59,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricCameraPipeTestRunner::class)
 @Config(sdk = [Config.ALL_SDKS])
 internal class CaptureSessionFactoryTest {
-    private val context = ApplicationProvider.getApplicationContext() as Context
     private val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
     private val cameraId = RobolectricCameras.create()
     private val testCamera = RobolectricCameras.open(cameraId)
     private val cameraErrorListener: CameraErrorListener = mock()
     private val fakeSurfaces = FakeSurfaces()
+
+    private fun createStreamGraph(graphConfig: CameraGraph.Config): StreamGraphImpl =
+        StreamGraphImpl(
+            testCamera.metadata,
+            graphConfig,
+            mock(),
+            mock(),
+            MemoryEstimator.create(),
+        )
 
     @After
     fun teardown() {
@@ -93,35 +82,98 @@ internal class CaptureSessionFactoryTest {
     }
 
     @Test
-    fun canCreateSessionFactoryTestComponent() = runTest {
-        val component: Camera2CaptureSessionTestComponent =
-            DaggerCamera2CaptureSessionTestComponent.builder()
-                .fakeCameraPipeModule(FakeCameraPipeModule(context, testCamera))
-                .threadConfigModule(ThreadConfigModule(CameraPipe.ThreadConfig()))
-                .build()
+    fun provideSessionFactorySelectsImplementationBySdkAndOperatingMode() {
+        val threads = FakeThreads.fromTestScope(TestScope())
+        val streamConfig = CameraStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888)
+        val normalConfig =
+            CameraGraph.Config(camera = testCamera.cameraId, streams = listOf(streamConfig))
+        val streamGraph = createStreamGraph(normalConfig)
+        val highSpeedFactory = AndroidHighSpeedSessionFactory(streamGraph, threads)
+        val androidNFactory = AndroidNSessionFactory(threads, streamGraph, normalConfig)
 
-        val sessionFactory = component.sessionFactory()
-        assertThat(sessionFactory).isNotNull()
+        fun provide(config: CameraGraph.Config): CaptureSessionFactory =
+            Camera2CaptureSessionsModule.provideSessionFactory(
+                highSpeedProvider = { highSpeedFactory },
+                androidNProvider = { androidNFactory },
+                androidPProvider = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        AndroidPSessionFactory(threads, config, streamGraph)
+                    } else {
+                        error(
+                            "Unexpected AndroidPSessionFactory request on API ${Build.VERSION.SDK_INT}"
+                        )
+                    }
+                },
+                androidExtensionProvider = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        AndroidExtensionSessionFactory(
+                            threads,
+                            config,
+                            streamGraph,
+                            FakeCamera2MetadataProvider(
+                                mapOf(testCamera.cameraId to testCamera.metadata)
+                            ),
+                            StrictMode(true),
+                        )
+                    } else {
+                        error(
+                            "Unexpected AndroidExtensionSessionFactory request on API ${Build.VERSION.SDK_INT}"
+                        )
+                    }
+                },
+                graphConfig = config,
+            )
+
+        val normalFactory = provide(normalConfig)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            assertThat(normalFactory).isInstanceOf(AndroidPSessionFactory::class.java)
+        } else {
+            assertThat(normalFactory).isSameInstanceAs(androidNFactory)
+        }
+
+        val highSpeedConfig =
+            CameraGraph.Config(
+                camera = testCamera.cameraId,
+                streams = listOf(streamConfig),
+                sessionMode = CameraGraph.OperatingMode.HIGH_SPEED,
+            )
+        val highSpeedResult = provide(highSpeedConfig)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            assertThat(highSpeedResult).isInstanceOf(AndroidPSessionFactory::class.java)
+        } else {
+            assertThat(highSpeedResult).isSameInstanceAs(highSpeedFactory)
+        }
+
+        val extensionConfig =
+            CameraGraph.Config(
+                camera = testCamera.cameraId,
+                streams = listOf(streamConfig),
+                sessionMode = CameraGraph.OperatingMode.EXTENSION,
+            )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            assertThat(provide(extensionConfig))
+                .isInstanceOf(AndroidExtensionSessionFactory::class.java)
+        } else {
+            assertThrows<IllegalStateException> { provide(extensionConfig) }
+        }
     }
 
     @Test
     // Robolectric doesn't stub out older create capture session methods pre-P.
     @Config(minSdk = Build.VERSION_CODES.P)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.P)
     fun createCameraCaptureSession() = runTest {
-        val component: Camera2CaptureSessionTestComponent =
-            DaggerCamera2CaptureSessionTestComponent.builder()
-                .fakeCameraPipeModule(FakeCameraPipeModule(context, testCamera))
-                .threadConfigModule(ThreadConfigModule(CameraPipe.ThreadConfig()))
-                .build()
-
-        val sessionFactory = component.sessionFactory()
-        val streamMap = component.streamMap()
-        val cameraStreamConfig = component.graphConfig().streams.first()
-        val stream1 = streamMap[cameraStreamConfig]!!
+        val cameraStreamConfig =
+            CameraStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888)
+        val graphConfig =
+            CameraGraph.Config(camera = testCamera.cameraId, streams = listOf(cameraStreamConfig))
+        val streamGraph = createStreamGraph(graphConfig)
+        val threads = FakeThreads.fromTestScope(this)
+        val sessionFactory = AndroidPSessionFactory(threads, graphConfig, streamGraph)
+        val stream1 = streamGraph[cameraStreamConfig]!!
         val stream1Output = stream1.outputs.first()
 
         val surface = fakeSurfaces.createFakeSurface(stream1Output.size)
-        val threads = FakeThreads.fromTestScope(this)
 
         val result =
             sessionFactory.create(
@@ -152,7 +204,7 @@ internal class CaptureSessionFactoryTest {
                             closeCaptureSessionOnDisconnect = false,
                         ),
                         concurrentSessionSequencer = null,
-                        streamMap,
+                        streamGraph,
                         StrictMode(true),
                         threads,
                         this,
@@ -314,7 +366,7 @@ internal class CaptureSessionFactoryTest {
 
     @Test
     @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    fun buildOutputConfigurations_wiresUseReadoutTimestamp() = runTest {
+    fun buildOutputConfigurations_wiresUseReadoutTimestamp() {
         val surface1 = fakeSurfaces.createFakeSurface(Size(640, 480))
         val surface2 = fakeSurfaces.createFakeSurface(Size(640, 480))
 
@@ -345,14 +397,7 @@ internal class CaptureSessionFactoryTest {
                     listOf(streamWithReadout, streamWithoutReadout, deferredStreamWithReadout),
             )
 
-        val component: Camera2CaptureSessionTestComponent =
-            DaggerCamera2CaptureSessionTestComponent.builder()
-                .fakeCameraPipeModule(FakeCameraPipeModule(context, testCamera))
-                .fakeCameraGraphModule(FakeCameraGraphModule(customGraphConfig))
-                .threadConfigModule(ThreadConfigModule(CameraPipe.ThreadConfig()))
-                .build()
-
-        val streamMap = component.streamMap()
+        val streamMap = createStreamGraph(customGraphConfig)
         val s1 = streamMap[streamWithReadout]!!
         val s2 = streamMap[streamWithoutReadout]!!
         val s3 = streamMap[deferredStreamWithReadout]!!
@@ -388,111 +433,4 @@ internal class CaptureSessionFactoryTest {
             .isFalse()
         assertThat(Api34Compat.isReadoutTimestampEnabled(deferredConfig)).isTrue()
     }
-}
-
-@Singleton
-@CameraGraphScope
-@Camera2ControllerScope
-@Component(
-    modules =
-        [
-            FakeCameraGraphModule::class,
-            FakeCameraPipeModule::class,
-            Camera2CaptureSessionsModule::class,
-            FakeCamera2Module::class,
-        ]
-)
-internal interface Camera2CaptureSessionTestComponent {
-    fun graphConfig(): CameraGraph.Config
-
-    fun sessionFactory(): CaptureSessionFactory
-
-    fun streamMap(): StreamGraphImpl
-}
-
-/** Utility module for testing the Dagger generated graph with a a reasonable default config. */
-@Module(includes = [ThreadConfigModule::class, CameraPipeModule::class])
-class FakeCameraPipeModule(
-    private val context: Context,
-    private val fakeCamera: RobolectricCameras.FakeCamera,
-) {
-    @Provides fun provideFakeCamera() = fakeCamera
-
-    @Provides @Singleton fun provideFakeCameraPipeConfig() = CameraPipe.Config(context)
-
-    @Provides @Singleton fun provideFakeCameraPipeFlags(config: CameraPipe.Config) = config.flags
-
-    @Provides
-    @Singleton
-    @DefaultCameraBackend
-    fun provideCameraPipeCameraBackend(): CameraBackend =
-        FakeCameraBackend(mapOf(fakeCamera.metadata.camera to fakeCamera.metadata))
-}
-
-@Module(includes = [SharedCameraGraphModules::class])
-class FakeCameraGraphModule(private val customGraphConfig: CameraGraph.Config? = null) {
-    @Provides
-    @CameraGraphScope
-    fun provideFakeCameraMetadata(fakeCamera: RobolectricCameras.FakeCamera) = fakeCamera.metadata
-
-    @Provides
-    @CameraGraphScope
-    fun provideFakeGraphConfig(fakeCamera: RobolectricCameras.FakeCamera): CameraGraph.Config {
-        if (customGraphConfig != null) {
-            return customGraphConfig
-        }
-        val stream = CameraStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888)
-        return CameraGraph.Config(camera = fakeCamera.cameraId, streams = listOf(stream))
-    }
-
-    @Provides
-    @CameraGraphScope
-    fun provideFakeCameraController(
-        cameraContext: CameraContext,
-        cameraGraphConfig: CameraGraph.Config,
-    ): CameraController {
-        val graphId = CameraGraphId.nextId()
-        return CameraControllerSimulator(cameraContext, graphId, cameraGraphConfig, mock())
-    }
-}
-
-@Module
-class FakeCamera2Module {
-    @Provides
-    @Singleton
-    @JvmName("provideFakeCamera2MetadataProvider")
-    internal fun provideFakeCamera2MetadataProvider(
-        fakeCamera: RobolectricCameras.FakeCamera
-    ): Camera2MetadataProvider =
-        object : Camera2MetadataProvider {
-            override suspend fun getCameraMetadata(cameraId: CameraId): CameraMetadata {
-                return fakeCamera.metadata
-            }
-
-            override fun awaitCameraMetadata(cameraId: CameraId): CameraMetadata {
-                return fakeCamera.metadata
-            }
-
-            override suspend fun getCameraExtensionMetadata(
-                cameraId: CameraId,
-                extension: Int,
-            ): CameraExtensionMetadata {
-                throw UnsupportedOperationException("Unused for internal tests")
-            }
-
-            override fun awaitCameraExtensionMetadata(
-                cameraId: CameraId,
-                extension: Int,
-            ): CameraExtensionMetadata {
-                throw UnsupportedOperationException("Unused for internal tests")
-            }
-
-            override fun getSupportedCameraExtensions(cameraId: CameraId): Set<Int> {
-                throw UnsupportedOperationException("Unused for internal tests")
-            }
-
-            override fun isExtensionSupported(cameraId: CameraId, extension: Int): Boolean {
-                return awaitCameraMetadata(cameraId).isExtensionSupported(extension)
-            }
-        }
 }
