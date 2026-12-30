@@ -42,7 +42,12 @@ public class Camera2Config private constructor() {
             return from()
         }
 
-        /** Creates a [CameraXConfig] using a pre-existing `CameraPipe` instance. */
+        /**
+         * Creates a [CameraXConfig] using a pre-existing `CameraPipe` instance.
+         *
+         * When [sharedCameraPipe] is provided, CameraX does not own its lifecycle and will not shut
+         * it down when CameraX shuts down.
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         @JvmStatic
         public fun from(
