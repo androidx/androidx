@@ -26,6 +26,7 @@ import androidx.collection.floatListOf
 import androidx.compose.remote.core.operations.ColorTheme
 import androidx.compose.remote.core.operations.DrawLine
 import androidx.compose.remote.core.operations.layout.modifiers.HostActionOperation
+import androidx.compose.remote.creation.compose.state.AndroidSystemColorMap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.appwidget.R
@@ -102,6 +103,53 @@ class RemoteComposeMatrixRendererTest {
         val short = render(content, GlanceSurfaceSize(352, 88))
         assertThat(short.texts()).containsExactly("M", "12K", "T").inOrder()
         assertThat(short.operationsOfType<DrawLine>()).isEmpty()
+    }
+
+    @Test
+    fun actionRow_centersSingleActionWithoutHeroAndStartsWithHero() = runTest {
+        val withoutHero =
+            render(
+                MatrixCardContent(actions = listOf(TemplateText("Goal 55%"))),
+                GlanceSurfaceSize(176, 132),
+            )
+        val centeredRow = withoutHero.cardColumn().layoutChildren().last()
+        val centeredText = withoutHero.coreText("Goal 55%")
+        assertThat(centeredText.x + centeredText.width / 2f).isWithin(1f).of(centeredRow.width / 2f)
+
+        val withHero =
+            render(
+                MatrixCardContent(
+                    hero = Graph(floatListOf(0.5f, 1f)),
+                    actions = listOf(TemplateText("Goal 55%")),
+                ),
+                GlanceSurfaceSize(176, 264),
+            )
+        assertThat(withHero.coreText("Goal 55%").x).isWithin(1f).of(0f)
+    }
+
+    @Test
+    fun unitLabel_usesOnSurfaceVariantBesideHeadlineAndPrimaryOtherwise() = runTest {
+        suspend fun secondaryColorPair(wideHeadline: Boolean): Pair<Int, Int> {
+            val rendered =
+                render(
+                    MatrixCardContent(
+                        primary = TemplateText("48"),
+                        secondary = TemplateText("Steps"),
+                        wideHeadline = wideHeadline,
+                    ),
+                    GlanceSurfaceSize(352, 264),
+                )
+            val theme =
+                checkNotNull(rendered.document.themedColors).first {
+                    it.mId == rendered.coreText("Steps").colorId
+                }
+            return AndroidSystemColorMap.getResourceId(theme.mLightModeIndex.toInt()) to
+                AndroidSystemColorMap.getResourceId(theme.mDarkModeIndex.toInt())
+        }
+        assertThat(secondaryColorPair(wideHeadline = true))
+            .isEqualTo(android.R.color.system_neutral2_700 to android.R.color.system_neutral2_200)
+        assertThat(secondaryColorPair(wideHeadline = false))
+            .isEqualTo(android.R.color.system_accent1_600 to android.R.color.system_accent1_200)
     }
 
     @Test

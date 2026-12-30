@@ -34,4 +34,13 @@ internal object BadgeDefaults {
      * is drawn over the label's edges, as in the design.
      */
     val HorizontalPadding: Dp = 11.78.dp
+
+    /** Width of a status dot flanking the badge pill. */
+    val DotWidth: Dp = 7.dp
+
+    /** Horizontal gap separating status dots from the badge pill and from one another. */
+    val DotGap: Dp = 1.4.dp
+
+    /** Width that each dot beside a badge takes, with the gap to the next one. */
+    val DotSlotWidth: Dp = DotWidth + DotGap
 }

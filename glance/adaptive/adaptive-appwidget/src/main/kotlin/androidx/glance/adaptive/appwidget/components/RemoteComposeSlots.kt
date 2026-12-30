@@ -128,6 +128,17 @@ internal object RemoteComposePalette {
                 darkFallback = Color(0xFFEFB8C8),
             )
 
+    val onTertiary: RemoteColor
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            themedColor(
+                lightColorRes = android.R.color.system_accent3_0,
+                darkColorRes = android.R.color.system_accent3_800,
+                lightFallback = Color(0xFFFFFFFF),
+                darkFallback = Color(0xFF492532),
+            )
+
     val tertiaryContainer: RemoteColor
         @Composable
         @ReadOnlyComposable

@@ -82,6 +82,10 @@ internal fun Graph.buildRemoteViews(context: Context, layout: GraphLayout): Remo
             0,
         )
         val iconPx = GraphDefaults.CaptionIconSize.toPx(context.density)
+        views.setViewVisibility(
+            R.id.glance_adaptive_appwidget_remoteviews_chart_caption_gap,
+            visibility(startLabel != null && endLabel != null),
+        )
         views.bindCaption(
             textId = R.id.glance_adaptive_appwidget_remoteviews_chart_caption_start,
             iconId = R.id.glance_adaptive_appwidget_remoteviews_chart_caption_start_icon,
@@ -108,6 +112,10 @@ private fun Graph.buildRows(
     val views =
         RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_bar_rows)
     views.removeAllViews(R.id.glance_adaptive_appwidget_remoteviews_bars)
+    // Floor row height and spacing so rounding cannot accumulate past the slot's pixel height.
+    val rowHeightPx =
+        (rows.height.value * density).toInt().coerceAtLeast(if (rows.height.value > 0f) 1 else 0)
+    val spacingPx = (GraphDefaults.RowSpacing.value * density).toInt()
     for (index in values.indices) {
         val row =
             RemoteViews(
@@ -119,10 +127,10 @@ private fun Graph.buildRows(
                 },
             )
         // The gap above a row is its padding, which its height includes.
-        val spacing = if (index > 0) GraphDefaults.RowSpacing.toPx(density) else 0
+        val spacing = if (index > 0) spacingPx else 0
         val rowId = R.id.glance_adaptive_appwidget_remoteviews_bar_row
         row.setViewPadding(rowId, 0, spacing, 0, 0)
-        row.setInt(rowId, "setMinimumHeight", rows.height.toPx(density) + spacing)
+        row.setInt(rowId, "setMinimumHeight", rowHeightPx + spacing)
 
         val labelId = R.id.glance_adaptive_appwidget_remoteviews_bar_label
         row.setOptionalText(
@@ -138,7 +146,7 @@ private fun Graph.buildRows(
         )
         row.setOptionalText(
             R.id.glance_adaptive_appwidget_remoteviews_bar_value,
-            layout.barValues[index],
+            layout.barValues.getOrNull(index),
             GraphDefaults.LabelTextSize.value,
         )
         views.addChild(R.id.glance_adaptive_appwidget_remoteviews_bars, row, stableId = index)
@@ -151,16 +159,32 @@ private fun Graph.buildRows(
  * the weight sum of its container.
  */
 private fun RemoteViews.setGoalLine(context: Context, layout: GraphLayout) {
+    val density = context.density
+    val hasGoal = layout.goalLabel != null
+    setViewPadding(
+        R.id.glance_adaptive_appwidget_remoteviews_bars,
+        0,
+        if (hasGoal) layout.goalTopInset.toPx(density) else 0,
+        0,
+        0,
+    )
     val goalId = R.id.glance_adaptive_appwidget_remoteviews_goal
-    setViewVisibility(goalId, visibility(layout.goalLabel != null))
+    setViewVisibility(goalId, visibility(hasGoal))
     if (layout.goalLabel == null) return
     setText(
         R.id.glance_adaptive_appwidget_remoteviews_goal_label,
         layout.goalLabel,
         GraphDefaults.LabelTextSize.value,
     )
-    setViewPadding(goalId, 0, 0, 0, layout.goalBottomInset.toPx(context.density))
-    setFloat(goalId, "setWeightSum", 1f / layout.goalWeight)
+    setViewPadding(goalId, 0, 0, 0, layout.goalBottomInset.toPx(density))
+    val hasSpaceBelow = layout.goalWeight > 0f
+    setViewVisibility(
+        R.id.glance_adaptive_appwidget_remoteviews_goal_spacer,
+        visibility(hasSpaceBelow),
+    )
+    if (hasSpaceBelow) {
+        setFloat(goalId, "setWeightSum", 1f / layout.goalWeight)
+    }
 }
 
 private fun RemoteViews.bindCaption(
@@ -207,7 +231,7 @@ private fun Graph.column(
 
     views.setHorizontalItemSpacing(
         R.id.glance_adaptive_appwidget_remoteviews_bar_column,
-        gap = GraphDefaults.barSpacing(layout.tiers),
+        gap = layout.barSpacing,
         isLast = isLast,
         density = context.density,
     )

@@ -31,7 +31,6 @@ import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.ActionComponent
-import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.ContainedRing
 import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
@@ -55,8 +54,8 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
  * - **Width** decides horizontal richness: W1 stacks the header, W2 places the unit label under the
  *   headline, and wider tiers place it beside the headline while progressively admitting more bars
  *   and action values.
- * - **Height** decides which rows appear: the actions, then the hero (with its captions where they
- *   fit), then the footer at H5.
+ * - **Height** decides which rows appear: the actions, then the hero (with its captions from H4),
+ *   then the footer at H5.
  * - The narrowest, shortest containers have no room for a card, so the design draws the widget as a
  *   single ring with the metric inside: the bulb.
  */
@@ -154,16 +153,20 @@ public object TrackMatrixSelector :
         )
     }
 
-    /** What a card at [tiers] draws over the bars of [graph]: the goal at W4, and values at H5. */
-    private fun overlay(graph: Graph, tiers: SizeTiers): GraphOverlay {
+    /**
+     * What a card at [tiers] draws over the bars of [graph]: the goal at W4, and values at H5, or
+     * `null` when neither is shown.
+     */
+    private fun overlay(graph: Graph, tiers: SizeTiers): GraphOverlay? {
         val isWide = tiers.width == WidthTier.W4
         val showValues = tiers.height >= HeightTier.H5 && (isWide || tiers.width == WidthTier.W1)
+        val goalLabel =
+            if (isWide && tiers.height >= HeightTier.H4) TrackHardcodedContent.GoalLabel else null
+        if (!showValues && goalLabel == null) return null
         return GraphOverlay(
             barValues =
                 if (showValues) TrackHardcodedContent.barValues(graph.values.size) else emptyList(),
-            goalLabel =
-                if (isWide && tiers.height >= HeightTier.H4) TrackHardcodedContent.GoalLabel
-                else null,
+            goalLabel = goalLabel,
             goalFraction = TrackHardcodedContent.GoalFraction,
         )
     }
@@ -178,20 +181,16 @@ public object TrackMatrixSelector :
         }
 
     /**
-     * This graph as a card at [tiers] shows it: with only its most recent bars, and a start caption
-     * that counts them. A graph with no more bars than that keeps the app's own caption. A narrow
-     * column has no room for captions.
+     * This graph as a card at [tiers] shows it: with only its most recent bars, keeping the app's
+     * own captions so they still match its reported values. Narrow columns and H3 cards drop the
+     * captions so the bars keep enough room.
      */
     private fun Graph.recentBars(tiers: SizeTiers): Graph {
-        val count = maxBars(tiers)
-        val caption = startLabel?.let {
-            ChartLabel(
-                TrackHardcodedContent.averageLabel(count),
-                it.icon,
-                it.sensitiveReplacement,
-            )
+        val recent = lastBars(maxBars(tiers))
+        return if (tiers.width == WidthTier.W1 || tiers.height < HeightTier.H4) {
+            recent.withoutDescription()
+        } else {
+            recent
         }
-        val recent = lastBars(count, caption)
-        return if (tiers.width == WidthTier.W1) recent.withoutDescription() else recent
     }
 }

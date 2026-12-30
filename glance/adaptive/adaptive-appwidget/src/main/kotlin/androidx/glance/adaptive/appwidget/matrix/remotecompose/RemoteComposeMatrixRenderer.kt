@@ -515,8 +515,7 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
             if (primary != null) {
                 primary.PrimaryContent(
                     fontSize = card.primaryTextSize,
-                    fontWeight =
-                        if (isHeadline) RemoteComposeFonts.Bold else RemoteComposeFonts.SemiBold,
+                    fontWeight = RemoteComposeFonts.SemiBold,
                     color =
                         if (isHeadline) {
                             RemoteComposePalette.primary

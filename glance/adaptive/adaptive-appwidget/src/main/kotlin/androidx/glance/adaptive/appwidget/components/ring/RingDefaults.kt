@@ -47,7 +47,7 @@ internal object RingDefaults {
      * Far smaller than the leading ring's because here the glyph shares the ring with the value
      * rather than filling it alone.
      */
-    const val ContainedIconRatio: Float = 0.2f
+    private const val ContainedIconRatio: Float = 0.2f
 
     /**
      * Thickness of the contained ring as a fraction of its diameter, from the design's 5.09 dp
@@ -108,7 +108,9 @@ internal object RingDefaults {
     fun gapDegrees(size: Dp): Float {
         val radius = (size - StrokeWidth) / 2f
         if (radius.value <= 0f) return 0f
-        return Math.toDegrees(((StrokeWidth + EndSpacing) / radius).toDouble()).toFloat()
+        return Math.toDegrees(((StrokeWidth + EndSpacing) / radius).toDouble())
+            .toFloat()
+            .coerceAtMost(360f)
     }
 
     /**

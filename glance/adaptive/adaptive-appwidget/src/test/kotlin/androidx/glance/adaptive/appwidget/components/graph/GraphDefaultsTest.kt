@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.appwidget.components.graph
 
 import androidx.collection.floatListOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
@@ -52,7 +53,7 @@ class GraphDefaultsTest {
 
     @Test
     fun narrowColumn_keepsTheValuesWithTheirBars() {
-        val lastBars = week.lastBars(4, startLabel = null)
+        val lastBars = week.lastBars(4)
         val layout =
             GraphDefaults.layout(
                 graph = lastBars,
@@ -75,6 +76,18 @@ class GraphDefaultsTest {
             .containsExactly("9K", "12K", "10K", "14K")
         // Wider than their bars at twice the size.
         assertThat(layout(heightDp = 100, fontScale = 2f).barValues).doesNotContain("12K")
+        // Four-character values clip against the circular bottom cap of a 36 dp pill bar.
+        val wideValueLayout =
+            GraphDefaults.layout(
+                graph = week,
+                overlay = GraphOverlay(List(7) { "100K" }),
+                width = 328.dp,
+                height = 120.dp,
+                tiers = w4h5,
+                lineHeight = 15.dp,
+                fontScale = 1f,
+            )
+        assertThat(wideValueLayout.barValues.filterNotNull()).isEmpty()
     }
 
     @Test
@@ -89,7 +102,7 @@ class GraphDefaultsTest {
         val halfLabel = lineHeight / 2 + 1f
         for (labels in listOf(emptyList(), List(7) { "M" })) {
             val axisLabels = if (labels.isEmpty()) 0f else 6f + lineHeight
-            for (goal in listOf(0.3f, 0.5f, 0.8f)) {
+            for (goal in listOf(0f, 0.3f, 0.5f, 0.8f, 0.95f, 1f)) {
                 val layout =
                     GraphDefaults.layout(
                         graph = Graph(week.values, labels),
@@ -101,11 +114,75 @@ class GraphDefaultsTest {
                         fontScale = 1f,
                     )
                 val inset = layout.goalBottomInset.value
+                val topInset = layout.goalTopInset.value
                 val aroundLabel = 100f + axisLabels - inset - 2 * halfLabel
                 val center = inset + layout.goalWeight * aroundLabel + halfLabel
-                assertThat(center - axisLabels).isWithin(0.1f).of(100f * goal)
+                val barsPlot = 100f - topInset
+                if (goal == 0f && axisLabels < halfLabel) {
+                    assertThat(layout.goalWeight).isEqualTo(0f)
+                } else {
+                    assertThat(center - axisLabels).isWithin(0.1f).of(barsPlot * goal)
+                }
             }
         }
+    }
+
+    @Test
+    fun layout_hidesTheGoalLineWhenFractionIsNonFiniteOrLabelFillsPlot() {
+        for (goal in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            val layout =
+                GraphDefaults.layout(
+                    graph = week,
+                    overlay = GraphOverlay(goalLabel = "10K GOAL", goalFraction = goal),
+                    width = 328.dp,
+                    height = 100.dp,
+                    tiers = w4h5,
+                    lineHeight = 15.dp,
+                    fontScale = 1f,
+                )
+            assertThat(layout.goalLabel).isNull()
+        }
+        val oversizedLabel =
+            GraphDefaults.layout(
+                graph = week,
+                overlay = GraphOverlay(goalLabel = "10K GOAL", goalFraction = 0.5f),
+                width = 328.dp,
+                height = 60.dp,
+                tiers = w4h5,
+                lineHeight = 58.dp,
+                fontScale = 1f,
+            )
+        assertThat(oversizedLabel.goalLabel).isNull()
+    }
+
+    @Test
+    fun layout_withUnspecifiedWidth_returnsDefaultLayout() {
+        val narrow =
+            GraphDefaults.layout(
+                graph = week,
+                overlay = GraphOverlay(List(7) { "10K" }, "10K GOAL"),
+                width = Dp.Unspecified,
+                height = 192.dp,
+                tiers = SizeTiers(WidthTier.W1, HeightTier.H5),
+                lineHeight = 15.dp,
+                fontScale = 1f,
+            )
+        assertThat(narrow.rows).isNull()
+        assertThat(narrow.barValues).isEmpty()
+        assertThat(narrow.goalLabel).isNull()
+    }
+
+    @Test
+    fun lastBars_collapsesBlankRemainingLabelsToEmpty() {
+        val labeledPrefix =
+            Graph(
+                values = floatListOf(1f, 2f, 3f, 4f),
+                labels = listOf("M", "T", "", " "),
+                startLabel = ChartLabel("7 Day Avg"),
+            )
+        val sliced = labeledPrefix.lastBars(2)
+        assertThat(sliced.labels).isEmpty()
+        assertThat(sliced.startLabel?.text).isEqualTo("7 Day Avg")
     }
 
     @Test
@@ -170,10 +247,14 @@ class GraphDefaultsTest {
             )
         val layout = layout(widthDp = 72)
         assertThat(layout.rows?.height).isEqualTo(24.dp)
-        // Without axis labels a full bar spans the column.
-        for (widthDp in listOf(30, 72)) {
+        // Without axis labels a full bar spans the column; wider columns start at a full circle.
+        for (widthDp in listOf(30, 56, 72)) {
             val fractions = layout(widthDp).rows!!.barFractions
-            assertThat(fractions.min() * widthDp).isGreaterThan(24f)
+            if (widthDp >= 48) {
+                assertThat(fractions.min() * widthDp).isGreaterThan(24f)
+            } else {
+                assertThat(fractions.min()).isAtLeast(0.5f)
+            }
             assertThat(fractions.max()).isEqualTo(1f)
             // However slim the column, a larger value has a longer bar.
             assertThat(fractions.distinct()).hasSize(7)
@@ -204,6 +285,13 @@ class GraphDefaultsTest {
                         .rows!!
                 assertThat(rows.height).isAtLeast(lineHeight)
                 assertThat(rows.labelWidth).isAtMost(widthDp.dp / 3)
+                assertThat(rows.barFractions.distinct()).hasSize(7)
+                assertThat(
+                        rows.barFractions.all {
+                            it.isFinite() && it >= GraphDefaults.MinBarFraction
+                        }
+                    )
+                    .isTrue()
             }
         }
     }
@@ -217,9 +305,22 @@ class GraphDefaultsTest {
                 Triple(WidthTier.W3 to 264, 5, 36f),
                 Triple(WidthTier.W4 to 352, 7, 36f),
             )) {
-            val spacing = GraphDefaults.barSpacing(SizeTiers(width.first, HeightTier.H4)).value
+            val spacing =
+                GraphDefaults.barSpacing(
+                        SizeTiers(width.first, HeightTier.H4),
+                        barCount = bars,
+                        width = (width.second - 24).dp,
+                    )
+                    .value
             val room = width.second - 24 - spacing * (bars - 1)
             assertThat(room / bars).isWithin(1f).of(barWidth)
         }
+        // Dense direct graphs shrink spacing so bars and dots do not collapse.
+        val w2 = SizeTiers(WidthTier.W2, HeightTier.H4)
+        val denseSpacing = GraphDefaults.barSpacing(w2, barCount = 7, width = 108.dp)
+        assertThat((108.dp - denseSpacing * 6) / 7).isAtLeast(8.dp)
+        val dottedSpacing =
+            GraphDefaults.barSpacing(w2, barCount = 8, dotted = true, width = 152.dp)
+        assertThat((152.dp - dottedSpacing * 7) / 8).isAtLeast(GraphDefaults.DotSize)
     }
 }

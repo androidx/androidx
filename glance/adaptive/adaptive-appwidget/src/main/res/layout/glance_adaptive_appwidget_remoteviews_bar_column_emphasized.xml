@@ -48,7 +48,7 @@
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginBottom="6dp"
             android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.SemiBold"
-            android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_primary"
+            android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_tertiary"
             android:visibility="gone" />
     </FrameLayout>
 

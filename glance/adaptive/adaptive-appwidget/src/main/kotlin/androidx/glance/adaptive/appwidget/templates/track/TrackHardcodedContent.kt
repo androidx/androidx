@@ -21,7 +21,8 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
  * Text the design shows in the Track template that [TrackTemplate] has no field for yet, so it is
  * the design's sample text for every app.
  */
-// TODO: Delete this file once the template carries this text, so that apps can set and localize it.
+// TODO(b/584617288): Delete this file once the template carries this text, so that apps can set and
+//  localize it.
 internal object TrackHardcodedContent {
 
     /** Value in each of the last seven bars, or `null` for one too short to hold it. */
@@ -39,7 +40,4 @@ internal object TrackHardcodedContent {
 
     /** Values in the last [barCount] bars. */
     fun barValues(barCount: Int): List<String?> = BarValues.takeLast(barCount)
-
-    /** Caption of the average on a card that shows only the last [barCount] bars. */
-    fun averageLabel(barCount: Int): String = "$barCount Day Avg"
 }

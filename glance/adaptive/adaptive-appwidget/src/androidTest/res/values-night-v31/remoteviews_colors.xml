@@ -26,6 +26,7 @@
     <color name="glance_adaptive_appwidget_remoteviews_on_primary">#ff381e72</color>
     <color name="glance_adaptive_appwidget_remoteviews_secondary_container">#ff4a4458</color>
     <color name="glance_adaptive_appwidget_remoteviews_tertiary">#ffefb8c8</color>
+    <color name="glance_adaptive_appwidget_remoteviews_on_tertiary">#ff492532</color>
     <color name="glance_adaptive_appwidget_remoteviews_tertiary_container">#ff633b48</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_tertiary_container">#ffffd8e4</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_surface">#ffe6e1e5</color>

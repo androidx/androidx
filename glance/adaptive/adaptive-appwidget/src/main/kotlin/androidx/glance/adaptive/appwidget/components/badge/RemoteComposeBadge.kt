@@ -55,14 +55,8 @@ private const val BADGE_OUTLINE_WIDTH_DP = 4f
  */
 private const val BADGE_VERTICAL_FONT_PADDING_SP = 2.5f
 
-/** Width of a status dot flanking the badge pill. */
-private const val BADGE_DOT_WIDTH_DP = 7f
-
 /** Height of a status dot flanking the badge pill. */
 private const val BADGE_DOT_HEIGHT_DP = 8.8f
-
-/** Horizontal gap separating status dots from the badge pill and from one another. */
-private const val BADGE_DOT_GAP_DP = 1.4f
 
 /**
  * Draws the badge for an action slot — the RemoteCompose counterpart of [Badge.buildRemoteViews].
@@ -83,7 +77,7 @@ internal fun Badge.Content() {
         if (dotColors.isNotEmpty()) {
             StatusDot(
                 colorArgb = dotColors[0],
-                modifier = RemoteModifier.padding(end = BADGE_DOT_GAP_DP.rdp),
+                modifier = RemoteModifier.padding(end = BadgeDefaults.DotGap.rdp),
             )
         }
         RemoteBox(
@@ -126,7 +120,7 @@ internal fun Badge.Content() {
         for (index in 1 until dotColors.size) {
             StatusDot(
                 colorArgb = dotColors[index],
-                modifier = RemoteModifier.padding(start = BADGE_DOT_GAP_DP.rdp),
+                modifier = RemoteModifier.padding(start = BadgeDefaults.DotGap.rdp),
             )
         }
     }
@@ -139,7 +133,7 @@ private fun StatusDot(@ColorInt colorArgb: Int, modifier: RemoteModifier = Remot
     RemoteBox(
         modifier =
             modifier
-                .size(width = BADGE_DOT_WIDTH_DP.rdp, height = BADGE_DOT_HEIGHT_DP.rdp)
+                .size(width = BadgeDefaults.DotWidth.rdp, height = BADGE_DOT_HEIGHT_DP.rdp)
                 .clip(RemoteCircleShape)
                 .background(Color(colorArgb).rc)
     )
