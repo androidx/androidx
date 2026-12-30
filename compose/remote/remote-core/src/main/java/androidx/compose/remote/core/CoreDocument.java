@@ -2125,6 +2125,9 @@ public class CoreDocument implements Serializable {
                 }
             }
         }
+        if (handled) {
+            mRepaintNext = 1;
+        }
         return handled;
     }
 

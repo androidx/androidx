@@ -91,6 +91,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * An implementation of PaintContext for the Android Canvas. This is used to play the RemoteCompose
@@ -110,6 +111,8 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
 
     Paint mPaint = new Paint();
     List<Paint> mPaintList = new ArrayList<>();
+    private final TextPaint mAutosizeTextPaint = new TextPaint();
+    private final AtomicInteger mTextLayoutVersion = new AtomicInteger(0);
     Canvas mCanvas;
     Canvas mMainCanvas = null;
     Rect mTmpRect = new Rect(); // use in calculation of bounds
@@ -219,6 +222,12 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
 
     public void setTypefaceResolver(@NonNull TypefaceResolver typefaceResolver) {
         this.mTypefaceResolver = typefaceResolver;
+        mTextLayoutVersion.incrementAndGet();
+    }
+
+    @Override
+    public int getTextLayoutVersion() {
+        return mTextLayoutVersion.get();
     }
 
     public @NonNull Canvas getCanvas() {
@@ -520,6 +529,9 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
 
     @Override
     public void savePaint() {
+        // Use the copy constructor rather than pooling via Paint.set(mPaint): Paint.set() copies
+        // mNativePaint directly without flushing deferred mNativeColorFilter / mNativeShader state
+        // via getNativeInstance(), and Paint.reset() does not reset mNativeColorFilter.
         mPaintList.add(new Paint(mPaint));
     }
 
@@ -611,6 +623,7 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
     }
 
     private Paint.FontMetrics mCachedFontMetrics;
+    private Paint.FontMetricsInt mCachedFontMetricsInt;
 
     @Override
     public void getTextBounds(int textId, int start, int end, int flags, float @NonNull [] bounds) {
@@ -679,7 +692,10 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
             end = str.length();
         }
 
-        TextPaint textPaint = new TextPaint();
+        boolean isAutosizeProbe = (flags & PaintContext.TEXT_MEASURE_AUTOSIZE) != 0;
+        // Autosize probes are measured and discarded immediately; drawable layouts keep their
+        // TextPaint reference inside StaticLayout so each needs its own instance.
+        TextPaint textPaint = isAutosizeProbe ? mAutosizeTextPaint : new TextPaint();
 
         boolean useAdvancedFeatures =
                 (flags & (PaintContext.TEXT_MEASURE_AUTOSIZE | PaintContext.TEXT_COMPLEX)) != 0;
@@ -753,20 +769,25 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
             if ((flags & PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT) != 0) {
                 staticLayoutBuilder.setLineSpacing(add, multiplier);
             } else {
-                Paint.FontMetricsInt fontMetrics = mPaint.getFontMetricsInt();
+                if (mCachedFontMetricsInt == null) {
+                    mCachedFontMetricsInt = new Paint.FontMetricsInt();
+                }
+                mPaint.getFontMetricsInt(mCachedFontMetricsInt);
                 float targetLineHeight = mPaint.getTextSize() * multiplier + add;
                 staticLayoutBuilder.setLineSpacing(
-                        targetLineHeight - (fontMetrics.descent - fontMetrics.ascent), 1f);
+                        targetLineHeight
+                                - (mCachedFontMetricsInt.descent - mCachedFontMetricsInt.ascent),
+                        1f);
             }
             useAdvancedFeatures = true;
         }
 
         StaticLayout staticLayout = staticLayoutBuilder.build();
         if (useAdvancedFeatures) {
-            Rect bounds = new Rect(0, 0, 0, 0);
-            boolean isHyphenatedText = getTightBoundingBox(staticLayout, bounds);
+            mTmpRect.set(0, 0, 0, 0);
+            boolean isHyphenatedText = getTightBoundingBox(staticLayout, mTmpRect);
             int visibleLines = staticLayout.getLineCount();
-            if (bounds.height() > maxHeight
+            if (mTmpRect.height() > maxHeight
                     && useEllipses
                     && staticLayout.getLineCount() >= maxLines) {
                 // let's measure how many lines we can actually fit
@@ -789,9 +810,9 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
             }
             return new AndroidComputedTextLayout(
                     staticLayout,
-                    bounds.left,
-                    bounds.width(),
-                    bounds.height(),
+                    mTmpRect.left,
+                    mTmpRect.width(),
+                    mTmpRect.height(),
                     visibleLines,
                     isHyphenatedText);
         } else {
@@ -1083,7 +1104,11 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
                     } else {
                         mPaint.setTypeface(mFontInstance.getTypeface());
                     }
-                    mFontInstance.setOnLoadedListener(() -> mContext.needsRepaint());
+                    mFontInstance.setOnLoadedListener(
+                            () -> {
+                                mTextLayoutVersion.incrementAndGet();
+                                mContext.needsRepaint();
+                            });
                 }
 
                 @Override
@@ -1120,7 +1145,11 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
                     } else {
                         mPaint.setTypeface(mFontInstance.getTypeface());
                     }
-                    mFontInstance.setOnLoadedListener(() -> mContext.needsRepaint());
+                    mFontInstance.setOnLoadedListener(
+                            () -> {
+                                mTextLayoutVersion.incrementAndGet();
+                                mContext.needsRepaint();
+                            });
                 }
 
                 /*
@@ -1591,6 +1620,7 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
         // The previous canvas is finished (endFrame3D already composited the frame's 3D): drop
         // anything still deferred rather than drawing it onto that canvas.
         discardPending3D();
+        mPaintList.clear();
         // With out calling setTypeface before or after paint is reset()
         // Variable type fonts corrupt memory resulting in a
         // segmentation violation

@@ -61,6 +61,16 @@ public abstract class PaintContext {
         mNeedsRepaint = false;
     }
 
+    /**
+     * Returns a monotonically increasing version for platform text-layout state (such as typeface
+     * resolver changes or asynchronously loaded fonts). Text components caching {@link
+     * RcPlatformServices.ComputedTextLayout} instances invalidate their cache when this version
+     * changes.
+     */
+    public int getTextLayoutVersion() {
+        return 0;
+    }
+
     public PaintContext(@NonNull RemoteContext context) {
         this.mContext = context;
     }
