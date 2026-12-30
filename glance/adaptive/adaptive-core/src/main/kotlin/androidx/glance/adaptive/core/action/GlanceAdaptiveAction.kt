@@ -19,6 +19,7 @@ package androidx.glance.adaptive.core.action
 import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
+import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.core.util.BundleUtils
 
 /**
@@ -143,5 +144,17 @@ public abstract class GlanceAdaptiveAction internal constructor() {
         override fun hashCode(): Int = uri.hashCode()
 
         override fun toString(): String = "GlanceAdaptiveAction.DeeplinkAction(uri=$uri)"
+    }
+
+    /**
+     * Opens the widget's host app via its launcher activity when tapped.
+     *
+     * Resolves the launch intent using
+     * [android.content.pm.PackageManager.getLaunchIntentForPackage]. The application must declare a
+     * launcher activity; otherwise resolving this action throws [IllegalStateException].
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public object OpenAppAction : GlanceAdaptiveAction() {
+        override fun toString(): String = "GlanceAdaptiveAction.OpenAppAction"
     }
 }

@@ -368,6 +368,8 @@ internal class LiveResizeSpec(
  *   `64 × 56 dp` secondary-container pill.
  * @property quickActions Optional trailing action rail (mutually exclusive with bottom [actions]).
  * @property liveResize Optional dynamic-renderer live-resize adjustments, or `null` when static.
+ * @property action Optional tap action for the card surface itself, or `null` when only its
+ *   interactive child components handle taps.
  * @throws IllegalArgumentException if [topPadding], [leadingSize], or [headerHorizontalPadding] is
  *   negative, [primaryTextSize] is not positive, [compactHeader] is `false` while [leadingSize] is
  *   non-null, or both [actions] and [quickActions] are populated.
@@ -393,6 +395,7 @@ internal class MatrixCardContent(
     val compactTrailingPill: Boolean = false,
     val quickActions: CardQuickActions? = null,
     val liveResize: LiveResizeSpec? = null,
+    val action: GlanceAdaptiveAction? = null,
     override val hasDroppedSlots: Boolean = false,
 ) : MatrixContent {
     /** The action positions of the bottom row, leading to trailing, up to the last non-null one. */
@@ -481,6 +484,8 @@ internal class MatrixBulbContent(
  * @property quickActions Trailing action rail with sensitive descriptions already replaced on the
  *   lock screen, or `null` when hidden.
  * @property liveResize Dynamic-renderer live-resize adjustments, or `null` when static.
+ * @property action Optional tap action for the card surface itself, or `null` when only its
+ *   interactive child components handle taps.
  */
 internal class ResolvedMatrixCard(
     val tiers: SizeTiers,
@@ -510,6 +515,7 @@ internal class ResolvedMatrixCard(
     val liveResize: LiveResizeSpec? = null,
     val bottomPadding: Dp = padding,
     val topPadding: Dp = bottomPadding,
+    val action: GlanceAdaptiveAction? = null,
 ) {
     /**
      * Whether the bottom action row centers its only action. It starts at the card's edge under a
@@ -854,6 +860,7 @@ internal fun resolve(
         liveResize = content.liveResize,
         bottomPadding = verticalPaddingDp.dp,
         topPadding = topPaddingDp.dp,
+        action = content.action,
     )
 }
 
@@ -1030,7 +1037,9 @@ private fun IconTile.redacted(): IconTile {
         label = sensitiveReplacement ?: label,
         action =
             action.takeIf {
-                it is GlanceAdaptiveAction.LaunchAction || it is GlanceAdaptiveAction.DeeplinkAction
+                it is GlanceAdaptiveAction.LaunchAction ||
+                    it is GlanceAdaptiveAction.DeeplinkAction ||
+                    it is GlanceAdaptiveAction.OpenAppAction
             },
         subtitle = shownSubtitle?.withoutStrikethrough(),
         isActive = false,
@@ -1323,7 +1332,11 @@ private fun BulbComponent.shownOn(locked: Boolean): BulbComponent =
     when (this) {
         is ContainedRing -> {
             val replacement = sensitiveReplacement
-            if (locked && replacement != null) ContainedRing(progress, replacement, icon) else this
+            if (locked && replacement != null) {
+                ContainedRing(progress, replacement, icon, action = action)
+            } else {
+                this
+            }
         }
         is IconButton -> redactedIf(locked)
     }

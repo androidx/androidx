@@ -24,6 +24,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
+import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
 import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.createProgressRingBitmap
 import androidx.glance.adaptive.appwidget.components.density
@@ -66,11 +67,15 @@ internal fun Ring.buildRemoteViews(context: Context, size: Dp): RemoteViews {
  * box rounded to half its shorter axis keeps a flat run along its longer one, which reads as a
  * circle with its top and bottom sliced off. It centers itself in the bulb.
  *
- * @param context Context the views are built for.
+ * @param taps Where the bulb's tap goes, and the context its views are built for.
  * @param containerSize Diameter of the circle the bulb gives the ring.
  * @return The contained ring's views.
  */
-internal fun ContainedRing.buildRemoteViews(context: Context, containerSize: Dp): RemoteViews {
+internal fun ContainedRing.buildRemoteViews(
+    taps: RemoteViewsActions,
+    containerSize: Dp,
+): RemoteViews {
+    val context = taps.context
     val geometry = RingDefaults.containedRingGeometry(containerSize)
     val density = context.density
     val views =
@@ -121,6 +126,12 @@ internal fun ContainedRing.buildRemoteViews(context: Context, containerSize: Dp)
         ),
     )
     views.setInt(valueId, "setMaxWidth", geometry.valueEllipsisWidth.toPx(density))
+    taps.pendingIntentFor(action)?.let {
+        views.setOnClickPendingIntent(
+            R.id.glance_adaptive_appwidget_remoteviews_contained_circle,
+            it,
+        )
+    }
     return views
 }
 

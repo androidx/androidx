@@ -144,4 +144,14 @@ class GlanceWidgetActionTest {
         assertThat(action1).isNotEqualTo(differentUri)
         assertThat(action1.toString()).contains("companion://doses/123/skip")
     }
+
+    @Test
+    fun openApp_isSingletonWithExpectedString() {
+        val action = GlanceAdaptiveAction.OpenAppAction
+
+        assertThat(action).isEqualTo(GlanceAdaptiveAction.OpenAppAction)
+        assertThat(action.hashCode()).isEqualTo(GlanceAdaptiveAction.OpenAppAction.hashCode())
+        assertThat(action).isNotEqualTo(GlanceAdaptiveAction.LaunchAction<FirstActivity>())
+        assertThat(action.toString()).isEqualTo("GlanceAdaptiveAction.OpenAppAction")
+    }
 }

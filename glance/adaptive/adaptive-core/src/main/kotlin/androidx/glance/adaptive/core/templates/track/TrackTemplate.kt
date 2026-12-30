@@ -18,6 +18,7 @@ package androidx.glance.adaptive.core.templates.track
 
 import androidx.annotation.CheckResult
 import androidx.annotation.RestrictTo
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.templates.AdaptiveBlock
 import androidx.glance.adaptive.core.templates.AdaptiveChart
 import androidx.glance.adaptive.core.templates.AdaptiveText
@@ -89,6 +90,8 @@ public fun trackTemplate(block: TrackTemplateScope.() -> Unit): TrackTemplate {
  * @property secondary optional unit label or subtitle [AdaptiveText] paired with [primary]
  * @property heroVisual optional [AdaptiveChart] such as a
  *   [androidx.glance.adaptive.core.templates.BarChart]
+ * @property action optional [GlanceAdaptiveAction] run when tapping the widget, or `null` for an
+ *   inert widget
  * @throws IllegalArgumentException if `supporting` contains more than 3 items
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -99,6 +102,7 @@ internal constructor(
     public val secondary: AdaptiveText? = null,
     public val heroVisual: AdaptiveChart? = null,
     supporting: List<AdaptiveBlock> = emptyList(),
+    public val action: GlanceAdaptiveAction? = null,
 ) : GlanceAdaptiveTemplate(templateId = TEMPLATE_ID) {
 
     /** Optional supporting blocks (at most 3), ordered by priority and defensively copied. */
@@ -118,7 +122,8 @@ internal constructor(
             secondary == other.secondary &&
             smallVisual == other.smallVisual &&
             heroVisual == other.heroVisual &&
-            supporting == other.supporting
+            supporting == other.supporting &&
+            action == other.action
     }
 
     override fun hashCode(): Int {
@@ -127,12 +132,13 @@ internal constructor(
         result = 31 * result + smallVisual.hashCode()
         result = 31 * result + (heroVisual?.hashCode() ?: 0)
         result = 31 * result + supporting.hashCode()
+        result = 31 * result + (action?.hashCode() ?: 0)
         return result
     }
 
     override fun toString(): String =
         "TrackTemplate(primary=$primary, secondary=$secondary, smallVisual=$smallVisual, " +
-            "heroVisual=$heroVisual, supporting=$supporting)"
+            "heroVisual=$heroVisual, supporting=$supporting, action=$action)"
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {

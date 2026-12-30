@@ -21,4 +21,7 @@
     <item name="glance_adaptive_appwidget_remoteviews_list_checkbox_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_checkbox</item>
     <item name="glance_adaptive_appwidget_remoteviews_list_checkbox_narrow_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_checkbox_narrow</item>
     <item name="glance_adaptive_appwidget_remoteviews_list_detail_card_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_list_detail_card</item>
+
+    <!-- Distinct layout ID keeps tappable cards from being reapplied onto inert ones. -->
+    <item name="glance_adaptive_appwidget_remoteviews_matrix_card_tappable" type="layout">@layout/glance_adaptive_appwidget_remoteviews_matrix_card</item>
 </resources>

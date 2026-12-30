@@ -160,8 +160,10 @@ private fun renderMatrix(
  * A header with every slot empty is hidden, so a hero below it takes its room, as a card that is a
  * single button needs.
  *
- * The card itself is never clickable: taps belong to its interactive components, which run them
- * through [taps].
+ * When [ResolvedMatrixCard.action] is set and tappable, tapping the card runs it through [taps],
+ * while clickable child components (such as a header trailing button) still handle their own taps.
+ * Cards without a tappable card action use an inert layout so no stale click listener survives host
+ * reapplication.
  */
 private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): RemoteViews {
     val context = taps.context
@@ -169,6 +171,7 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
     val hero = card.hero
     val scrollableList = (hero as? ItemList)?.takeIf { it.isScrollable }
     val rail = card.quickActions as? CardQuickActions.AdaptiveRail
+    val cardPendingIntent = taps.pendingIntentFor(card.action)
     val cardLayout =
         when {
             rail != null && scrollableList != null ->
@@ -176,9 +179,14 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
             rail != null -> R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_with_actions
             scrollableList != null ->
                 R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_list
+            cardPendingIntent != null ->
+                R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_tappable
             else -> R.layout.glance_adaptive_appwidget_remoteviews_matrix_card
         }
     val views = RemoteViews(context.packageName, cardLayout)
+    if (cardPendingIntent != null) {
+        views.setOnClickPendingIntent(android.R.id.background, cardPendingIntent)
+    }
 
     val padding = card.padding.toPx(density)
     val topPadding = card.topPadding.toPx(density)
@@ -438,7 +446,7 @@ private fun ActionComponent.toRemoteViews(taps: RemoteViewsActions, narrow: Bool
 
 private fun BulbComponent.toRemoteViews(taps: RemoteViewsActions, containerSize: Dp): RemoteViews =
     when (this) {
-        is ContainedRing -> buildRemoteViews(taps.context, containerSize)
+        is ContainedRing -> buildRemoteViews(taps, containerSize)
         is IconButton ->
             buildRemoteViews(
                 taps,
@@ -477,5 +485,5 @@ private fun ActionComponent.isTappable(taps: RemoteViewsActions): Boolean =
 private fun BulbComponent.isTappable(taps: RemoteViewsActions): Boolean =
     when (this) {
         is IconButton -> taps.isTappable(action)
-        is ContainedRing -> false
+        is ContainedRing -> taps.isTappable(action)
     }

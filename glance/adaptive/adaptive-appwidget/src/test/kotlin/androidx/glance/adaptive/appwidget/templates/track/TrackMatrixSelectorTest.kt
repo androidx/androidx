@@ -22,6 +22,7 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
 import androidx.glance.adaptive.appwidget.matrix.resolve
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -263,6 +264,42 @@ class TrackMatrixSelectorTest {
     }
 
     @Test
+    fun action_defaultsToNullAndPropagatesExplicitActionToCardAndBulb() {
+        val defaultBulb = select(WidthTier.W1, HeightTier.H1) as MatrixBulbContent
+        assertThat((defaultBulb.component as ContainedRing).action).isNull()
+        for (width in WidthTier.entries) {
+            for (height in listOf(HeightTier.H2, HeightTier.H3, HeightTier.H4)) {
+                assertThat(card(width, height).action).isNull()
+            }
+        }
+
+        val openAppTemplate = trackTemplate {
+            smallVisual(ProgressRing(0.5f))
+            primary(AdaptiveText("4,000"))
+            action(GlanceAdaptiveAction.OpenAppAction)
+        }
+        val openAppBulb = select(WidthTier.W1, HeightTier.H1, openAppTemplate) as MatrixBulbContent
+        assertThat((openAppBulb.component as ContainedRing).action)
+            .isEqualTo(GlanceAdaptiveAction.OpenAppAction)
+        assertThat(card(WidthTier.W3, HeightTier.H3, openAppTemplate).action)
+            .isEqualTo(GlanceAdaptiveAction.OpenAppAction)
+
+        val customAction = GlanceAdaptiveAction.CallbackAction<NoOpCallback>()
+        val customTemplate = trackTemplate {
+            smallVisual(ProgressRing(0.5f))
+            primary(AdaptiveText("4,000"))
+            action(customAction)
+        }
+        val customBulb = select(WidthTier.W1, HeightTier.H1, customTemplate) as MatrixBulbContent
+        assertThat((customBulb.component as ContainedRing).action).isEqualTo(customAction)
+        assertThat(customBulb.hasDroppedSlots).isFalse()
+
+        val customCard = card(WidthTier.W3, HeightTier.H3, customTemplate)
+        assertThat(customCard.action).isEqualTo(customAction)
+        assertThat(customCard.hasDroppedSlots).isFalse()
+    }
+
+    @Test
     fun hasDroppedSlots_whenOptionalSlotsAbsent_isAlwaysFalse() {
         val absent = trackTemplate {
             smallVisual(ProgressRing(0.8f))
@@ -396,5 +433,14 @@ class TrackMatrixSelectorTest {
         const val START_LABEL = "7 Day Avg"
         const val END_LABEL = "13,843"
         const val ICON_RES = 101
+    }
+
+    private class NoOpCallback : androidx.glance.adaptive.core.action.GlanceAdaptiveActionCallback {
+        override suspend fun onAction(
+            context: android.content.Context,
+            widgetName: String,
+            widgetId: String?,
+            parameters: android.os.Bundle,
+        ) = Unit
     }
 }

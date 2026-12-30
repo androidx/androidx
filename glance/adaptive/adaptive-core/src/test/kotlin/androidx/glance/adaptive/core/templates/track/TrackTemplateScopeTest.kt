@@ -16,6 +16,8 @@
 
 package androidx.glance.adaptive.core.templates.track
 
+import android.app.Activity
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.templates.AdaptiveIcon
 import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
 import androidx.glance.adaptive.core.templates.AdaptiveText
@@ -45,6 +47,7 @@ class TrackTemplateScopeTest {
                 ChartBar(0.55f, "S"),
             )
 
+        val customAction = GlanceAdaptiveAction.LaunchAction<TestActivity>()
         val template = trackTemplate {
             smallVisual(ProgressRing(progress = 0.55f, icon = stepsIcon))
             primary(AdaptiveText("11,056", redactedText = "--"))
@@ -62,6 +65,7 @@ class TrackTemplateScopeTest {
                 add(AdaptiveText("3,118 to go", redactedText = "--"))
                 add(AdaptiveStatusTag("Z2"))
             }
+            action(customAction)
         }
 
         assertThat(template.smallVisual).isEqualTo(ProgressRing(progress = 0.55f, icon = stepsIcon))
@@ -82,6 +86,7 @@ class TrackTemplateScopeTest {
                 AdaptiveStatusTag("Z2"),
             )
             .inOrder()
+        assertThat(template.action).isEqualTo(customAction)
     }
 
     @Test
@@ -96,6 +101,7 @@ class TrackTemplateScopeTest {
         assertThat(template.secondary).isNull()
         assertThat(template.heroVisual).isNull()
         assertThat(template.supporting).isEmpty()
+        assertThat(template.action).isNull()
     }
 
     @Test
@@ -243,6 +249,14 @@ class TrackTemplateScopeTest {
                 heroVisual(BarChart(listOf(ChartBar(0.3f), ChartBar(0.7f))))
             }
         }
+        assertFailsWith<IllegalStateException> {
+            trackTemplate {
+                primary(AdaptiveText("1"))
+                smallVisual(ProgressRing(0.5f))
+                action(GlanceAdaptiveAction.OpenAppAction)
+                action(GlanceAdaptiveAction.LaunchAction<TestActivity>())
+            }
+        }
 
         // An empty first block still counts as a call.
         var secondRan = false
@@ -370,6 +384,13 @@ class TrackTemplateScopeTest {
                 assertFailsWith<IllegalStateException> { leakedTemplateScope.supporting {} }.message
             )
             .contains("after")
+        assertThat(
+                assertFailsWith<IllegalStateException> {
+                        leakedTemplateScope.action(GlanceAdaptiveAction.OpenAppAction)
+                    }
+                    .message
+            )
+            .contains("after")
 
         lateinit var leakedOnFailure: TrackTemplateScope
         assertFailsWith<IllegalArgumentException> { trackTemplate { leakedOnFailure = this } }
@@ -397,4 +418,6 @@ class TrackTemplateScopeTest {
         val hero = template.heroVisual as BarChart
         assertThat(hero.bars).containsExactly(ChartBar(0.4f, "M"), ChartBar(0.8f, "T")).inOrder()
     }
+
+    private class TestActivity : Activity()
 }

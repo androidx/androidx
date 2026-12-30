@@ -44,6 +44,8 @@ private val RingCapabilities = setOf(Capability.Tracking)
 private val GraphCapabilities = setOf(Capability.Tracking, Capability.History)
 private val BadgeCapabilities = setOf(Capability.Status)
 private val ContainedRingCapabilities = setOf(Capability.Tracking, Capability.Text)
+private val ContainedRingActionCapabilities =
+    setOf(Capability.Tracking, Capability.Text, Capability.Action)
 
 /**
  * Text, such as a metric, a unit label or a supporting value. Fits the primary, secondary and
@@ -361,6 +363,7 @@ public class Badge(
  * @property icon Optional glyph drawn above [value], tinted with the primary color.
  * @property sensitiveReplacement Text shown instead of [value] on the lock screen, or `null` when
  *   [value] is not sensitive. The progress is still drawn.
+ * @property action Action to run when tapped, or `null` for an inert bulb.
  * @throws IllegalArgumentException if [progress] is outside `[0.0, 1.0]`, or [value] or
  *   [sensitiveReplacement] is blank.
  */
@@ -370,6 +373,7 @@ public class ContainedRing(
     public val value: String,
     @DrawableRes public val icon: Int? = null,
     public val sensitiveReplacement: String? = null,
+    public val action: GlanceAdaptiveAction? = null,
 ) : BulbComponent {
     init {
         require(progress == null || progress in 0f..1f) {
@@ -382,7 +386,7 @@ public class ContainedRing(
     }
 
     override val capabilities: Set<Capability>
-        get() = ContainedRingCapabilities
+        get() = if (action != null) ContainedRingActionCapabilities else ContainedRingCapabilities
 }
 
 /**
