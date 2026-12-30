@@ -22,6 +22,7 @@ import android.widget.RemoteViews
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
+import androidx.glance.adaptive.appwidget.components.accessibilityDescription
 import androidx.glance.adaptive.appwidget.components.density
 import androidx.glance.adaptive.appwidget.components.setHorizontalItemSpacing
 import androidx.glance.adaptive.appwidget.components.setMaxSize
@@ -123,10 +124,7 @@ internal fun buildActionTileRemoteViews(
         caption?.takeIf { captionShown }?.styledText(),
         ActionTileDefaults.TextSize.value,
     )
-    cell.setContentDescription(
-        tileId,
-        if (caption != null) "${tile.label}, ${caption.value}" else tile.label,
-    )
+    cell.setContentDescription(tileId, tile.accessibilityDescription())
     taps.pendingIntentFor(tile.action)?.let { cell.setOnClickPendingIntent(tileId, it) }
     return cell
 }
