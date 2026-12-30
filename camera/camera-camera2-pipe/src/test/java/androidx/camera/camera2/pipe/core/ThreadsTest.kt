@@ -35,39 +35,42 @@ class ThreadingTest {
     @Test
     fun runBlockingCheckedThrowsOnTimeout() = runTest {
         val latch = CountDownLatch(1)
-        assertThrows<IllegalStateException> {
-            threads.runBlockingChecked(500.milliseconds) {
-                // Simulate a long call that should time out.
-                latch.await(10, TimeUnit.SECONDS)
+        try {
+            assertThrows<IllegalStateException> {
+                threads.runBlockingChecked(50.milliseconds) {
+                    // Simulate a long call that should time out.
+                    latch.await(10, TimeUnit.SECONDS)
+                }
             }
+        } finally {
+            latch.countDown()
         }
     }
 
     @Test
     fun runBlockingCheckedDoesNotThrowWhenNotTimedOut() = runTest {
-        val latch = CountDownLatch(1)
-        threads.runBlockingChecked(10.seconds) { latch.await(500, TimeUnit.MILLISECONDS) }
+        val result = threads.runBlockingChecked(10.seconds) { true }
+        assertThat(result).isTrue()
     }
 
     @Test
     fun runBlockingCheckedOrNullReturnsNullOnTimeout() = runTest {
         val latch = CountDownLatch(1)
         val result =
-            threads.runBlockingCheckedOrNull(500.milliseconds) {
-                // Simulate a long call that should time out.
-                latch.await(10, TimeUnit.SECONDS)
+            try {
+                threads.runBlockingCheckedOrNull(50.milliseconds) {
+                    // Simulate a long call that should time out.
+                    latch.await(10, TimeUnit.SECONDS)
+                }
+            } finally {
+                latch.countDown()
             }
         assertThat(result).isNull()
     }
 
     @Test
     fun runBlockingCheckedOrNullReturnsNonNullWhenNotTimeout() = runTest {
-        val latch = CountDownLatch(1)
-        val result =
-            threads.runBlockingCheckedOrNull(10.seconds) {
-                // Simulate a long call that should time out.
-                latch.await(500, TimeUnit.MILLISECONDS)
-            }
-        assertThat(result).isNotNull()
+        val result = threads.runBlockingCheckedOrNull(10.seconds) { true }
+        assertThat(result).isTrue()
     }
 }
