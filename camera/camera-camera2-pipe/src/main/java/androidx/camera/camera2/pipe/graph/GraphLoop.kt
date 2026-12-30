@@ -109,6 +109,9 @@ internal class GraphLoop(
                 "Cannot set repeating request $value with an inputRequest!"
             }
             synchronized(lock) {
+                if (closed) {
+                    return
+                }
                 val previous = _repeatingRequest
                 _repeatingRequest = value
 
@@ -134,27 +137,39 @@ internal class GraphLoop(
 
     var graphParameters: GraphParameters
         get() = synchronized(lock) { _graphParameters }
-        set(value) =
+        set(value) {
             synchronized(lock) {
+                if (closed) {
+                    return
+                }
                 _graphParameters = value
                 processingQueue.tryEmit(GraphCommand.Parameters(value, _graph3AParameters))
             }
+        }
 
     var graph3AParameters: Map<*, Any?>
         get() = synchronized(lock) { _graph3AParameters }
-        set(value) =
+        set(value) {
             synchronized(lock) {
+                if (closed) {
+                    return
+                }
                 _graph3AParameters = value
                 processingQueue.tryEmit(GraphCommand.Parameters(_graphParameters, value))
             }
+        }
 
     var requestListeners: List<Request.Listener>
         get() = synchronized(lock) { _requestListeners }
-        set(value) =
+        set(value) {
             synchronized(lock) {
+                if (closed) {
+                    return
+                }
                 _requestListeners = value
                 processingQueue.tryEmit(GraphCommand.Listeners(_requestListeners))
             }
+        }
 
     private val _captureProcessingEnabled = atomic(true)
     var captureProcessingEnabled: Boolean
@@ -178,6 +193,9 @@ internal class GraphLoop(
 
     fun trigger(parameters: Map<*, Any?>): Boolean =
         synchronized(lock) {
+            if (closed) {
+                return false
+            }
             check(_repeatingRequest != null) {
                 "Cannot submit parameters without an active repeating request!"
             }
@@ -186,6 +204,9 @@ internal class GraphLoop(
 
     fun abort() {
         synchronized(lock) {
+            if (closed) {
+                return
+            }
             _repeatingRequest = null
             processingQueue.tryEmit(GraphCommand.Abort)
         }
@@ -195,7 +216,12 @@ internal class GraphLoop(
     }
 
     fun invalidate() {
-        processingQueue.tryEmit(GraphCommand.Invalidate)
+        synchronized(lock) {
+            if (closed) {
+                return
+            }
+            processingQueue.tryEmit(GraphCommand.Invalidate)
+        }
     }
 
     override fun close() {
@@ -205,10 +231,12 @@ internal class GraphLoop(
 
             _requestProcessor?.let { processor -> shutdownScope.launch { processor.shutdown() } }
             _requestProcessor = null
+            _repeatingRequest = null
 
             // Shutdown Process - This will occur when the CameraGraph is closed:
-            // 1. Clear the _requestProcessor reference. This stops enqueued requests from being
-            //    processed, since they use the current requestProcessor instance.
+            // 1. Clear the _requestProcessor and _repeatingRequest references. This stops enqueued
+            //    requests from being processed and prevents post-close triggers from seeing a
+            //    stale repeating request.
             // 2. Emit a Shutdown call. This will clear or abort any previous requests and will
             //    close the request processor before cancelling the scope.
             processingQueue.tryEmit(GraphCommand.Shutdown)

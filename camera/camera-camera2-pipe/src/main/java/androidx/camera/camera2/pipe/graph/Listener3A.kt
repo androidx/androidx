@@ -16,6 +16,7 @@
 
 package androidx.camera.camera2.pipe.graph
 
+import androidx.annotation.GuardedBy
 import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.FrameMetadata
 import androidx.camera.camera2.pipe.Request
@@ -34,6 +35,8 @@ import javax.inject.Inject
  */
 @CameraGraphScope
 internal class Listener3A @Inject constructor() : Request.Listener, GraphLoop.Listener {
+    private val lock = Any()
+    @GuardedBy("lock") private var closed = false
     private val listeners: CopyOnWriteArrayList<Result3AStateListener> = CopyOnWriteArrayList()
 
     override fun onRequestSequenceCreated(requestMetadata: RequestMetadata) {
@@ -75,11 +78,22 @@ internal class Listener3A @Inject constructor() : Request.Listener, GraphLoop.Li
     }
 
     fun addListener(listener: Result3AStateListener) {
-        listeners.add(listener)
+        val isClosed =
+            synchronized(lock) {
+                if (closed) {
+                    true
+                } else {
+                    listeners.add(listener)
+                    false
+                }
+            }
+        if (isClosed) {
+            listener.onGraphShutdown()
+        }
     }
 
     fun removeListener(listener: Result3AStateListener) {
-        listeners.remove(listener)
+        synchronized(lock) { listeners.remove(listener) }
     }
 
     override fun onStopRepeating() {
@@ -95,8 +109,16 @@ internal class Listener3A @Inject constructor() : Request.Listener, GraphLoop.Li
     }
 
     override fun onGraphShutdown() {
-        for (listener in listeners) {
-            listener.onStopRepeating()
+        val listenersToNotify =
+            synchronized(lock) {
+                if (closed) {
+                    return
+                }
+                closed = true
+                listeners.toList().also { listeners.clear() }
+            }
+        for (listener in listenersToNotify) {
+            listener.onGraphShutdown()
         }
     }
 }

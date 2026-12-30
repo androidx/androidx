@@ -26,6 +26,7 @@ import androidx.camera.camera2.pipe.AfMode
 import androidx.camera.camera2.pipe.AwbMode
 import androidx.camera.camera2.pipe.FrameMetadata
 import androidx.camera.camera2.pipe.Lock3ABehavior
+import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestNumber
 import androidx.camera.camera2.pipe.Result3A
 import androidx.camera.camera2.pipe.core.Log
@@ -2264,6 +2265,65 @@ internal class Controller3ALock3ATest {
         val result3A = lockDeferred.await()
         assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
         assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(102L)
+    }
+
+    @Test
+    fun testLock3ANowTriggerFailureRemovesListener() = runTest {
+        val fakeGraphProcessor =
+            FakeGraphProcessor().apply {
+                repeatingRequest = Request(streams = emptyList())
+                rejectTrigger = true
+            }
+        val state3A = GraphState3A()
+        val localListener3A = Listener3A()
+        val localController3A =
+            Controller3A(fakeGraphProcessor, fakeMetadata, state3A, localListener3A)
+
+        var lockedConditionInvoked = false
+        val result =
+            localController3A
+                .lock3A(
+                    afLockBehavior = Lock3ABehavior.IMMEDIATE,
+                    lockedCondition = {
+                        lockedConditionInvoked = true
+                        true
+                    },
+                )
+                .await()
+
+        assertThat(result.status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(state3A.current.afLock).isNull()
+
+        // Verify the listener was removed and is not invoked by subsequent frame results.
+        localListener3A.onRequestSequenceCreated(
+            FakeRequestMetadata(requestNumber = RequestNumber(1))
+        )
+        localListener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(101L),
+            FakeFrameMetadata(frameNumber = CameraFrameNumber(101L)),
+        )
+        assertThat(lockedConditionInvoked).isFalse()
+    }
+
+    @Test
+    fun testLock3ANowTriggerFailureRestoresAfTriggerStartAeMode() = runTest {
+        graphState3A.update(aeMode = AeMode.ON)
+        graphProcessor.rejectTrigger = true
+
+        val result =
+            controller3A
+                .lock3A(
+                    afLockBehavior = Lock3ABehavior.IMMEDIATE,
+                    afTriggerStartAeMode = AeMode.ON_ALWAYS_FLASH,
+                )
+                .await()
+
+        assertThat(result.status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(graphState3A.current.afLock).isNull()
+        assertThat(graphState3A.current.aeMode).isEqualTo(AeMode.ON)
+        assertThat(captureSequenceProcessor.events.last().requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AE_MODE, AeMode.ON.value)
     }
 
     companion object {

@@ -486,4 +486,40 @@ internal class CameraGraphImplTest {
         assertThat(cameraController.getOutputLatency(null)?.estimatedLatencyNs)
             .isEqualTo(cameraController.outputLatencySet?.estimatedLatencyNs)
     }
+
+    @Test
+    fun acquireSessionAfterClose_failsCleanly() = testScope.runTest {
+        cameraGraph.close()
+
+        assertThat(cameraGraph.acquireSessionOrNull()).isNull()
+        assertThrows<CancellationException> { cameraGraph.acquireSession() }
+        assertThrows<CancellationException> { cameraGraph.useSession {} }
+
+        val callerScope = CoroutineScope(testScope.coroutineContext + Job())
+        val deferred = cameraGraph.useSessionIn(callerScope) { 1 }
+        deferred.join()
+        assertThat(deferred.isCancelled).isTrue()
+        assertThat(callerScope.isActive).isTrue()
+    }
+
+    @Test
+    fun close_immediatelyCancelsPendingSessionAcquireWhileActiveSessionIsHeld() =
+        testScope.runTest {
+            val activeSession = cameraGraph.acquireSession()
+            val pendingSession = async { cameraGraph.acquireSession() }
+            advanceUntilIdle()
+            assertThat(pendingSession.isCompleted).isFalse()
+
+            cameraGraph.close()
+            advanceUntilIdle()
+
+            assertThat(pendingSession.isCancelled).isTrue()
+            assertThrows<CancellationException> { pendingSession.await() }
+            assertThat(cameraGraph.acquireSessionOrNull()).isNull()
+
+            // Releasing the active caller-owned session afterward still succeeds cleanly.
+            activeSession.close()
+            advanceUntilIdle()
+            assertThat(cameraGraph.acquireSessionOrNull()).isNull()
+        }
 }

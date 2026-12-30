@@ -48,10 +48,14 @@ internal class FakeGraphProcessor(
     var closed = false
         private set
 
+    /** Whether [trigger] should reject requests and return `false`. */
+    var rejectTrigger = false
+
     private var _repeatingRequest: Request? = null
     override var repeatingRequest: Request?
         get() = _repeatingRequest
         set(value) {
+            if (closed) return
             _repeatingRequest = value
             if (value == null) {
                 graphListener3A.onStopRepeating()
@@ -84,8 +88,8 @@ internal class FakeGraphProcessor(
     }
 
     override fun trigger(parameters: Map<*, Any?>): Boolean {
+        if (closed || rejectTrigger) return false
         check(repeatingRequest != null)
-        if (closed) return false
 
         val currProcessor = processor
         val currRepeatingRequest = repeatingRequest
@@ -110,6 +114,7 @@ internal class FakeGraphProcessor(
     }
 
     override fun abort() {
+        if (closed) return
         _repeatingRequest = null
         graphListener3A.onStopRepeating()
 
@@ -147,6 +152,7 @@ internal class FakeGraphProcessor(
         }
         closed = true
         active = false
+        _repeatingRequest = null
         _requestQueue.clear()
         graphListener3A.onGraphShutdown()
     }
