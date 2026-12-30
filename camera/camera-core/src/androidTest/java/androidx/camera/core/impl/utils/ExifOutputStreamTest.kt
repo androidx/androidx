@@ -52,8 +52,8 @@ public class ExifOutputStreamTest {
         bitmap.compress(Bitmap.CompressFormat.JPEG, 95, outputStreamWithoutExif)
 
         // Verify with ExifInterface
-        val withExif = ExifInterface(fileWithExif.inputStream())
-        val withoutExif = ExifInterface(fileWithoutExif.inputStream())
+        val withExif = ExifInterface(fileWithExif)
+        val withoutExif = ExifInterface(fileWithoutExif)
 
         // Assert.
         // Model comes from default builder
