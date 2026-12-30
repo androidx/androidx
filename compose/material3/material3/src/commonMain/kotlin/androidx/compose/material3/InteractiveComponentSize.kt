@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.util.fastRoundToInt
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -149,10 +150,11 @@ internal class MinimumInteractiveModifierNode :
      */
     private fun updateAlignmentLines(sizePx: Int, placeable: Placeable) {
         val cache = getAlignmentLinesCache()
+        val top = ((sizePx - placeable.height) / 2f).fastRoundToInt().coerceAtLeast(0)
         cache[MinimumInteractiveLeftAlignmentLine] =
             ((sizePx - placeable.width) / 2f).fastRoundToInt().coerceAtLeast(0)
-        cache[MinimumInteractiveTopAlignmentLine] =
-            ((sizePx - placeable.height) / 2f).fastRoundToInt().coerceAtLeast(0)
+        cache[MinimumInteractiveTopAlignmentLine] = top
+        cache[MinimumInteractiveBottomAlignmentLine] = top + placeable.height
     }
 
     /**
@@ -162,7 +164,7 @@ internal class MinimumInteractiveModifierNode :
      */
     private fun getAlignmentLinesCache(): MutableMap<AlignmentLine, Int> =
         alignmentLinesCache
-            ?: LinkedHashMap<AlignmentLine, Int>(2).also { alignmentLinesCache = it }
+            ?: LinkedHashMap<AlignmentLine, Int>(3).also { alignmentLinesCache = it }
 }
 
 /**
@@ -178,7 +180,8 @@ internal class MinimumInteractiveModifierNode :
  *
  * The value of this alignment line is the amount of space added *above* the component's original
  * top edge. Since [Modifier.minimumInteractiveComponentSize] centers the content, an equal amount
- * of space is also added below the component.
+ * of space is also added below the component, or 1 px less if the total added space is an odd
+ * number of pixels.
  *
  * Visual representation:
  * ```
@@ -199,6 +202,17 @@ internal class MinimumInteractiveModifierNode :
  */
 public val MinimumInteractiveTopAlignmentLine: HorizontalAlignmentLine =
     HorizontalAlignmentLine(::min)
+
+/**
+ * The horizontal [AlignmentLine] representing the bottom edge of the component's original visual
+ * bounds *before* any additional space is added by [Modifier.minimumInteractiveComponentSize].
+ *
+ * When `(sizePx - contentHeight)` is odd, [Modifier.minimumInteractiveComponentSize] rounds the top
+ * offset up, leaving 1 px less space below the content than above it. Exposing the visual bottom
+ * directly lets layouts avoid assuming symmetric top and bottom touch-target padding.
+ */
+internal val MinimumInteractiveBottomAlignmentLine: HorizontalAlignmentLine =
+    HorizontalAlignmentLine(::max)
 
 /**
  * The vertical [AlignmentLine] representing the left edge of the component's original visual bounds

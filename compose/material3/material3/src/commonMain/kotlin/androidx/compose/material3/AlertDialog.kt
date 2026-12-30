@@ -498,9 +498,13 @@ private class AlertDialogFlowRowMeasurePolicy(
             var rowVisualBottom = 0
             row.fastForEach {
                 if (it.height > 0) {
-                    val space = it.minimumInteractiveVerticalSpace(minInteractiveSizePx)
-                    rowTopSpace = min(rowTopSpace, space)
-                    rowVisualBottom = max(rowVisualBottom, it.height - space)
+                    val childTopSpace = it.minimumInteractiveTopSpace(minInteractiveSizePx)
+                    rowTopSpace = min(rowTopSpace, childTopSpace)
+                    rowVisualBottom =
+                        max(
+                            rowVisualBottom,
+                            it.minimumInteractiveVisualBottom(minInteractiveSizePx, childTopSpace),
+                        )
                 }
             }
             if (index == 0) {
@@ -607,19 +611,40 @@ private class AlertDialogFlowRowMeasurePolicy(
 }
 
 /**
- * Returns the space added above (and below) this placeable by
- * [Modifier.minimumInteractiveComponentSize], or 0 if there is none.
+ * Returns the space added above this placeable by [Modifier.minimumInteractiveComponentSize], or 0
+ * if there is none.
  *
  * When a child has outer vertical padding or composite content around an interactive element, its
  * height differs from [minInteractiveSizePx] and [MinimumInteractiveTopAlignmentLine] includes the
- * offset of that outer content rather than only symmetric touch-target padding. In that case,
- * return 0 to avoid over-subtracting outer spacing or shrinking the layout past the child.
+ * offset of that outer content rather than only touch-target padding. In that case, return 0 to
+ * avoid over-subtracting outer spacing or shrinking the layout past the child.
  */
-private fun Placeable.minimumInteractiveVerticalSpace(minInteractiveSizePx: Int): Int {
+private fun Placeable.minimumInteractiveTopSpace(minInteractiveSizePx: Int): Int {
     if (minInteractiveSizePx <= 0 || height != minInteractiveSizePx) return 0
     return this[MinimumInteractiveTopAlignmentLine].let {
-        if (it == AlignmentLine.Unspecified) 0 else it.coerceIn(0, height / 2)
+        if (it == AlignmentLine.Unspecified) 0 else it.coerceIn(0, (height + 1) / 2)
     }
+}
+
+/**
+ * Returns the Y coordinate of this placeable's visual bottom edge, excluding any space added below
+ * it by [Modifier.minimumInteractiveComponentSize].
+ *
+ * Uses [MinimumInteractiveBottomAlignmentLine] so odd pixel differences between
+ * [minInteractiveSizePx] and the child's visual height (where the extra pixel goes to the top) do
+ * not over-subtract 1 px from the bottom. Falls back to symmetric spacing if a custom child only
+ * provides the public [MinimumInteractiveTopAlignmentLine].
+ */
+private fun Placeable.minimumInteractiveVisualBottom(
+    minInteractiveSizePx: Int,
+    topSpace: Int,
+): Int {
+    if (minInteractiveSizePx <= 0 || height != minInteractiveSizePx) return height
+    val bottom = this[MinimumInteractiveBottomAlignmentLine]
+    if (bottom != AlignmentLine.Unspecified) {
+        return bottom.coerceIn(topSpace, height)
+    }
+    return (height - topSpace).coerceAtLeast(topSpace)
 }
 
 internal val DialogMinWidth

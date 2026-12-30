@@ -18,6 +18,7 @@ package androidx.compose.material3
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -206,6 +208,53 @@ class InteractiveComponentSizeTest {
                 val leftValue = placeable[MinimumInteractiveLeftAlignmentLine]
                 assertThat(leftValue).isNotNull()
                 assertThat(leftValue).isEqualTo(expectedLeftLineValue)
+
+                latch.countDown()
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
+        }
+        Assert.assertTrue("Test timed out", latch.await(1, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun minimumInteractiveComponentSize_bottomAlignmentLine_oddPixelDifference() {
+        val latch = CountDownLatch(1)
+
+        rule.setContent {
+            // At density 1.75 (280dpi), 48dp = 84px and 44dp = 77px, leaving an odd 7px
+            // difference: 4px above the content and 3px below it.
+            CompositionLocalProvider(LocalDensity provides Density(1.75f)) {
+                Layout(content = { Box(Modifier.minimumInteractiveComponentSize().size(44.dp)) }) {
+                    measurables,
+                    constraints ->
+                    val placeable = measurables.first().measure(constraints)
+
+                    assertThat(placeable.height).isEqualTo(84)
+                    assertThat(placeable[MinimumInteractiveTopAlignmentLine]).isEqualTo(4)
+                    assertThat(placeable[MinimumInteractiveBottomAlignmentLine]).isEqualTo(81)
+
+                    latch.countDown()
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+            }
+        }
+        Assert.assertTrue("Test timed out", latch.await(1, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun minimumInteractiveComponentSize_bottomAlignmentLine_whenContentIsLarger() {
+        val latch = CountDownLatch(1)
+
+        rule.setContent {
+            val contentSize = LocalMinimumInteractiveComponentSize.current + 8.dp
+            Layout(
+                content = { Box(Modifier.minimumInteractiveComponentSize().size(contentSize)) }
+            ) { measurables, constraints ->
+                val placeable = measurables.first().measure(constraints)
+
+                assertThat(placeable[MinimumInteractiveTopAlignmentLine]).isEqualTo(0)
+                assertThat(placeable[MinimumInteractiveBottomAlignmentLine])
+                    .isEqualTo(placeable.height)
 
                 latch.countDown()
                 layout(placeable.width, placeable.height) { placeable.place(0, 0) }
