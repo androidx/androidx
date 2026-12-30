@@ -16,7 +16,6 @@
 
 package androidx.camera.camera2.pipe.graph
 
-import android.hardware.camera2.CaptureRequest
 import androidx.camera.camera2.pipe.CameraGraphId
 import androidx.camera.camera2.pipe.InputRequest
 import androidx.camera.camera2.pipe.Request
@@ -47,6 +46,7 @@ import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY_ABSE
 import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.common.CameraId
+import androidx.camera.common.Metadata
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -1066,11 +1066,12 @@ class GraphLoopTest {
 
     @Test
     fun updateGraphParametersFollowingSubmitContainsGraphParameters() = testScope.runTest {
+        val triggerKey = Metadata.Key<Int>("test.trigger.key")
         graphLoop.requestProcessor = grp1
         graphLoop.graphParameters = GraphParameters(mapOf(TEST_KEY to 1))
         graphLoop.repeatingRequest = request1
         graphLoop.submit(listOf(request2))
-        graphLoop.trigger(mapOf<Any, Any?>(CaptureRequest.CONTROL_AF_MODE to 1))
+        graphLoop.trigger(mapOf<Any, Any?>(triggerKey to 1))
         advanceUntilIdle()
 
         assertThat(csp1.events.size).isEqualTo(3)
@@ -1087,8 +1088,7 @@ class GraphLoopTest {
         assertThat(csp1.events[2].isRepeating).isFalse()
         assertThat(csp1.events[2].requests).containsExactly(request1)
         assertThat(csp1.events[2].graphParameters).containsEntry(TEST_KEY, 1)
-        assertThat(csp1.events[2].requiredParameters)
-            .containsEntry(CaptureRequest.CONTROL_AF_MODE, 1)
+        assertThat(csp1.events[2].requiredParameters).containsEntry(triggerKey, 1)
     }
 
     @Test
