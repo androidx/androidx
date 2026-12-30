@@ -22,6 +22,8 @@ import androidx.annotation.RawRes;
 
 import com.google.common.io.ByteStreams;
 
+import org.junit.rules.TemporaryFolder;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -44,6 +46,15 @@ final class ExifInterfaceTestUtil {
                 FileOutputStream outputStream = new FileOutputStream(file)) {
             ByteStreams.copy(inputStream, outputStream);
         }
+    }
+
+    static ExifInterface createTestExifInterface(TemporaryFolder tempFolder) throws IOException {
+        File originalFile = tempFolder.newFile();
+        File jpgFile = new File(originalFile.getAbsolutePath() + ".jpg");
+        if (!originalFile.renameTo(jpgFile)) {
+            throw new IOException("Rename from " + originalFile + " to " + jpgFile + " failed.");
+        }
+        return new ExifInterface(jpgFile.getAbsolutePath());
     }
 
     /**

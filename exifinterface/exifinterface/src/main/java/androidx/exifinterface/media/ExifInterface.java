@@ -4166,6 +4166,9 @@ public class ExifInterface {
     // Pattern to check gps timestamp
     private static final Pattern GPS_TIMESTAMP_PATTERN =
             Pattern.compile("^(\\d{2}):(\\d{2}):(\\d{2})$");
+    // Pattern to check Exif 2.31 UTC offset format (e.g. +09:00, -05:30)
+    private static final Pattern OFFSET_TIME_PATTERN =
+            Pattern.compile("^([+-])([0-9]{2}):([0-9]{2})$");
     // Pattern to check date time primary format (e.g. 2020:01:01 00:00:00)
     private static final Pattern DATETIME_PRIMARY_FORMAT_PATTERN =
             Pattern.compile("^(\\d{4}):(\\d{2}):(\\d{2})\\s(\\d{2}):(\\d{2}):(\\d{2})$");
@@ -5430,30 +5433,53 @@ public class ExifInterface {
     }
 
     /**
-     * Sets the GPS-related information. It will set GPS processing method, latitude and longitude
-     * values, GPS timestamp, and speed information at the same time.
+     * Sets the GPS-related information from {@code location}, including processing method,
+     * latitude, and longitude, plus altitude, speed, and GPS timestamp when present.
      *
-     * This method is a No-Op if the location parameter is null.
+     * <p>Altitude prefers {@link Location#getMslAltitudeMeters()} on API 34+ when available, since
+     * Exif {@link #TAG_GPS_ALTITUDE} is relative to mean sea level rather than the WGS-84
+     * ellipsoid. Absent altitude, absent speed, and non-positive timestamps are omitted and clear
+     * any previously set corresponding tags.
+     *
+     * <p>This method is a no-op if {@code location} is {@code null}.
      *
      * @param location the {@link Location} object returned by GPS service.
+     * @throws IllegalArgumentException If {@code location}'s latitude or longitude is outside the
+     *     valid range or {@code NaN}, without modifying existing GPS attributes.
      */
     public void setGpsInfo(@Nullable Location location) {
         if (location == null) {
             return;
         }
-        setAttribute(ExifInterface.TAG_GPS_PROCESSING_METHOD, location.getProvider());
         setLatLong(location.getLatitude(), location.getLongitude());
-        setAltitude(location.getAltitude());
-        // Location objects store speeds in m/sec. Translates it to km/hr here.
-        setAttribute(TAG_GPS_SPEED_REF, "K");
-        setAttribute(
-                TAG_GPS_SPEED,
-                Rational.createFromDouble(location.getSpeed() * TimeUnit.HOURS.toSeconds(1) / 1000)
-                        .toString());
-        String[] dateTime = sFormatterPrimary.get().format(
-                new Date(location.getTime())).split("\\s+", -1);
-        setAttribute(ExifInterface.TAG_GPS_DATESTAMP, dateTime[0]);
-        setAttribute(ExifInterface.TAG_GPS_TIMESTAMP, dateTime[1]);
+        setAttribute(TAG_GPS_PROCESSING_METHOD, location.getProvider());
+        if (Build.VERSION.SDK_INT >= 34 && location.hasMslAltitude()) {
+            setAltitude(location.getMslAltitudeMeters());
+        } else if (location.hasAltitude()) {
+            setAltitude(location.getAltitude());
+        } else {
+            setAttribute(TAG_GPS_ALTITUDE, null);
+            setAttribute(TAG_GPS_ALTITUDE_REF, null);
+        }
+        if (location.hasSpeed()) {
+            // Location objects store speeds in m/sec. Promote to double to avoid float
+            // overflow and precision loss when translating to km/hr.
+            double speedKmph = location.getSpeed() * (double) TimeUnit.HOURS.toSeconds(1) / 1000.0;
+            setAttribute(TAG_GPS_SPEED_REF, GPS_SPEED_KILOMETERS_PER_HOUR);
+            setAttribute(TAG_GPS_SPEED, Rational.createFromDouble(speedKmph).toString());
+        } else {
+            setAttribute(TAG_GPS_SPEED_REF, null);
+            setAttribute(TAG_GPS_SPEED, null);
+        }
+        long time = location.getTime();
+        if (time > 0) {
+            String[] dateTime = sFormatterPrimary.get().format(new Date(time)).split("\\s+", -1);
+            setAttribute(TAG_GPS_DATESTAMP, dateTime[0]);
+            setAttribute(TAG_GPS_TIMESTAMP, dateTime[1]);
+        } else {
+            setAttribute(TAG_GPS_DATESTAMP, null);
+            setAttribute(TAG_GPS_TIMESTAMP, null);
+        }
     }
 
     /**
@@ -5599,13 +5625,14 @@ public class ExifInterface {
             }
             long msecs = dateTime.getTime();
             if (offsetString != null) {
-                String sign = offsetString.substring(0, 1);
-                int hour = Integer.parseInt(offsetString.substring(1, 3));
-                int min = Integer.parseInt(offsetString.substring(4, 6));
-                if (("+".equals(sign) || "-".equals(sign))
-                        && ":".equals(offsetString.substring(3, 4))
-                        && hour <= 14 /* max UTC hour value */) {
-                    msecs += (hour * 60 + min) * 60 * 1000 * ("-".equals(sign) ? 1 : -1);
+                Matcher matcher = OFFSET_TIME_PATTERN.matcher(offsetString);
+                if (matcher.matches()) {
+                    int hour = Integer.parseInt(matcher.group(2));
+                    int min = Integer.parseInt(matcher.group(3));
+                    if (hour <= 14 /* max UTC hour value */ && min <= 59) {
+                        int sign = "-".equals(matcher.group(1)) ? 1 : -1;
+                        msecs += (hour * 60L + min) * 60_000L * sign;
+                    }
                 }
             }
 
