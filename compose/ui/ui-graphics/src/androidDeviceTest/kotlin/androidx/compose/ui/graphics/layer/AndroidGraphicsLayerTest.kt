@@ -2141,6 +2141,66 @@ class AndroidGraphicsLayerTest {
         )
     }
 
+    @Test
+    fun testSwitchingFromRecordedPathOutlineToRectClearsPathClip() {
+        val bgColor = Color.Black
+        val targetColor = Color.Red
+        graphicsLayerTest(
+            block = { graphicsContext ->
+                val layerSize = size.toIntSize()
+                val layer =
+                    graphicsContext.createGraphicsLayer().apply {
+                        clip = true
+                        setPathOutline(
+                            Path().apply { addRect(Rect(0f, 0f, size.width, size.height / 2f)) }
+                        )
+                        // Record while path clipping is active so API < 33 bakes clipPath into the
+                        // display list before switching back to a rect outline.
+                        record(size = layerSize) { drawRect(targetColor) }
+                        setRectOutline()
+                    }
+                drawRect(bgColor)
+                drawLayer(layer)
+            },
+            verify = { pixmap ->
+                with(pixmap) {
+                    assertPixelColor(targetColor, width / 2, height / 4)
+                    assertPixelColor(targetColor, width / 2, (height * 3) / 4)
+                }
+            },
+        )
+    }
+
+    @Test
+    fun testDisablingClipAfterRecordedPathOutlineClearsPathClip() {
+        val bgColor = Color.Black
+        val targetColor = Color.Red
+        graphicsLayerTest(
+            block = { graphicsContext ->
+                val layerSize = size.toIntSize()
+                val layer =
+                    graphicsContext.createGraphicsLayer().apply {
+                        clip = true
+                        setPathOutline(
+                            Path().apply { addRect(Rect(0f, 0f, size.width, size.height / 2f)) }
+                        )
+                        // Record while path clipping is active so API < 33 bakes clipPath into the
+                        // display list before disabling clip.
+                        record(size = layerSize) { drawRect(targetColor) }
+                        clip = false
+                    }
+                drawRect(bgColor)
+                drawLayer(layer)
+            },
+            verify = { pixmap ->
+                with(pixmap) {
+                    assertPixelColor(targetColor, width / 2, height / 4)
+                    assertPixelColor(targetColor, width / 2, (height * 3) / 4)
+                }
+            },
+        )
+    }
+
     private fun doSoftwareRender(target: View): Bitmap {
         val bitmap = Bitmap.createBitmap(target.width, target.height, Bitmap.Config.ARGB_8888)
         val softwareCanvas = Canvas(bitmap)

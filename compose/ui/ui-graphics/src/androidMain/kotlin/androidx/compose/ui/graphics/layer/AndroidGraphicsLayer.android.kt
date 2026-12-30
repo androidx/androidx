@@ -88,6 +88,7 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
     private var outlinePath: Path? = null
     private var roundRectClipPath: Path? = null
     private var usePathForClip = false
+    private var isDisplayListClippedByPath = false
     private var softwareDrawScope: CanvasDrawScope? = null
 
     // Paint used only in Software rendering scenarios for API 21 when rendering to a Bitmap
@@ -497,6 +498,7 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
     }
 
     private fun recordInternal() {
+        isDisplayListClippedByPath = usePathForClip && clip && outlinePath != null
         impl.record(density, layoutDirection, this, clipDrawBlock)
     }
 
@@ -933,6 +935,7 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
     private fun configureOutlineAndClip() {
         if (outlineDirty) {
             val outlineIsNeeded = clip || shadowElevation > 0f
+            var needsPathClipInDisplayList = false
             if (!outlineIsNeeded) {
                 impl.clip = false
                 impl.setOutline(null, IntSize.Zero)
@@ -949,8 +952,7 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
                     )
                     if (usePathForClip && clip) {
                         impl.clip = false
-                        // We are clipping manually so we need to re-record the displaylist
-                        impl.discardDisplayList()
+                        needsPathClipInDisplayList = true
                     } else {
                         impl.clip = clip
                     }
@@ -974,6 +976,11 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
                             .apply { alpha = this@GraphicsLayer.alpha }
                     impl.setOutline(roundRectOutline, tmpOutlineSize.roundToIntSize())
                 }
+            }
+            if (needsPathClipInDisplayList || isDisplayListClippedByPath) {
+                // Re-record the displaylist when applying or clearing manual path clipping.
+                isDisplayListClippedByPath = false
+                impl.discardDisplayList()
             }
         }
         outlineDirty = false
@@ -1049,6 +1056,7 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
     internal fun discardDisplayList() {
         // discarding means we don't draw children layer anymore and need to remove dependencies:
         childDependenciesTracker.removeDependencies { it.onRemovedFromParentLayer() }
+        isDisplayListClippedByPath = false
         impl.discardDisplayList()
     }
 
@@ -1059,6 +1067,7 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
      */
     @TestOnly
     internal fun emulateTrimMemory() {
+        isDisplayListClippedByPath = false
         impl.discardDisplayList()
     }
 
