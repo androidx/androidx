@@ -15,24 +15,76 @@
   limitations under the License.
   -->
 <!--
-  Bar chart slot component: a row of bar columns that fills the hero slot's height, then an optional
+  Bar chart slot component: a row of bar columns that fills the hero slot's height, with an optional goal
+  line over it, then an optional
   description row with start and end labels (each optionally preceded by a tinted icon).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_chart"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:gravity="center"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:id="@+id/glance_adaptive_appwidget_remoteviews_bars"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipChildren="false"
-        android:gravity="bottom"
-        android:orientation="horizontal" />
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_bars"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:gravity="bottom"
+            android:orientation="horizontal" />
+
+        <!--
+          Goal line and its label over the bars. The empty view under them takes its height from the
+          container's weightSum, set at runtime like that of a bar.
+        -->
+        <LinearLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_goal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="bottom"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_gravity="center_vertical"
+                    android:background="@drawable/glance_adaptive_appwidget_remoteviews_goal_line"
+                    android:layerType="software" />
+
+                <TextView
+                    android:id="@+id/glance_adaptive_appwidget_remoteviews_goal_label"
+                    style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end|center_vertical"
+                    android:background="@drawable/glance_adaptive_appwidget_remoteviews_pill"
+                    android:backgroundTint="@color/glance_adaptive_appwidget_remoteviews_surface_container_lowest"
+                    android:paddingStart="7dp"
+                    android:paddingTop="1dp"
+                    android:paddingEnd="7dp"
+                    android:paddingBottom="1dp"
+                    android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.SemiBold"
+                    android:textColor="@color/glance_adaptive_appwidget_remoteviews_primary" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+        </LinearLayout>
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_description"

@@ -15,7 +15,7 @@
   limitations under the License.
   -->
 <!--
-  Main card of an Information Matrix: the header, hero and supporting slots, top to bottom.
+  Main card of an Information Matrix: the header, hero, supporting and footer slots, top to bottom.
 
   Holds no content of its own. Every slot is an empty container that the matrix builder fills with
   slot components at runtime, so any template whose matrix follows this shape reuses this layout.
@@ -68,5 +68,17 @@
         android:minHeight="24dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
+        android:visibility="gone" />
+
+    <!-- Footer: a sentence about the content above, on two lines at most. -->
+    <TextView
+        android:id="@+id/glance_adaptive_appwidget_remoteviews_footer"
+        style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="2"
+        android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
+        android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_surface_variant"
         android:visibility="gone" />
 </LinearLayout>

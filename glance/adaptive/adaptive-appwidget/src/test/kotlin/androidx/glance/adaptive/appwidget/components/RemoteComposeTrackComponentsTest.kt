@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.components.badge.Content
 import androidx.glance.adaptive.appwidget.components.graph.Content
 import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
+import androidx.glance.adaptive.appwidget.components.graph.GraphLayout
 import androidx.glance.adaptive.appwidget.components.ring.Content
 import androidx.glance.adaptive.appwidget.components.text.SupportingContent
 import androidx.glance.adaptive.core.selection.HeightTier
@@ -69,6 +70,7 @@ import org.robolectric.annotation.GraphicsMode
 class RemoteComposeTrackComponentsTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val wideLayout = GraphLayout(SizeTiers(WidthTier.W4, HeightTier.H4))
 
     @Test
     fun ring_rendersProgressArcAndOptionalGlyph() = runTest {
@@ -209,7 +211,7 @@ class RemoteComposeTrackComponentsTest {
             )
         val rendered =
             captureAndRender(context, widthDp = 308, heightDp = 120) {
-                week.Content(SizeTiers(WidthTier.W4, HeightTier.H4))
+                week.Content(wideLayout)
             }
 
         val chartColumn = rendered.firstLayoutChild()
@@ -252,7 +254,7 @@ class RemoteComposeTrackComponentsTest {
             Graph(values = floatListOf(*FloatArray(8) { if (it < 6) 1f else 0f }), dotted = true)
         val dotted =
             captureAndRender(context, widthDp = 308, heightDp = 96) {
-                water.Content(SizeTiers(WidthTier.W4, HeightTier.H4))
+                water.Content(wideLayout)
             }
         val barsRow = dotted.firstLayoutChild().layoutChildren().first { it is RowLayout }
         val columns = barsRow.layoutChildren().filterIsInstance<ColumnLayout>()
@@ -274,7 +276,7 @@ class RemoteComposeTrackComponentsTest {
             )
         val renderedCaptioned =
             captureAndRender(context, widthDp = 308, heightDp = 140) {
-                captioned.Content(SizeTiers(WidthTier.W4, HeightTier.H4))
+                captioned.Content(wideLayout)
             }
         assertThat(renderedCaptioned.texts())
             .containsExactly("M", "T", "W", "7 Day Avg", "13,843")
@@ -484,6 +486,10 @@ class RemoteComposeTrackComponentsTest {
             "glance_adaptive_appwidget_remoteviews_surface_container_highest" to
                 {
                     RemoteComposePalette.surfaceContainerHighest
+                },
+            "glance_adaptive_appwidget_remoteviews_surface_container_lowest" to
+                {
+                    RemoteComposePalette.surfaceContainerLowest
                 },
         )
 

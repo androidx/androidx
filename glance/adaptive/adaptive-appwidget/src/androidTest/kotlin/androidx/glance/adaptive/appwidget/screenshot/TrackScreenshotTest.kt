@@ -123,13 +123,13 @@ class TrackScreenshotTest(private val case: Case) {
                 BarChart(
                     bars =
                         listOf(
-                            ChartBar(1_700f / 10_000f, "T", isEmphasized = 1_700f >= 10_000f),
-                            ChartBar(3_000f / 10_000f, "F", isEmphasized = 3_000f >= 10_000f),
-                            ChartBar(4_600f / 10_000f, "S", isEmphasized = 4_600f >= 10_000f),
-                            ChartBar(10_000f / 10_000f, "S", isEmphasized = 10_000f >= 10_000f),
-                            ChartBar(3_400f / 10_000f, "M", isEmphasized = 3_400f >= 10_000f),
-                            ChartBar(9_100f / 10_000f, "T", isEmphasized = 9_100f >= 10_000f),
-                            ChartBar(10_000f / 10_000f, "W", isEmphasized = 10_000f >= 10_000f),
+                            ChartBar(0.23f, "T"),
+                            ChartBar(0.45f, "F"),
+                            ChartBar(0.65f, "S"),
+                            ChartBar(0.95f, "S", isEmphasized = true),
+                            ChartBar(0.30f, "M"),
+                            ChartBar(0.80f, "T"),
+                            ChartBar(0.94f, "W", isEmphasized = true),
                         ),
                     startLabel = ChartLabel(AdaptiveText("7 Day Avg")),
                     endLabel = ChartLabel(AdaptiveText("13,843 steps")),

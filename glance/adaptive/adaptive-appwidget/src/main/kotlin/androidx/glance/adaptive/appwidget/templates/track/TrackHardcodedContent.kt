@@ -24,6 +24,22 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
 // TODO: Delete this file once the template carries this text, so that apps can set and localize it.
 internal object TrackHardcodedContent {
 
+    /** Value in each of the last seven bars, or `null` for one too short to hold it. */
+    private val BarValues: List<String?> = listOf(null, "7K", "9K", "12K", null, "10K", "14K")
+
+    /** Label of the goal line. */
+    const val GoalLabel: String = "10K GOAL"
+
+    /** Height of the goal line, as a fraction of a full bar. */
+    const val GoalFraction: Float = 0.83f
+
+    /** Text at the bottom of the tallest cards. */
+    const val Footer: String =
+        "Averaging 1,240 more steps/day than last week. Keep up your momentum toward your 20K goal."
+
+    /** Values in the last [barCount] bars. */
+    fun barValues(barCount: Int): List<String?> = BarValues.takeLast(barCount)
+
     /** Caption of the average on a card that shows only the last [barCount] bars. */
     fun averageLabel(barCount: Int): String = "$barCount Day Avg"
 }

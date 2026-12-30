@@ -37,6 +37,7 @@ private val NominalHeightDp =
         HeightTier.H2 to 132,
         HeightTier.H3 to 176,
         HeightTier.H4 to 264,
+        HeightTier.H5 to 352,
     )
 
 /** The container size the design nominates for a cell of the breakpoint matrix. */

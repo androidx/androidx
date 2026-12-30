@@ -238,6 +238,17 @@ internal object RemoteComposePalette {
                 darkFallback = Color(0xFF36343B),
             )
 
+    val surfaceContainerLowest: RemoteColor
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            themedColor(
+                lightColorRes = android.R.color.system_neutral1_0,
+                darkColorRes = android.R.color.system_neutral1_900,
+                lightFallback = Color(0xFFFFFFFF),
+                darkFallback = Color(0xFF0F0D13),
+            )
+
     val dotMuted: RemoteColor
         @Composable @ReadOnlyComposable get() = primary.copy(alpha = DOT_MUTED_ALPHA.rf)
 

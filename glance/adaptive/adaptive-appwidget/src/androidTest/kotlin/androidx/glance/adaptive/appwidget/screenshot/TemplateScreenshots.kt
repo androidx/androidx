@@ -73,8 +73,8 @@ internal fun templateScreenshotRule(): AndroidXScreenshotTestRule =
 
 /**
  * The containers of the design's density matrix, by tier: the card sizes the Figma matrix draws (W1
- * 88, W2 177, W3 264 and W4 344 dp wide; H1 88, H2 132, H3 176 and H4 264 dp tall), and the Mini
- * layouts of the lock screen.
+ * 88, W2 177, W3 264 and W4 344 dp wide; H1 88, H2 132, H3 176, H4 264 and H5 352 dp tall), and the
+ * Mini layouts of the lock screen.
  *
  * @property widthDp Width of the container.
  * @property heightDp Height of the container.
@@ -89,18 +89,22 @@ internal enum class TierSize(
     W1H2(W1_DP, H2_DP),
     W1H3(W1_DP, H3_DP),
     W1H4(W1_DP, H4_DP),
+    W1H5(W1_DP, H5_DP),
     W2H1(W2_DP, H1_DP),
     W2H2(W2_DP, H2_DP),
     W2H3(W2_DP, H3_DP),
     W2H4(W2_DP, H4_DP),
+    W2H5(W2_DP, H5_DP),
     W3H1(W3_DP, H1_DP),
     W3H2(W3_DP, H2_DP),
     W3H3(W3_DP, H3_DP),
     W3H4(W3_DP, H4_DP),
+    W3H5(W3_DP, H5_DP),
     W4H1(W4_DP, H1_DP),
     W4H2(W4_DP, H2_DP),
     W4H3(W4_DP, H3_DP),
     W4H4(W4_DP, H4_DP),
+    W4H5(W4_DP, H5_DP),
 
     /** The Mini bulb: a round button, on the lock screen. */
     MINI_BULB(56, 56, AppWidgetSurface.MOBILE_LOCK_SCREEN),
@@ -121,6 +125,7 @@ private const val H1_DP = 88
 private const val H2_DP = 132
 private const val H3_DP = 176
 private const val H4_DP = 264
+private const val H5_DP = 352
 
 /**
  * Draws [template] as [renderer] lays it out for [size], into a bitmap exactly as large as the

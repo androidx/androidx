@@ -24,6 +24,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.collection.floatListOf
 import androidx.compose.remote.core.operations.ColorTheme
+import androidx.compose.remote.core.operations.DrawLine
 import androidx.compose.remote.core.operations.layout.modifiers.HostActionOperation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +33,7 @@ import androidx.glance.adaptive.appwidget.components.RenderedDocument
 import androidx.glance.adaptive.appwidget.components.TEST_VECTOR_GLYPH
 import androidx.glance.adaptive.appwidget.components.captureAndRender
 import androidx.glance.adaptive.appwidget.components.dpToPx
+import androidx.glance.adaptive.appwidget.components.graph.GraphOverlay
 import androidx.glance.adaptive.appwidget.components.layoutChildren
 import androidx.glance.adaptive.appwidget.components.list.checkboxListItem
 import androidx.glance.adaptive.appwidget.components.list.compactListItem
@@ -80,6 +82,27 @@ import org.robolectric.annotation.GraphicsMode
 class RemoteComposeMatrixRendererTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun graph_drawsTheGoalLineAndTheValuesAndTheFooter() = runTest {
+        val content =
+            MatrixCardContent(
+                hero = Graph(floatListOf(0.2f, 1f), listOf("M", "T")),
+                graphOverlay = GraphOverlay(listOf("2K", "12K"), "10K GOAL", goalFraction = 0.8f),
+                footer = TemplateText("Averaging more"),
+            )
+        val tall = render(content, GlanceSurfaceSize(352, 352))
+        assertThat(tall.texts())
+            .containsExactly("2K", "M", "12K", "T", "10K GOAL", "Averaging more")
+            .inOrder()
+        // 328 dp of 4 dp dashes, 4 dp apart.
+        assertThat(tall.operationsOfType<DrawLine>()).hasSize(41)
+
+        // Bars under 56 dp have neither, and the footer would leave them shorter still.
+        val short = render(content, GlanceSurfaceSize(352, 88))
+        assertThat(short.texts()).containsExactly("M", "12K", "T").inOrder()
+        assertThat(short.operationsOfType<DrawLine>()).isEmpty()
+    }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)

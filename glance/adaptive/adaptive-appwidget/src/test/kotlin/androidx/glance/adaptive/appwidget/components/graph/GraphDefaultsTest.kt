@@ -31,6 +31,73 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 class GraphDefaultsTest {
 
+    private val week = Graph(floatListOf(0.2f, 0.45f, 0.65f, 1f, 0.3f, 0.8f, 0.9f))
+    private val w4h5 = SizeTiers(WidthTier.W4, HeightTier.H5)
+
+    private fun layout(heightDp: Int, fontScale: Float = 1f): GraphLayout =
+        GraphDefaults.layout(
+            graph = week,
+            overlay =
+                GraphOverlay(
+                    barValues = listOf("4K", "7K", "9K", "12K", "5K", "10K", "14K"),
+                    goalLabel = "10K GOAL",
+                    goalFraction = 0.8f,
+                ),
+            width = 328.dp,
+            height = heightDp.dp,
+            tiers = w4h5,
+            lineHeight = 15.dp * fontScale,
+            fontScale = fontScale,
+        )
+
+    @Test
+    fun layout_showsOnlyTheValuesThatFitTheirBars() {
+        assertThat(layout(heightDp = 100).barValues)
+            .containsExactly(null, "7K", "9K", "12K", "5K", "10K", "14K")
+            .inOrder()
+        assertThat(layout(heightDp = 40).barValues.filterNotNull())
+            .containsExactly("9K", "12K", "10K", "14K")
+        // Wider than their bars at twice the size.
+        assertThat(layout(heightDp = 100, fontScale = 2f).barValues).doesNotContain("12K")
+    }
+
+    @Test
+    fun layout_hidesTheGoalLineOverShortBars() {
+        assertThat(layout(heightDp = 56).goalLabel).isEqualTo("10K GOAL")
+        assertThat(layout(heightDp = 55).goalLabel).isNull()
+    }
+
+    @Test
+    fun layout_centersTheGoalLabelAtTheGoalsHeight() {
+        val lineHeight = 15f
+        val halfLabel = lineHeight / 2 + 1f
+        for (labels in listOf(emptyList(), List(7) { "M" })) {
+            val axisLabels = if (labels.isEmpty()) 0f else 6f + lineHeight
+            for (goal in listOf(0.3f, 0.5f, 0.8f)) {
+                val layout =
+                    GraphDefaults.layout(
+                        graph = Graph(week.values, labels),
+                        overlay = GraphOverlay(goalLabel = "10K GOAL", goalFraction = goal),
+                        width = 328.dp,
+                        height = (100f + axisLabels).dp,
+                        tiers = w4h5,
+                        lineHeight = lineHeight.dp,
+                        fontScale = 1f,
+                    )
+                val inset = layout.goalBottomInset.value
+                val aroundLabel = 100f + axisLabels - inset - 2 * halfLabel
+                val center = inset + layout.goalWeight * aroundLabel + halfLabel
+                assertThat(center - axisLabels).isWithin(0.1f).of(100f * goal)
+            }
+        }
+    }
+
+    @Test
+    fun layout_stopsTheBarsFromGrowing() {
+        assertThat(layout(heightDp = 160).verticalInset).isEqualTo(0.dp)
+        assertThat(layout(heightDp = 200).verticalInset).isEqualTo(20.dp)
+    }
+
     @Test
     fun fit_leavesOutWhatHasNoRoom() {
         val h3 = SizeTiers(WidthTier.W2, HeightTier.H3)

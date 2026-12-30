@@ -26,6 +26,8 @@ import androidx.glance.adaptive.appwidget.components.badge.BadgeDefaults
 import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.appwidget.components.fitMetric
 import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
+import androidx.glance.adaptive.appwidget.components.graph.GraphLayout
+import androidx.glance.adaptive.appwidget.components.graph.GraphOverlay
 import androidx.glance.adaptive.appwidget.components.text.TemplateTextDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
@@ -206,6 +208,15 @@ internal object MatrixDefaults {
     /** Least height of the bottom action row, which the backends declare in its layout. */
     val ActionRowMinHeight: Dp = 24.dp
 
+    /** Type size of the footer. */
+    val FooterTextSize: TextUnit = 12.sp
+
+    /** Most lines the footer takes before it is ellipsized. */
+    const val FooterMaxLines: Int = 2
+
+    /** Gap between the footer and the slot above it, mirrored from the backends. */
+    val FooterSpacing: Dp = 4.dp
+
     /** Whether the header stacks: W1 is too narrow for the leading component beside the primary. */
     fun isStacked(tiers: SizeTiers): Boolean = tiers.width == WidthTier.W1
 }
@@ -330,6 +341,9 @@ internal class LiveResizeSpec(
  * @property hero Component for the hero slot, or `null` to hide it.
  * @property actions Components for the bottom action row, leading to trailing (mutually exclusive
  *   with [quickActions]).
+ * @property graphOverlay What to draw over the bars of a [Graph] in the [hero] slot, or `null`.
+ * @property footer Text at the bottom of the card, or `null` for none. It is hidden where it would
+ *   leave the hero too short, and on a card with a scrollable list or an action rail.
  * @property padding Padding between the widget bounds and the slots, or `null` for
  *   [MatrixDefaults.padding].
  * @property topPadding Optional top padding overriding [padding] on the top edge (for example, to
@@ -365,6 +379,8 @@ internal class MatrixCardContent(
     val trailing: TrailingComponent? = null,
     val hero: HeroComponent? = null,
     actions: List<ActionComponent?> = emptyList(),
+    val graphOverlay: GraphOverlay? = null,
+    val footer: TemplateText? = null,
     val padding: Dp? = null,
     val topPadding: Dp? = null,
     val slotSpacing: Dp? = null,
@@ -451,7 +467,9 @@ internal class MatrixBulbContent(
  * @property heroHeight Height the hero is drawn in, estimated from the container and the slots
  *   around it, for a hero that lays itself out by it, such as an icon grid capping its rows; `null`
  *   when there is no hero or the container has no size.
+ * @property graphLayout Layout of a [Graph] in the hero slot.
  * @property actions The action positions of the bottom row; empty when hidden.
+ * @property footer Text at the bottom of the card, or `null` when hidden.
  * @property headerHorizontalPadding Extra horizontal inset applied to a row header.
  * @property headerRowMinHeight Minimum height of a standard row header, clamped to the card's
  *   content height so short containers do not overflow.
@@ -481,7 +499,9 @@ internal class ResolvedMatrixCard(
     val trailingSize: Dp,
     val hero: HeroComponent?,
     val heroHeight: Dp?,
+    val graphLayout: GraphLayout,
     val actions: List<ActionComponent?>,
+    val footer: TemplateText?,
     val headerHorizontalPadding: Dp = 0.dp,
     val headerRowMinHeight: Dp = MatrixDefaults.HeaderRowMinHeight,
     val contentHeight: Dp? = null,
@@ -738,17 +758,60 @@ internal fun resolve(
     val actions = if (actionsFit) shownActions else emptyList()
     val quickActions = content.quickActions?.redactedIf(locked)
     val resolvedContentHeightDp = if (heightDp > 0f) contentHeightDp else null
+    // What the header and the actions leave of the card's height.
+    val slackDp = resolvedContentHeightDp?.let {
+        var slack = it
+        if (headerHeightDp != null) slack -= spacingDp + headerHeightDp
+        if (actionRowHeightDp > 0f) slack -= spacingDp + actionRowHeightDp
+        slack
+    }
+    val graphLineHeight =
+        (GraphDefaults.LabelTextSize.value * fontScale * PADDED_LINE_HEIGHT_RATIO).dp
+    // Only the plain card has a footer slot.
+    val hasFooterSlot =
+        content.quickActions == null && (content.hero as? ItemList)?.isScrollable != true
+    val availableFooter = content.footer?.takeIf { hasFooterSlot }?.redactedIf(locked)
+    val footerHeightDp =
+        if (availableFooter != null) {
+            estimatedFooterHeightDp(availableFooter, contentWidthDp, fontScale)
+        } else {
+            0f
+        }
+    val footerFits =
+        slackDp == null ||
+            when (val hero = content.hero) {
+                is Graph ->
+                    GraphDefaults.plotHeight(
+                        hero,
+                        (slackDp - footerHeightDp).dp,
+                        tiers,
+                        graphLineHeight,
+                    ) >= GraphDefaults.ComfortablePlotHeight
+                else -> slackDp >= footerHeightDp
+            }
+    val footer = availableFooter?.takeIf { footerFits }
     val heroHeightDp =
-        if (content.hero != null && resolvedContentHeightDp != null) {
-            var available = resolvedContentHeightDp
-            if (headerHeightDp != null) available -= spacingDp + headerHeightDp
-            if (actionRowHeightDp > 0f) available -= spacingDp + actionRowHeightDp
-            available.coerceAtLeast(0f)
+        if (content.hero != null && slackDp != null) {
+            (if (footer != null) slackDp - footerHeightDp else slackDp).coerceAtLeast(0f)
         } else {
             null
         }
+    val hero = content.hero?.shownOn(locked)?.fitTo(heroHeightDp, tiers, graphLineHeight)
+    val graphLayout =
+        if (hero is Graph) {
+            GraphDefaults.layout(
+                graph = hero,
+                overlay = content.graphOverlay,
+                width = contentWidthDp.dp,
+                height = heroHeightDp?.dp ?: Dp.Unspecified,
+                tiers = tiers,
+                lineHeight = graphLineHeight,
+                fontScale = fontScale,
+            )
+        } else {
+            GraphLayout(tiers)
+        }
 
-    val hero = content.hero?.shownOn(locked)?.fitTo(heroHeightDp, tiers, fontScale)
     val primary = content.primary?.shownOn(locked)
     val primaryTextSizeDp = spToDp(primaryTextSize.value)
     fun primaryWidthDp(font: WideEmphasizedFont?): (String) -> Float = { text ->
@@ -780,7 +843,9 @@ internal fun resolve(
         trailingSize = resolvedTrailingSizeDp.dp,
         hero = hero,
         heroHeight = heroHeightDp?.takeIf { hero != null }?.dp,
+        graphLayout = graphLayout,
         actions = actions,
+        footer = footer,
         headerHorizontalPadding = headerHorizontalPadding,
         headerRowMinHeight = headerRowMinHeightDp.dp,
         contentHeight = resolvedContentHeightDp?.dp,
@@ -812,12 +877,10 @@ private fun PrimaryComponent.fitTo(
 private fun HeroComponent.fitTo(
     heightDp: Float?,
     tiers: SizeTiers,
-    fontScale: Float,
+    graphLineHeight: Dp,
 ): HeroComponent? =
     if (this is Graph && heightDp != null) {
-        val lineHeight =
-            (GraphDefaults.LabelTextSize.value * fontScale * PADDED_LINE_HEIGHT_RATIO).dp
-        GraphDefaults.fit(this, heightDp.dp, tiers, lineHeight)
+        GraphDefaults.fit(this, heightDp.dp, tiers, graphLineHeight)
     } else {
         this
     }
@@ -1211,6 +1274,19 @@ private fun Badge.widthDp(textSizeDp: Float): Float =
     estimateTextWidthDp(label, textSizeDp) * SUPPORTING_WIDTH_RATIO +
         2 * BadgeDefaults.HorizontalPadding.value +
         dotColors.size * BADGE_DOT_SLOT_DP
+
+/** Height of [footer] with the gap above it, in DP, on a card [widthDp] wide inside its padding. */
+private fun estimatedFooterHeightDp(
+    footer: TemplateText,
+    widthDp: Float,
+    fontScale: Float,
+): Float {
+    val textSizeSp = MatrixDefaults.FooterTextSize.value
+    val fitsOneLine = estimateTextWidthDp(footer.value, textSizeSp * fontScale) <= widthDp
+    val lines = if (fitsOneLine) 1 else MatrixDefaults.FooterMaxLines
+    return MatrixDefaults.FooterSpacing.value +
+        lines * textSizeSp * fontScale * PADDED_LINE_HEIGHT_RATIO
+}
 
 /** Width this component takes beside the primary slot, in DP. */
 private fun SecondaryComponent.estimatedWidthDp(spToDp: (Float) -> Float): Float =

@@ -40,6 +40,7 @@ class SizeTiersTest {
                 HeightTier.H2,
                 HeightTier.H3,
                 HeightTier.H4,
+                HeightTier.H5,
             )
             .inOrder()
     }
@@ -110,7 +111,7 @@ class SizeTiersTest {
 
     @Test
     fun heightTier_fromDp_baselineResolution() {
-        // The design's rows: 56, 88, 132, 176, 264 dp, split at the midpoints between them.
+        // The design's rows: 56, 88, 132, 176, 264, 352 dp, split at the midpoints between them.
         assertThat(HeightTier.fromDp(56)).isEqualTo(HeightTier.H0)
         assertThat(HeightTier.fromDp(71)).isEqualTo(HeightTier.H0)
         assertThat(HeightTier.fromDp(72)).isEqualTo(HeightTier.H1)
@@ -121,6 +122,9 @@ class SizeTiersTest {
         assertThat(HeightTier.fromDp(176)).isEqualTo(HeightTier.H3)
         assertThat(HeightTier.fromDp(220)).isEqualTo(HeightTier.H4)
         assertThat(HeightTier.fromDp(264)).isEqualTo(HeightTier.H4)
+        assertThat(HeightTier.fromDp(307)).isEqualTo(HeightTier.H4)
+        assertThat(HeightTier.fromDp(308)).isEqualTo(HeightTier.H5)
+        assertThat(HeightTier.fromDp(352)).isEqualTo(HeightTier.H5)
     }
 
     @Test

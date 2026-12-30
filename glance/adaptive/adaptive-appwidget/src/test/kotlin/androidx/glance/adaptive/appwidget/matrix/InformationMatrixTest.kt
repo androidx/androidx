@@ -298,6 +298,38 @@ class InformationMatrixTest {
     }
 
     @Test
+    fun card_footerIsOnlyOnThePlainCard() {
+        val footer = TemplateText("Averaging more steps")
+        val rail = CardQuickActions.AdaptiveRail(listOf(IconButton(GLYPH, "Refresh", ACTION)))
+        assertThat(resolve(MatrixCardContent(footer = footer), at(264, 264)).footer).isNotNull()
+        assertThat(
+                resolve(MatrixCardContent(footer = footer, quickActions = rail), at(264, 264))
+                    .footer
+            )
+            .isNull()
+    }
+
+    @Test
+    fun card_footerGivesWayToTheBarsAndIsRedactedOnTheLockScreen() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.5f),
+                hero = Graph(floatListOf(1f, 2f)),
+                footer = TemplateText("Averaging more steps", sensitiveReplacement = "--"),
+            )
+        val tall = resolve(content, at(264, 264))
+        val withoutFooter =
+            resolve(MatrixCardContent(leading = content.leading, hero = content.hero), at(264, 264))
+        assertThat(tall.footer?.value).isEqualTo("Averaging more steps")
+        assertThat(tall.heroHeight!!).isLessThan(withoutFooter.heroHeight!!)
+        assertThat(resolve(content, at(264, 160)).footer).isNull()
+        assertThat(
+                resolve(content, at(264, 264, AppWidgetSurface.MOBILE_LOCK_SCREEN)).footer?.value
+            )
+            .isEqualTo("--")
+    }
+
+    @Test
     fun card_primaryTextGrowsWithTheWidth() {
         val sizes = listOf(88, 176, 264, 352).map { resolve(MatrixCardContent(), at(it, 176)) }
         assertThat(sizes.map { it.primaryTextSize }).isEqualTo(listOf(20.sp, 20.sp, 30.sp, 40.sp))

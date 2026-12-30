@@ -59,7 +59,13 @@ class QuickActionsMatrixSelectorTest {
     fun headerCard_followsTheDensityMatrix() {
         // Rows of tiles by height, and tiles across by width, as the design's matrix draws them.
         val rows =
-            mapOf(HeightTier.H1 to 0, HeightTier.H2 to 1, HeightTier.H3 to 1, HeightTier.H4 to 2)
+            mapOf(
+                HeightTier.H1 to 0,
+                HeightTier.H2 to 1,
+                HeightTier.H3 to 1,
+                HeightTier.H4 to 2,
+                HeightTier.H5 to 2,
+            )
         val columns = mapOf(WidthTier.W2 to 2, WidthTier.W3 to 3, WidthTier.W4 to 4)
         for ((width, expectedColumns) in columns) {
             for ((height, expectedRows) in rows) {
@@ -164,7 +170,13 @@ class QuickActionsMatrixSelectorTest {
     @Test
     fun withoutHeader_shortcutsTakeTheWholeCard() {
         val rows =
-            mapOf(HeightTier.H1 to 1, HeightTier.H2 to 1, HeightTier.H3 to 2, HeightTier.H4 to 2)
+            mapOf(
+                HeightTier.H1 to 1,
+                HeightTier.H2 to 1,
+                HeightTier.H3 to 2,
+                HeightTier.H4 to 2,
+                HeightTier.H5 to 2,
+            )
         val columns = mapOf(WidthTier.W2 to 2, WidthTier.W3 to 3, WidthTier.W4 to 4)
         for ((width, expectedColumns) in columns) {
             for ((height, expectedRows) in rows) {
@@ -182,7 +194,13 @@ class QuickActionsMatrixSelectorTest {
     @Test
     fun narrow_isAColumnOfTheTitleAboveOneOrTwoShortcuts() {
         val shortcuts =
-            mapOf(HeightTier.H1 to 1, HeightTier.H2 to 1, HeightTier.H3 to 1, HeightTier.H4 to 2)
+            mapOf(
+                HeightTier.H1 to 1,
+                HeightTier.H2 to 1,
+                HeightTier.H3 to 1,
+                HeightTier.H4 to 2,
+                HeightTier.H5 to 2,
+            )
         for ((height, expected) in shortcuts) {
             val column = card(WidthTier.W1, height)
             assertThat(column.leading).isNull()
@@ -259,7 +277,13 @@ class QuickActionsMatrixSelectorTest {
     @Test
     fun narrow_withoutHeader_showsTwoShortcutsFromH3() {
         val shortcuts =
-            mapOf(HeightTier.H1 to 1, HeightTier.H2 to 1, HeightTier.H3 to 2, HeightTier.H4 to 2)
+            mapOf(
+                HeightTier.H1 to 1,
+                HeightTier.H2 to 1,
+                HeightTier.H3 to 2,
+                HeightTier.H4 to 2,
+                HeightTier.H5 to 2,
+            )
         for ((height, expected) in shortcuts) {
             val column = card(WidthTier.W1, height, contacts)
             assertThat(column.primary).isNull()

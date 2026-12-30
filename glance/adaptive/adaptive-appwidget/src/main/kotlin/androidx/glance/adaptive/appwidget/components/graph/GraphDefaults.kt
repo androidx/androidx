@@ -17,12 +17,16 @@ package androidx.glance.adaptive.appwidget.components.graph
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.sp
+import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.Graph
+import kotlin.math.roundToInt
 
 /** Design values of the [Graph] component that every backend draws it with. */
 internal object GraphDefaults {
@@ -82,6 +86,86 @@ internal object GraphDefaults {
         val bars = graph.withoutDescription()
         val minHeight = if (graph.dotted) DotSize else MinBarsHeight
         return bars.takeIf { plotHeight(it, height, tiers, lineHeight) >= minHeight }
+    }
+
+    /** Height past which bars stop growing, so that the tallest card does not stretch them. */
+    private val MaxPlotHeight: Dp = 160.dp
+
+    /** Least height of the bars that a goal line, or a footer under the card, leaves readable. */
+    val ComfortablePlotHeight: Dp = 56.dp
+
+    /** Gap between the bottom of a bar and the value in it. */
+    val ValueBottomSpacing: Dp = 6.dp
+
+    /** Least gap between the value in a bar and the top of the bar. */
+    private val ValueTopSpacing: Dp = 4.dp
+
+    /** Least gap between the value in a bar and either side of the bar. */
+    private val ValueSideSpacing: Dp = 2.dp
+
+    /** Vertical padding of the goal line's label. */
+    val GoalLabelVerticalPadding: Dp = 1.dp
+
+    /** Horizontal padding of the goal line's label. */
+    val GoalLabelHorizontalPadding: Dp = 7.dp
+
+    /** Thickness of the goal line. */
+    val GoalLineThickness: Dp = 1.5.dp
+
+    /** Length of a dash of the goal line, and of the gap after it. */
+    private val GoalDashLength: Dp = 4.dp
+
+    /**
+     * Lays [graph] out with [overlay] in a hero slot [width] wide and [height] tall, or
+     * [Dp.Unspecified] when the container has no size, in which case only the bars are drawn.
+     *
+     * @param lineHeight Height of a line of the axis labels.
+     * @param fontScale The user's font scale, for the width of the values.
+     */
+    fun layout(
+        graph: Graph,
+        overlay: GraphOverlay?,
+        width: Dp,
+        height: Dp,
+        tiers: SizeTiers,
+        lineHeight: Dp,
+        fontScale: Float,
+    ): GraphLayout {
+        if (height.isUnspecified) return GraphLayout(tiers)
+        val available = plotHeight(graph, height, tiers, lineHeight)
+        val plot = minOf(available, MaxPlotHeight)
+        val inset = (available - plot) / 2
+        if (overlay == null || graph.dotted) return GraphLayout(tiers, inset)
+
+        val bars = graph.values.size
+        val barWidth = (width - barSpacing(tiers) * (bars - 1)) / bars
+        val textSizeDp = LabelTextSize.value * fontScale
+        val barValues =
+            List(overlay.barValues.size.coerceAtMost(bars)) { index ->
+                overlay.barValues[index]?.takeIf {
+                    plot * graph.fractionAt(index) >=
+                        lineHeight + ValueBottomSpacing + ValueTopSpacing &&
+                        barWidth >= estimateTextWidthDp(it, textSizeDp).dp + ValueSideSpacing * 2
+                }
+            }
+        if (overlay.goalLabel == null || plot < ComfortablePlotHeight) {
+            return GraphLayout(tiers, inset, barValues)
+        }
+        val halfLabel = lineHeight / 2 + GoalLabelVerticalPadding
+        val axisLabels = if (graph.labels.isNotEmpty()) labelSpacing(tiers) + lineHeight else 0.dp
+        val bottomInset = (axisLabels - halfLabel).coerceAtLeast(0.dp)
+        // The center of the label is at the goal's height, and the space around it shares the rest.
+        val underLabel = axisLabels + plot * overlay.goalFraction - halfLabel - bottomInset
+        val aroundLabel = axisLabels + plot - halfLabel * 2 - bottomInset
+        return GraphLayout(
+            tiers = tiers,
+            verticalInset = inset,
+            barValues = barValues,
+            goalLabel = overlay.goalLabel,
+            goalBottomInset = bottomInset,
+            goalWeight = (underLabel / aroundLabel).coerceIn(MinBarFraction, 1f),
+            goalDashes = (width / (GoalDashLength * 2)).roundToInt(),
+        )
     }
 
     /**

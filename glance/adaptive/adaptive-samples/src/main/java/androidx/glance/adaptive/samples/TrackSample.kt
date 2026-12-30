@@ -32,13 +32,13 @@ import androidx.glance.adaptive.core.templates.track.trackTemplate
 internal object TrackSample {
     private val WeeklySteps =
         listOf(
-            ChartBar(0.65f, "M"),
-            ChartBar(1.0f, "T", isEmphasized = true),
-            ChartBar(0.80f, "W"),
-            ChartBar(1.0f, "T", isEmphasized = true),
+            ChartBar(0.23f, "T"),
             ChartBar(0.45f, "F"),
-            ChartBar(1.0f, "S", isEmphasized = true),
-            ChartBar(0.55f, "S"),
+            ChartBar(0.65f, "S"),
+            ChartBar(0.95f, "S", isEmphasized = true),
+            ChartBar(0.30f, "M"),
+            ChartBar(0.80f, "T"),
+            ChartBar(0.94f, "W", isEmphasized = true),
         )
 
     val SampleData = trackTemplate {

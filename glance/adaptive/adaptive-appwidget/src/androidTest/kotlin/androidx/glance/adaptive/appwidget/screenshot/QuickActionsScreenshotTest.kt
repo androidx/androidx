@@ -249,6 +249,8 @@ class QuickActionsScreenshotTest(private val case: Case) {
         fun cases(): List<Case> = buildList {
             for ((name, template) in listOf("smarthome" to SmartHome, "contacts" to Contacts)) {
                 for (size in TierSize.entries) {
+                    // Quick Actions draws H5 as it does H4.
+                    if (size.heightDp > TierSize.W4H4.heightDp) continue
                     add(Case("quick_actions_${name}_${size.name.lowercase()}", template, size))
                 }
             }

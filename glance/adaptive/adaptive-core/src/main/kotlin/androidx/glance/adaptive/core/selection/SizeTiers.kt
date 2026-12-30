@@ -101,7 +101,7 @@ public enum class WidthTier {
     }
 }
 
-/** Standardized vertical size tiers representing canonical height breakpoint rows (H0..H4). */
+/** Standardized vertical size tiers representing canonical height breakpoint rows (H0..H5). */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public enum class HeightTier {
     /** Compact single-line tier. */
@@ -117,7 +117,10 @@ public enum class HeightTier {
     H3,
 
     /** 4-row / expanded widget layout tier. */
-    H4;
+    H4,
+
+    /** Tallest widget layout tier, with room for content under a 4-row layout. */
+    H5;
 
     public companion object {
         /**
@@ -131,7 +134,7 @@ public enum class HeightTier {
         /**
          * Resolves the canonical baseline [HeightTier] for a given [heightDp] dimension.
          *
-         * The design's size matrix draws its rows at 56, 88, 132, 176 and 264 dp. As with
+         * The design's size matrix draws its rows at 56, 88, 132, 176, 264 and 352 dp. As with
          * [WidthTier.fromDp], a container is given the row it sits nearest, so the splits below
          * fall at the midpoints between them.
          *
@@ -144,7 +147,8 @@ public enum class HeightTier {
                 heightDp < 110f -> H1
                 heightDp < 154f -> H2
                 heightDp < 220f -> H3
-                else -> H4
+                heightDp < 308f -> H4
+                else -> H5
             }
         }
     }
