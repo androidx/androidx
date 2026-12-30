@@ -25,6 +25,7 @@ import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.badge.BadgeDefaults
 import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.appwidget.components.fitMetric
+import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.text.TemplateTextDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
@@ -746,6 +747,7 @@ internal fun resolve(
             null
         }
 
+    val hero = content.hero?.shownOn(locked)?.fitTo(heroHeightDp, tiers, fontScale)
     val primary = content.primary?.shownOn(locked)
     val primaryTextSizeDp = spToDp(primaryTextSize.value)
     fun primaryWidthDp(font: WideEmphasizedFont?): (String) -> Float = { text ->
@@ -775,8 +777,8 @@ internal fun resolve(
         secondaryMaxWidth = secondaryMaxWidthDp?.dp,
         trailing = trailing,
         trailingSize = resolvedTrailingSizeDp.dp,
-        hero = content.hero?.shownOn(locked),
-        heroHeight = heroHeightDp?.dp,
+        hero = hero,
+        heroHeight = heroHeightDp?.takeIf { hero != null }?.dp,
         actions = actions,
         headerHorizontalPadding = headerHorizontalPadding,
         headerRowMinHeight = headerRowMinHeightDp.dp,
@@ -800,6 +802,23 @@ private fun PrimaryComponent.fitTo(
                 fitMetric(value, maxWidthDp, widthDp),
                 isStruckThrough = isStruckThrough,
             )
+    }
+
+/**
+ * This component without the parts a slot [heightDp] tall has no room for, if that is known, or
+ * `null` when nothing of it fits.
+ */
+private fun HeroComponent.fitTo(
+    heightDp: Float?,
+    tiers: SizeTiers,
+    fontScale: Float,
+): HeroComponent? =
+    if (this is Graph && heightDp != null) {
+        val lineHeight =
+            (GraphDefaults.LabelTextSize.value * fontScale * PADDED_LINE_HEIGHT_RATIO).dp
+        GraphDefaults.fit(this, heightDp.dp, tiers, lineHeight)
+    } else {
+        this
     }
 
 /** This component as the surface shows it: on the lock screen, sensitive text is replaced. */

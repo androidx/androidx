@@ -317,8 +317,8 @@ internal fun TemplateText.remoteTextDecoration(): RemoteTextDecoration? =
     if (isStruckThrough) RemoteTextDecoration.LineThrough else null
 
 /**
- * Draws a [RemoteText] ellipsized at its end, matching `GlanceAdaptiveAppwidgetRemoteviews.Text` in
- * `remoteviews_styles.xml`.
+ * Draws a [RemoteText], ellipsized at its end unless [overflow] says otherwise, matching
+ * `GlanceAdaptiveAppwidgetRemoteviews.Text` in `remoteviews_styles.xml`.
  */
 @RemoteComposable
 @Composable
@@ -331,6 +331,7 @@ internal fun SlotText(
     maxLines: Int = 1,
     textAlign: RemoteTextAlign? = null,
     textDecoration: RemoteTextDecoration? = null,
+    overflow: RemoteTextOverflow = RemoteTextOverflow.Ellipsis,
     style: RemoteTextStyle = RemoteTextStyle.Default,
 ) {
     RemoteText(
@@ -340,7 +341,7 @@ internal fun SlotText(
         fontSize = fontSize.toRemoteTextUnit(),
         fontWeight = fontWeight,
         textAlign = textAlign,
-        overflow = RemoteTextOverflow.Ellipsis,
+        overflow = overflow,
         maxLines = maxLines,
         style = if (textDecoration != null) style.copy(textDecoration = textDecoration) else style,
     )

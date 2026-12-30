@@ -20,7 +20,6 @@ import android.content.Context
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.IdRes
-import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.addChild
 import androidx.glance.adaptive.appwidget.components.density
@@ -29,6 +28,7 @@ import androidx.glance.adaptive.appwidget.components.setMaxSize
 import androidx.glance.adaptive.appwidget.components.setOptionalText
 import androidx.glance.adaptive.appwidget.components.toPx
 import androidx.glance.adaptive.appwidget.components.visibility
+import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
 
@@ -42,10 +42,10 @@ import androidx.glance.adaptive.core.slots.Graph
  * the columns are added to a single row, one per value of the graph, however many there are.
  *
  * @param context Context the views are built for.
- * @param barSpacing Horizontal gap between adjacent columns.
+ * @param tiers Size tiers of the card, which decide the gaps.
  * @return The graph's views.
  */
-internal fun Graph.buildRemoteViews(context: Context, barSpacing: Dp): RemoteViews {
+internal fun Graph.buildRemoteViews(context: Context, tiers: SizeTiers): RemoteViews {
     val views =
         RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_bar_chart)
 
@@ -54,7 +54,7 @@ internal fun Graph.buildRemoteViews(context: Context, barSpacing: Dp): RemoteVie
         views.addChild(
             R.id.glance_adaptive_appwidget_remoteviews_bars,
             stableId = index,
-            child = column(context, index, isLast = index == values.lastIndex, barSpacing),
+            child = column(context, index, isLast = index == values.lastIndex, tiers),
         )
     }
 
@@ -63,6 +63,13 @@ internal fun Graph.buildRemoteViews(context: Context, barSpacing: Dp): RemoteVie
         visibility(hasDescription),
     )
     if (hasDescription) {
+        views.setViewPadding(
+            R.id.glance_adaptive_appwidget_remoteviews_chart_description,
+            0,
+            GraphDefaults.captionSpacing(tiers).toPx(context.density),
+            0,
+            0,
+        )
         val iconPx = GraphDefaults.CaptionIconSize.toPx(context.density)
         views.bindCaption(
             textId = R.id.glance_adaptive_appwidget_remoteviews_chart_caption_start,
@@ -109,7 +116,7 @@ private fun Graph.column(
     context: Context,
     index: Int,
     isLast: Boolean,
-    barSpacing: Dp,
+    tiers: SizeTiers,
 ): RemoteViews {
     val layout =
         when {
@@ -124,7 +131,7 @@ private fun Graph.column(
 
     views.setHorizontalItemSpacing(
         R.id.glance_adaptive_appwidget_remoteviews_bar_column,
-        gap = barSpacing,
+        gap = GraphDefaults.barSpacing(tiers),
         isLast = isLast,
         density = context.density,
     )
@@ -140,6 +147,13 @@ private fun Graph.column(
         R.id.glance_adaptive_appwidget_remoteviews_bar_label,
         labelAt(index),
         GraphDefaults.LabelTextSize.value,
+    )
+    views.setViewPadding(
+        R.id.glance_adaptive_appwidget_remoteviews_bar_label,
+        0,
+        GraphDefaults.labelSpacing(tiers).toPx(context.density),
+        0,
+        0,
     )
     return views
 }

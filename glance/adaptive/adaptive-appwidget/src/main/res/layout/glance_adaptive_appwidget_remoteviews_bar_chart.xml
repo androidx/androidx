@@ -30,6 +30,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipChildren="false"
         android:gravity="bottom"
         android:orientation="horizontal" />
 
@@ -37,7 +38,6 @@
         android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_description"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -45,7 +45,7 @@
             android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_caption_start_icon"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
+            android:layout_marginEnd="2dp"
             android:adjustViewBounds="true"
             android:importantForAccessibility="no"
             android:scaleType="fitCenter"
@@ -72,7 +72,7 @@
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_caption_end_icon"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="2dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"

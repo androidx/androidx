@@ -98,6 +98,24 @@ class RemoteViewsMatrixRendererTest {
         )
 
     @Test
+    fun graph_labelsAreTwelveSpAndNeverShortenedToDots() {
+        val gaps =
+            listOf(176, 264).map { heightDp ->
+                val root = render(fullCard(), GlanceSurfaceSize(176, heightDp))
+                val label =
+                    root.findViewById<TextView>(
+                        R.id.glance_adaptive_appwidget_remoteviews_bar_label
+                    )
+                assertThat(label.textSize).isWithin(0.5f).of(spToPx(12f))
+                assertThat(label.ellipsize).isNull()
+                label.paddingTop
+            }
+        assertThat(gaps)
+            .containsExactly(2f.dpToPx(context.density), 6f.dpToPx(context.density))
+            .inOrder()
+    }
+
+    @Test
     fun supportingValue_isASmallCenteredLabelOnlyInANarrowColumn() {
         fun value(size: GlanceSurfaceSize, hero: Graph? = null): TextView =
             render(MatrixCardContent(hero = hero, actions = listOf(TemplateText("Goal 55%"))), size)

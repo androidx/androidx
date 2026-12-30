@@ -27,6 +27,7 @@
     android:layout_width="0dp"
     android:layout_height="match_parent"
     android:layout_weight="1"
+    android:clipToPadding="false"
     android:gravity="bottom|center_horizontal"
     android:orientation="vertical">
 
@@ -38,12 +39,19 @@
         android:background="@drawable/glance_adaptive_appwidget_remoteviews_pill"
         android:backgroundTint="@color/glance_adaptive_appwidget_remoteviews_tertiary" />
 
+    <!--
+      The negative margins, and drawing over the column's padding, let a letter wider than its column
+      run into the gaps beside it. Past those it is cut rather than replaced by dots.
+    -->
     <TextView
         android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_label"
         style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginStart="-4dp"
+        android:layout_marginEnd="-4dp"
+        android:ellipsize="none"
+        android:gravity="center_horizontal"
         android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
         android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
 </LinearLayout>

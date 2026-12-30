@@ -242,6 +242,33 @@ class InformationMatrixTest {
     }
 
     @Test
+    fun card_graphGivesUpItsCaptionsWhereTheyLeaveNoRoomForBars() {
+        val graph =
+            Graph(
+                values = floatListOf(1f, 2f),
+                labels = listOf("M", "T"),
+                startLabel = ChartLabel("7 Day Avg"),
+            )
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.5f),
+                hero = graph,
+                actions = listOf(TemplateText("Goal 55%")),
+                slotSpacing = 8.dp,
+            )
+        fun hero(heightDp: Int, fontScale: Float = 1f) =
+            resolve(content, at(264, heightDp), fontScale).hero as Graph?
+
+        assertThat(hero(176)?.hasDescription).isTrue()
+        assertThat(hero(154)?.hasDescription).isFalse()
+        assertThat(hero(264, fontScale = 2f)?.hasDescription).isTrue()
+        // Not even the bars have room.
+        val short = resolve(content, at(264, 154), fontScale = 2f)
+        assertThat(short.hero).isNull()
+        assertThat(short.heroHeight).isNull()
+    }
+
+    @Test
     fun card_secondaryTextStaysUnderAHeadlineOnlyWhereBothFit() {
         fun content(actions: List<TemplateText> = emptyList()) =
             MatrixCardContent(
