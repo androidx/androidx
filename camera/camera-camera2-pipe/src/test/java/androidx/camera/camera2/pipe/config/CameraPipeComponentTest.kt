@@ -39,6 +39,7 @@ import javax.inject.Provider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.TestScope
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -49,6 +50,21 @@ import org.robolectric.annotation.Config
 @Config(sdk = [Config.ALL_SDKS])
 internal class CameraPipeComponentTest {
     private val fakeCameraId = RobolectricCameras.create()
+    private val cameraGraphs = mutableListOf<CameraGraph>()
+    private val cameraPipeLifetimes = mutableListOf<CameraPipeLifetime>()
+
+    @After
+    fun tearDown() {
+        for (cameraGraph in cameraGraphs) {
+            cameraGraph.close()
+        }
+        cameraGraphs.clear()
+        for (lifetime in cameraPipeLifetimes) {
+            lifetime.shutdown()
+        }
+        cameraPipeLifetimes.clear()
+        RobolectricCameras.clear()
+    }
 
     @Test
     fun createCameraPipeComponent() {
@@ -61,6 +77,7 @@ internal class CameraPipeComponentTest {
         builder.cameraPipeConfigModule(module)
         builder.threadConfigModule(ThreadConfigModule(CameraPipe.ThreadConfig()))
         val component = builder.build()
+        cameraPipeLifetimes.add(component.cameraPipeLifetime())
         assertThat(component).isNotNull()
     }
 
@@ -72,6 +89,7 @@ internal class CameraPipeComponentTest {
                 .cameraPipeConfigModule(CameraPipeConfigModule(CameraPipe.Config(context)))
                 .threadConfigModule(ThreadConfigModule(CameraPipe.ThreadConfig()))
                 .build()
+        cameraPipeLifetimes.add(component.cameraPipeLifetime())
 
         val cameraId = fakeCameraId
         val config = CameraGraph.Config(camera = cameraId, streams = listOf())
@@ -90,6 +108,7 @@ internal class CameraPipeComponentTest {
                 .cameraPipeConfigModule(CameraPipeConfigModule(CameraPipe.Config(context)))
                 .threadConfigModule(ThreadConfigModule(CameraPipe.ThreadConfig()))
                 .build()
+        cameraPipeLifetimes.add(component.cameraPipeLifetime())
 
         val graphComponent =
             component
@@ -102,7 +121,7 @@ internal class CameraPipeComponentTest {
                 )
                 .build()
 
-        val graph = graphComponent.cameraGraph()
+        val graph = graphComponent.cameraGraph().also(cameraGraphs::add)
         assertThat(graph).isNotNull()
     }
 
@@ -113,6 +132,7 @@ internal class CameraPipeComponentTest {
         val metadataCache =
             Camera2MetadataCache(context, threads, Permissions(context), SystemTimeSource())
         val cameraPipeJob = Job()
+        val cameraPipeLifetime = CameraPipeLifetime(cameraPipeJob).also(cameraPipeLifetimes::add)
         val deviceCache =
             Camera2DeviceCache(
                 Provider { context.getSystemService(Context.CAMERA_SERVICE) as CameraManager },
@@ -122,7 +142,7 @@ internal class CameraPipeComponentTest {
                 context.packageManager,
                 cameraErrorListener = mock(),
                 cameraDeviceSetupCompatFactoryProvider = mock(),
-                CameraPipeLifetime(cameraPipeJob),
+                cameraPipeLifetime,
                 cameraPipeJob,
             )
         val createdBuilders = mutableListOf<Camera2ControllerComponent.Builder>()
