@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.util.fastAny
 import kotlin.js.JsName
 
 /**
@@ -521,8 +522,9 @@ public fun hasAnySibling(matcher: SemanticsMatcher): SemanticsMatcher {
     //  in the error message or say that no siblings were found.
     return SemanticsMatcher("hasAnySiblingThat(${matcher.description})") {
         val node = it
-        it.parent?.run { matcher.matchesAny(this.children.filter { child -> child.id != node.id }) }
-            ?: false
+        it.parent?.run {
+            this.children.fastAny { child -> child.id != node.id && matcher.matches(child) }
+        } ?: false
     }
 }
 
