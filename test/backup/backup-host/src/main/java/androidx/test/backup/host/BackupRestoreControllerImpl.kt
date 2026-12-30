@@ -18,6 +18,7 @@ package androidx.test.backup.host
 
 import androidx.test.backup.host.BackupActionWireProtocol.MAX_INLINE_COMMAND_BYTES
 import com.android.adblib.AdbSession
+import com.android.backup.BackupMetadata
 import com.android.backup.BackupProgressListener
 import com.android.backup.BackupResult
 import com.android.backup.BackupService as Service
@@ -952,8 +953,15 @@ internal class BackupRestoreControllerImpl(
             activeCapture?.markRestoreCompleted()
             return
         }
+        val metadata = readArchiveMetadata(backupFile)
+        val detectedMode = metadata?.backupType?.toTransportMode()
+        if (metadata != null && metadata.applicationId != applicationId) {
+            throw IOException(
+                "${backupFile.fileName} is a $detectedMode backup of ${metadata.applicationId}, " +
+                    "not of $applicationId"
+            )
+        }
         val activeCapture = ActiveCaptureContext.current()
-        val detectedMode = detectTransportModeFromArchive(backupFile)
         if (activeCapture != null) {
             activeCapture.markRestoreStarted(
                 serialNumber,
@@ -1895,15 +1903,19 @@ internal class BackupRestoreControllerImpl(
             }
         }
 
-        internal fun detectTransportModeFromArchive(backupFile: Path): BackupTransportMode? =
+        // Returns null when metadata is missing or unreadable so backupService reports the error.
+        private fun readArchiveMetadata(backupFile: Path): BackupMetadata? =
             try {
-                when (Service.getMetadata(backupFile).backupType) {
-                    ServiceType.DEVICE_TO_DEVICE -> BackupTransportMode.DEVICE_TO_DEVICE
-                    ServiceType.CLOUD -> BackupTransportMode.CLOUD_ENCRYPTED
-                    ServiceType.CLOUD_UNENCRYPTED -> BackupTransportMode.CLOUD_UNENCRYPTED
-                }
+                Service.getMetadata(backupFile)
             } catch (_: Exception) {
                 null
+            }
+
+        private fun ServiceType.toTransportMode(): BackupTransportMode =
+            when (this) {
+                ServiceType.DEVICE_TO_DEVICE -> BackupTransportMode.DEVICE_TO_DEVICE
+                ServiceType.CLOUD -> BackupTransportMode.CLOUD_ENCRYPTED
+                ServiceType.CLOUD_UNENCRYPTED -> BackupTransportMode.CLOUD_UNENCRYPTED
             }
     }
 }

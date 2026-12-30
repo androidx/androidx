@@ -1409,6 +1409,78 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
+    fun performRestoreRejectsAGmsArchiveOfAnotherApp() {
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
+        val cases =
+            listOf(
+                BackupType.CLOUD to "CLOUD_ENCRYPTED",
+                BackupType.CLOUD_UNENCRYPTED to "CLOUD_UNENCRYPTED",
+                BackupType.DEVICE_TO_DEVICE to "DEVICE_TO_DEVICE",
+            )
+
+        for ((backupType, modeName) in cases) {
+            val name = "backup_${backupType.name.lowercase()}.zip"
+            val archive = serviceArchiveWithMetadata(name, "com.example.other", backupType)
+
+            val e =
+                assertFailsWith<IOException> { runBlocking { controller.performRestore(archive) } }
+
+            assertEquals(
+                "$name is a $modeName backup of com.example.other, not of $PACKAGE",
+                e.message,
+            )
+        }
+        assertEquals(0, serviceRestores)
+        assertTrue(device.commands.isEmpty(), "${device.commands}")
+    }
+
+    @Test
+    fun performRestoreRestoresAGmsArchiveWithMatchingApplicationId() = runBlocking {
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
+        val archive =
+            serviceArchiveWithMetadata(
+                "backup_cloud_encrypted_device.zip",
+                PACKAGE,
+                BackupType.CLOUD,
+            )
+
+        assertSame(controller, controller.performRestore(archive))
+        assertEquals(1, serviceRestores)
+    }
+
+    @Test
+    fun performRestoreForwardsArchiveWithMissingOrUnreadableMetadataToBackupService() {
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
+        val failure = BackupException(ErrorCode.INVALID_BACKUP_FILE, "File is not a valid backup")
+        restoreServiceResult = BackupResult.Error(ErrorCode.INVALID_BACKUP_FILE, failure)
+        val missingMetadata =
+            tempFolder.newFile("missing_metadata.zip").toPath().also { path ->
+                ZipOutputStream(Files.newOutputStream(path)).use { zip ->
+                    zip.putNextEntry(ZipEntry(BackupService.APP_DATA_FILE))
+                    zip.closeEntry()
+                }
+            }
+        val malformedMetadata =
+            tempFolder.newFile("malformed_metadata.zip").toPath().also { writeServiceArchive(it) }
+        val unreadableArchive =
+            tempFolder.newFile("unreadable_archive.zip").toPath().also {
+                it.toFile().writeText("not-a-zip")
+            }
+
+        for (archive in listOf(missingMetadata, malformedMetadata, unreadableArchive)) {
+            val e =
+                assertFailsWith<BackupRestoreException> {
+                    runBlocking { controller.performRestore(archive) }
+                }
+            assertSame(failure, e.rootCause())
+        }
+        assertEquals(3, serviceRestores)
+    }
+
+    @Test
     fun performRestoreThrowsWhenTheBackupServiceRestoresNoAppData() {
         restoreServiceResult = BackupResult.WithoutAppData
         val archive = tempFolder.newFile("backup_cloud_encrypted_device.zip").toPath()
@@ -4887,6 +4959,24 @@ class BackupRestoreControllerImplTest {
         ZipOutputStream(Files.newOutputStream(archive)).use { zip ->
             zip.putNextEntry(ZipEntry("androidx.test.backup.local.properties"))
             zip.write("package=$packageName\nserial=$serial\n".toByteArray())
+            zip.closeEntry()
+        }
+        return archive
+    }
+
+    private fun serviceArchiveWithMetadata(
+        name: String,
+        packageName: String,
+        backupType: BackupType,
+    ): Path {
+        val archive = tempFolder.root.toPath().resolve(name)
+        ZipOutputStream(Files.newOutputStream(archive)).use { zip ->
+            zip.putNextEntry(ZipEntry(BackupService.METADATA_FILE))
+            zip.write(
+                ("${BackupService.PROPERTY_APPLICATION_ID}=$packageName\n" +
+                        "${BackupService.PROPERTY_BACKUP_TYPE}=${backupType.name}\n")
+                    .toByteArray(Charsets.UTF_8)
+            )
             zip.closeEntry()
         }
         return archive
