@@ -34,11 +34,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(JUnit4::class)
-@Config(sdk = [Config.ALL_SDKS])
 class PruningProcessingQueueTest {
     private val testScope = TestScope()
     private val processingScope =

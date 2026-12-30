@@ -17,15 +17,13 @@
 package androidx.camera.camera2.pipe.internal
 
 import androidx.camera.camera2.pipe.internal.CameraPipeLifetime.ShutdownType
-import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Job
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.annotation.Config
+import org.junit.runners.JUnit4
 
-@RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@RunWith(JUnit4::class)
 internal class CameraPipeLifetimeTest {
 
     @Test

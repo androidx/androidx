@@ -25,12 +25,10 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.atomicfu.atomic
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.junit.runners.JUnit4
 
 /** Tests for [OutputDistributor] */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Config.NEWEST_SDK])
+@RunWith(JUnit4::class)
 class OutputDistributorTest {
     private val fakeOutput1 = FakeOutput(101)
     private val fakeOutput2 = FakeOutput(102)

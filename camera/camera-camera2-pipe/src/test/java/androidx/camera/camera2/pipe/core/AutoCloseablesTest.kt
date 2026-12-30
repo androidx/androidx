@@ -29,10 +29,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import org.robolectric.annotation.Config
 
 @RunWith(JUnit4::class)
-@Config(sdk = [Config.NEWEST_SDK])
 class AutoCloseablesTest {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val simpleCloseables = listOf(FakeCloseable(), FakeCloseable(), FakeCloseable())

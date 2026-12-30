@@ -27,10 +27,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import org.robolectric.annotation.Config
 
 @RunWith(JUnit4::class)
-@Config(sdk = [Config.ALL_SDKS])
 class CaptureLimiterTest {
     private val testScope = TestScope()
     private val testDispatcher = StandardTestDispatcher(testScope.testScheduler)
