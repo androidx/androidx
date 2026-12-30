@@ -91,9 +91,6 @@ public data class FakeCaptureSequence(
             streamGraph: StreamGraph? = null,
         ): FakeCaptureSequence? {
             if (surfaceMap.isEmpty()) {
-                println(
-                    "No surfaces configured for $this! Cannot build CaptureSequence for $requests"
-                )
                 return null
             }
 
@@ -181,7 +178,6 @@ public data class FakeCaptureSequence(
                 for (stream in request.streams) {
                     val surface = surfaceMap[stream]
                     if (surface == null) {
-                        println("Failed to find surface for $stream on $request")
                         continue
                     }
                     hasSurface = true
@@ -189,7 +185,6 @@ public data class FakeCaptureSequence(
                 }
 
                 if (!hasSurface) {
-                    println("No surfaces configured for $request! Cannot build CaptureSequence.")
                     return null
                 }
 

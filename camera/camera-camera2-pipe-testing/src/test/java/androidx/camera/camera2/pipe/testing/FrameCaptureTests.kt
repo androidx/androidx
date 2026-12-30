@@ -174,14 +174,12 @@ class FrameCaptureTests {
             assertThat(frame.imageStatus(rawStream.id)).isEqualTo(OutputStatus.AVAILABLE)
             assertThat(frame.imageStatus(viewfinderStream.id)).isEqualTo(OutputStatus.UNAVAILABLE)
 
-            println("frame.awaitFrameInfo()")
             val frameInfo = frame.awaitFrameInfo()
 
             assertThat(frame.isFrameInfoAvailable).isTrue()
             assertThat(frameInfo).isNotNull()
             assertThat(frameInfo!!.frameNumber).isEqualTo(frame.frameNumber)
 
-            println("frame.close()")
             frame.close()
 
             assertThat(frame.imageStatus(jpegStream.id)).isEqualTo(OutputStatus.UNAVAILABLE)
@@ -249,14 +247,12 @@ class FrameCaptureTests {
             assertThat(frame.imageStatus(concurrentRawStream.id)).isEqualTo(OutputStatus.AVAILABLE)
             assertThat(frame.imageStatus(viewfinderStream.id)).isEqualTo(OutputStatus.UNAVAILABLE)
 
-            println("frame.awaitFrameInfo()")
             val frameInfo = frame.awaitFrameInfo()
 
             assertThat(frame.isFrameInfoAvailable).isTrue()
             assertThat(frameInfo).isNotNull()
             assertThat(frameInfo!!.frameNumber).isEqualTo(frame.frameNumber)
 
-            println("frame.close()")
             frame.close()
 
             assertThat(frame.imageStatus(jpegStream.id)).isEqualTo(OutputStatus.UNAVAILABLE)

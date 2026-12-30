@@ -88,11 +88,7 @@ public class FakeCaptureSequenceProcessor(
 
     public var surfaceMap: Map<StreamId, Surface> = emptyMap()
         get() = synchronized(lock) { field }
-        set(value) =
-            synchronized(lock) {
-                field = value
-                println("Configured surfaceMap for $this")
-            }
+        set(value) = synchronized(lock) { field = value }
 
     public var streamGraph: StreamGraph? = null
         get() = synchronized(lock) { field }
@@ -164,12 +160,10 @@ public class FakeCaptureSequenceProcessor(
             )
         synchronized(lock) {
             if (rejectBuild || shutdown || captureSequence == null) {
-                println("$this: BuildRejected $captureSequence")
                 _events.add(BuildRejected(captureSequence))
                 return null
             }
         }
-        println("$this: Build $captureSequence")
         return captureSequence
     }
 
@@ -177,7 +171,6 @@ public class FakeCaptureSequenceProcessor(
         throwTestExceptionIf(throwOnSubmit)
         synchronized(lock) {
             if (rejectSubmit || shutdown) {
-                println("$this: SubmitRejected $captureSequence")
                 _events.add(SubmitRejected(captureSequence))
                 return -1
             }
@@ -185,7 +178,6 @@ public class FakeCaptureSequenceProcessor(
             if (captureSequence.repeating) {
                 repeatingCapture = captureSequence
             }
-            println("$this: Submit $captureSequence")
             _events.add(Submit(captureSequence))
             return sequenceIds.incrementAndGet()
         }
@@ -196,7 +188,6 @@ public class FakeCaptureSequenceProcessor(
 
         val requestSequencesToAbort: List<FakeCaptureSequence>
         synchronized(lock) {
-            println("$this: AbortCaptures")
             _events.add(AbortCaptures)
             requestSequencesToAbort = captureQueue.toList()
             captureQueue.clear()
@@ -210,7 +201,6 @@ public class FakeCaptureSequenceProcessor(
     override fun stopRepeating() {
         throwTestExceptionIf(throwOnStop)
         synchronized(lock) {
-            println("$this: StopRepeating")
             _events.add(StopRepeating)
             repeatingCapture = null
         }
@@ -219,7 +209,6 @@ public class FakeCaptureSequenceProcessor(
     override suspend fun shutdown() {
         throwTestExceptionIf(throwOnShutdown)
         synchronized(lock) {
-            println("$this: Shutdown")
             shutdown = true
             _events.add(Shutdown)
         }
