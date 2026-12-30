@@ -117,27 +117,39 @@ internal class SharedElementEntry(
     internal val activeMutableTransformState: SharedMutableTransformState?
         get() {
             val transition = boundsAnimation.transition
-            if (!isInDeferredTransition(transition)) return null
+            val deferredTransition = findDeferredTransition(transition) ?: return null
 
             val transformState = boundsProvider?.modifierLocalTransformState ?: return null
 
             val resolvedState: SharedMutableTransformState
             val behavior: SharedTransitionScope.DeferredTransitionBehavior
             val cachedState = deferredTransformState
-            val pending = transition.pendingTargetState
+            // Read pending/settled state from the root DeferredTransition rather than the child
+            // bounds transition: when this entry (or its AnimatedEnterExitImpl) lives inside a
+            // SubcomposeLayout (e.g. Scaffold or LazyColumn), snapshot observers fire when the
+            // root composition applies—before the subcomposition updates the child transition or
+            // transitions the container's mutationPhase from Mutating* to Handoff. A container
+            // only enters Mutating* while its owning DeferredTransition has a non-null
+            // pendingTargetState (startCatchUp only advances within Mutating*), so a Mutating*
+            // phase with deferredPending == null can only be stale state waiting on subcomposition.
+            val deferredPending = deferredTransition.pendingTargetState
             if (
                 cachedState != null &&
-                    pending == null &&
-                    !transformState.isMutating &&
-                    (transformState.isHandoffActive ||
-                        (cachedState.isHandoffActive &&
-                            transition.currentState != transition.targetState))
+                    deferredPending == null &&
+                    (transformState.mutationPhase != MutationPhase.Idle ||
+                        (cachedState !== transformState &&
+                            cachedState.mutationPhase != MutationPhase.Idle &&
+                            deferredTransition.currentState != deferredTransition.targetState))
             ) {
                 resolvedState = cachedState
                 behavior = deferredBehavior
             } else {
                 val drivingEntry =
-                    if (pending == true && !transition.targetState) {
+                    if (
+                        deferredPending != null &&
+                            !transition.targetState &&
+                            transition.pendingTargetState == true
+                    ) {
                         sharedElement.enabledEntries.fastFirstOrNull { it.isDeferredExiting() }
                             ?: this
                     } else {
@@ -168,17 +180,18 @@ internal class SharedElementEntry(
         }
 
     /**
-     * Whether [transition] is driven by a [DeferredTransition]. Checked before reading
+     * Returns the ancestor [DeferredTransition] driving [transition], or `null` if [transition] is
+     * not part of a deferred transition. Checked before reading
      * [BoundsProvider.modifierLocalTransformState], which walks the modifier tree on every read
      * when no ancestor provides a [SharedMutableTransformState].
      */
-    private fun isInDeferredTransition(transition: Transition<*>): Boolean {
+    private fun findDeferredTransition(transition: Transition<*>): DeferredTransition<*>? {
         var currentTransition: Transition<*>? = transition
         while (currentTransition != null) {
-            if (currentTransition is DeferredTransition<*>) return true
+            if (currentTransition is DeferredTransition<*>) return currentTransition
             currentTransition = currentTransition.parentTransition
         }
-        return false
+        return null
     }
 
     internal var hasHandoffOccurred = false
