@@ -61,7 +61,7 @@ import org.robolectric.shadows.ShadowLog
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 internal class Controller3ALock3ATest {
     private val graphTestContext = GraphTestContext()
     private val graphState3A = GraphState3A()

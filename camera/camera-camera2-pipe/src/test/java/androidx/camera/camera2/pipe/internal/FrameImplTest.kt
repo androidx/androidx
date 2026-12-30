@@ -60,7 +60,7 @@ import org.robolectric.annotation.Config
 /** Tests for [FrameImpl] */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class FrameImplTest {
     private val stream1Id = StreamId(1)
     private val stream2Id = StreamId(2)

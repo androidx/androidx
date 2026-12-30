@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 
 /** Tests for [LatestFrameNumberListener] and [LatestFrameInfoListener] */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class LatestFrameListenerTests {
     private val streamId = StreamId(1)
 

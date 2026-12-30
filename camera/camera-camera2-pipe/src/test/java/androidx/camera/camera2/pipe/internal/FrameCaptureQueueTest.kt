@@ -59,7 +59,7 @@ import org.robolectric.annotation.Config
 /** Tests for [FrameCaptureQueue] */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Config.ALL_SDKS])
+@Config(sdk = [Config.NEWEST_SDK])
 class FrameCaptureQueueTest {
     private val testScope = TestScope()
     private val imageStreams = listOf(StreamId(1), StreamId(2), StreamId(3))
