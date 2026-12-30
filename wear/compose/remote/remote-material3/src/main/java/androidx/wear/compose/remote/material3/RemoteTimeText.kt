@@ -26,7 +26,6 @@ import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.layout.rememberRemoteTextMeasurer
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
-import androidx.compose.remote.creation.compose.modifier.clearAndSetSemantics
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
@@ -141,7 +140,7 @@ public fun RemoteTimeText(
                 .width
         }
 
-    RemoteBox(modifier.clearAndSetSemantics {}) {
+    RemoteBox(modifier) {
         RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
             val fontSizePx = resolvedFontSize.toPx()
             if (textWidth != null) {
