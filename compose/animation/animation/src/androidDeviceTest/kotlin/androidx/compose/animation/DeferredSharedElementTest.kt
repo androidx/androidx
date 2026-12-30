@@ -18,7 +18,9 @@ package androidx.compose.animation
 
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.SharedTransitionScope.DeferredTransitionBehavior
+import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.core.DeferredTransitionState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.animation.core.spring
@@ -30,10 +32,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,26 +47,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.testutils.assertPixels
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,8 +104,9 @@ class DeferredSharedElementTest {
      * none.
      */
     @RequiresApi(26)
-    private fun getBounds(): IntRect {
-        val pixelMap = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+    private fun getBounds(
+        pixelMap: PixelMap = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+    ): IntRect {
         var minX = pixelMap.width
         var maxX = -1
         var minY = pixelMap.height
@@ -2719,5 +2733,406 @@ class DeferredSharedElementTest {
         } finally {
             rule.mainClock.autoAdvance = true
         }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testOverlayClipMatchesBoundsOnDeferredHandoffFirstFrame() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+        var previewOffset by mutableStateOf(IntOffset.Zero)
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                SharedTransitionLayout(
+                    Modifier.size(300.dp).testTag("scope").background(Color.White)
+                ) {
+                    val transition = rememberDeferredTransition(state)
+                    val mutableTransform = remember {
+                        MutableContentTransform {
+                            initialContentTransform {
+                                transformOrigin = TransformOrigin.Center
+                                scale = previewScale
+                                offset = previewOffset
+                            }
+                            targetContentTransform {
+                                scale = 1f
+                                offset = IntOffset.Zero
+                            }
+                        }
+                    }
+                    transition.DeferredAnimatedContent(
+                        mutableTransformSpec = { mutableTransform },
+                        transitionSpec = { fadeIn(tween(1000)) togetherWith fadeOut(tween(1000)) },
+                    ) { target ->
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("shared"),
+                                        animatedVisibilityScope = this@DeferredAnimatedContent,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        resizeMode =
+                                            scaleToBounds(
+                                                ContentScale.FillWidth,
+                                                Alignment.TopCenter,
+                                            ),
+                                        clipInOverlayDuringTransition =
+                                            OverlayClip(RoundedCornerShape(30.dp)),
+                                    )
+                                    .size(if (target == "A") 100.dp else 200.dp)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        // 200x200 scaled 0.5x around center (150, 150) + offset (10, 20) -> (85, 95, 185, 195).
+        rule.runOnIdle {
+            state.defer("A")
+            previewScale = 0.5f
+            previewOffset = IntOffset(10, 20)
+        }
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = false
+        try {
+            rule.runOnIdle { state.animateTo("A") }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+
+            val pixels = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+            val bounds = getBounds(pixels)
+            assertEquals(IntRect(85, 95, 185, 195), bounds)
+            val midX = (bounds.left + bounds.right) / 2
+            val midY = (bounds.top + bounds.bottom) / 2
+            // Center and all four edge midpoints must be red so the corner assertions below
+            // cannot pass vacuously due to a shifted bounding box.
+            assertEquals(Color.Red, pixels[midX, midY])
+            assertEquals(Color.Red, pixels[midX, bounds.top + 2])
+            assertEquals(Color.Red, pixels[midX, bounds.bottom - 2])
+            assertEquals(Color.Red, pixels[bounds.left + 2, midY])
+            assertEquals(Color.Red, pixels[bounds.right - 2, midY])
+            // All four outer corners must already be clipped to white on the first handoff frame
+            // (not square red from the stale Stage-1 (0, 0, 200, 200) clip).
+            assertEquals(Color.White, pixels[bounds.left + 2, bounds.top + 2])
+            assertEquals(Color.White, pixels[bounds.right - 2, bounds.top + 2])
+            assertEquals(Color.White, pixels[bounds.left + 2, bounds.bottom - 2])
+            assertEquals(Color.White, pixels[bounds.right - 2, bounds.bottom - 2])
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testOverlayClipMatchesShrinkingBoundsDuringDeferredHandoff() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+        var transitionScope: SharedTransitionScopeImpl? = null
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                SharedTransitionLayout(
+                    Modifier.size(200.dp).testTag("scope").background(Color.White)
+                ) {
+                    transitionScope = this as SharedTransitionScopeImpl
+                    val transition = rememberDeferredTransition(state)
+                    val mutableTransform = remember {
+                        MutableContentTransform {
+                            initialContentTransform {
+                                transformOrigin = TransformOrigin.Center
+                                scale = previewScale
+                            }
+                            targetContentTransform { scale = 1f }
+                        }
+                    }
+                    transition.DeferredAnimatedContent(
+                        mutableTransformSpec = { mutableTransform },
+                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) },
+                    ) { target ->
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("card"),
+                                        animatedVisibilityScope = this@DeferredAnimatedContent,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        boundsTransform = { _, _ ->
+                                            tween(durationMillis = 160, easing = LinearEasing)
+                                        },
+                                        resizeMode =
+                                            scaleToBounds(
+                                                ContentScale.FillWidth,
+                                                Alignment.TopCenter,
+                                            ),
+                                        clipInOverlayDuringTransition =
+                                            OverlayClip(RoundedCornerShape(30.dp)),
+                                    )
+                                    .fillMaxWidth()
+                                    .height(if (target == "A") 80.dp else 200.dp)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            state.defer("A")
+            previewScale = 0.8f
+        }
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = false
+        var checkedShrinkingFrames = 0
+        try {
+            rule.runOnIdle { state.animateTo("A") }
+            rule.waitForIdle()
+            for (frame in 0..10) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val expected =
+                    transitionScope?.sharedElementForKey("card")?.state?.currentBounds ?: continue
+                if (expected.height <= 85f) continue
+                val pixels = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+                val rendered = getBounds(pixels)
+                assertTrue(
+                    "Frame $frame clip lagged: rendered=$rendered, expected=$expected",
+                    abs(rendered.bottom - expected.bottom.roundToInt()) <= 2 &&
+                        abs(rendered.top - expected.top.roundToInt()) <= 2,
+                )
+                checkedShrinkingFrames++
+                val inset = 3
+                assertEquals(Color.White, pixels[rendered.left + inset, rendered.top + inset])
+                assertEquals(Color.White, pixels[rendered.right - inset, rendered.top + inset])
+                assertEquals(Color.White, pixels[rendered.left + inset, rendered.bottom - inset])
+                assertEquals(Color.White, pixels[rendered.right - inset, rendered.bottom - inset])
+            }
+            assertTrue(
+                "Expected to check multiple shrinking frames, got $checkedShrinkingFrames",
+                checkedShrinkingFrames >= 3,
+            )
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testOverlayClipUpdatesDuringDeferredDragWithUnchangedBounds() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+        var cornerRadius by mutableStateOf(0.dp)
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                SharedTransitionLayout(
+                    Modifier.size(200.dp).testTag("scope").background(Color.White)
+                ) {
+                    val transition = rememberDeferredTransition(state)
+                    val mutableTransform = remember {
+                        MutableContentTransform {
+                            initialContentTransform {
+                                transformOrigin = TransformOrigin.Center
+                                scale = previewScale
+                            }
+                            targetContentTransform { scale = 1f }
+                        }
+                    }
+                    transition.DeferredAnimatedContent(
+                        mutableTransformSpec = { mutableTransform },
+                        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                    ) { target ->
+                        Box(
+                            Modifier.sharedBounds(
+                                    rememberSharedContentState("card"),
+                                    animatedVisibilityScope = this@DeferredAnimatedContent,
+                                    enter = EnterTransition.None,
+                                    exit = ExitTransition.None,
+                                    clipInOverlayDuringTransition =
+                                        OverlayClip(RoundedCornerShape(cornerRadius)),
+                                )
+                                .size(if (target == "A") 100.dp else 200.dp)
+                                .background(Color.Red)
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        // 200x200 scaled 0.5x around (100, 100) -> (50, 50, 150, 150), currentBounds unchanged.
+        rule.runOnIdle {
+            state.defer("A")
+            previewScale = 0.5f
+        }
+        rule.waitForIdle()
+        assertEquals(Color.Red, rule.onNodeWithTag("scope").captureToImage().toPixelMap()[52, 52])
+
+        rule.runOnIdle { cornerRadius = 40.dp }
+        rule.waitForIdle()
+        val pixels = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+        assertEquals(Color.Red, pixels[100, 100])
+        assertEquals(Color.White, pixels[52, 52])
+        assertEquals(Color.White, pixels[147, 147])
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testOverlayClipParentRefreshedBeforeLowerZIndexChildDuringDeferredHandoff() {
+        val state = DeferredTransitionState("B")
+        var previewScale by mutableFloatStateOf(1f)
+        var transitionScope: SharedTransitionScopeImpl? = null
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                SharedTransitionLayout(
+                    Modifier.size(200.dp).testTag("scope").background(Color.White)
+                ) {
+                    transitionScope = this as SharedTransitionScopeImpl
+                    val transition = rememberDeferredTransition(state)
+                    val mutableTransform = remember {
+                        MutableContentTransform {
+                            initialContentTransform {
+                                transformOrigin = TransformOrigin.Center
+                                scale = previewScale
+                            }
+                            targetContentTransform { scale = 1f }
+                        }
+                    }
+                    transition.DeferredAnimatedContent(
+                        mutableTransformSpec = { mutableTransform },
+                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) },
+                    ) { target ->
+                        Box(
+                            Modifier.sharedBounds(
+                                    rememberSharedContentState("parent"),
+                                    animatedVisibilityScope = this@DeferredAnimatedContent,
+                                    enter = EnterTransition.None,
+                                    exit = ExitTransition.None,
+                                    boundsTransform = { _, _ ->
+                                        tween(durationMillis = 160, easing = LinearEasing)
+                                    },
+                                    zIndexInOverlay = 1f,
+                                    clipInOverlayDuringTransition =
+                                        OverlayClip(RoundedCornerShape(30.dp)),
+                                )
+                                .fillMaxWidth()
+                                .height(if (target == "A") 80.dp else 200.dp)
+                        ) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("child"),
+                                        animatedVisibilityScope = this@DeferredAnimatedContent,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        zIndexInOverlay = 0f,
+                                    )
+                                    .size(200.dp)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            state.defer("A")
+            previewScale = 0.8f
+        }
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = false
+        var checkedFrames = 0
+        try {
+            rule.runOnIdle { state.animateTo("A") }
+            rule.waitForIdle()
+            for (frame in 0..8) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val parentBounds =
+                    transitionScope?.sharedElementForKey("parent")?.state?.currentBounds ?: continue
+                if (parentBounds.height <= 85f) continue
+                val pixels = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+                val rendered = getBounds(pixels)
+                assertTrue(
+                    "Frame $frame child clip lagged: rendered=$rendered, parent=$parentBounds",
+                    abs(rendered.bottom - parentBounds.bottom.roundToInt()) <= 2 &&
+                        abs(rendered.top - parentBounds.top.roundToInt()) <= 2,
+                )
+                checkedFrames++
+                assertEquals(Color.White, pixels[rendered.left + 3, rendered.bottom - 3])
+                assertEquals(Color.White, pixels[rendered.right - 3, rendered.bottom - 3])
+            }
+            assertTrue("Expected multiple checked frames, got $checkedFrames", checkedFrames >= 3)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testOverlayClipUsesChildLayoutDirectionAndDensityDuringDeferredTransition() {
+        val state = DeferredTransitionState("B")
+
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f),
+                LocalLayoutDirection provides LayoutDirection.Ltr,
+            ) {
+                SharedTransitionLayout(
+                    Modifier.size(200.dp).testTag("scope").background(Color.White)
+                ) {
+                    val transition = rememberDeferredTransition(state)
+                    val mutableTransform = remember {
+                        MutableContentTransform {
+                            initialContentTransform { scale = 1f }
+                            targetContentTransform { scale = 1f }
+                        }
+                    }
+                    transition.DeferredAnimatedContent(
+                        mutableTransformSpec = { mutableTransform },
+                        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                    ) { target ->
+                        CompositionLocalProvider(
+                            LocalDensity provides Density(2f),
+                            LocalLayoutDirection provides LayoutDirection.Rtl,
+                        ) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState("card"),
+                                        animatedVisibilityScope = this@DeferredAnimatedContent,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        clipInOverlayDuringTransition =
+                                            OverlayClip(RoundedCornerShape(topStart = 30.dp)),
+                                    )
+                                    .size(if (target == "A") 50.dp else 100.dp)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle { state.defer("A") }
+        rule.waitForIdle()
+
+        val pixels = rule.onNodeWithTag("scope").captureToImage().toPixelMap()
+        assertEquals(Color.Red, pixels[100, 100])
+        // Under child RTL + Density(2f), topStart is top-right with 60px radius (not 30px LTR).
+        assertEquals(Color.Red, pixels[2, 2])
+        assertEquals(Color.White, pixels[190, 10])
     }
 }
