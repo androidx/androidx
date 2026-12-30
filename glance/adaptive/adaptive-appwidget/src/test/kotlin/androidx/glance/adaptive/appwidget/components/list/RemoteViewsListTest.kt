@@ -351,7 +351,7 @@ class RemoteViewsListTest {
     }
 
     @Test
-    fun narrowW1CompactItem_hidesLeadingTrailingAndTertiaryIconsWhileKeepingTertiaryText() {
+    fun narrowW1CompactItem_hidesLeadingTrailingAndTertiaryLine() {
         val list =
             ItemList(
                 items =
@@ -390,13 +390,6 @@ class RemoteViewsListTest {
         assertThat(
                 row.findViewById<View>(
                         R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_row
-                    )
-                    .visibility
-            )
-            .isEqualTo(View.VISIBLE)
-        assertThat(
-                row.findViewById<View>(
-                        R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon
                     )
                     .visibility
             )
@@ -1238,7 +1231,7 @@ class RemoteViewsListTest {
     }
 
     @Test
-    fun tertiaryText_allowsThreeLinesAtW1AndResetsToOneAtW2PlusOnReapply() {
+    fun tertiaryText_hiddenAtW1AndShowsSingleLineAtW2PlusOnReapply() {
         val list =
             ItemList(
                 items =
@@ -1254,13 +1247,14 @@ class RemoteViewsListTest {
             )
 
         val root = inflate(list.buildRemoteViews(taps, SizeTiers(WidthTier.W1, HeightTier.H3)))
-        val tertiaryView =
-            root.findViewById<TextView>(
-                R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary
+        val tertiaryRow =
+            root.findViewById<View>(
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_row
             )
-        assertThat(tertiaryView.maxLines).isEqualTo(3)
+        assertThat(tertiaryRow.visibility).isEqualTo(View.GONE)
 
         list.buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H4)).reapply(context, root)
+        assertThat(tertiaryRow.visibility).isEqualTo(View.VISIBLE)
         val reappliedTertiaryView =
             root.findViewById<TextView>(
                 R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary

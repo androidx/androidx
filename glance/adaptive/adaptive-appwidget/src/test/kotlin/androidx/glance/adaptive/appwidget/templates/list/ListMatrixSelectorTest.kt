@@ -652,7 +652,7 @@ class ListMatrixSelectorTest {
     }
 
     @Test
-    fun showTertiaryText_enabledOnlyAtW1H3PlusAndW3W4H4Plus() {
+    fun showTertiaryText_enabledAtW2PlusAndH3Plus() {
         val template =
             ListTemplate(
                 items =
@@ -682,17 +682,25 @@ class ListMatrixSelectorTest {
             )
             .isInstanceOf(MatrixBulbContent::class.java) // W1 x H1
         assertThat((cardAt(110, 132).hero as ItemList).showTertiaryText).isFalse() // W1 x H2
-        assertThat((cardAt(110, 176).hero as ItemList).showTertiaryText).isTrue() // W1 x H3
-        assertThat((cardAt(110, 220).hero as ItemList).showTertiaryText).isTrue() // W1 x H4
-        assertThat((cardAt(176, 176).hero as ItemList).showTertiaryText).isFalse() // W2 x H3
-        assertThat((cardAt(176, 220).hero as ItemList).showTertiaryText).isFalse() // W2 x H4
-        assertThat((cardAt(264, 176).hero as ItemList).showTertiaryText).isFalse() // W3 x H3
+        assertThat((cardAt(110, 176).hero as ItemList).showTertiaryText).isFalse() // W1 x H3
+        assertThat((cardAt(110, 220).hero as ItemList).showTertiaryText).isFalse() // W1 x H4
+        assertThat((cardAt(176, 88).hero as ItemList).showTertiaryText).isFalse() // W2 x H1
+        assertThat((cardAt(176, 132).hero as ItemList).showTertiaryText).isFalse() // W2 x H2
+        assertThat((cardAt(176, 176).hero as ItemList).showTertiaryText).isTrue() // W2 x H3
+        assertThat((cardAt(176, 220).hero as ItemList).showTertiaryText).isTrue() // W2 x H4
+        assertThat((cardAt(264, 88).hero as ItemList).showTertiaryText).isFalse() // W3 x H1
+        assertThat((cardAt(264, 132).hero as ItemList).showTertiaryText).isFalse() // W3 x H2
+        assertThat((cardAt(264, 176).hero as ItemList).showTertiaryText).isTrue() // W3 x H3
         assertThat((cardAt(264, 220).hero as ItemList).showTertiaryText).isTrue() // W3 x H4
+        assertThat((cardAt(348, 176).hero as ItemList).showTertiaryText).isTrue() // W4 x H3
         assertThat((cardAt(348, 220).hero as ItemList).showTertiaryText).isTrue() // W4 x H4
 
-        // Hidden tertiary text or icon sets hasDroppedSlots.
-        assertThat(cardAt(176, 220).hasDroppedSlots).isTrue()
+        // Hidden tertiary text at W1 or below H3 sets hasDroppedSlots; W2+ at H3+ keeps it.
         assertThat(cardAt(110, 176).hasDroppedSlots).isTrue()
+        assertThat(cardAt(176, 132).hasDroppedSlots).isTrue()
+        assertThat(cardAt(264, 132).hasDroppedSlots).isTrue()
+        assertThat(cardAt(176, 176).hasDroppedSlots).isFalse()
+        assertThat(cardAt(264, 176).hasDroppedSlots).isFalse()
         assertThat(cardAt(264, 220).hasDroppedSlots).isFalse()
     }
 
@@ -879,6 +887,13 @@ class ListMatrixSelectorTest {
                 AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 264)),
             ) as MatrixCardContent
         assertThat((calW3H4.hero as ItemList).items).hasSize(5)
+
+        val calW2H4 =
+            ListMatrixSelector.select(
+                calendarWithPill,
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(177, 264)),
+            ) as MatrixCardContent
+        assertThat((calW2H4.hero as ItemList).items).hasSize(5)
 
         // W1 x H4 static checklist reserves realistic wrapped heights for heading + stacked
         // checkboxes so the 3rd checkbox does not clip vertically.

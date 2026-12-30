@@ -72,6 +72,7 @@ import androidx.glance.adaptive.appwidget.components.buttonSemantics
 import androidx.glance.adaptive.appwidget.components.collapseHeightWhenNot
 import androidx.glance.adaptive.appwidget.components.collapseWhenNot
 import androidx.glance.adaptive.appwidget.components.icon.Content
+import androidx.glance.adaptive.appwidget.components.registerBoolean
 import androidx.glance.adaptive.appwidget.components.registerDynamicColor
 import androidx.glance.adaptive.appwidget.components.remoteTextDecoration
 import androidx.glance.adaptive.core.selection.HeightTier
@@ -123,6 +124,7 @@ private class ListRenderContext(
     val taps: RemoteComposeActions,
     val tiers: SizeTiers,
     val showTertiaryText: Boolean,
+    val showAccessoriesInWidth: RemoteBoolean,
 )
 
 /** Resolved visual style and container geometry for a [ListItem.Compact] row. */
@@ -152,22 +154,42 @@ private class CompactRowStyle(
 @Composable
 internal fun ItemList.Content(taps: RemoteComposeActions, tiers: SizeTiers) {
     val firstContentIdx = firstContentIndex(items)
+    val showAccessoriesInWidth =
+        RemoteConfiguration.windowWidth.isGreaterThanOrEqualTo(
+            RemoteComposeTierBreakpoints.W2_MIN_WIDTH_DP.rdp
+        )
     val renderContext =
         ListRenderContext(
             taps = taps,
             tiers = tiers,
             showTertiaryText = showTertiaryText,
+            showAccessoriesInWidth = showAccessoriesInWidth,
         )
+    val firstCompactIdx = firstCompactIndex(items)
+    val hoistAccessoriesCondition = firstCompactIdx >= 0
 
     when {
-        isScrollable -> ScrollableListContent(items, firstContentIdx, renderContext)
+        isScrollable ->
+            ScrollableListContent(
+                items = items,
+                firstContentIdx = firstContentIdx,
+                renderContext = renderContext,
+                hoistAccessoriesCondition = hoistAccessoriesCondition,
+            )
         layoutMode == ItemListLayoutMode.ExpandSingle ->
             SingleItemListContent(
                 items = items,
                 anchorIdx = firstCompactHeightIndex(items),
                 renderContext = renderContext,
             )
-        else -> CollapsibleListContent(items, firstContentIdx, renderContext)
+        else ->
+            CollapsibleListContent(
+                items = items,
+                firstContentIdx = firstContentIdx,
+                firstCompactIdx = firstCompactIdx,
+                renderContext = renderContext,
+                hoistAccessoriesCondition = hoistAccessoriesCondition,
+            )
     }
 }
 
@@ -177,18 +199,25 @@ private fun ScrollableListContent(
     items: List<ListItem>,
     firstContentIdx: Int,
     renderContext: ListRenderContext,
+    hoistAccessoriesCondition: Boolean,
 ) {
     val compactFocusIdx = firstCompactHeightIndex(items)
     val showMultiItemInHeight =
         RemoteConfiguration.windowHeight.isGreaterThanOrEqualTo(
             RemoteComposeTierBreakpoints.H2_MIN_HEIGHT_DP.rdp
         )
+    val listModifier =
+        RemoteModifier.fillMaxSize()
+            .registerBoolean(
+                renderContext.showAccessoriesInWidth.takeIf { hoistAccessoriesCondition }
+            )
+            .verticalScroll(rememberRemoteScrollState())
     RemoteBox(
         modifier = RemoteModifier.fillMaxSize().clip(),
         contentAlignment = RemoteAlignment.TopStart,
     ) {
         RemoteColumn(
-            modifier = RemoteModifier.fillMaxSize().verticalScroll(rememberRemoteScrollState()),
+            modifier = listModifier,
             horizontalAlignment = RemoteAlignment.Start,
         ) {
             for (i in items.indices) {
@@ -253,6 +282,7 @@ private fun SingleItemListContent(
                 renderContext = renderContext,
                 isFirstContent = true,
                 expand = true,
+                hoistAccessoriesInRow = true,
             )
     }
 }
@@ -262,7 +292,9 @@ private fun SingleItemListContent(
 private fun CollapsibleListContent(
     items: List<ListItem>,
     firstContentIdx: Int,
+    firstCompactIdx: Int,
     renderContext: ListRenderContext,
+    hoistAccessoriesCondition: Boolean,
 ) {
     val compactAnchorIdx = firstCompactHeightIndex(items)
     val collapseLeadingItemsInH1 = compactAnchorIdx > 0
@@ -274,6 +306,11 @@ private fun CollapsibleListContent(
         } else {
             null
         }
+    // When no leading collapsible wrapper exists to emit showAccessoriesInWidth into RemoteColumn,
+    // hoist it inside the first Compact row's outer RemoteBox (never directly under
+    // RootLayoutComponent, which skips top-level float re-evaluation on live resize).
+    val hoistCompactRowIdx =
+        if (hoistAccessoriesCondition && !collapseLeadingItemsInH1) firstCompactIdx else -1
     // Keep the compact-focus row anchored (skipping leading dividers and an uncontained heading
     // followed by a content row) so compact heights keep an actionable item visible, collapse items
     // ahead of it on live shrink to H1, and place trailing items in a weighted
@@ -288,12 +325,14 @@ private fun CollapsibleListContent(
                 isFirstContent = i == firstContentIdx,
                 renderContext = renderContext,
                 showInCompactHeight = showMultiItemInHeight,
+                hoistAccessoriesCondition = hoistAccessoriesCondition && i == 0,
             )
         }
         if (compactAnchorIdx < items.size) {
             items[compactAnchorIdx].Content(
                 renderContext = renderContext,
                 isFirstContent = compactAnchorIdx == firstContentIdx,
+                hoistAccessoriesInRow = compactAnchorIdx == hoistCompactRowIdx,
             )
         }
         if (compactAnchorIdx + 1 < items.size) {
@@ -311,7 +350,11 @@ private fun CollapsibleListContent(
                                 RemoteModifier.fillMaxWidth()
                                     .padding(top = ListDefaults.Spacing.rdp)
                         ) {
-                            items[i].Content(renderContext, isFirstContent = false)
+                            items[i].Content(
+                                renderContext = renderContext,
+                                isFirstContent = false,
+                                hoistAccessoriesInRow = i == hoistCompactRowIdx,
+                            )
                         }
                     }
                 }
@@ -332,8 +375,14 @@ private fun LeadingCollapsibleItem(
     isFirstContent: Boolean,
     renderContext: ListRenderContext,
     showInCompactHeight: RemoteBoolean?,
+    hoistAccessoriesCondition: Boolean,
 ) {
-    val baseModifier = RemoteModifier.fillMaxWidth().padding(bottom = ListDefaults.Spacing.rdp)
+    val baseModifier =
+        RemoteModifier.fillMaxWidth()
+            .padding(bottom = ListDefaults.Spacing.rdp)
+            .registerBoolean(
+                renderContext.showAccessoriesInWidth.takeIf { hoistAccessoriesCondition }
+            )
     val modifier =
         if (showInCompactHeight != null) {
             baseModifier.collapseHeightWhenNot(showInCompactHeight)
@@ -349,6 +398,7 @@ private fun ListItem.Content(
     renderContext: ListRenderContext,
     isFirstContent: Boolean,
     expand: Boolean = false,
+    hoistAccessoriesInRow: Boolean = false,
 ) {
     when (this) {
         is ListItem.Divider -> DividerContent()
@@ -357,6 +407,7 @@ private fun ListItem.Content(
                 renderContext = renderContext,
                 isFirstContent = isFirstContent,
                 expand = expand,
+                hoistAccessoriesInRow = hoistAccessoriesInRow,
             )
         is ListItem.Checkbox ->
             CheckboxContent(
@@ -415,6 +466,7 @@ private fun ListItem.Compact.CompactContent(
     renderContext: ListRenderContext,
     isFirstContent: Boolean,
     expand: Boolean,
+    hoistAccessoriesInRow: Boolean,
 ) {
     val narrow = renderContext.tiers.width == WidthTier.W1
     val rowStyle =
@@ -438,15 +490,12 @@ private fun ListItem.Compact.CompactContent(
             style = style,
             containerColor = rowStyle.containerColor,
         )
-    val isNarrowWidth =
-        RemoteConfiguration.windowWidth.isLessThan(RemoteComposeTierBreakpoints.W2_MIN_WIDTH_DP.rdp)
+    val showAccessoriesInWidth = renderContext.showAccessoriesInWidth
+    val isNarrowWidth = !showAccessoriesInWidth
     val surfaceModifier =
         with(renderContext.taps) {
             backgroundModifier.buttonSemantics(tappable = isRowTappable).widgetClickable(action)
         }
-    // Derive from isNarrowWidth (shared with horizontalPadding when contained) so sibling children
-    // never depend on an expression emitted inside a deeper child that may collapse to GONE.
-    val showAccessoriesInWidth = !isNarrowWidth
     val titleMaxLines =
         when {
             expand && subtitle != null -> 1
@@ -462,6 +511,7 @@ private fun ListItem.Compact.CompactContent(
     CompactRowContainer(
         surfaceModifier = surfaceModifier,
         isNarrowWidth = isNarrowWidth,
+        showAccessoriesInWidth = showAccessoriesInWidth.takeIf { hoistAccessoriesInRow },
         rowStyle = rowStyle,
         expand = expand,
     ) {
@@ -525,6 +575,7 @@ private fun resolveCompactRowStyle(
 private fun CompactRowContainer(
     surfaceModifier: RemoteModifier,
     isNarrowWidth: RemoteBoolean,
+    showAccessoriesInWidth: RemoteBoolean?,
     rowStyle: CompactRowStyle,
     expand: Boolean,
     content: @RemoteComposable @Composable RemoteRowScope.() -> Unit,
@@ -585,7 +636,8 @@ private fun CompactRowContainer(
             )
         }
     val innerModifier =
-        if (expand) innerPaddingModifier.fillMaxSize() else innerPaddingModifier.fillMaxWidth()
+        (if (expand) innerPaddingModifier.fillMaxSize() else innerPaddingModifier.fillMaxWidth())
+            .registerBoolean(showAccessoriesInWidth)
     RemoteBox(
         modifier = surfaceModifier,
         contentAlignment = RemoteAlignment.CenterStart,
@@ -670,7 +722,6 @@ private fun ListItem.Compact.CompactTextColumn(
                 CompactTertiaryLine(
                     text = text,
                     icon = tertiaryIcon,
-                    widthTier = tiers.width,
                     secondaryColor = rowStyle.secondaryColor,
                     showAccessoriesInWidth = showAccessoriesInWidth,
                 )
@@ -795,27 +846,22 @@ private fun InlineCompactText(
 private fun CompactTertiaryLine(
     text: TemplateText,
     icon: Icon?,
-    widthTier: WidthTier,
     secondaryColor: RemoteColor,
     showAccessoriesInWidth: RemoteBoolean,
 ) {
-    // Keep tertiary text visible at W1 H3+ (hiding only the icon below W2) and collapse the line
-    // cleanly when shrunk below H3.
+    // Show tertiary text at W2+ and H3+ and collapse cleanly on shrink.
     val visible =
-        RemoteConfiguration.windowHeight.isGreaterThanOrEqualTo(
-            RemoteComposeTierBreakpoints.H3_MIN_HEIGHT_DP.rdp
-        )
+        showAccessoriesInWidth and
+            RemoteConfiguration.windowHeight.isGreaterThanOrEqualTo(
+                RemoteComposeTierBreakpoints.H3_MIN_HEIGHT_DP.rdp
+            )
     RemoteBox(modifier = RemoteModifier.fillMaxWidth().collapseHeightWhenNot(visible)) {
         RemoteRow(
             modifier = RemoteModifier.fillMaxWidth().padding(top = ITEM_TEXT_SPACING_DP.rdp),
             verticalAlignment = RemoteAlignment.CenterVertically,
         ) {
             icon?.let {
-                RemoteBox(
-                    modifier =
-                        RemoteModifier.padding(end = TERTIARY_ICON_GAP_DP.rdp)
-                            .collapseWhenNot(showAccessoriesInWidth)
-                ) {
+                RemoteBox(modifier = RemoteModifier.padding(end = TERTIARY_ICON_GAP_DP.rdp)) {
                     RemoteVectorGlyph(
                         icon = it.icon,
                         size = ListDefaults.TertiaryIconSize,
@@ -829,7 +875,7 @@ private fun CompactTertiaryLine(
                 fontWeight = RemoteComposeFonts.Medium,
                 color = secondaryColor,
                 modifier = RemoteModifier.weight(1f.rf),
-                maxLines = if (widthTier == WidthTier.W1) 3 else 1,
+                maxLines = 1,
                 textDecoration = text.remoteTextDecoration(),
             )
         }
@@ -1193,6 +1239,13 @@ private fun checkboxStateLabel(resources: Resources, isChecked: Boolean): String
             R.string.glance_adaptive_appwidget_checkbox_unchecked
         }
     )
+
+private fun firstCompactIndex(items: List<ListItem>): Int {
+    for (i in items.indices) {
+        if (items[i] is ListItem.Compact) return i
+    }
+    return -1
+}
 
 private fun firstContentIndex(items: List<ListItem>): Int {
     for (i in items.indices) {

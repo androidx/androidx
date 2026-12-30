@@ -401,7 +401,7 @@ private fun ListItem.Compact.buildCompactRemoteViews(
         )
     }
 
-    val tertiary = if (isFirstContent && showTertiaryText) tertiaryText else null
+    val tertiary = if (isFirstContent && showTertiaryText && !narrow) tertiaryText else null
     views.setViewVisibility(
         R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_row,
         visibility(tertiary != null),
@@ -412,12 +412,7 @@ private fun ListItem.Compact.buildCompactRemoteViews(
             tertiary.styledText(),
             ListDefaults.TertiaryTextSize.value,
         )
-        views.setInt(
-            R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary,
-            "setMaxLines",
-            if (narrow) 3 else 1,
-        )
-        val icon = if (narrow) null else tertiaryIcon
+        val icon = tertiaryIcon
         views.setViewVisibility(
             R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon,
             visibility(icon != null),

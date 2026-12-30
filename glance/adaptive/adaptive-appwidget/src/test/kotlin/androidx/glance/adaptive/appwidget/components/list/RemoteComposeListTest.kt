@@ -445,95 +445,193 @@ class RemoteComposeListTest {
     }
 
     @Test
-    fun narrowWidth_collapsesLeadingTrailingAndTertiaryIconWhileKeepingTertiaryTextAtH3() =
-        runTest {
-            val rendered =
+    fun focusedWithMetaChip_rendersTertiaryLineOnFrame1AndAdaptsToLiveResize() = runTest {
+        // Focused item with an inline MetaRow chip and no leading icon evaluates the chip's
+        // showAccessoriesInWidth modifier deeper in the tree than CompactTertiaryLine; hoisting
+        // showAccessoriesInWidth keeps the tertiary line visible on Frame 1 across scrollable and
+        // static layouts while still collapsing live at W1 / below H3.
+        val calendarLead =
+            listOf(
+                compactListItem(
+                    "Widget Weekly Sync",
+                    subtitle = "10:30 - 11:30",
+                    tertiaryText = "204-Phone-Room",
+                    tertiaryIcon = Icon(TEST_VECTOR_GLYPH),
+                    trailingChip = Badge("Now"),
+                    style = ListItemStyle.Focused,
+                )
+            )
+        for ((widthDp, heightDp, tiers) in
+            listOf(
+                Triple(344, 264, SizeTiers(WidthTier.W4, HeightTier.H4)),
+                Triple(264, 176, SizeTiers(WidthTier.W3, HeightTier.H3)),
+                Triple(176, 264, SizeTiers(WidthTier.W2, HeightTier.H4)),
+            )) {
+            val scrollable =
                 renderList(
-                    items =
-                        listOf(
-                            compactListItem(
-                                "Out of office",
-                                subtitle = "All day",
-                                tertiaryText = "Room 4B",
-                                tertiaryIcon = Icon(TEST_VECTOR_GLYPH),
-                                leadingIcon = Icon(TEST_VECTOR_GLYPH, "OOO Icon"),
-                                trailingChip = Badge("Away"),
-                                style = ListItemStyle.Neutral,
-                            )
-                        ),
-                    layoutMode = ItemListLayoutMode.ExpandSingle,
+                    items = calendarLead,
+                    widthDp = widthDp,
+                    heightDp = heightDp,
+                    tiers = tiers,
+                    isScrollable = true,
                     showTertiaryText = true,
                 )
-            val standardPaddingPx = ListDefaults.ItemHorizontalPadding.toPx(context)
-            val narrowCompactPaddingPx = ListDefaults.NarrowCompactHorizontalPadding.toPx(context)
-            fun singleExpandedRow() =
-                rendered.firstLayoutChild().layoutChildren().single().layoutChildren().single()
-
-            assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
-            assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
-            assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
-
-            // Shrinking horizontally into W1 (< 132dp) at H4 height hides leading icon and trailing
-            // badge, keeps tertiary text visible at H3+, and compacts horizontal padding to 6dp.
-            rendered.resize(widthDp = 110, heightDp = 220)
-            assertThat(rendered.texts()).containsAtLeast("Out of office", "Room 4B")
-            assertThat(rendered.texts()).doesNotContain("Away")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isFalse()
-            assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(narrowCompactPaddingPx)
-            assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(narrowCompactPaddingPx)
-
-            // Shrinking below H3 hides tertiary text too.
-            rendered.resize(widthDp = 110, heightDp = 132)
-            assertThat(rendered.texts()).doesNotContain("Room 4B")
-
-            // Live grow back into W3/H4 restores accessories and 12dp horizontal padding.
-            rendered.resize(widthDp = 264, heightDp = 220)
-            assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
-            assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
-            assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
-            assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
-
-            // Default mode Featured row compacts horizontal (14dp -> 7dp) and vertical (8dp -> 6dp)
-            // padding live across W3 <-> W1, and renders outlined rows cleanly.
-            val featuredPaddingPx = ListDefaults.FeaturedHorizontalPadding.toPx(context)
-            val narrowFeaturedPaddingPx = ListDefaults.NarrowFeaturedHorizontalPadding.toPx(context)
-            val defaultMode =
-                renderList(
-                    items =
-                        listOf(
-                            compactListItem(
-                                "Default Lead",
-                                subtitle = "10:00",
-                                leadingIcon = Icon(TEST_VECTOR_GLYPH, "Lead Icon"),
-                                style = ListItemStyle.Focused,
-                            ),
-                            compactListItem(
-                                "Outlined Row",
-                                subtitle = "11:00",
-                                style = ListItemStyle.Outlined,
-                            ),
-                        ),
-                    layoutMode = ItemListLayoutMode.Default,
-                )
-            fun firstDefaultRowInner() =
-                defaultMode.firstLayoutChild().layoutChildren().first().layoutChildren().single()
-
-            assertThat(defaultMode.texts()).containsAtLeast("Default Lead", "Outlined Row")
-            assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
-            assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
-            assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
-
-            defaultMode.resize(widthDp = 110, heightDp = 154)
-            assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isFalse()
-            assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(narrowFeaturedPaddingPx)
-            assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(6.dpToPx(context))
-
-            defaultMode.resize(widthDp = 264, heightDp = 220)
-            assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
-            assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
-            assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
+            assertThat(scrollable.texts()).contains("204-Phone-Room")
+            val tertiary = scrollable.coreText("204-Phone-Room")
+            assertThat(tertiary.isGone).isFalse()
+            assertThat(tertiary.height).isGreaterThan(0f)
         }
+
+        val staticCalendar =
+            renderList(
+                items = calendarLead,
+                widthDp = 344,
+                heightDp = 264,
+                tiers = SizeTiers(WidthTier.W4, HeightTier.H4),
+                isScrollable = false,
+                showTertiaryText = true,
+            )
+        assertThat(staticCalendar.texts()).contains("204-Phone-Room")
+        assertThat(staticCalendar.coreText("204-Phone-Room").height).isGreaterThan(0f)
+        staticCalendar.resize(widthDp = 110, heightDp = 264)
+        assertThat(staticCalendar.texts()).doesNotContain("204-Phone-Room")
+        assertThat(staticCalendar.texts()).doesNotContain("Now")
+        staticCalendar.resize(widthDp = 176, heightDp = 132)
+        assertThat(staticCalendar.texts()).contains("Now")
+        assertThat(staticCalendar.texts()).doesNotContain("204-Phone-Room")
+        staticCalendar.resize(widthDp = 176, heightDp = 176)
+        assertThat(staticCalendar.texts()).containsAtLeast("Now", "204-Phone-Room")
+
+        // Non-scrollable list with a leading Uncontained heading that collapses to GONE in H1
+        // still updates showAccessoriesInWidth for the anchored Compact row when resized to W1.
+        val headingThenCompact =
+            renderList(
+                items =
+                    listOf(
+                        compactListItem(
+                            "Upcoming",
+                            style = ListItemStyle.Uncontained,
+                        ),
+                        compactListItem(
+                            "Team Sync",
+                            subtitle = "10:30",
+                            trailingChip = Badge("Now"),
+                            style = ListItemStyle.Focused,
+                        ),
+                    ),
+                widthDp = 264,
+                heightDp = 176,
+                tiers = SizeTiers(WidthTier.W3, HeightTier.H3),
+                isScrollable = false,
+            )
+        headingThenCompact.resize(widthDp = 264, heightDp = 88)
+        assertThat(headingThenCompact.texts()).containsAtLeast("Team Sync", "Now")
+        assertThat(headingThenCompact.texts()).doesNotContain("Upcoming")
+        headingThenCompact.resize(widthDp = 110, heightDp = 88)
+        assertThat(headingThenCompact.texts()).contains("Team Sync")
+        assertThat(headingThenCompact.texts()).doesNotContain("Now")
+        headingThenCompact.resize(widthDp = 264, heightDp = 176)
+        assertThat(headingThenCompact.texts()).containsAtLeast("Upcoming", "Team Sync", "Now")
+    }
+
+    @Test
+    fun narrowWidth_collapsesLeadingTrailingAndTertiaryLine() = runTest {
+        val rendered =
+            renderList(
+                items =
+                    listOf(
+                        compactListItem(
+                            "Out of office",
+                            subtitle = "All day",
+                            tertiaryText = "Room 4B",
+                            tertiaryIcon = Icon(TEST_VECTOR_GLYPH),
+                            leadingIcon = Icon(TEST_VECTOR_GLYPH, "OOO Icon"),
+                            trailingChip = Badge("Away"),
+                            style = ListItemStyle.Neutral,
+                        )
+                    ),
+                layoutMode = ItemListLayoutMode.ExpandSingle,
+                showTertiaryText = true,
+            )
+        val standardPaddingPx = ListDefaults.ItemHorizontalPadding.toPx(context)
+        val narrowCompactPaddingPx = ListDefaults.NarrowCompactHorizontalPadding.toPx(context)
+        fun singleExpandedRow() =
+            rendered.firstLayoutChild().layoutChildren().single().layoutChildren().single()
+
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+        assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
+        assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
+
+        // Shrinking horizontally into W1 (< 132dp) hides leading icon, trailing badge, and
+        // tertiary line, and compacts horizontal padding to 6dp.
+        rendered.resize(widthDp = 110, heightDp = 220)
+        assertThat(rendered.texts()).contains("Out of office")
+        assertThat(rendered.texts()).doesNotContain("Away")
+        assertThat(rendered.texts()).doesNotContain("Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isFalse()
+        assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(narrowCompactPaddingPx)
+        assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(narrowCompactPaddingPx)
+
+        // Shrinking below H3 (< 154dp) at W2+ restores accessories while keeping tertiary text
+        // hidden.
+        rendered.resize(widthDp = 176, heightDp = 132)
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away")
+        assertThat(rendered.texts()).doesNotContain("Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+
+        // Growing to W2 x H3 restores tertiary text too.
+        rendered.resize(widthDp = 176, heightDp = 176)
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+
+        // Live grow back into W3/H4 restores accessories and 12dp horizontal padding.
+        rendered.resize(widthDp = 264, heightDp = 220)
+        assertThat(rendered.texts()).containsAtLeast("Out of office", "Away", "Room 4B")
+        assertThat(rendered.hasAccessibilityDescription("OOO Icon")).isTrue()
+        assertThat(singleExpandedRow().paddingLeft).isWithin(1f).of(standardPaddingPx)
+        assertThat(singleExpandedRow().paddingRight).isWithin(1f).of(standardPaddingPx)
+
+        // Default mode Featured row compacts horizontal (14dp -> 7dp) and vertical (8dp -> 6dp)
+        // padding live across W3 <-> W1, and renders outlined rows cleanly.
+        val featuredPaddingPx = ListDefaults.FeaturedHorizontalPadding.toPx(context)
+        val narrowFeaturedPaddingPx = ListDefaults.NarrowFeaturedHorizontalPadding.toPx(context)
+        val defaultMode =
+            renderList(
+                items =
+                    listOf(
+                        compactListItem(
+                            "Default Lead",
+                            subtitle = "10:00",
+                            leadingIcon = Icon(TEST_VECTOR_GLYPH, "Lead Icon"),
+                            style = ListItemStyle.Focused,
+                        ),
+                        compactListItem(
+                            "Outlined Row",
+                            subtitle = "11:00",
+                            style = ListItemStyle.Outlined,
+                        ),
+                    ),
+                layoutMode = ItemListLayoutMode.Default,
+            )
+        fun firstDefaultRowInner() =
+            defaultMode.firstLayoutChild().layoutChildren().first().layoutChildren().single()
+
+        assertThat(defaultMode.texts()).containsAtLeast("Default Lead", "Outlined Row")
+        assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
+        assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
+        assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
+
+        defaultMode.resize(widthDp = 110, heightDp = 154)
+        assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isFalse()
+        assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(narrowFeaturedPaddingPx)
+        assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(6.dpToPx(context))
+
+        defaultMode.resize(widthDp = 264, heightDp = 220)
+        assertThat(defaultMode.hasAccessibilityDescription("Lead Icon")).isTrue()
+        assertThat(firstDefaultRowInner().paddingLeft).isWithin(1f).of(featuredPaddingPx)
+        assertThat(firstDefaultRowInner().paddingTop).isWithin(1f).of(8.dpToPx(context))
+    }
 
     @Test
     fun containedTrailing_matchesRemoteViewsPaddingAndStaysOmittedWhenCapturedAtW1() = runTest {

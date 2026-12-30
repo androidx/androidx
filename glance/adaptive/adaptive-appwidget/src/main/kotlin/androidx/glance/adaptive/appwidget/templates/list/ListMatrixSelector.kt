@@ -56,8 +56,8 @@ import androidx.glance.adaptive.core.templates.list.ListTemplate
  *   the list under the header at `W3–W4 × H3+`.
  * - **Items**: Scrolls on home screens when [ListTemplate.isScrollable] is `true` at `H2+`; in
  *   compact heights (`H1` and tall lock-screen slots) expands a single item; otherwise slices items
- *   to fit the container height, showing tertiary detail on the first compact item when space
- *   allows.
+ *   to fit the container height, showing tertiary detail on the first compact item at `W2–W4 ×
+ *   H3+`.
  * - **Compact & Mini**: Uses a round button bulb in narrow compact slots (`W1 × H0–H1`, including
  *   `1×1`), a summary strip in short `H0` slots, and a single-item card in taller `H0` lock-screen
  *   slots.
@@ -193,9 +193,7 @@ public object ListMatrixSelector :
         val resizableHomeCard =
             surface == AppWidgetSurface.MOBILE_HOME_SCREEN && tiers.height >= HeightTier.H2
         val emitHeader = headerSpec.hasVisibleHeader
-        val showTertiaryText =
-            (isW1 && tiers.height >= HeightTier.H3) ||
-                (tiers.width >= WidthTier.W3 && tiers.height >= HeightTier.H4)
+        val showTertiaryText = !isW1 && tiers.height >= HeightTier.H3
         val topPadding =
             if (emitHeader && headerSpec.compactTrailingPill) {
                 COMPACT_PILL_CARD_TOP_PADDING_DP
@@ -299,10 +297,6 @@ public object ListMatrixSelector :
                     droppedActions ||
                     visibleItems.size < template.items.size ||
                     (!showTertiaryText && firstVisibleCompact?.tertiaryText != null) ||
-                    (isW1 &&
-                        showTertiaryText &&
-                        firstVisibleCompact?.tertiaryText != null &&
-                        firstVisibleCompact.tertiaryIcon != null) ||
                     (isW1 && hasAnyCompactAccessory(template.items)),
         )
     }
@@ -611,8 +605,11 @@ public object ListMatrixSelector :
                                 FOCUSED_ITEM_BASE_HEIGHT_DP +
                                     (if (item.subtitle != null) ITEM_SECONDARY_LINE_HEIGHT_DP
                                     else 0f) +
-                                    if (widthTier <= WidthTier.W2) FOCUSED_NARROW_WRAP_EXTRA_DP
-                                    else 0f
+                                    when (widthTier) {
+                                        WidthTier.W1 -> FOCUSED_W1_WRAP_EXTRA_DP
+                                        WidthTier.W2 -> FOCUSED_W2_WRAP_EXTRA_DP
+                                        else -> 0f
+                                    }
                             else -> COMPACT_ITEM_BASE_HEIGHT_DP
                         }
                     if (isFirstContent && showTertiaryText && item.tertiaryText != null) {
@@ -654,12 +651,13 @@ private const val STRIP_ICON_SIZE_DP = 20f
 private const val STRIP_TEXT_SIZE_SP = 14f
 private const val COMPACT_ITEM_BASE_HEIGHT_DP = 28f
 private const val FOCUSED_ITEM_BASE_HEIGHT_DP = 40f
-private const val FOCUSED_NARROW_WRAP_EXTRA_DP = 18f
+private const val FOCUSED_W1_WRAP_EXTRA_DP = 18f
+private const val FOCUSED_W2_WRAP_EXTRA_DP = 16f
 private const val CONTAINED_TRAILING_ITEM_HEIGHT_DP = 52f
 private const val UNCONTAINED_ITEM_HEIGHT_DP = 28f
 private const val UNCONTAINED_W1_ITEM_HEIGHT_DP = 44f
 private const val ITEM_SECONDARY_LINE_HEIGHT_DP = 16f
-private const val DIVIDER_ESTIMATED_HEIGHT_DP = 22f
+private const val DIVIDER_ESTIMATED_HEIGHT_DP = 18f
 private const val CHECKBOX_ESTIMATED_HEIGHT_DP = 36f
 private const val CHECKBOX_W1_ESTIMATED_HEIGHT_DP = 58f
 private const val DETAIL_CARD_BASE_HEIGHT_DP = 34f
