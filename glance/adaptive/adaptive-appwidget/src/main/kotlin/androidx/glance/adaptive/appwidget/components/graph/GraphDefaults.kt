@@ -84,6 +84,15 @@ internal object GraphDefaults {
         return bars.takeIf { plotHeight(it, height, tiers, lineHeight) >= minHeight }
     }
 
-    /** Horizontal gap between the bars of a graph in a card at [tiers], which widens from W3. */
-    fun barSpacing(tiers: SizeTiers): Dp = if (tiers.width <= WidthTier.W2) 8.dp else 16.dp
+    /**
+     * Horizontal gap between the bars of a graph in a card at [tiers], which leaves the design's 24
+     * dp wide bars at W2 and 36 dp above, for the number of bars it shows at each width.
+     */
+    fun barSpacing(tiers: SizeTiers): Dp =
+        when (tiers.width) {
+            WidthTier.W1,
+            WidthTier.W2 -> 18.dp
+            WidthTier.W3 -> 15.dp
+            WidthTier.W4 -> 12.dp
+        }
 }

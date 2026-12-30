@@ -60,12 +60,17 @@ class GraphDefaultsTest {
     }
 
     @Test
-    fun barSpacing_widensFromW3() {
-        assertThat(GraphDefaults.barSpacing(SizeTiers(WidthTier.W1, HeightTier.H4))).isEqualTo(8.dp)
-        assertThat(GraphDefaults.barSpacing(SizeTiers(WidthTier.W2, HeightTier.H4))).isEqualTo(8.dp)
-        assertThat(GraphDefaults.barSpacing(SizeTiers(WidthTier.W3, HeightTier.H4)))
-            .isEqualTo(16.dp)
-        assertThat(GraphDefaults.barSpacing(SizeTiers(WidthTier.W4, HeightTier.H4)))
-            .isEqualTo(16.dp)
+    fun barSpacing_leavesTheDesignsBarWidths() {
+        // Inside the card's 12 dp padding, for the bars each width shows.
+        for ((width, bars, barWidth) in
+            listOf(
+                Triple(WidthTier.W2 to 176, 4, 24f),
+                Triple(WidthTier.W3 to 264, 5, 36f),
+                Triple(WidthTier.W4 to 352, 7, 36f),
+            )) {
+            val spacing = GraphDefaults.barSpacing(SizeTiers(width.first, HeightTier.H4)).value
+            val room = width.second - 24 - spacing * (bars - 1)
+            assertThat(room / bars).isWithin(1f).of(barWidth)
+        }
     }
 }
