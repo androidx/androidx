@@ -48,6 +48,15 @@ class RemoteTypographyDefaultFontFamilyTest {
     @get:Rule val rule = RcPlayerTestRule()
 
     @Test
+    fun defaultConstructor_usesDefaultFontFamilyForAllStyles() {
+        for ((name, style) in RemoteTypography().styles()) {
+            assertWithMessage("$name fontFamily")
+                .that(style.fontFamily)
+                .isEqualTo(RemoteFontFamily.Default)
+        }
+    }
+
+    @Test
     fun fromTypography_defaultFontFamily_appliedToAllStyles() {
         val remoteTypography =
             RemoteTypography(typography = Typography(), defaultFontFamily = GoogleSansFlex)
