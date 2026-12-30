@@ -66,7 +66,11 @@ internal fun GlimmerLazyListLayoutProperties.applyMeasureResult(
 
     // Keep the autofocus state updated, even if it is disabled. If the user switches back to
     // non-direct input, they will have the correct numbers for calculating the focus position.
-    state.autoFocusState.applyAutoFocusProperties(autoFocusProperties, beforeContentPadding)
+    state.autoFocusState.applyAutoFocusProperties(
+        newProperties = autoFocusProperties,
+        newBeforeContentPadding = beforeContentPadding,
+        newAfterContentPadding = afterContentPadding,
+    )
 
     return measureResult
 }
@@ -258,7 +262,6 @@ private fun calculateConsumedFocusDelta(
     return -dSf.toFloat()
 }
 
-// TODO: b/431258694 - Support reverse scrolling.
 private fun calculateAutoFocusProperties(
     layoutProperties: GlimmerLazyListLayoutProperties,
     measureResult: GlimmerLazyListMeasureResult,
@@ -287,6 +290,7 @@ private fun calculateAutoFocusProperties(
 
     return GlimmerLazyListAutoFocusProperties(
         orientation = layoutProperties.orientation,
+        reverseLayout = layoutProperties.reverseLayout,
         focusScroll = focusScroll,
         contentScroll = contentScroll,
         contentLength = contentLength,

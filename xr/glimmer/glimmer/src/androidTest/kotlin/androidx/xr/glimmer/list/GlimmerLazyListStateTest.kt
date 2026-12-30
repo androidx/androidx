@@ -206,10 +206,7 @@ class GlimmerLazyListStateTest(orientation: Orientation) :
 
         // Check the auto focus parameters were calculated correctly.
         assertThat(state.autoFocusState.properties?.focusScroll).isEqualTo(200.0)
-        // TODO(b/462040962): Investigate how viewport adjustments reverses contentScroll by
-        //  firstVisibleItemScrollOffset when TestList is focused.
-        assertThat(state.autoFocusState.properties?.contentScroll)
-            .isEqualTo(if (vertical) 5042.0 else 5000.0)
+        assertThat(state.autoFocusState.properties?.contentScroll).isEqualTo(5042.0)
     }
 
     @Test

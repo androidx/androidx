@@ -92,6 +92,7 @@ abstract class BaseGlimmerLazyListTestWithOrientation(protected val orientation:
         itemsCount: Int = Int.MAX_VALUE,
         keyProvider: ((index: Int) -> Any)? = null,
         contentPadding: PaddingValues = PaddingValues(),
+        reverseLayout: Boolean = false,
         itemContent: @Composable (index: Int) -> Unit,
     ) {
         WithTouchSlop(0f) {
@@ -107,7 +108,7 @@ abstract class BaseGlimmerLazyListTestWithOrientation(protected val orientation:
                 flingBehavior = flingBehavior,
                 modifier = modifier.testTag(LIST_TEST_TAG),
                 contentPadding = contentPadding,
-                reverseLayout = false,
+                reverseLayout = reverseLayout,
             ) {
                 items(itemsCount, key = keyProvider) { index -> itemContent(index) }
             }
