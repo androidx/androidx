@@ -977,6 +977,40 @@ class PausableCompositionTests {
     }
 
     @Test
+    fun recordingApplier_reuseThrowsWithSubsequentReuseOps_formatsMessageWithoutIoobe() {
+        val recordingApplier = RecordingApplier(Unit)
+        recordingApplier.reuse()
+        recordingApplier.reuse()
+        val failingApplier =
+            object : AbstractApplier<Unit>(Unit) {
+                override fun insertTopDown(index: Int, instance: Unit) {}
+
+                override fun insertBottomUp(index: Int, instance: Unit) {}
+
+                override fun remove(index: Int, count: Int) {}
+
+                override fun move(from: Int, to: Int, count: Int) {}
+
+                override fun onClear() {}
+
+                override fun reuse() {
+                    throw IllegalArgumentException("onReuse is only expected on attached node")
+                }
+            }
+        val exception =
+            assertFailsWith<RuntimeException> {
+                recordingApplier.playTo(failingApplier, RememberEventDispatcher())
+            }
+        assertEquals("ComposePausableCompositionException", exception::class.simpleName)
+        assertTrue(exception.cause is IllegalArgumentException)
+        val message = exception.message.orEmpty()
+        assertTrue(
+            message.startsWith("Failed to execute op number 0:"),
+            "Expected error prefix 'Failed to execute op number 0:', was: $message",
+        )
+    }
+
+    @Test
     fun stateReadThenChangedWhileComposingInitialContent_isComposedBeforeApply() =
         assertChangeWhileComposingIsComposedBeforeApply(expected = "b") { name, changeName ->
             Text(name.value)
