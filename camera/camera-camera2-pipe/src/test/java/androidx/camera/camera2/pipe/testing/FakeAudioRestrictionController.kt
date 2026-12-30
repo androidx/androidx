@@ -19,9 +19,8 @@ package androidx.camera.camera2.pipe.testing
 import androidx.camera.camera2.pipe.AudioRestrictionMode
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.compat.AudioRestrictionController
-import javax.inject.Inject
 
-internal class FakeAudioRestrictionController @Inject constructor() : AudioRestrictionController {
+internal class FakeAudioRestrictionController : AudioRestrictionController {
     override var globalAudioRestrictionMode: AudioRestrictionMode? =
         AudioRestrictionMode.AUDIO_RESTRICTION_NONE
 
