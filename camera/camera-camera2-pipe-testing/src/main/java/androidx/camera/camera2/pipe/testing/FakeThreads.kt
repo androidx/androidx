@@ -22,6 +22,7 @@ import androidx.camera.camera2.pipe.core.Threads
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -63,8 +64,17 @@ public object FakeThreads {
 
         @Suppress("deprecation")
         val fakeHandler = {
-            val handlerThread = HandlerThread("FakeHandlerThread").apply { start() }
-            Handler(handlerThread.looper)
+            val handlerThread =
+                HandlerThread("FakeHandlerThread").apply {
+                    // Mark daemon as a fallback so uncancelled scopes cannot block JVM exit.
+                    isDaemon = true
+                    start()
+                }
+            // Read looper before registering invokeOnCompletion: an already-completed scope runs
+            // quitSafely() synchronously, which can exit the thread before getLooper() returns.
+            val handler = Handler(handlerThread.looper)
+            scope.coroutineContext[Job]?.invokeOnCompletion { handlerThread.quitSafely() }
+            handler
         }
 
         return Threads(
