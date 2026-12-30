@@ -17,10 +17,10 @@
 package androidx.glance.adaptive.appwidget.templates.track
 
 import androidx.annotation.RestrictTo
-import androidx.collection.MutableFloatList
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.components.graph.GraphOverlay
+import androidx.glance.adaptive.appwidget.components.graph.lastBars
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
@@ -67,6 +67,9 @@ public object TrackMatrixSelector :
     /** Vertical gap between the slots from W2, closer than the default to leave the bars room. */
     private val SlotSpacing: Dp = 8.dp
 
+    /** Vertical gap between the slots at W1, where the hero has a row for each bar. */
+    private val NarrowSlotSpacing: Dp = 6.dp
+
     override fun select(template: TrackTemplate, surface: AppWidgetSurface): MatrixContent {
         val tiers = SizeTiers.from(surface.dimensions, surface)
         val isNarrow = tiers.width == WidthTier.W1
@@ -110,12 +113,12 @@ public object TrackMatrixSelector :
                 tiers.width == WidthTier.W3 -> 2
                 else -> 3
             }
-        val showHero = !isNarrow && tiers.height >= HeightTier.H3
+        val showHero = tiers.height >= if (isNarrow) HeightTier.H4 else HeightTier.H3
         val hero =
             template.heroVisual
                 ?.takeIf { showHero }
                 ?.toSlotHero()
-                ?.let { (it as? Graph)?.lastBars(maxBars(tiers.width)) ?: it }
+                ?.let { (it as? Graph)?.recentBars(tiers) ?: it }
         val maxActions = minOf(actionCount, template.supporting.size)
         val actions = ArrayList<ActionComponent>(maxActions)
         for (i in template.supporting.indices) {
@@ -142,7 +145,7 @@ public object TrackMatrixSelector :
                 } else {
                     null
                 },
-            slotSpacing = if (isNarrow) null else SlotSpacing,
+            slotSpacing = if (isNarrow) NarrowSlotSpacing else SlotSpacing,
             hasDroppedSlots =
                 leading == null ||
                     (template.secondary != null && !showSecondary) ||
@@ -151,57 +154,44 @@ public object TrackMatrixSelector :
         )
     }
 
-    /** What only the widest cards have room for over their bars: the goal, and the values at H5. */
-    private fun overlay(graph: Graph, tiers: SizeTiers): GraphOverlay? =
-        if (tiers.width < WidthTier.W4 || tiers.height < HeightTier.H4) {
-            null
-        } else {
-            GraphOverlay(
-                barValues =
-                    if (tiers.height >= HeightTier.H5) {
-                        TrackHardcodedContent.barValues(graph.values.size)
-                    } else {
-                        emptyList()
-                    },
-                goalLabel = TrackHardcodedContent.GoalLabel,
-                goalFraction = TrackHardcodedContent.GoalFraction,
-            )
-        }
+    /** What a card at [tiers] draws over the bars of [graph]: the goal at W4, and values at H5. */
+    private fun overlay(graph: Graph, tiers: SizeTiers): GraphOverlay {
+        val isWide = tiers.width == WidthTier.W4
+        val showValues = tiers.height >= HeightTier.H5 && (isWide || tiers.width == WidthTier.W1)
+        return GraphOverlay(
+            barValues =
+                if (showValues) TrackHardcodedContent.barValues(graph.values.size) else emptyList(),
+            goalLabel =
+                if (isWide && tiers.height >= HeightTier.H4) TrackHardcodedContent.GoalLabel
+                else null,
+            goalFraction = TrackHardcodedContent.GoalFraction,
+        )
+    }
 
-    /** Most bars that a card at [width] draws wide enough to read. */
-    private fun maxBars(width: WidthTier): Int =
-        when (width) {
-            WidthTier.W1,
+    /** Most bars that a card at [tiers] has room for: one per row at W1, side by side above. */
+    private fun maxBars(tiers: SizeTiers): Int =
+        when (tiers.width) {
+            WidthTier.W1 -> if (tiers.height >= HeightTier.H5) 7 else 4
             WidthTier.W2 -> 4
             WidthTier.W3 -> 5
             WidthTier.W4 -> 7
         }
 
     /**
-     * This graph with only its last [count] bars, the most recent ones, and a start caption that
-     * counts them. A graph with no more bars than that keeps the app's own caption.
+     * This graph as a card at [tiers] shows it: with only its most recent bars, and a start caption
+     * that counts them. A graph with no more bars than that keeps the app's own caption. A narrow
+     * column has no room for captions.
      */
-    private fun Graph.lastBars(count: Int): Graph {
-        val first = values.size - count
-        if (first <= 0) return this
-        return Graph(
-            values =
-                MutableFloatList(count).apply {
-                    for (i in first until this@lastBars.values.size) add(this@lastBars.values[i])
-                },
-            labels = if (labels.isEmpty()) labels else List(count) { labels[first + it] },
-            goal = goal,
-            emphasized = emphasized?.copyOfRange(first, values.size),
-            dotted = dotted,
-            startLabel =
-                startLabel?.let {
-                    ChartLabel(
-                        TrackHardcodedContent.averageLabel(count),
-                        it.icon,
-                        it.sensitiveReplacement,
-                    )
-                },
-            endLabel = endLabel,
-        )
+    private fun Graph.recentBars(tiers: SizeTiers): Graph {
+        val count = maxBars(tiers)
+        val caption = startLabel?.let {
+            ChartLabel(
+                TrackHardcodedContent.averageLabel(count),
+                it.icon,
+                it.sensitiveReplacement,
+            )
+        }
+        val recent = lastBars(count, caption)
+        return if (tiers.width == WidthTier.W1) recent.withoutDescription() else recent
     }
 }

@@ -90,7 +90,7 @@ class TrackMatrixSelectorTest {
                 assertThat((card.leading as Ring).progress).isEqualTo(PROGRESS)
                 assertThat((card.primary as TemplateText).value).isEqualTo(PRIMARY)
                 assertThat(card.wideHeadline).isTrue()
-                assertThat(card.slotSpacing).isEqualTo(if (width == WidthTier.W1) null else 8.dp)
+                assertThat(card.slotSpacing).isEqualTo(if (width == WidthTier.W1) 6.dp else 8.dp)
             }
         }
     }
@@ -139,7 +139,7 @@ class TrackMatrixSelectorTest {
     @Test
     fun card_heroGraphKeepsItsDescriptionFromH3() {
         assertThat(card(WidthTier.W4, HeightTier.H2).hero).isNull()
-        assertThat(card(WidthTier.W1, HeightTier.H4).hero).isNull()
+        assertThat(card(WidthTier.W1, HeightTier.H3).hero).isNull()
 
         for (height in listOf(HeightTier.H3, HeightTier.H4)) {
             val hero = card(WidthTier.W4, height).hero as Graph
@@ -171,6 +171,13 @@ class TrackMatrixSelectorTest {
             assertThat(graph.fractionAt(0)).isEqualTo(0.5f)
         }
 
+        // W1 has a row for each bar, and none for the captions.
+        for ((height, days) in listOf(HeightTier.H4 to "SMTW", HeightTier.H5 to "TFSSMTW")) {
+            val graph = card(WidthTier.W1, height, week).hero as Graph
+            assertThat(graph.labels.joinToString("")).isEqualTo(days)
+            assertThat(graph.hasDescription).isFalse()
+        }
+
         // An app with fewer bars keeps its own caption.
         val short = card(WidthTier.W2, HeightTier.H4, weekTemplate(bars = 4)).hero as Graph
         assertThat(short.startLabel?.text).isEqualTo(START_LABEL)
@@ -190,7 +197,11 @@ class TrackMatrixSelectorTest {
                 assertThat(card.footer != null).isEqualTo(height == HeightTier.H5)
             }
         }
-        assertThat(card(WidthTier.W1, HeightTier.H5, week).footer).isNull()
+        val narrow = card(WidthTier.W1, HeightTier.H5, week)
+        assertThat(narrow.footer).isNull()
+        assertThat(narrow.graphOverlay?.goalLabel).isNull()
+        assertThat(narrow.graphOverlay?.barValues).hasSize(7)
+        assertThat(card(WidthTier.W1, HeightTier.H4, week).graphOverlay?.barValues).isEmpty()
     }
 
     @Test
@@ -308,7 +319,8 @@ class TrackMatrixSelectorTest {
 
         for (width in WidthTier.entries) {
             for (height in HeightTier.entries) {
-                val expectedDropped = width == WidthTier.W1 || height < HeightTier.H3
+                val firstHeight = if (width == WidthTier.W1) HeightTier.H4 else HeightTier.H3
+                val expectedDropped = height < firstHeight
                 assertThat(select(width, height, template).hasDroppedSlots)
                     .isEqualTo(expectedDropped)
             }

@@ -20,6 +20,7 @@
     style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:includeFontPadding="false"
     android:gravity="center"
     android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
     android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_surface" />

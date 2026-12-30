@@ -15,9 +15,11 @@
  */
 package androidx.glance.adaptive.appwidget.components.graph
 
+import androidx.collection.MutableFloatList
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.core.selection.SizeTiers
+import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
 
 /**
@@ -48,6 +50,7 @@ internal class GraphOverlay(
  * @property goalWeight Share of that box, less the label's height, that is under the label. It puts
  *   the center of the label, and the line, at the goal's height.
  * @property goalDashes Number of dashes in the goal line, for a backend that draws them one by one.
+ * @property rows Sizes of the rows of a graph whose bars run across, or `null` when they stand up.
  */
 internal class GraphLayout(
     val tiers: SizeTiers,
@@ -57,4 +60,35 @@ internal class GraphLayout(
     val goalBottomInset: Dp = 0.dp,
     val goalWeight: Float = 0f,
     val goalDashes: Int = 0,
+    val rows: GraphRows? = null,
 )
+
+/**
+ * Sizes of a [Graph] in a narrow column, which draws one row per bar.
+ *
+ * @property height Height of a row, and of its bar.
+ * @property barFractions Length of each bar, as a fraction of a full one. It runs from a circle for
+ *   zero to a full bar, so that short bars can still be told apart where a circle is a large part
+ *   of the width.
+ * @property labelWidth Width of the axis labels before the bars, alike for all so that the bars
+ *   start together, or `0` when there are none.
+ */
+internal class GraphRows(val height: Dp, val barFractions: FloatArray, val labelWidth: Dp)
+
+/** This graph with only its last [count] bars, captioned with [startLabel]. */
+internal fun Graph.lastBars(count: Int, startLabel: ChartLabel?): Graph {
+    val first = values.size - count
+    if (first <= 0) return this
+    return Graph(
+        values =
+            MutableFloatList(count).apply {
+                for (i in first until this@lastBars.values.size) add(this@lastBars.values[i])
+            },
+        labels = if (labels.isEmpty()) labels else List(count) { labels[first + it] },
+        goal = goal,
+        emphasized = emphasized?.copyOfRange(first, values.size),
+        dotted = dotted,
+        startLabel = startLabel,
+        endLabel = endLabel,
+    )
+}

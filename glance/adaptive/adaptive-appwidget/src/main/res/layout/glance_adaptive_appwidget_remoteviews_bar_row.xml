@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<!--
+  One below-goal row of a bar chart in a narrow column: axis label, then a bar that runs across, with an
+  optional value in it.
+
+  As in the columns of a wide chart, the bar's length comes from the weightSum of the track, set at
+  runtime to 1 / fraction, and there is one layout per color. The row's height is its minimum height.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_label"
+        style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:layout_marginEnd="4dp"
+        android:gravity="center_horizontal"
+        android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.SemiBold"
+        android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_surface_variant" />
+
+    <LinearLayout
+        android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_track"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_fill"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/glance_adaptive_appwidget_remoteviews_pill"
+            android:backgroundTint="@color/glance_adaptive_appwidget_remoteviews_primary">
+
+            <TextView
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_bar_value"
+                style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:layout_gravity="center"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.SemiBold"
+                android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_primary"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

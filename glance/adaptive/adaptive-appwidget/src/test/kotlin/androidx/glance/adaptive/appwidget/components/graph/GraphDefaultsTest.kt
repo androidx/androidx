@@ -51,6 +51,22 @@ class GraphDefaultsTest {
         )
 
     @Test
+    fun narrowColumn_keepsTheValuesWithTheirBars() {
+        val lastBars = week.lastBars(4, startLabel = null)
+        val layout =
+            GraphDefaults.layout(
+                graph = lastBars,
+                overlay = GraphOverlay(listOf("4K", "7K", "9K", "12K", "5K", "10K", "14K")),
+                width = 72.dp,
+                height = 108.dp,
+                tiers = SizeTiers(WidthTier.W1, HeightTier.H5),
+                lineHeight = 15.dp,
+                fontScale = 1f,
+            )
+        assertThat(layout.barValues).containsExactly("12K", "5K", "10K", "14K").inOrder()
+    }
+
+    @Test
     fun layout_showsOnlyTheValuesThatFitTheirBars() {
         assertThat(layout(heightDp = 100).barValues)
             .containsExactly(null, "7K", "9K", "12K", "5K", "10K", "14K")
@@ -124,6 +140,72 @@ class GraphDefaultsTest {
         // A dot cannot be shorter than 12 dp.
         assertThat(fit(29, dotted = true)).isNotNull()
         assertThat(fit(28, dotted = true)).isNull()
+    }
+
+    @Test
+    fun narrowColumn_drawsARowPerBarThatFits() {
+        val w1h5 = SizeTiers(WidthTier.W1, HeightTier.H5)
+        fun rows(heightDp: Int) = GraphDefaults.fit(week, heightDp.dp, w1h5, 15.dp)
+
+        assertThat(rows(192)?.values?.size).isEqualTo(7)
+        // Seven 16 dp rows and six 4 dp gaps.
+        assertThat(rows(136)?.values?.size).isEqualTo(7)
+        assertThat(rows(135)?.values?.size).isEqualTo(6)
+        // The last bars are the ones kept.
+        assertThat(rows(135)?.fractionAt(5)).isEqualTo(week.fractionAt(6))
+        assertThat(rows(20)).isNull()
+    }
+
+    @Test
+    fun narrowColumn_drawsBarsFromACircleToTheWholeWidth() {
+        fun layout(widthDp: Int) =
+            GraphDefaults.layout(
+                graph = week,
+                overlay = GraphOverlay(listOf("4K", "7K", "9K", "12K", "5K", "10K", "14K")),
+                width = widthDp.dp,
+                height = 192.dp,
+                tiers = SizeTiers(WidthTier.W1, HeightTier.H5),
+                lineHeight = 15.dp,
+                fontScale = 1f,
+            )
+        val layout = layout(widthDp = 72)
+        assertThat(layout.rows?.height).isEqualTo(24.dp)
+        // Without axis labels a full bar spans the column.
+        for (widthDp in listOf(30, 72)) {
+            val fractions = layout(widthDp).rows!!.barFractions
+            assertThat(fractions.min() * widthDp).isGreaterThan(24f)
+            assertThat(fractions.max()).isEqualTo(1f)
+            // However slim the column, a larger value has a longer bar.
+            assertThat(fractions.distinct()).hasSize(7)
+            assertThat(fractions.sorted())
+                .isEqualTo(fractions.indices.sortedBy { week.fractionAt(it) }.map { fractions[it] })
+        }
+        assertThat(layout.barValues).doesNotContain(null)
+        // The longest bars could hold theirs here, but no bar shows one.
+        assertThat(layout(widthDp = 30).barValues.filterNotNull()).isEmpty()
+    }
+
+    @Test
+    fun narrowColumn_isLaidOutAtAnyWidthAndFontScale() {
+        val days = Graph(week.values, listOf("T", "F", "S", "S", "M", "T", "W"))
+        for (widthDp in listOf(0, 24, 40, 72)) {
+            for (fontScale in listOf(0.85f, 1f, 2f, 3f)) {
+                val lineHeight = 15.dp * fontScale
+                val rows =
+                    GraphDefaults.layout(
+                            graph = days,
+                            overlay = GraphOverlay(List(7) { "10K" }),
+                            width = widthDp.dp,
+                            height = 192.dp,
+                            tiers = SizeTiers(WidthTier.W1, HeightTier.H5),
+                            lineHeight = lineHeight,
+                            fontScale = fontScale,
+                        )
+                        .rows!!
+                assertThat(rows.height).isAtLeast(lineHeight)
+                assertThat(rows.labelWidth).isAtMost(widthDp.dp / 3)
+            }
+        }
     }
 
     @Test
