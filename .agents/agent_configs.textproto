@@ -85,3 +85,18 @@ configs: {
   }
   automatic: false
 }
+
+configs: {
+  id: "wear-compose-test-structure-review"
+  display_name: "Wear Compose Test Structure Review"
+  description: "Checks that Wear Compose tests follow the Setup, Action, and Verification structure."
+  skills: "wear/compose/.agents/skills/wear-compose-test-structure"
+  include_filters: {
+    project: "platform/frameworks/support"
+    path_regex: "^wear/compose/compose-[^/]+/src/(test|[^/]+Test)/.*Test\\.kt$"
+  }
+  exclude_filters: {
+    path_regex: ".*ScreenshotTest\\.kt$"
+  }
+  automatic: true
+}

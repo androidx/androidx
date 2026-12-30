@@ -34,6 +34,7 @@ These live inside a module's own `.agents/skills/` and apply only within that mo
 | [`screenshot_testing`](../compose/remote/remote-creation-compose/.agents/skills/screenshot_testing/SKILL.md) | `compose/remote/remote-creation-compose` | Building Remote Compose screenshot tests with `RemoteScreenshotTestRule`. |
 | [`grid_screenshot_testing`](../compose/remote/remote-creation-compose/.agents/skills/grid_screenshot_testing/SKILL.md) | `compose/remote/remote-creation-compose` | Building Remote Compose instrumented tests with `GridScreenshotUI`. |
 | [`scaffold-remote-component`](../wear/compose/remote/remote-material3/.agents/skills/scaffold-remote-component/SKILL.md) | `wear/compose/remote/remote-material3` | Scaffolding a new RemoteCompose Wear Material 3 component with test, sample, and preview. |
+| [`wear-compose-test-structure`](../wear/compose/.agents/skills/wear-compose-test-structure/SKILL.md) | `wear/compose` | Reviewing Wear Compose unit and instrumentation tests for Setup, Action, and Verification structure and multi-phase labeling. |
 
 ## External plugins (`.agents/plugins.json`)
 
