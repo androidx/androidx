@@ -581,10 +581,48 @@ class LibraryVersionsServiceTest {
             .containsExactly("androidx.core:core", ":core:core")
     }
 
+    @Test
+    fun coReleaseGroups_parseAndLookup() {
+        val keys = setOf("TILES", "PROTO", "CL")
+        assertThat(parseCoReleaseGroups(null, keys)).isEmpty()
+        val ok = "[[coReleaseGroup]]\nid = \"wt\"\nversions = [\"TILES\", \"PROTO\"]\n"
+        assertThat(parseCoReleaseGroups(ok, keys)).containsExactly("TILES", "wt", "PROTO", "wt")
+
+        val badInputs =
+            listOf(
+                "[[coReleaseGroup\nid = \"a\"" to "has issues.",
+                "coReleaseGroup = \"x\"" to "must be an array",
+                "[[coReleaseGroup]]\nversions = [\"TILES\", \"PROTO\"]" to "missing string \"id\"",
+                "[[coReleaseGroup]]\nid = \"wt\"\nversions = [\"TILES\"]" to ">= 2 distinct keys",
+                "[[coReleaseGroup]]\nid = \"wt\"\nversions = [\"TILES\", \"TILES\"]" to
+                    ">= 2 distinct keys",
+                "[[coReleaseGroup]]\nid = \"wt\"\nversions = [\"TILES\", \"NOPE\"]" to
+                    "unknown key",
+                "$ok[[coReleaseGroup]]\nid = \"wt\"\nversions = [\"CL\", \"TILES\"]" to
+                    "duplicate id",
+                "$ok[[coReleaseGroup]]\nid = \"cl\"\nversions = [\"PROTO\", \"CL\"]" to
+                    "is in both",
+            )
+        for ((toml, expected) in badInputs) {
+            assertThrows<Exception> { parseCoReleaseGroups(toml, keys) }
+                .hasMessageThat()
+                .contains(expected)
+        }
+
+        val svc =
+            createLibraryVersionsService(
+                "[versions]\nTILES = \"1.7.0\"\nPROTO = \"1.5.0\"\n[groups]\n",
+                coReleaseGroups = ok,
+            )
+        assertThat(svc.coReleaseGroupFor("TILES")).isEqualTo("wt")
+        assertThat(svc.coReleaseGroupFor(null)).isNull()
+    }
+
     private fun createLibraryVersionsService(
         tomlFileContents: String,
         tomlFileName: String = "libraryversions.toml",
         exemptions: String? = "exemption = []",
+        coReleaseGroups: String? = null,
         allPossibleProjects: List<IncludedProject> = emptyList(),
         project: Project = ProjectBuilder.builder().withProjectDir(tempDir.newFolder()).build(),
     ): LibraryVersionsService {
@@ -596,6 +634,7 @@ class LibraryVersionsServiceTest {
                 spec.parameters.tomlFileContents.set(tomlFileContents)
                 spec.parameters.tomlFileName.set(tomlFileName)
                 spec.parameters.dependencyExemptionsFileContents.set(exemptions)
+                spec.parameters.coReleaseGroupsFileContents.set(coReleaseGroups)
                 spec.parameters.allPossibleProjects.set(allPossibleProjects)
             }
         return serviceProvider.get()

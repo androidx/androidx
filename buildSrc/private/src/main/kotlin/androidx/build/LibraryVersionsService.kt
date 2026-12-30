@@ -37,6 +37,7 @@ abstract class LibraryVersionsService : BuildService<LibraryVersionsService.Para
         val tomlFileName: Property<String>
         val tomlFileContents: Property<String>
         val dependencyExemptionsFileContents: Property<String>
+        val coReleaseGroupsFileContents: Property<String>
         val allPossibleProjects: ListProperty<IncludedProject>
     }
 
@@ -75,6 +76,15 @@ abstract class LibraryVersionsService : BuildService<LibraryVersionsService.Para
     /** Returns only the exemptions for the library published at [libraryCoordinate]. */
     internal fun exemptionsFor(libraryCoordinate: String): List<DependencyExemption> =
         dependencyExemptionsByLibrary[libraryCoordinate] ?: emptyList()
+
+    private val coReleaseGroupByVersionKey: Map<String, String> by lazy {
+        parseCoReleaseGroups(parameters.coReleaseGroupsFileContents.orNull, libraryVersions.keys)
+    }
+
+    /** Returns the co-release group ID for [versionKey], or null if not enrolled. */
+    internal fun coReleaseGroupFor(versionKey: String?): String? = versionKey?.let {
+        coReleaseGroupByVersionKey[it]
+    }
 
     private fun getTable(key: String): JsonNode {
         val table = parsedTomlFile.get(key)
@@ -337,6 +347,7 @@ abstract class LibraryVersionsService : BuildService<LibraryVersionsService.Para
             val tomlFileName = "libraryversions.toml"
             val toml = project.lazyReadFile(tomlFileName)
             val exemptions = project.lazyReadFile(EXEMPTIONS_FILE_NAME)
+            val coReleaseGroups = project.lazyReadFile(CO_RELEASE_GROUPS_FILE_NAME)
             val listProjectsService = ListProjectsService.registerOrGet(project)
 
             return project.gradle.sharedServices.registerIfAbsent(
@@ -346,12 +357,60 @@ abstract class LibraryVersionsService : BuildService<LibraryVersionsService.Para
                 spec.parameters.tomlFileName.set(tomlFileName)
                 spec.parameters.tomlFileContents.set(toml)
                 spec.parameters.dependencyExemptionsFileContents.set(exemptions)
+                spec.parameters.coReleaseGroupsFileContents.set(coReleaseGroups)
                 spec.parameters.allPossibleProjects.set(
                     listProjectsService.map { it.allPossibleProjects }
                 )
             }
         }
     }
+}
+
+internal const val CO_RELEASE_GROUPS_FILE_NAME = "co-release-groups.toml"
+
+/** Parses [CO_RELEASE_GROUPS_FILE_NAME] into a `versionKey -> coReleaseGroupId` map. */
+internal fun parseCoReleaseGroups(
+    tomlContents: String?,
+    availableVersionKeys: Set<String>,
+    fileName: String = CO_RELEASE_GROUPS_FILE_NAME,
+): Map<String, String> {
+    if (tomlContents.isNullOrBlank()) return emptyMap()
+    val parsed =
+        try {
+            TomlMapper().readTree(tomlContents)
+        } catch (e: JacksonException) {
+            throw GradleException("$fileName has issues.\n${e.originalMessage ?: e.message}", e)
+        }
+    val entries = parsed.get("coReleaseGroup") ?: return emptyMap()
+    if (!entries.isArray) throw GradleException("$fileName: coReleaseGroup must be an array")
+    val seenIds = mutableSetOf<String>()
+    val result = mutableMapOf<String, String>()
+    entries.forEachIndexed { i, table ->
+        val id =
+            table.get("id")?.takeIf { it.isString }?.asString()
+                ?: throw GradleException("$fileName: coReleaseGroup[$i] missing string \"id\"")
+        if (!seenIds.add(id)) throw GradleException("$fileName: duplicate id \"$id\"")
+        val versions =
+            table.get("versions")?.takeIf { it.isArray }
+                ?: throw GradleException("$fileName: coReleaseGroup \"$id\" missing \"versions\"")
+        val keys =
+            versions.values().map {
+                it.takeIf { it.isString }?.asString()
+                    ?: throw GradleException("$fileName: coReleaseGroup \"$id\" has non-string key")
+            }
+        if (keys.size < 2 || keys.distinct().size != keys.size) {
+            throw GradleException("$fileName: coReleaseGroup \"$id\" needs >= 2 distinct keys")
+        }
+        for (key in keys) {
+            if (key !in availableVersionKeys) {
+                throw GradleException("$fileName: coReleaseGroup \"$id\" has unknown key \"$key\"")
+            }
+            result.put(key, id)?.let { prev ->
+                throw GradleException("$fileName: key \"$key\" is in both \"$prev\" and \"$id\"")
+            }
+        }
+    }
+    return result
 }
 
 // a LibraryGroupSpec knows how to associate a LibraryGroup with the appropriate projects

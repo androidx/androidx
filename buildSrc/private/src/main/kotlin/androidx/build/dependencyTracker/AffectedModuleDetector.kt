@@ -17,6 +17,7 @@
 package androidx.build.dependencyTracker
 
 import androidx.build.AndroidXExtension
+import androidx.build.CO_RELEASE_GROUPS_FILE_NAME
 import androidx.build.dependencyTracker.AffectedModuleDetector.Companion.ENABLE_ARG
 import androidx.build.getCheckoutRoot
 import androidx.build.getDistributionDirectory
@@ -554,6 +555,7 @@ class AffectedModuleDetectorImpl(
                 ".agents/",
                 // since we only used AMD for device tests, versions do not affect test outcomes.
                 "libraryversions.toml",
+                CO_RELEASE_GROUPS_FILE_NAME,
             )
     }
 }

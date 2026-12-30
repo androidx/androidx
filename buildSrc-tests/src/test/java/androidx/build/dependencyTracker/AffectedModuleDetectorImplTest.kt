@@ -563,6 +563,20 @@ class AffectedModuleDetectorImplTest {
         MatcherAssert.assertThat(detector.buildAll, CoreMatchers.`is`(true))
     }
 
+    @Test
+    fun coReleaseGroupsTomlIsIgnored() {
+        val detector =
+            AffectedModuleDetectorImpl(
+                projectGraph = projectGraph,
+                dependencyTracker = dependencyTracker,
+                logger = logger,
+                ignoreUnknownProjects = false,
+                cobuiltTestPaths = cobuiltTestPaths,
+                changedFilesProvider = TestProvider(listOf("co-release-groups.toml")),
+            )
+        MatcherAssert.assertThat(detector.buildAll, CoreMatchers.`is`(false))
+    }
+
     // For both Linux/Windows
     fun convertToFilePath(vararg list: String): String {
         return list.toList().joinToString(File.separator)
