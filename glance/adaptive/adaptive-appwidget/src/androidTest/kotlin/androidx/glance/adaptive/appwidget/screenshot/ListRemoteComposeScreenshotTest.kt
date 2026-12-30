@@ -63,6 +63,7 @@ class ListRemoteComposeScreenshotTest(private val case: ListScreenshotCase) {
                 prefix = "list_remotecompose",
                 isScrollable = true,
                 includeStaticCase = true,
+                includeMinimalCases = true,
             )
     }
 }
