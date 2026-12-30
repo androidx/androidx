@@ -31,14 +31,13 @@ import androidx.camera.camera2.pipe.CameraError.Companion.ERROR_ILLEGAL_ARGUMENT
 import androidx.camera.camera2.pipe.CameraError.Companion.ERROR_SECURITY_EXCEPTION
 import androidx.camera.camera2.pipe.CameraError.Companion.ERROR_UNDETERMINED
 import androidx.camera.camera2.pipe.CameraError.Companion.ERROR_UNKNOWN_EXCEPTION
-import androidx.camera.camera2.pipe.CameraExtensionMetadata
-import androidx.camera.camera2.pipe.CameraMetadata
 import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.camera2.pipe.StrictMode
 import androidx.camera.camera2.pipe.core.Timestamps
 import androidx.camera.camera2.pipe.internal.CameraErrorListener
 import androidx.camera.camera2.pipe.testing.FakeAudioRestrictionController
 import androidx.camera.camera2.pipe.testing.FakeCamera2DeviceCloser
+import androidx.camera.camera2.pipe.testing.FakeCamera2MetadataProvider
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.FakeThreads
 import androidx.camera.camera2.pipe.testing.FakeTimeSource
@@ -72,41 +71,15 @@ import org.robolectric.annotation.Config
 class RetryingCameraStateOpenerTest {
     private val cameraId0 = CameraId("0")
     private val camera2MetadataProvider =
-        object : Camera2MetadataProvider {
-            override suspend fun getCameraMetadata(cameraId: CameraId): CameraMetadata =
-                FakeCameraMetadata.fromTemplate(
-                    template = HighEndDeviceTemplate,
-                    cameraId = cameraId,
-                )
-
-            override fun awaitCameraMetadata(cameraId: CameraId): CameraMetadata =
-                FakeCameraMetadata.fromTemplate(
-                    template = HighEndDeviceTemplate,
-                    cameraId = cameraId,
-                )
-
-            override suspend fun getCameraExtensionMetadata(
-                cameraId: CameraId,
-                extension: Int,
-            ): CameraExtensionMetadata {
-                throw UnsupportedOperationException("Not supported for this test")
-            }
-
-            override fun awaitCameraExtensionMetadata(
-                cameraId: CameraId,
-                extension: Int,
-            ): CameraExtensionMetadata {
-                throw UnsupportedOperationException("Not supported for this test")
-            }
-
-            override fun getSupportedCameraExtensions(cameraId: CameraId): Set<Int> {
-                throw UnsupportedOperationException("Not supported for this test")
-            }
-
-            override fun isExtensionSupported(cameraId: CameraId, extension: Int): Boolean {
-                return awaitCameraMetadata(cameraId).isExtensionSupported(extension)
-            }
-        }
+        FakeCamera2MetadataProvider(
+            mapOf(
+                cameraId0 to
+                    FakeCameraMetadata.fromTemplate(
+                        template = HighEndDeviceTemplate,
+                        cameraId = cameraId0,
+                    )
+            )
+        )
 
     // TODO(lnishan): Consider mocking this object when Mockito works well with value classes.
     private val cameraOpener =
@@ -176,6 +149,22 @@ class RetryingCameraStateOpenerTest {
 
     private val cameraAvailabilityMonitor =
         object : CameraAvailabilityMonitor {
+            /**
+             * Optional per-wait elapsed-time jumps added to [fakeTimeSource] instead of `timeout`
+             * so retry-exhaustion tests can cross long active-resume windows without spinning
+             * hundreds of loop iterations.
+             */
+            var elapsedTimeJumps: ArrayDeque<Duration>? = null
+
+            private val _recordedTimeouts = mutableListOf<Duration>()
+
+            /**
+             * Recorded wait timeouts passed to
+             * [CameraAvailabilityMonitor.Session.awaitAvailableCamera].
+             */
+            val recordedTimeouts: List<Duration>
+                get() = _recordedTimeouts
+
             override suspend fun startMonitoring(
                 cameraId: CameraId
             ): CameraAvailabilityMonitor.Session {
@@ -184,8 +173,10 @@ class RetryingCameraStateOpenerTest {
                         timeout: Duration,
                         cancelled: Deferred<Unit>,
                     ): Boolean {
+                        _recordedTimeouts.add(timeout)
                         delay(timeout)
-                        fakeTimeSource.currentTimestamp += timeout
+                        fakeTimeSource.currentTimestamp +=
+                            elapsedTimeJumps?.removeFirstOrNull() ?: timeout
                         return true
                     }
 
@@ -198,6 +189,9 @@ class RetryingCameraStateOpenerTest {
     private val audioRestrictionController = FakeAudioRestrictionController()
     private val fakeThreads = FakeThreads.fromDispatcher(StandardTestDispatcher())
 
+    private val isActiveResumeSdk =
+        Build.VERSION.SDK_INT in Build.VERSION_CODES.Q..Build.VERSION_CODES.S_V2
+
     private val retryingCameraStateOpener =
         RetryingCameraStateOpenerImpl(
             cameraStateOpener,
@@ -209,6 +203,15 @@ class RetryingCameraStateOpenerTest {
             cameraInteropConfig = null,
             fakeThreads,
         )
+
+    // Steps elapsed time across the 10s default cutoff and the 2m / 5m / 30m active-resume
+    // thresholds (10.5s, 2m 10.5s, 5m 10.5s, 30m 10.5s) in 5 opens instead of 707.
+    private fun configureActiveResumeElapsedJumps() {
+        if (isActiveResumeSdk) {
+            cameraAvailabilityMonitor.elapsedTimeJumps =
+                ArrayDeque(listOf(10.5.seconds, 2.minutes, 3.minutes, 25.minutes))
+        }
+    }
 
     @Test
     fun testShouldRetryReturnsTrueWithinTimeout() {
@@ -663,6 +666,90 @@ class RetryingCameraStateOpenerTest {
         }
     }
 
+    @Config(sdk = [Config.NEWEST_SDK])
+    @Test
+    fun testGetRetryTimeout() {
+        assertThat(RetryingCameraStateOpenerImpl.getRetryTimeout(activeResumeActivated = false))
+            .isEqualTo(10.seconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryTimeout(
+                    activeResumeActivated = false,
+                    cameraOpenRetryMaxTimeout = 5.seconds,
+                )
+            )
+            .isEqualTo(5.seconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryTimeout(
+                    activeResumeActivated = false,
+                    cameraOpenRetryMaxTimeout = 20.seconds,
+                )
+            )
+            .isEqualTo(10.seconds)
+        assertThat(RetryingCameraStateOpenerImpl.getRetryTimeout(activeResumeActivated = true))
+            .isEqualTo(30.minutes)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryTimeout(
+                    activeResumeActivated = true,
+                    cameraOpenRetryMaxTimeout = 10.seconds,
+                )
+            )
+            .isEqualTo(10.seconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryTimeout(
+                    activeResumeActivated = true,
+                    cameraOpenRetryMaxTimeout = 60.minutes,
+                )
+            )
+            .isEqualTo(30.minutes)
+    }
+
+    @Config(sdk = [Config.NEWEST_SDK])
+    @Test
+    fun testGetRetryDelay() {
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryDelay(
+                    elapsed = 10.minutes,
+                    activeResumeActivated = false,
+                )
+            )
+            .isEqualTo(500.milliseconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryDelay(
+                    elapsed = 1.minutes,
+                    activeResumeActivated = true,
+                )
+            )
+            .isEqualTo(500.milliseconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryDelay(
+                    elapsed = 2.minutes - 1.milliseconds,
+                    activeResumeActivated = true,
+                )
+            )
+            .isEqualTo(500.milliseconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryDelay(
+                    elapsed = 2.minutes,
+                    activeResumeActivated = true,
+                )
+            )
+            .isEqualTo(2.seconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryDelay(
+                    elapsed = 5.minutes - 1.milliseconds,
+                    activeResumeActivated = true,
+                )
+            )
+            .isEqualTo(2.seconds)
+        assertThat(
+                RetryingCameraStateOpenerImpl.getRetryDelay(
+                    elapsed = 5.minutes,
+                    activeResumeActivated = true,
+                )
+            )
+            .isEqualTo(4.seconds)
+    }
+
     @Test
     fun cameraStateOpenerOpensCamera() = runTest {
         val resultDeferred = async {
@@ -820,6 +907,7 @@ class RetryingCameraStateOpenerTest {
 
     @Test
     fun retryingCameraStateOpenerRetriesCorrectlyOnCameraInUse() = runTest {
+        configureActiveResumeElapsedJumps()
         whenever(fakeDevicePolicyManager.camerasDisabled).thenReturn(false)
         cameraOpener.toThrow = CameraAccessException(CameraAccessException.CAMERA_IN_USE)
         val result = async {
@@ -835,6 +923,11 @@ class RetryingCameraStateOpenerTest {
         assertThat(openResult.errorCode).isEqualTo(ERROR_CAMERA_IN_USE)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             assertThat(cameraOpener.numberOfOpens).isEqualTo(2)
+        } else if (isActiveResumeSdk) {
+            assertThat(cameraOpener.numberOfOpens).isEqualTo(5)
+            assertThat(cameraAvailabilityMonitor.recordedTimeouts)
+                .containsExactly(500.milliseconds, 500.milliseconds, 2.seconds, 4.seconds)
+                .inOrder()
         } else {
             assertThat(cameraOpener.numberOfOpens).isGreaterThan(2)
         }
@@ -846,6 +939,7 @@ class RetryingCameraStateOpenerTest {
 
     @Test
     fun retryingCameraStateOpenerRetriesCorrectlyOnCameraLimitExceeded() = runTest {
+        configureActiveResumeElapsedJumps()
         whenever(fakeDevicePolicyManager.camerasDisabled).thenReturn(false)
         cameraOpener.toThrow = CameraAccessException(CameraAccessException.MAX_CAMERAS_IN_USE)
         val result = async {
@@ -859,7 +953,14 @@ class RetryingCameraStateOpenerTest {
         val openResult = result.await()
         assertThat(openResult.cameraState).isNull()
         assertThat(openResult.errorCode).isEqualTo(ERROR_CAMERA_LIMIT_EXCEEDED)
-        assertThat(cameraOpener.numberOfOpens).isGreaterThan(2)
+        if (isActiveResumeSdk) {
+            assertThat(cameraOpener.numberOfOpens).isEqualTo(5)
+            assertThat(cameraAvailabilityMonitor.recordedTimeouts)
+                .containsExactly(500.milliseconds, 500.milliseconds, 2.seconds, 4.seconds)
+                .inOrder()
+        } else {
+            assertThat(cameraOpener.numberOfOpens).isGreaterThan(2)
+        }
         // The first retry should be hidden. Therefore the number of onGraphError() calls should be
         // exactly the number of camera opens minus 1.
         assertThat(fakeCameraErrorListener.numberOfErrorCalls)
@@ -912,6 +1013,7 @@ class RetryingCameraStateOpenerTest {
 
     @Test
     fun retryingCameraStateOpenerRetriesCorrectlyOnCameraDisconnected() = runTest {
+        configureActiveResumeElapsedJumps()
         whenever(fakeDevicePolicyManager.camerasDisabled).thenReturn(false)
         cameraOpener.toThrow = CameraAccessException(CameraAccessException.CAMERA_DISCONNECTED)
         val result = async {
@@ -925,7 +1027,14 @@ class RetryingCameraStateOpenerTest {
         val openResult = result.await()
         assertThat(openResult.cameraState).isNull()
         assertThat(openResult.errorCode).isEqualTo(ERROR_CAMERA_DISCONNECTED)
-        assertThat(cameraOpener.numberOfOpens).isGreaterThan(2)
+        if (isActiveResumeSdk) {
+            assertThat(cameraOpener.numberOfOpens).isEqualTo(5)
+            assertThat(cameraAvailabilityMonitor.recordedTimeouts)
+                .containsExactly(500.milliseconds, 500.milliseconds, 2.seconds, 4.seconds)
+                .inOrder()
+        } else {
+            assertThat(cameraOpener.numberOfOpens).isGreaterThan(2)
+        }
         // The first retry should be hidden. Therefore the number of onGraphError() calls should be
         // exactly the number of camera opens minus 1.
         assertThat(fakeCameraErrorListener.numberOfErrorCalls)
