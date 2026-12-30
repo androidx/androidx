@@ -68,6 +68,10 @@ android {
     namespace = "androidx.camera.camera2.pipe"
 }
 
+tasks.withType(Test).configureEach { test ->
+    test.maxParallelForks = 2
+}
+
 ksp {
     arg("dagger.fastInit", "enabled")
     arg("dagger.fullBindingGraphValidation", "ERROR")
