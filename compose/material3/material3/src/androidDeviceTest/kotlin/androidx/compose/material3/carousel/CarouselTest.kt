@@ -24,16 +24,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.ripple
 import androidx.compose.material3.setMaterialContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -47,8 +53,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -481,6 +489,59 @@ class CarouselTest {
                 content = content,
             )
         }
+    }
+
+    @Test
+    fun carouselItem_maskClipBeforeClickable_clipsHoverToMaskBounds() {
+        val interactionSource = MutableInteractionSource()
+        var isHovered = false
+        rule.setMaterialContent(lightColorScheme()) {
+            isHovered = interactionSource.collectIsHoveredAsState().value
+            val drawInfo = remember {
+                CarouselItemDrawInfoImpl().apply {
+                    with(rule.density) {
+                        sizeState = 50.dp.toPx()
+                        minSizeState = 10.dp.toPx()
+                        maxSizeState = 100.dp.toPx()
+                        val rect = DpRect(25.dp, 0.dp, 75.dp, 100.dp).toRect()
+                        maskLeftState = rect.left
+                        maskTopState = rect.top
+                        maskRightState = rect.right
+                        maskBottomState = rect.bottom
+                    }
+                }
+            }
+            val scope = remember(drawInfo) { CarouselItemScopeImpl(drawInfo) }
+            with(scope) {
+                val shape = RoundedCornerShape(16.dp)
+                val maskShape = rememberMaskShape(shape)
+                Box(
+                    modifier =
+                        Modifier.testTag("MaskedItem")
+                            .size(100.dp)
+                            .maskClip(shape)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(focusRingShape = maskShape),
+                                onClick = {},
+                            )
+                )
+            }
+        }
+
+        // Hover outside maskRect (within unmasked 100dp bounds) should not trigger hover.
+        rule.onNodeWithTag("MaskedItem").performMouseInput {
+            enter(Offset(with(rule.density) { 5.dp.toPx() }, with(rule.density) { 50.dp.toPx() }))
+        }
+        rule.waitForIdle()
+        assertThat(isHovered).isFalse()
+
+        // Hover inside maskRect should trigger hover.
+        rule.onNodeWithTag("MaskedItem").performMouseInput {
+            moveTo(Offset(with(rule.density) { 50.dp.toPx() }, with(rule.density) { 50.dp.toPx() }))
+        }
+        rule.waitForIdle()
+        assertThat(isHovered).isTrue()
     }
 }
 
