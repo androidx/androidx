@@ -63,7 +63,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 class FrameGraphSessionImplTest {
     private val testScope = TestScope()
     private val context = ApplicationProvider.getApplicationContext() as Context

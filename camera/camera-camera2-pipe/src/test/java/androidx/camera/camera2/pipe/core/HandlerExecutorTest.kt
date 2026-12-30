@@ -31,7 +31,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 internal class HandlerExecutorTest {
     private val handlerThread = HandlerThread("HandlerExecutorTest").apply { start() }
     private val executor = HandlerExecutor(Handler(handlerThread.looper))

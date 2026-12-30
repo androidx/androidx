@@ -62,11 +62,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** Tests for [CameraGraphParametersImpl] */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@org.robolectric.annotation.Config(sdk = [org.robolectric.annotation.Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 class CameraGraphParametersImplTest {
     private val testScope = TestScope()
     private val logicalCamera = CameraId("0")

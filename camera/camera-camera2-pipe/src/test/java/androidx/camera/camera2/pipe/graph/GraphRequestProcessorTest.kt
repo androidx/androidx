@@ -52,7 +52,7 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@Config(sdk = [Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 internal class GraphRequestProcessorTest {
     private val streamId = StreamId(1)
     private val fakeSurfaces = FakeSurfaces()

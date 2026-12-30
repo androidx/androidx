@@ -354,8 +354,14 @@ interactions.
   frameworks like Mockito.
 - **Unit Tests**: Most tests are JVM-based Robolectric tests. Run a single test class via:
   `PROJECT_PREFIX=:camera: ./gradlew :camera:camera-camera2-pipe:testReleaseUnitTest --tests <fully.qualified.TestClass>`
-- **Robolectric Configuration**: Use `@Config(sdk = [Config.TARGET_SDK])` (or `Config.ALL_SDKS`) for
-  standard tests unless specific SDK-level behavior needs verification.
+- **Test Runner & Robolectric SDK Matrix**:
+  - Use `@RunWith(JUnit4::class)` (without `@Config`) for pure Kotlin tests that do not depend on
+    Android framework APIs or Robolectric shadows.
+  - Use `@Config(sdk = [Config.NEWEST_SDK])` for SDK-independent Robolectric suites outside
+    `compat/` so they track Robolectric's newest bundled SDK automatically rather than
+    `testOptions.targetSdk`.
+  - Use `@Config(sdk = [Config.ALL_SDKS])` (or targeted `minSdk` / `maxSdk` bounds) for `compat/`
+    suites, SDK-dependent suites, and full-graph smoke tests.
 - **Functional Testing with `CameraPipeSimulator`**:
   - Use `CameraPipeSimulator`, `CameraGraphSimulator`, and `FrameGraphSimulator` instead of
     Robolectric shadows when testing end-to-end graph, `FrameGraph`, or 3A behavior.

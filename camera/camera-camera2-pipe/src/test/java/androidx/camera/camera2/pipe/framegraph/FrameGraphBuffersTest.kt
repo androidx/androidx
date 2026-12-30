@@ -56,10 +56,11 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
-@org.robolectric.annotation.Config(sdk = [org.robolectric.annotation.Config.TARGET_SDK])
+@Config(sdk = [Config.NEWEST_SDK])
 class FrameGraphBuffersTest {
     private val testScope = TestScope()
     private val context = ApplicationProvider.getApplicationContext() as Context
