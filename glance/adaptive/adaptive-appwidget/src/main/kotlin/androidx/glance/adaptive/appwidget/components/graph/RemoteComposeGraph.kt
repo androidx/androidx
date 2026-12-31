@@ -44,7 +44,6 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteVectorGlyph
@@ -121,90 +120,6 @@ internal fun Graph.Content(layout: GraphLayout) {
             }
         }
     }
-}
-
-/** Draws this graph in a narrow column: a row per bar, which runs across after its axis label. */
-@RemoteComposable
-@Composable
-private fun Graph.Rows(layout: GraphLayout, rows: GraphRows) {
-    RemoteColumn(
-        modifier = RemoteModifier.fillMaxSize(),
-        verticalArrangement = RemoteArrangement.Center,
-    ) {
-        for (index in values.indices) {
-            if (index > 0) {
-                RemoteBox(modifier = RemoteModifier.height(GraphDefaults.RowSpacing.rdp))
-            }
-            RemoteRow(
-                modifier = RemoteModifier.fillMaxWidth().height(rows.height.rdp),
-                verticalAlignment = RemoteAlignment.CenterVertically,
-            ) {
-                labelAt(index)
-                    ?.takeIf { rows.labelWidth.value > 0f }
-                    ?.let { label ->
-                        RemoteBox(
-                            modifier = RemoteModifier.width(rows.labelWidth.rdp),
-                            contentAlignment = RemoteAlignment.Center,
-                        ) {
-                            SlotText(
-                                text = label,
-                                fontSize = GraphDefaults.LabelTextSize,
-                                fontWeight = RemoteComposeFonts.SemiBold,
-                                color = RemoteComposePalette.onSurfaceVariant,
-                                modifier = RemoteModifier.fillMaxWidth(),
-                                textAlign = RemoteTextAlign.Center,
-                                overflow = RemoteTextOverflow.Visible,
-                            )
-                        }
-                        RemoteBox(
-                            modifier = RemoteModifier.width(GraphDefaults.RowLabelSpacing.rdp)
-                        )
-                    }
-                RemoteBox(
-                    modifier = RemoteModifier.weight(1f.rf).fillMaxHeight(),
-                    contentAlignment = RemoteAlignment.CenterStart,
-                ) {
-                    RemoteBox(
-                        modifier =
-                            RemoteModifier.fillMaxWidth(rows.barFractions[index].rf)
-                                .fillMaxHeight()
-                                .clip(RemoteCircleShape)
-                                .background(barColor(index)),
-                        contentAlignment = RemoteAlignment.Center,
-                    ) {
-                        layout.barValues.getOrNull(index)?.let {
-                            BarValue(it, barValueColor(index))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Color of the bar at [index]: the accent color when it reached its goal. */
-@Composable
-@ReadOnlyComposable
-private fun Graph.barColor(index: Int): RemoteColor =
-    if (isEmphasizedAt(index)) RemoteComposePalette.tertiary else RemoteComposePalette.primary
-
-/** Color of the value inside the bar at [index], paired with [barColor]. */
-@Composable
-@ReadOnlyComposable
-private fun Graph.barValueColor(index: Int): RemoteColor =
-    if (isEmphasizedAt(index)) RemoteComposePalette.onTertiary else RemoteComposePalette.onPrimary
-
-/** Draws the value in a bar. */
-@RemoteComposable
-@Composable
-private fun BarValue(value: String, color: RemoteColor, modifier: RemoteModifier = RemoteModifier) {
-    SlotText(
-        text = value,
-        fontSize = GraphDefaults.LabelTextSize,
-        fontWeight = RemoteComposeFonts.SemiBold,
-        color = color,
-        modifier = modifier,
-    )
 }
 
 /** Draws the columns of this graph, each a bar or dot above its axis label. */
