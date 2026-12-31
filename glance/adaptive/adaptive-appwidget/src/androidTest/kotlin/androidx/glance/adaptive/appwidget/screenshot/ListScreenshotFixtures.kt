@@ -464,9 +464,7 @@ internal object ListScreenshotFixtures {
 
         if (includeMinimalCases) {
             val minimalTemplate = minimal(isScrollable)
-            val skippedMinimalSizes = setOf(TierSize.MINI_BULB, TierSize.MINI_STRIP, TierSize.W1H1)
-            for (size in TierSize.entries) {
-                if (size in skippedMinimalSizes) continue
+            for (size in minimalScreenshotTierSizes()) {
                 add(
                     ListScreenshotCase(
                         "list_minimal_${size.name.lowercase()}",
