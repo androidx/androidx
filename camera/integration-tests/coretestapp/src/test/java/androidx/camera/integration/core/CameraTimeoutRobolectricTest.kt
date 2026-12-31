@@ -45,6 +45,7 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -188,21 +189,63 @@ class CameraTimeoutRobolectricTest {
 
     @After
     fun tearDown() {
-        val shutdownFuture = cameraProvider?.shutdownAsync()
-        if (shutdownFuture != null) {
-            while (!shutdownFuture.isDone) {
-                flushLoopers()
-                runBlocking { delay(10) }
+        var firstError: Throwable? = null
+        fun recordError(error: Throwable) {
+            val existing = firstError
+            if (existing == null) {
+                firstError = error
+            } else {
+                existing.addSuppressed(error)
             }
-            shutdownFuture.get()
         }
-        shadowAgent.closeAllOpenDevices()
-        flushLoopers()
-        cameraThread.quitSafely()
-        lightweightThread.quitSafely()
-        blockingThread.quitSafely()
-        ShadowCameraBridge.agent = null
-        ArchTaskExecutor.getInstance().setDelegate(null)
+        try {
+            try {
+                val shutdownFuture = cameraProvider?.shutdownAsync()
+                if (shutdownFuture != null) {
+                    while (!shutdownFuture.isDone) {
+                        flushLoopers()
+                        runBlocking { delay(10) }
+                    }
+                    shutdownFuture.get()
+                }
+            } catch (t: Throwable) {
+                recordError(t)
+            }
+            try {
+                shadowAgent.closeAllOpenDevices()
+                flushLoopers()
+            } catch (t: Throwable) {
+                recordError(t)
+            }
+            if (::customCameraPipe.isInitialized) {
+                val shutdownError = AtomicReference<Throwable?>()
+                val shutdownThread = Thread {
+                    try {
+                        customCameraPipe.shutdown()
+                    } catch (t: Throwable) {
+                        shutdownError.set(t)
+                    }
+                }
+                    .apply { start() }
+                val deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+                while (shutdownThread.isAlive && System.nanoTime() < deadlineNanos) {
+                    flushLoopers()
+                    shutdownThread.join(10)
+                }
+                if (shutdownThread.isAlive) {
+                    shutdownThread.interrupt()
+                    recordError(TimeoutException("Timed out shutting down customCameraPipe"))
+                }
+                shutdownError.get()?.let { recordError(it) }
+            }
+        } finally {
+            cameraThread.quitSafely()
+            lightweightThread.quitSafely()
+            blockingThread.quitSafely()
+            ShadowCameraBridge.agent = null
+            ArchTaskExecutor.getInstance().setDelegate(null)
+        }
+        firstError?.let { throw it }
     }
 
     private fun flushLoopers() {

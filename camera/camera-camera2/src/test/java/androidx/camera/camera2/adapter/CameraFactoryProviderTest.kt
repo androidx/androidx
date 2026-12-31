@@ -18,6 +18,7 @@ package androidx.camera.camera2.adapter
 
 import android.os.Handler
 import android.os.HandlerThread
+import androidx.camera.camera2.Camera2Config
 import androidx.camera.camera2.pipe.AudioRestrictionMode
 import androidx.camera.camera2.pipe.CameraDevices
 import androidx.camera.camera2.pipe.CameraGraph
@@ -28,11 +29,12 @@ import androidx.camera.camera2.pipe.FrameGraph
 import androidx.camera.camera2.pipe.testing.FakeCameraBackend
 import androidx.camera.camera2.pipe.testing.FakeCameraDevices
 import androidx.camera.core.impl.CameraThreadConfig
+import androidx.camera.core.impl.CameraUpdateException
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.internal.StreamSpecsCalculator.Companion.NO_OP_STREAM_SPECS_CALCULATOR
 import androidx.test.core.app.ApplicationProvider
+import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -72,52 +74,42 @@ class CameraFactoryProviderTest {
     }
 
     @Test
-    fun directExecutor_isKeptAsCameraExecutor() {
+    fun directExecutor_isKeptAndDetectedAsDirectExecutor() {
         val directExecutor = CameraXExecutors.directExecutor()
 
         val factory = createFactory(directExecutor)
 
         assertThat(factory.threadConfig.cameraExecutor).isSameInstanceAs(directExecutor)
         assertThat(factory.threadConfig.schedulerHandler).isSameInstanceAs(schedulerHandler)
+        assertThat(factory.isDirectExecutor).isTrue()
         factory.shutdown()
-        fakeCameraPipe.awaitShutdown()
+        joinAnyShutdownThreads()
+        assertThat(fakeCameraPipe.shutdownCount).isEqualTo(0)
     }
 
     @Test
-    fun directExecutor_shutsDownCameraPipeOnDedicatedThread() {
-        val factory = createFactory(CameraXExecutors.directExecutor())
-
-        factory.shutdown()
-
-        fakeCameraPipe.awaitShutdown()
-        assertThat(fakeCameraPipe.shutdownThread).isNotSameInstanceAs(Thread.currentThread())
-        assertThat(fakeCameraPipe.shutdownThread!!.name).isEqualTo("CXCP-Shutdown")
-    }
-
-    @Test
-    fun customInlineExecutor_isKeptAndShutsDownCameraPipeOnDedicatedThread() {
+    fun customInlineExecutor_isKeptAndDetectedAsDirectExecutor() {
         val customDirectExecutor = Executor { command -> command.run() }
 
         val factory = createFactory(customDirectExecutor)
-        factory.shutdown()
 
         assertThat(factory.threadConfig.cameraExecutor).isSameInstanceAs(customDirectExecutor)
-        fakeCameraPipe.awaitShutdown()
-        assertThat(fakeCameraPipe.shutdownThread!!.name).isEqualTo("CXCP-Shutdown")
+        assertThat(factory.isDirectExecutor).isTrue()
+        factory.shutdown()
+        joinAnyShutdownThreads()
+        assertThat(fakeCameraPipe.shutdownCount).isEqualTo(0)
     }
 
     @Test
-    fun backgroundExecutor_isKeptAndShutsDownCameraPipeSynchronously() {
+    fun backgroundExecutor_isKeptAndNotDetectedAsDirectExecutor() {
         val backgroundExecutor = Executors.newSingleThreadExecutor()
         try {
             val factory = createFactory(backgroundExecutor)
 
-            factory.shutdown()
-
             assertThat(factory.threadConfig.cameraExecutor).isSameInstanceAs(backgroundExecutor)
-            // Non-direct executors keep the original synchronous shutdown behavior.
-            assertThat(fakeCameraPipe.shutdownCount).isEqualTo(1)
-            assertThat(fakeCameraPipe.shutdownThread).isSameInstanceAs(Thread.currentThread())
+            assertThat(factory.isDirectExecutor).isFalse()
+            factory.shutdown()
+            assertThat(fakeCameraPipe.shutdownCount).isEqualTo(0)
         } finally {
             backgroundExecutor.shutdownNow()
             backgroundExecutor.awaitTermination(1, TimeUnit.SECONDS)
@@ -125,14 +117,79 @@ class CameraFactoryProviderTest {
     }
 
     @Test
-    fun directExecutor_repeatedShutdown_shutsDownCameraPipeOnce() {
+    fun sharedCameraPipe_backgroundExecutor_doesNotShutDownCameraPipe() {
+        val backgroundExecutor = Executors.newSingleThreadExecutor()
+        try {
+            val factory = createFactory(backgroundExecutor)
+
+            factory.shutdown()
+
+            assertThat(fakeCameraPipe.shutdownCount).isEqualTo(0)
+            assertThat(fakeCameraPipe.shutdownThread).isNull()
+            assertThat(factory.availableCameraIds).isEmpty()
+            assertThrows<CameraUpdateException> { factory.getCamera("0") }
+        } finally {
+            backgroundExecutor.shutdownNow()
+            backgroundExecutor.awaitTermination(1, TimeUnit.SECONDS)
+        }
+    }
+
+    @Test
+    fun sharedCameraPipe_directExecutor_doesNotShutDownCameraPipe() {
         val factory = createFactory(CameraXExecutors.directExecutor())
 
         factory.shutdown()
-        factory.shutdown()
+        joinAnyShutdownThreads()
 
-        fakeCameraPipe.awaitShutdown()
-        assertThat(fakeCameraPipe.shutdownCount).isEqualTo(1)
+        assertThat(fakeCameraPipe.shutdownCount).isEqualTo(0)
+        assertThat(fakeCameraPipe.shutdownThread).isNull()
+        assertThat(factory.availableCameraIds).isEmpty()
+        assertThrows<CameraUpdateException> { factory.getCamera("0") }
+    }
+
+    @Test
+    fun sharedCameraPipe_camera2ConfigFrom_doesNotShutDownAndCanBeReused() {
+        val config = Camera2Config.from(sharedCameraPipe = fakeCameraPipe)
+        val provider = checkNotNull(config.getCameraFactoryProvider(null))
+        val threadConfig =
+            CameraThreadConfig.create(CameraXExecutors.directExecutor(), schedulerHandler)
+
+        val firstFactory =
+            provider.newInstance(
+                ApplicationProvider.getApplicationContext(),
+                threadConfig,
+                /* availableCamerasLimiter= */ null,
+                /* cameraOpenRetryMaxTimeoutInMs= */ -1L,
+                config,
+                NO_OP_STREAM_SPECS_CALCULATOR,
+            )
+        firstFactory.shutdown()
+        joinAnyShutdownThreads()
+
+        assertThat(fakeCameraPipe.shutdownCount).isEqualTo(0)
+
+        // Creating a new CameraFactory with the same shared CameraPipe succeeds because it was not
+        // shut down.
+        val secondFactory =
+            provider.newInstance(
+                ApplicationProvider.getApplicationContext(),
+                threadConfig,
+                /* availableCamerasLimiter= */ null,
+                /* cameraOpenRetryMaxTimeoutInMs= */ -1L,
+                config,
+                NO_OP_STREAM_SPECS_CALCULATOR,
+            )
+        secondFactory.shutdown()
+        joinAnyShutdownThreads()
+
+        assertThat(fakeCameraPipe.shutdownCount).isEqualTo(0)
+    }
+
+    private fun joinAnyShutdownThreads() {
+        Thread.getAllStackTraces()
+            .keys
+            .filter { it.name == "CXCP-Shutdown" }
+            .forEach { it.join(TimeUnit.SECONDS.toMillis(5)) }
     }
 
     private fun createFactory(cameraExecutor: Executor): CameraFactoryAdapter =
@@ -147,29 +204,24 @@ class CameraFactoryProviderTest {
             ) as CameraFactoryAdapter
 
     private class FakeCameraPipe(private val cameraDevices: CameraDevices) : CameraPipe {
-        private val shutdownLatch = CountDownLatch(1)
-
+        /** Thread on which [shutdown] was last called, or `null` if never called. */
         @Volatile
         var shutdownThread: Thread? = null
             private set
 
+        /** Number of times [shutdown] was called on this instance. */
         @Volatile
         var shutdownCount = 0
             private set
 
-        fun awaitShutdown() {
-            assertThat(shutdownLatch.await(5, TimeUnit.SECONDS)).isTrue()
+        override fun cameras(): CameraDevices {
+            check(shutdownCount == 0)
+            return cameraDevices
         }
 
-        override fun cameras(): CameraDevices = cameraDevices
-
         override fun shutdown() {
-            try {
-                shutdownThread = Thread.currentThread()
-                shutdownCount++
-            } finally {
-                shutdownLatch.countDown()
-            }
+            shutdownThread = Thread.currentThread()
+            shutdownCount++
         }
 
         @Deprecated(

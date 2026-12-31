@@ -100,6 +100,7 @@ public class CameraFactoryProvider(
                 cameraXConfig ?: CameraXConfig.Builder().build(),
                 isDirectExecutor,
                 sequentialCameraExecutor,
+                isSharedCameraPipe = sharedCameraPipe != null,
             )
         } catch (e: Exception) {
             val mappedException = e.toDoNotDisturbInitializationExceptionOrNull() ?: e

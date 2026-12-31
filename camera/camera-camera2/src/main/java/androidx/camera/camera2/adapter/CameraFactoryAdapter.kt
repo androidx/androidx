@@ -67,9 +67,14 @@ internal class CameraFactoryAdapter(
     private val streamSpecsCalculator: StreamSpecsCalculator,
     private val cameraXConfig: CameraXConfig,
     /** Whether [threadConfig]'s camera executor runs tasks inline on the calling thread. */
-    private val isDirectExecutor: Boolean = false,
+    @get:VisibleForTesting internal val isDirectExecutor: Boolean = false,
     private val interopCallbackExecutor: Executor =
         CameraXExecutors.newSequentialExecutor(threadConfig.cameraExecutor),
+    /**
+     * Whether [lazyCameraPipe] is shared with the caller and externally owned. When `true`,
+     * [shutdown] tears down CameraX state without shutting down [lazyCameraPipe].
+     */
+    private val isSharedCameraPipe: Boolean = false,
 ) : CameraFactory, CameraFactory.Interrogator {
     private val appContext: Context = ContextUtil.getPersistentApplicationContext(context)
     private val cameraCoordinator: CameraCoordinatorAdapter =
@@ -226,6 +231,11 @@ internal class CameraFactoryAdapter(
         camera2InteropCallbacks.clearWhenClosed()
         if (!lazyCameraPipe.isInitialized()) {
             camera2InteropCallbacks.clearCallbacks()
+            return
+        }
+        if (isSharedCameraPipe) {
+            // A shared CameraPipe instance is owned by the caller, so do not shut it down here.
+            clearInteropCallbacksAfterShutdown()
             return
         }
         val cameraPipe = lazyCameraPipe.value

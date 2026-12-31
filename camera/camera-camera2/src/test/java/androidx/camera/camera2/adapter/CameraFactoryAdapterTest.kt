@@ -43,11 +43,17 @@ import androidx.camera.core.CameraUnavailableException.CAMERA_UNAVAILABLE_DO_NOT
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.InitializationException
 import androidx.camera.core.impl.CameraThreadConfig
+import androidx.camera.core.impl.CameraUpdateException
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.internal.StreamSpecsCalculator.Companion.NO_OP_STREAM_SPECS_CALCULATOR
 import androidx.test.core.app.ApplicationProvider
+import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -236,6 +242,180 @@ class CameraFactoryAdapterTest {
 
         // Assert
         assertThat(isShutdown).isTrue()
+    }
+
+    @Test
+    fun shutdown_directExecutor_shutsDownOwnedCameraPipeOnDedicatedThread() {
+        val shutdownLatch = CountDownLatch(1)
+        val shutdownThread = AtomicReference<Thread?>()
+        val shutdownCount = AtomicInteger(0)
+        val cameraPipe =
+            object : CameraPipe by fakeCameraPipe {
+                override fun shutdown() {
+                    try {
+                        shutdownThread.set(Thread.currentThread())
+                        shutdownCount.incrementAndGet()
+                    } finally {
+                        shutdownLatch.countDown()
+                    }
+                }
+            }
+        val factory =
+            CameraFactoryAdapter(
+                lazyOf(cameraPipe),
+                ApplicationProvider.getApplicationContext(),
+                threadConfig,
+                CameraInteropStateCallbackRepository(),
+                null,
+                NO_OP_STREAM_SPECS_CALCULATOR,
+                CameraXConfig.Builder().build(),
+                isDirectExecutor = true,
+            )
+
+        factory.shutdown()
+
+        assertThat(shutdownLatch.await(5, TimeUnit.SECONDS)).isTrue()
+        assertThat(shutdownCount.get()).isEqualTo(1)
+        val recordedThread = requireNotNull(shutdownThread.get())
+        assertThat(recordedThread).isNotSameInstanceAs(Thread.currentThread())
+        assertThat(recordedThread.name).isEqualTo("CXCP-Shutdown")
+    }
+
+    @Test
+    fun shutdown_nonDirectExecutor_shutsDownOwnedCameraPipeSynchronously() {
+        var shutdownThread: Thread? = null
+        var shutdownCount = 0
+        val cameraPipe =
+            object : CameraPipe by fakeCameraPipe {
+                override fun shutdown() {
+                    shutdownThread = Thread.currentThread()
+                    shutdownCount++
+                }
+            }
+        val factory =
+            CameraFactoryAdapter(
+                lazyOf(cameraPipe),
+                ApplicationProvider.getApplicationContext(),
+                threadConfig,
+                CameraInteropStateCallbackRepository(),
+                null,
+                NO_OP_STREAM_SPECS_CALCULATOR,
+                CameraXConfig.Builder().build(),
+                isDirectExecutor = false,
+            )
+
+        factory.shutdown()
+
+        assertThat(shutdownCount).isEqualTo(1)
+        assertThat(shutdownThread).isSameInstanceAs(Thread.currentThread())
+    }
+
+    @Test
+    fun shutdown_directExecutor_repeatedShutdown_shutsDownOwnedCameraPipeOnce() {
+        val shutdownLatch = CountDownLatch(1)
+        val shutdownCount = AtomicInteger(0)
+        val cameraPipe =
+            object : CameraPipe by fakeCameraPipe {
+                override fun shutdown() {
+                    try {
+                        shutdownCount.incrementAndGet()
+                    } finally {
+                        shutdownLatch.countDown()
+                    }
+                }
+            }
+        val factory =
+            CameraFactoryAdapter(
+                lazyOf(cameraPipe),
+                ApplicationProvider.getApplicationContext(),
+                threadConfig,
+                CameraInteropStateCallbackRepository(),
+                null,
+                NO_OP_STREAM_SPECS_CALCULATOR,
+                CameraXConfig.Builder().build(),
+                isDirectExecutor = true,
+            )
+
+        factory.shutdown()
+        factory.shutdown()
+
+        assertThat(shutdownLatch.await(5, TimeUnit.SECONDS)).isTrue()
+        Thread.getAllStackTraces()
+            .keys
+            .filter { it.name == "CXCP-Shutdown" }
+            .forEach { it.join(TimeUnit.SECONDS.toMillis(5)) }
+        assertThat(shutdownCount.get()).isEqualTo(1)
+    }
+
+    @Test
+    fun shutdown_doesNotShutDownSharedCameraPipe_butClearsCameraXState() {
+        var isCameraPipeShutdown = false
+        val repository = CameraInteropStateCallbackRepository()
+        var closedCount = 0
+        val deviceCallback =
+            object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {}
+
+                override fun onClosed(camera: CameraDevice) {
+                    closedCount++
+                }
+
+                override fun onDisconnected(camera: CameraDevice) {}
+
+                override fun onError(camera: CameraDevice, error: Int) {}
+            }
+        val sessionConfig =
+            SessionConfig.Builder().apply { addDeviceStateCallback(deviceCallback) }.build()
+        val closingDevice: CameraDevice =
+            mock<CameraDevice>().also { whenever(it.id).thenReturn("0") }
+        val stillOpenDevice: CameraDevice =
+            mock<CameraDevice>().also { whenever(it.id).thenReturn("1") }
+        repository.updateCallbacks(sessionConfig, CameraId("0"))
+        repository.updateCallbacks(sessionConfig, CameraId("1"))
+        repository.deviceStateCallback.onOpened(closingDevice)
+        repository.deviceStateCallback.onOpened(stillOpenDevice)
+
+        val queuedTasks = ArrayDeque<Runnable>()
+        val queuedThreadConfig =
+            CameraThreadConfig.create(
+                { runnable -> queuedTasks.addLast(runnable) },
+                Handler(Looper.getMainLooper()),
+            )
+        val cameraPipe =
+            object : CameraPipe by fakeCameraPipe {
+                override fun shutdown() {
+                    isCameraPipeShutdown = true
+                }
+            }
+        val factory =
+            CameraFactoryAdapter(
+                lazyOf(cameraPipe),
+                ApplicationProvider.getApplicationContext(),
+                queuedThreadConfig,
+                repository,
+                null,
+                NO_OP_STREAM_SPECS_CALCULATOR,
+                CameraXConfig.Builder().build(),
+                isSharedCameraPipe = true,
+            )
+
+        // Queue a pending onClosed before shutdown to verify callback drain order.
+        queuedThreadConfig.cameraExecutor.execute {
+            repository.deviceStateCallback.onClosed(closingDevice)
+        }
+
+        factory.shutdown()
+        while (queuedTasks.isNotEmpty()) {
+            queuedTasks.removeFirst().run()
+        }
+
+        assertThat(isCameraPipeShutdown).isFalse()
+        assertThat(factory.availableCameraIds).isEmpty()
+        assertThrows<CameraUpdateException> { factory.getCamera("0") }
+        assertThat(closedCount).isEqualTo(1)
+        // After shutdown and executor drain complete, even still-open devices are cleared.
+        repository.deviceStateCallback.onClosed(stillOpenDevice)
+        assertThat(closedCount).isEqualTo(1)
     }
 
     @Test
