@@ -84,6 +84,11 @@ class TrackRemoteComposeScreenshotTest(private val case: Case) {
 
         private val RedactedActiveMinutes = activeMinutes(sensitiveReplacement = "--")
 
+        private val Minimal = trackTemplate {
+            smallVisual(ProgressRing(progress = 0.55f))
+            primary(AdaptiveText("11,056"))
+        }
+
         private fun activeMinutes(sensitiveReplacement: String? = null): TrackTemplate =
             trackTemplate {
                 smallVisual(
@@ -146,6 +151,11 @@ class TrackRemoteComposeScreenshotTest(private val case: Case) {
                         size,
                     )
                 )
+            }
+            val skippedMinimalSizes = setOf(TierSize.MINI_BULB, TierSize.MINI_STRIP, TierSize.W1H1)
+            for (size in TierSize.entries) {
+                if (size in skippedMinimalSizes) continue
+                add(Case("track_minimal_${size.name.lowercase()}", Minimal, size))
             }
             add(
                 Case(

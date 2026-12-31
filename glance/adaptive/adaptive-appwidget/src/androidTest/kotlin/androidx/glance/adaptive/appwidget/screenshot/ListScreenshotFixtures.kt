@@ -342,11 +342,19 @@ internal object ListScreenshotFixtures {
         }
     }
 
+    fun minimal(isScrollable: Boolean): ListTemplate = listTemplate {
+        if (!isScrollable) {
+            scrollable(false)
+        }
+        items { item("Widget Weekly Sync") }
+    }
+
     /** Builds the canonical screenshot matrix for one rendering backend (`prefix`). */
     fun buildCases(
         prefix: String,
         isScrollable: Boolean,
         includeStaticCase: Boolean = false,
+        includeMinimalCases: Boolean = false,
     ): List<ListScreenshotCase> = buildList {
         val calendarTemplate = calendar(isScrollable)
         val morningBriefTemplate = morningBrief(isScrollable)
@@ -452,6 +460,21 @@ internal object ListScreenshotFixtures {
                     size,
                 )
             )
+        }
+
+        if (includeMinimalCases) {
+            val minimalTemplate = minimal(isScrollable)
+            val skippedMinimalSizes = setOf(TierSize.MINI_BULB, TierSize.MINI_STRIP, TierSize.W1H1)
+            for (size in TierSize.entries) {
+                if (size in skippedMinimalSizes) continue
+                add(
+                    ListScreenshotCase(
+                        "list_minimal_${size.name.lowercase()}",
+                        minimalTemplate,
+                        size,
+                    )
+                )
+            }
         }
     }
 }
