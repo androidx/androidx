@@ -128,6 +128,26 @@ private const val H4_DP = 264
 private const val H5_DP = 352
 
 /**
+ * Returns the [TierSize] containers covered by minimal-data screenshot tests.
+ *
+ * Minimal cases are made to catch edge cases, and it is ok to skip these versions (lock-screen mini
+ * sizes, [TierSize.W1H1], and H5 sizes).
+ */
+internal fun minimalScreenshotTierSizes(): List<TierSize> {
+    val skippedSizes =
+        setOf(
+            TierSize.MINI_BULB,
+            TierSize.MINI_STRIP,
+            TierSize.W1H1,
+            TierSize.W1H5,
+            TierSize.W2H5,
+            TierSize.W3H5,
+            TierSize.W4H5,
+        )
+    return TierSize.entries.filterNot { it in skippedSizes }
+}
+
+/**
  * Draws [template] as [renderer] lays it out for [size], into a bitmap exactly as large as the
  * container.
  *

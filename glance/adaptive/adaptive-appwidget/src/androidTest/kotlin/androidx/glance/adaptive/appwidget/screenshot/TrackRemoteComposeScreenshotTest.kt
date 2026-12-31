@@ -152,9 +152,7 @@ class TrackRemoteComposeScreenshotTest(private val case: Case) {
                     )
                 )
             }
-            val skippedMinimalSizes = setOf(TierSize.MINI_BULB, TierSize.MINI_STRIP, TierSize.W1H1)
-            for (size in TierSize.entries) {
-                if (size in skippedMinimalSizes) continue
+            for (size in minimalScreenshotTierSizes()) {
                 add(Case("track_minimal_${size.name.lowercase()}", Minimal, size))
             }
             add(
