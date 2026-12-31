@@ -26,3 +26,6 @@ internal actual fun TestContext.waitForWindowFocus(roots: List<SemanticsNode>): 
 
 internal actual val SemanticsNode.rootHasFocus: Boolean
     get() = implementedInJetBrainsFork()
+
+internal actual val isKeyEventBatchingEnabled: Boolean
+    get() = implementedInJetBrainsFork()

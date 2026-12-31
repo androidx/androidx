@@ -46,13 +46,12 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -1000,15 +999,48 @@ class TextFieldKeyEventTest {
     private inner class SequenceScope(
         val state: TextFieldState,
         val clipboard: Clipboard,
-        private val keyInjectionScope: KeyInjectionScope,
-    ) : KeyInjectionScope by keyInjectionScope {
+        private val node: SemanticsNodeInteraction,
+    ) {
+        fun keyDown(key: Key) {
+            node.performKeyInput { keyDown(key) }
+        }
+
+        fun keyUp(key: Key) {
+            node.performKeyInput { keyUp(key) }
+        }
+
+        fun pressKey(key: Key) {
+            node.performKeyInput { this@performKeyInput.pressKey(key) }
+        }
+
+        inline fun withKeyDown(key: Key, block: SequenceScope.() -> Unit) {
+            keyDown(key)
+            try {
+                block()
+            } finally {
+                keyUp(key)
+            }
+        }
+
+        inline fun withKeysDown(keys: List<Key>, block: SequenceScope.() -> Unit) {
+            node.performKeyInput { keys.forEach { keyDown(it) } }
+            try {
+                block()
+            } finally {
+                node.performKeyInput { keys.forEach { keyUp(it) } }
+            }
+        }
 
         fun press(keys: List<Key>) {
             require(keys.isNotEmpty()) { "At least one key must be specified for press action" }
-            if (keys.size == 1) {
-                pressKey(keys.first())
-            } else {
-                withKeysDown(keys.dropLast(1)) { pressKey(keys.last()) }
+            node.performKeyInput {
+                if (keys.size == 1) {
+                    this@performKeyInput.pressKey(keys.first())
+                } else {
+                    this@performKeyInput.withKeysDown(keys.dropLast(1)) {
+                        this@performKeyInput.pressKey(keys.last())
+                    }
+                }
             }
         }
 
@@ -1087,9 +1119,7 @@ class TextFieldKeyEventTest {
         rule.mainClock.advanceTimeBy(1000)
 
         withEmojiCompat(context, enabled = useEmojiCompat) {
-            rule.onNodeWithTag(tag).performKeyInput {
-                runBlocking { sequence(SequenceScope(state, clipboard, this@performKeyInput)) }
-            }
+            runBlocking { sequence(SequenceScope(state, clipboard, rule.onNodeWithTag(tag))) }
         }
     }
 }

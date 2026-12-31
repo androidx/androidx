@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -386,15 +386,17 @@ class CommonTextFieldKeyEventTest {
         private val state: TextFieldState,
         private val clipboard: FakeClipboard,
         private val uiTest: ComposeUiTest,
-        private val keyInjectionScope: KeyInjectionScope,
-    ) : KeyInjectionScope by keyInjectionScope {
+        private val node: SemanticsNodeInteraction,
+    ) {
 
         fun press(keys: List<Key>) {
             require(keys.isNotEmpty()) { "At least one key must be specified for press action" }
-            if (keys.size == 1) {
-                pressKey(keys.first())
-            } else {
-                withKeysDown(keys.dropLast(1)) { pressKey(keys.last()) }
+            node.performKeyInput {
+                if (keys.size == 1) {
+                    pressKey(keys.first())
+                } else {
+                    withKeysDown(keys.dropLast(1)) { pressKey(keys.last()) }
+                }
             }
         }
 
@@ -438,17 +440,15 @@ class CommonTextFieldKeyEventTest {
             runOnIdle { focusRequester.requestFocus() }
             waitForIdle()
 
-            onNodeWithTag(tag).performKeyInput {
-                runBlocking {
-                    val scope =
-                        SequenceScope(
-                            state = state,
-                            clipboard = clipboard,
-                            uiTest = this@runComposeUiTest,
-                            keyInjectionScope = this@performKeyInput,
-                        )
-                    scope.sequence()
-                }
+            runBlocking {
+                val scope =
+                    SequenceScope(
+                        state = state,
+                        clipboard = clipboard,
+                        uiTest = this@runComposeUiTest,
+                        node = onNodeWithTag(tag),
+                    )
+                scope.sequence()
             }
         }
     }

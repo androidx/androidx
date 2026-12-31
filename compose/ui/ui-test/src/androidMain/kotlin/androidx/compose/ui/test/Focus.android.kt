@@ -33,3 +33,7 @@ internal actual fun TestContext.waitForWindowFocus(roots: List<SemanticsNode>): 
 
 internal actual val SemanticsNode.rootHasFocus: Boolean
     get() = view.hasFocus()
+
+@OptIn(ExperimentalTestApi::class)
+internal actual val isKeyEventBatchingEnabled: Boolean
+    get() = AndroidComposeUiTestFlags.isKeyEventBatchingEnabled

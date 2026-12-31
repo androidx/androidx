@@ -531,39 +531,39 @@ class FocusRestorerTest {
         rule.onNodeWithTag("0-0").requestFocus()
         rule.onNodeWithTag("0-0").assertIsFocused()
 
-        root.performKeyInput {
-            // Move to item 0-10, when we come back to this row later this item should again be
-            // focused
-            repeat(10) { count ->
-                pressKey(Key.DirectionRight)
-                rule.onNodeWithTag("0-${count + 1}").assertIsFocused()
-            }
+        // Move to item 0-10, when we come back to this row later this item should again be
+        // focused
+        repeat(10) { count ->
+            root.performKeyInput { pressKey(Key.DirectionRight) }
+            rule.onNodeWithTag("0-${count + 1}").assertIsFocused()
+        }
 
-            // Go down to the next row
+        // Go down to the next row
+        root.performKeyInput {
             pressKey(Key.DirectionDown)
             repeat(10) {
                 // Make sure we're at the start of the row now
                 pressKey(Key.DirectionLeft)
             }
-            rule.onNodeWithTag("1-0").assertIsFocused()
-
-            // Go down 25 rows
-            repeat(25) { count ->
-                pressKey(Key.DirectionDown)
-                rule.onNodeWithTag("${count + 2}-0").assertIsFocused()
-            }
-
-            // Go back up to the second row
-            repeat(25) { count ->
-                pressKey(Key.DirectionUp)
-                rule.onNodeWithTag("${25 - count}-0").assertIsFocused()
-            }
-
-            // Go back to the first row, focus should go back to the previously focused item within
-            // that row (ie. 0-10)
-            pressKey(Key.DirectionUp)
-            rule.onNodeWithTag("0-10").assertIsFocused()
         }
+        rule.onNodeWithTag("1-0").assertIsFocused()
+
+        // Go down 25 rows
+        repeat(25) { count ->
+            root.performKeyInput { pressKey(Key.DirectionDown) }
+            rule.onNodeWithTag("${count + 2}-0").assertIsFocused()
+        }
+
+        // Go back up to the second row
+        repeat(25) { count ->
+            root.performKeyInput { pressKey(Key.DirectionUp) }
+            rule.onNodeWithTag("${25 - count}-0").assertIsFocused()
+        }
+
+        // Go back to the first row, focus should go back to the previously focused item within
+        // that row (ie. 0-10)
+        root.performKeyInput { pressKey(Key.DirectionUp) }
+        rule.onNodeWithTag("0-10").assertIsFocused()
     }
 
     @Test
@@ -603,24 +603,22 @@ class FocusRestorerTest {
         rule.onNodeWithTag("0-0").requestFocus()
         rule.onNodeWithTag("0-0").assertIsFocused()
 
-        root.performKeyInput {
-            repeat(25) { count ->
-                pressKey(Key.DirectionDown)
-                rule.onNodeWithTag("${count + 1}-0").assertIsFocused()
-            }
+        repeat(25) { count ->
+            root.performKeyInput { pressKey(Key.DirectionDown) }
+            rule.onNodeWithTag("${count + 1}-0").assertIsFocused()
+        }
 
-            // Go back to the first row, selecting item x-1 in each row as we go up
-            repeat(25) { count ->
-                pressKey(Key.DirectionRight)
-                rule.onNodeWithTag("${25 - count}-1").assertIsFocused()
-                pressKey(Key.DirectionUp)
-                rule.onNodeWithTag("${25 - count - 1}-0").assertIsFocused()
-            }
-            // Go back down, and now item x-1 should be focused
-            repeat(25) { count ->
-                pressKey(Key.DirectionDown)
-                rule.onNodeWithTag("${count + 1}-1").assertIsFocused()
-            }
+        // Go back to the first row, selecting item x-1 in each row as we go up
+        repeat(25) { count ->
+            root.performKeyInput { pressKey(Key.DirectionRight) }
+            rule.onNodeWithTag("${25 - count}-1").assertIsFocused()
+            root.performKeyInput { pressKey(Key.DirectionUp) }
+            rule.onNodeWithTag("${25 - count - 1}-0").assertIsFocused()
+        }
+        // Go back down, and now item x-1 should be focused
+        repeat(25) { count ->
+            root.performKeyInput { pressKey(Key.DirectionDown) }
+            rule.onNodeWithTag("${count + 1}-1").assertIsFocused()
         }
     }
 }

@@ -56,8 +56,10 @@ package androidx.compose.ui.test {
 
   @SuppressCompatibility @androidx.compose.ui.test.ExperimentalTestApi public final class AndroidComposeUiTestFlags {
     property public boolean isInputModeSetForDeviceTests;
+    property public boolean isKeyEventBatchingEnabled;
     field public static final androidx.compose.ui.test.AndroidComposeUiTestFlags INSTANCE;
     field public static boolean isInputModeSetForDeviceTests;
+    field public static boolean isKeyEventBatchingEnabled;
   }
 
   public final class AndroidImageHelpers_androidKt {
