@@ -140,7 +140,7 @@ internal class AdaptiveListRemoteViewsService : RemoteViewsService() {
 
 /**
  * Trampoline [Activity] that dispatches `ListView` item fill-in intents for lists containing
- * activity-launching actions (`LaunchAction` / `DeeplinkAction`).
+ * activity-launching actions (`LaunchAction` / `DeeplinkAction` / `OpenAppAction`).
  *
  * Launching the template as an [Activity] grants foreground activity-launch privileges on Android
  * 14+ (avoiding Background Activity Launch blocks that reject activity starts from a

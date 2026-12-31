@@ -23,8 +23,7 @@ import android.net.Uri
 import androidx.annotation.RestrictTo
 
 /**
- * Converts this [GlanceAdaptiveAction] into the immutable [PendingIntent] to send when its element
- * is tapped on the widget instance identified by [widgetName] and [widgetId].
+ * Converts this [GlanceAdaptiveAction] into an immutable [PendingIntent].
  *
  * - [GlanceAdaptiveAction.CallbackAction]: a broadcast to [ActionCallbackBroadcastReceiver].
  * - [GlanceAdaptiveAction.LaunchAction]: starts
@@ -33,6 +32,16 @@ import androidx.annotation.RestrictTo
  * - [GlanceAdaptiveAction.DeeplinkAction]: starts an [Intent.ACTION_VIEW] activity for
  *   [GlanceAdaptiveAction.DeeplinkAction.uri], in the widget's own app when one of its activities
  *   handles it (see [deeplinkIntent]).
+ * - [GlanceAdaptiveAction.OpenAppAction]: starts the app's launcher activity resolved by
+ *   [android.content.pm.PackageManager.getLaunchIntentForPackage].
+ *
+ * @param context [Context] used to build the [PendingIntent] and resolve intents
+ * @param widgetName widget identifier delivered to [GlanceAdaptiveAction.CallbackAction]
+ * @param widgetId optional widget instance identifier delivered to
+ *   [GlanceAdaptiveAction.CallbackAction]
+ * @return immutable [PendingIntent] to send on tap
+ * @throws IllegalStateException if this is [GlanceAdaptiveAction.OpenAppAction] and the app
+ *   declares no launcher activity
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun GlanceAdaptiveAction.toPendingIntent(
@@ -68,11 +77,29 @@ public fun GlanceAdaptiveAction.toPendingIntent(
                 deeplinkIntent(context, uri),
                 flags,
             )
+        is GlanceAdaptiveAction.OpenAppAction -> {
+            val intent =
+                checkNotNull(openAppIntent(context)) {
+                    "GlanceAdaptiveAction.OpenAppAction was set, but no launcher intent was " +
+                        "found for package ${context.packageName}."
+                }
+            PendingIntent.getActivity(
+                context,
+                /* requestCode= */ 0,
+                intent,
+                flags,
+            )
+        }
         // GlanceAdaptiveAction is not sealed, so new action types can be added without breaking
         // callers; this is only reachable if one is added without being handled here.
         else -> throw IllegalArgumentException("Unsupported GlanceAdaptiveAction: $this")
     }
 }
+
+private fun openAppIntent(context: Context): Intent? =
+    context.packageManager
+        .getLaunchIntentForPackage(context.packageName)
+        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /**
  * The [Intent.ACTION_VIEW] intent for [uri], limited to the app of [context] when one of its

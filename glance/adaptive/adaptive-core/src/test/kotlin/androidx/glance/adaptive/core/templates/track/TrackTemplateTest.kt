@@ -16,6 +16,8 @@
 
 package androidx.glance.adaptive.core.templates.track
 
+import android.app.Activity
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.templates.AdaptiveBlock
 import androidx.glance.adaptive.core.templates.AdaptiveIcon
 import androidx.glance.adaptive.core.templates.AdaptiveStatusTag
@@ -65,6 +67,7 @@ class TrackTemplateTest {
         assertThat(template.secondary).isNull()
         assertThat(template.heroVisual).isNull()
         assertThat(template.supporting).isEmpty()
+        assertThat(template.action).isNull()
     }
 
     @Test
@@ -135,6 +138,15 @@ class TrackTemplateTest {
                 heroVisual = base.heroVisual,
                 supporting = listOf(AdaptiveText("55%"), AdaptiveStatusTag("Z3")),
             )
+        val diffAction =
+            TrackTemplate(
+                primary = base.primary,
+                secondary = base.secondary,
+                smallVisual = base.smallVisual,
+                heroVisual = base.heroVisual,
+                supporting = base.supporting,
+                action = GlanceAdaptiveAction.LaunchAction<TestActivity>(),
+            )
 
         assertThat(base).isEqualTo(same)
         assertThat(base.hashCode()).isEqualTo(same.hashCode())
@@ -143,13 +155,16 @@ class TrackTemplateTest {
         assertThat(base).isNotEqualTo(diffSmallVisual)
         assertThat(base).isNotEqualTo(diffHeroVisual)
         assertThat(base).isNotEqualTo(diffSupporting)
+        assertThat(base).isNotEqualTo(diffAction)
         assertThat(base.toString())
             .isEqualTo(
                 "TrackTemplate(primary=${base.primary}, secondary=${base.secondary}, " +
                     "smallVisual=${base.smallVisual}, heroVisual=${base.heroVisual}, " +
-                    "supporting=${base.supporting})"
+                    "supporting=${base.supporting}, action=${base.action})"
             )
     }
+
+    private class TestActivity : Activity()
 
     private fun sampleTemplate(primaryValue: String): TrackTemplate =
         TrackTemplate(

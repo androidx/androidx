@@ -16,11 +16,13 @@
 
 package androidx.glance.adaptive.appwidget.components
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View.MeasureSpec
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
@@ -99,10 +101,15 @@ internal suspend fun captureAndRender(
         )
 
     val clock = TestRemoteClock()
+    val firedPendingIntents = mutableListOf<PendingIntent>()
     val player =
         RemoteComposePlayer(context).apply {
             setDocument(RemoteDocument(ByteArrayInputStream(captured.bytes), clock))
             setUseChoreographer(false)
+            addIdActionListener { id, _ ->
+                val index = id - FIRST_PENDING_INTENT_ACTION_ID
+                captured.pendingIntents[index]?.let(firedPendingIntents::add)
+            }
         }
     player.measure(
         MeasureSpec.makeMeasureSpec(widthPx, MeasureSpec.EXACTLY),
@@ -128,8 +135,11 @@ internal suspend fun captureAndRender(
         root = checkNotNull(coreDocument.rootLayoutComponent),
         textContext = textContext,
         bitmap = bitmap,
+        firedPendingIntents = firedPendingIntents,
     )
 }
+
+private const val FIRST_PENDING_INTENT_ACTION_ID: Int = 0x7E000000
 
 internal fun Int.dpToPx(context: Context): Float = this * context.resources.displayMetrics.density
 
@@ -176,7 +186,27 @@ internal class RenderedDocument(
     val root: RootLayoutComponent,
     val textContext: AndroidRemoteContext,
     var bitmap: Bitmap,
+    private val firedPendingIntents: MutableList<PendingIntent>,
 ) {
+    /**
+     * Dispatches a tap (`ACTION_DOWN` followed by `ACTION_UP`) at `[xPx, yPx]` on the underlying
+     * [RemoteComposePlayer] and returns the [PendingIntent]s triggered by that tap.
+     */
+    fun clickAt(xPx: Float, yPx: Float): List<PendingIntent> {
+        firedPendingIntents.clear()
+        val downTime = clock.millis()
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, xPx, yPx, 0)
+        val up = MotionEvent.obtain(downTime, downTime + 10L, MotionEvent.ACTION_UP, xPx, yPx, 0)
+        try {
+            player.dispatchTouchEvent(down)
+            player.dispatchTouchEvent(up)
+        } finally {
+            down.recycle()
+            up.recycle()
+        }
+        return firedPendingIntents.toList()
+    }
+
     /**
      * Measures, lays out, and draws the existing [RemoteComposePlayer] at `[widthDp] x [heightDp]`
      * without re-capturing or re-setting the document, advancing the test clock until compositional

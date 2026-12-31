@@ -93,6 +93,7 @@ public object TrackMatrixSelector :
                         value = primaryText.value,
                         icon = bulbIcon,
                         sensitiveReplacement = primaryText.sensitiveReplacement,
+                        action = template.action,
                     ),
                 hasDroppedSlots =
                     leading == null ||
@@ -146,6 +147,7 @@ public object TrackMatrixSelector :
                     null
                 },
             slotSpacing = if (isNarrow) NarrowSlotSpacing else SlotSpacing,
+            action = template.action,
             hasDroppedSlots =
                 leading == null ||
                     (template.secondary != null && !showSecondary) ||

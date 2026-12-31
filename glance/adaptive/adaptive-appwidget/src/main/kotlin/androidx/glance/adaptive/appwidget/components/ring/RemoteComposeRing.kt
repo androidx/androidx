@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.adaptive.appwidget.components.RemoteComposeActions
 import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.RemoteVectorGlyph
@@ -94,17 +95,22 @@ internal fun Ring.Content(size: Dp) {
  * circle with its top and bottom sliced off.
  *
  * @param containerSize Diameter of the circle the bulb gives the ring.
+ * @param taps Where the bulb's tap goes.
  */
 @RemoteComposable
 @Composable
-internal fun ContainedRing.Content(containerSize: Dp) {
+internal fun ContainedRing.Content(
+    containerSize: Dp,
+    taps: RemoteComposeActions = RemoteComposeActions(),
+) {
     val geometry = RingDefaults.containedRingGeometry(containerSize)
     val metrics = LocalResources.current.displayMetrics
     RemoteBox(
         modifier =
             RemoteModifier.size(containerSize.rdp)
                 .clip(RemoteCircleShape)
-                .background(RemoteComposePalette.widgetBackground),
+                .background(RemoteComposePalette.widgetBackground)
+                .run { with(taps) { widgetClickable(action) } },
         contentAlignment = RemoteAlignment.Center,
     ) {
         ProgressRingCanvas(

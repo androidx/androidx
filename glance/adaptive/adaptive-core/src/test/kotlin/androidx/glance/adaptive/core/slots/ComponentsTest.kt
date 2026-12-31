@@ -233,6 +233,15 @@ class ComponentsTest {
             .containsExactly(Capability.Status)
         assertThat(ContainedRing(progress = 0.5f, value = "42").capabilities)
             .containsExactly(Capability.Tracking, Capability.Text)
+        assertThat(
+                ContainedRing(
+                        progress = 0.5f,
+                        value = "42",
+                        action = GlanceAdaptiveAction.OpenAppAction,
+                    )
+                    .capabilities
+            )
+            .containsExactly(Capability.Tracking, Capability.Text, Capability.Action)
     }
 
     @Test

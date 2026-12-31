@@ -1502,6 +1502,73 @@ class InformationMatrixTest {
         assertThat(ActionRailDefaults.maxFittingActions(20f, HeightTier.H3)).isEqualTo(1)
     }
 
+    @Test
+    fun card_propagatesActionAndDefaultsToNull() {
+        assertThat(
+                resolve(MatrixCardContent(primary = TemplateText("11,056")), at(264, 132)).action
+            )
+            .isNull()
+        val withOpenApp =
+            resolve(
+                MatrixCardContent(
+                    primary = TemplateText("11,056"),
+                    action = GlanceAdaptiveAction.OpenAppAction,
+                ),
+                at(264, 132),
+            )
+        assertThat(withOpenApp.action).isEqualTo(GlanceAdaptiveAction.OpenAppAction)
+        val withCustom =
+            resolve(
+                MatrixCardContent(primary = TemplateText("11,056"), action = ACTION),
+                at(264, 132),
+            )
+        assertThat(withCustom.action).isEqualTo(ACTION)
+    }
+
+    @Test
+    fun bulb_redactedContainedRingPreservesAction() {
+        val content =
+            MatrixBulbContent(
+                ContainedRing(
+                    progress = 0.75f,
+                    value = "11,056",
+                    sensitiveReplacement = "--",
+                    action = GlanceAdaptiveAction.OpenAppAction,
+                )
+            )
+        val locked =
+            resolve(content, at(88, 88, AppWidgetSurface.MOBILE_LOCK_SCREEN)).component
+                as ContainedRing
+        assertThat(locked.value).isEqualTo("--")
+        assertThat(locked.action).isEqualTo(GlanceAdaptiveAction.OpenAppAction)
+    }
+
+    @Test
+    fun card_redactedGridRetainsOpenAppAction() {
+        val grid =
+            IconGrid(
+                listOf(
+                    IconTile(
+                        GLYPH,
+                        "Steps",
+                        GlanceAdaptiveAction.OpenAppAction,
+                        sensitiveReplacement = "Metric",
+                        isActive = true,
+                    )
+                ),
+                columns = 1,
+                rows = 1,
+            )
+        val locked =
+            resolve(
+                    MatrixCardContent(hero = grid),
+                    at(176, 132, AppWidgetSurface.MOBILE_LOCK_SCREEN),
+                )
+                .hero as IconGrid
+        assertThat(locked.tiles[0].label).isEqualTo("Metric")
+        assertThat(locked.tiles[0].action).isEqualTo(GlanceAdaptiveAction.OpenAppAction)
+    }
+
     /** The graph that a card with [graph] in its hero slot shows on [surface]. */
     private fun resolveHero(graph: Graph, surface: AppWidgetSurface): Graph =
         resolve(

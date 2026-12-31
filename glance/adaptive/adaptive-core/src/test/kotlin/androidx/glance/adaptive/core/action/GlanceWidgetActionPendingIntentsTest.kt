@@ -25,6 +25,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -165,6 +166,39 @@ class GlanceWidgetActionPendingIntentsTest {
 
         assertThat(savedIntent.`package`).isNull()
         assertThat(savedIntent.component).isNull()
+    }
+
+    @Test
+    fun openApp_withLauncherActivity_createsImmutableLaunchActivityIntent() {
+        val launcherComponent = ComponentName(context, TargetActivity::class.java)
+        shadowOf(context.packageManager).apply {
+            addActivityIfNotPresent(launcherComponent)
+            addIntentFilterForActivity(
+                launcherComponent,
+                IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) },
+            )
+        }
+
+        val pendingIntent =
+            GlanceAdaptiveAction.OpenAppAction.toPendingIntent(context, widgetName = "widget")
+
+        val shadow = shadowOf(pendingIntent)
+        assertThat(shadow.isActivity).isTrue()
+        assertThat(shadow.isImmutable).isTrue()
+        val savedIntent = shadow.savedIntent
+        assertThat(savedIntent.component).isEqualTo(launcherComponent)
+        assertThat(savedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK).isNotEqualTo(0)
+    }
+
+    @Test
+    fun openApp_withoutLauncherActivity_throwsIllegalStateException() {
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                GlanceAdaptiveAction.OpenAppAction.toPendingIntent(context, widgetName = "widget")
+            }
+
+        assertThat(error.message).contains("OpenAppAction")
+        assertThat(error.message).contains("no launcher intent")
     }
 
     private fun callback(item: String) =

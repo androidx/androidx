@@ -278,6 +278,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
         RemoteModifier.fillMaxSize()
             .clip(RemoteRoundedCornerShape(cornerRadius.rdp))
             .background(RemoteComposePalette.widgetBackground)
+            .run { with(taps) { widgetClickable(card.action) } }
             .padding(
                 start = card.padding.rdp,
                 top = card.topPadding.rdp,
@@ -817,7 +818,7 @@ private fun ActionComponent.Content(
 @Composable
 private fun BulbComponent.Content(taps: RemoteComposeActions, containerSize: Dp) {
     when (this) {
-        is ContainedRing -> Content(containerSize)
+        is ContainedRing -> Content(containerSize, taps)
         is IconButton ->
             Content(
                 taps = taps,

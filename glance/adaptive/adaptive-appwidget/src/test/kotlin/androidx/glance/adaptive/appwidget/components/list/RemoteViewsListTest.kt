@@ -17,7 +17,10 @@
 package androidx.glance.adaptive.appwidget.components.list
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -62,6 +65,7 @@ import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import java.util.Locale
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1009,6 +1013,39 @@ class RemoteViewsListTest {
         assertThat(shadowOf(deeplinkTemplate).savedIntent.component?.className)
             .isEqualTo(AdaptiveListClickActivity::class.java.name)
 
+        val openAppList =
+            ItemList(
+                items =
+                    listOf(
+                        ListItem.Compact(
+                            TemplateText("Steps"),
+                            action = GlanceAdaptiveAction.OpenAppAction,
+                        )
+                    ),
+                isScrollable = true,
+            )
+        val openAppTemplate = clickTemplateFor(context, openAppList)
+        assertThat(openAppTemplate.isActivity).isTrue()
+        assertThat(shadowOf(openAppTemplate).savedIntent.component?.className)
+            .isEqualTo(AdaptiveListClickActivity::class.java.name)
+
+        val mixedOpenAppList =
+            ItemList(
+                items =
+                    listOf(
+                        ListItem.Checkbox(TemplateText("Salt"), action = CALLBACK_ACTION),
+                        ListItem.Compact(
+                            TemplateText("Open app"),
+                            action = GlanceAdaptiveAction.OpenAppAction,
+                        ),
+                    ),
+                isScrollable = true,
+            )
+        val mixedOpenAppTemplate = clickTemplateFor(context, mixedOpenAppList)
+        assertThat(mixedOpenAppTemplate.isActivity).isTrue()
+        assertThat(shadowOf(mixedOpenAppTemplate).savedIntent.component?.className)
+            .isEqualTo(AdaptiveListClickActivity::class.java.name)
+
         val mixedList =
             ItemList(
                 items =
@@ -1046,6 +1083,53 @@ class RemoteViewsListTest {
         assertThat(inertTemplate.isBroadcast).isTrue()
         assertThat(shadowOf(inertTemplate).savedIntent.component?.className)
             .isEqualTo(AdaptiveListClickReceiver::class.java.name)
+    }
+
+    @Test
+    fun scrollableList_openAppAction_usesTappableLayoutWithLauncherAndThrowsWithout() {
+        val tiers = SizeTiers(WidthTier.W3, HeightTier.H3)
+        val item =
+            ListItem.Compact(
+                title = TemplateText("Steps"),
+                action = GlanceAdaptiveAction.OpenAppAction,
+            )
+
+        // Without a launcher activity registered, OpenAppAction fails fast.
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                item.toRemoteViews(
+                    taps = RemoteViewsActions(context, widgetName = "test_list_widget"),
+                    tiers = tiers,
+                    isFirstContent = true,
+                    showTertiaryText = false,
+                    useFillInIntent = true,
+                )
+            }
+        assertThat(error.message).contains("OpenAppAction")
+        assertThat(error.message).contains("no launcher intent")
+
+        // With a launcher activity registered, the row uses the tappable fill-in layout and
+        // enforces the 48dp minimum touch target.
+        val launcher = ComponentName(context, LauncherTestActivity::class.java)
+        shadowOf(context.packageManager).apply {
+            addActivityIfNotPresent(launcher)
+            addIntentFilterForActivity(
+                launcher,
+                IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) },
+            )
+        }
+        val tappableRow =
+            item.toRemoteViews(
+                taps = RemoteViewsActions(context, widgetName = "test_list_widget"),
+                tiers = tiers,
+                isFirstContent = true,
+                showTertiaryText = false,
+                useFillInIntent = true,
+            )
+        assertThat(tappableRow.layoutId)
+            .isEqualTo(R.layout.glance_adaptive_appwidget_remoteviews_list_item_tappable)
+        assertThat(inflate(tappableRow).minimumHeight)
+            .isEqualTo(ListDefaults.MinTappableRowHeight.toPx(context.density))
     }
 
     @Test
@@ -1333,6 +1417,8 @@ class RemoteViewsListTest {
         }
         return rows
     }
+
+    private class LauncherTestActivity : Activity()
 
     private companion object {
         val LAUNCH_ACTION = GlanceAdaptiveAction.LaunchAction<Activity>()

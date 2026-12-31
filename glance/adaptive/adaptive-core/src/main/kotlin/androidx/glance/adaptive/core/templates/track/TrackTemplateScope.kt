@@ -17,6 +17,7 @@
 package androidx.glance.adaptive.core.templates.track
 
 import androidx.annotation.RestrictTo
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.templates.AdaptiveBlock
 import androidx.glance.adaptive.core.templates.AdaptiveChart
 import androidx.glance.adaptive.core.templates.AdaptiveText
@@ -35,6 +36,7 @@ public class TrackTemplateScope internal constructor() {
     private var smallVisual: AdaptiveVisual? = null
     private var heroVisual: AdaptiveChart? = null
     private var supporting: List<AdaptiveBlock>? = null
+    private var action: GlanceAdaptiveAction? = null
     private var isConfiguringSupporting: Boolean = false
 
     /**
@@ -103,6 +105,18 @@ public class TrackTemplateScope internal constructor() {
         }
     }
 
+    /**
+     * Sets the optional [GlanceAdaptiveAction] run when tapping the widget.
+     *
+     * @param action tap action for the widget
+     * @throws IllegalStateException if [action] was already set or this scope has completed
+     */
+    public fun action(action: GlanceAdaptiveAction) {
+        check(!isClosed) { "TrackTemplateScope cannot be modified after trackTemplate completes." }
+        check(this.action == null) { "The action slot was already configured." }
+        this.action = action
+    }
+
     internal fun build(): TrackTemplate {
         val resolvedPrimary = primary
         val resolvedSmallVisual = smallVisual
@@ -120,6 +134,7 @@ public class TrackTemplateScope internal constructor() {
             secondary = secondary,
             heroVisual = heroVisual,
             supporting = supporting.orEmpty(),
+            action = action,
         )
     }
 }

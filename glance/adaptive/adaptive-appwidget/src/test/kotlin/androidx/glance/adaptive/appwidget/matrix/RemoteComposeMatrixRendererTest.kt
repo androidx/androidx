@@ -16,8 +16,12 @@
 
 package androidx.glance.adaptive.appwidget.matrix
 
+import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
@@ -68,7 +72,9 @@ import androidx.glance.adaptive.core.templates.list.ListItemStyle
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -995,6 +1001,176 @@ class RemoteComposeMatrixRendererTest {
             .isEqualTo(context.getColor(android.R.color.system_accent2_50))
     }
 
+    @Test
+    fun card_withOpenAppAction_capturesLaunchIntentWhenLauncherExistsAndThrowsWithoutLauncher() =
+        runTest {
+            val content =
+                MatrixCardContent(
+                    primary = TemplateText("11,056"),
+                    action = GlanceAdaptiveAction.OpenAppAction,
+                )
+
+            // Without a launcher activity, OpenAppAction fails fast.
+            val error =
+                assertThrows(IllegalStateException::class.java) {
+                    runBlocking { render(content, GlanceSurfaceSize(264, 132)) }
+                }
+            assertThat(error.message).contains("OpenAppAction")
+            assertThat(error.message).contains("no launcher intent")
+
+            val launcherComponent = registerLauncherActivity()
+            val clickable = render(content, GlanceSurfaceSize(264, 132))
+            assertThat(clickable.captured.pendingIntents.size).isEqualTo(1)
+            val fired = clickable.clickAt(132.dpToPx(context), 66.dpToPx(context))
+            assertThat(fired).hasSize(1)
+            assertThat(shadowOf(fired.single()).savedIntent.component).isEqualTo(launcherComponent)
+        }
+
+    @Test
+    fun card_withActionAndOptionalTrailingButton_routesTrailingAndRemainingAreaIndependently() =
+        runTest {
+            val cardAction = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("app://track/steps"))
+            val trailingAction =
+                GlanceAdaptiveAction.DeeplinkAction(Uri.parse("app://track/refresh"))
+            val content =
+                MatrixCardContent(
+                    leading = Ring(progress = 0.55f, icon = TEST_VECTOR_GLYPH),
+                    primary = TemplateText("11,056"),
+                    secondary = TemplateText("Steps"),
+                    trailing = IconButton(TEST_VECTOR_GLYPH, "Refresh", trailingAction),
+                    action = cardAction,
+                )
+
+            val rendered = render(content, GlanceSurfaceSize(348, 132))
+            assertThat(rendered.captured.pendingIntents.size).isEqualTo(2)
+
+            // Tap the top-right trailing button (inside the 64x56dp pill at the right edge of the
+            // header row): only trailingAction fires.
+            val paddingPx = 12.dpToPx(context)
+            val headerRow = rendered.cardColumn().layoutChildren().single()
+            val trailingButton = headerRow.layoutChildren().last()
+            val buttonCenterX =
+                paddingPx + headerRow.x + trailingButton.x + trailingButton.width / 2f
+            val buttonCenterY =
+                paddingPx + headerRow.y + trailingButton.y + trailingButton.height / 2f
+            val buttonFired = rendered.clickAt(buttonCenterX, buttonCenterY)
+            assertThat(buttonFired).hasSize(1)
+            assertThat(shadowOf(buttonFired.single()).savedIntent.dataString)
+                .isEqualTo("app://track/refresh")
+
+            // Tap the remaining area of the card (over the leading/primary region and outer
+            // padding): only cardAction fires.
+            val bodyFired = rendered.clickAt(40.dpToPx(context), 66.dpToPx(context))
+            assertThat(bodyFired).hasSize(1)
+            assertThat(shadowOf(bodyFired.single()).savedIntent.dataString)
+                .isEqualTo("app://track/steps")
+        }
+
+    @Test
+    fun bulb_containedRing_runsOpenAppAndCustomAction() = runTest {
+        val inert =
+            render(
+                MatrixBulbContent(ContainedRing(progress = 0.55f, value = "42")),
+                GlanceSurfaceSize(88, 88),
+            )
+        assertThat(inert.captured.pendingIntents.size).isEqualTo(0)
+
+        val launcherComponent = registerLauncherActivity()
+        val openApp =
+            render(
+                MatrixBulbContent(
+                    ContainedRing(
+                        progress = 0.55f,
+                        value = "42",
+                        action = GlanceAdaptiveAction.OpenAppAction,
+                    )
+                ),
+                GlanceSurfaceSize(88, 88),
+            )
+        val openFired = openApp.clickAt(44.dpToPx(context), 44.dpToPx(context))
+        assertThat(openFired).hasSize(1)
+        assertThat(shadowOf(openFired.single()).savedIntent.component).isEqualTo(launcherComponent)
+
+        val customAction = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("app://steps/bulb"))
+        val locked =
+            render(
+                MatrixBulbContent(
+                    ContainedRing(
+                        progress = 0.55f,
+                        value = "11,056",
+                        sensitiveReplacement = "--",
+                        action = customAction,
+                    )
+                ),
+                GlanceSurfaceSize(88, 88),
+                surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
+            )
+        assertThat(locked.texts()).containsExactly("--")
+        val lockedFired = locked.clickAt(44.dpToPx(context), 44.dpToPx(context))
+        assertThat(lockedFired).hasSize(1)
+        assertThat(shadowOf(lockedFired.single()).savedIntent.dataString)
+            .isEqualTo("app://steps/bulb")
+    }
+
+    @Test
+    fun trackTemplate_defaultInertOpenAppAndCustomAction_wireCardAndBulb() = runTest {
+        val launcherComponent = registerLauncherActivity()
+        val cardSize = GlanceSurfaceSize(264, 132)
+        val cardSurface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(cardSize)
+        val bulbSize = GlanceSurfaceSize(88, 88)
+        val bulbSurface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(bulbSize)
+
+        val defaultTrack = trackTemplate {
+            smallVisual(ProgressRing(0.55f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("11,056"))
+            secondary(AdaptiveText("Steps"))
+        }
+        val defaultCard = render(TrackMatrixSelector.select(defaultTrack, cardSurface), cardSize)
+        assertThat(defaultCard.captured.pendingIntents.size).isEqualTo(0)
+        assertThat(defaultCard.operationsOfType<HostActionOperation>()).isEmpty()
+
+        val defaultBulb = render(TrackMatrixSelector.select(defaultTrack, bulbSurface), bulbSize)
+        assertThat(defaultBulb.captured.pendingIntents.size).isEqualTo(0)
+        assertThat(defaultBulb.operationsOfType<HostActionOperation>()).isEmpty()
+
+        val openAppTrack = trackTemplate {
+            smallVisual(ProgressRing(0.55f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("11,056"))
+            secondary(AdaptiveText("Steps"))
+            action(GlanceAdaptiveAction.OpenAppAction)
+        }
+        val openAppCard = render(TrackMatrixSelector.select(openAppTrack, cardSurface), cardSize)
+        val cardFired = openAppCard.clickAt(132.dpToPx(context), 66.dpToPx(context))
+        assertThat(cardFired).hasSize(1)
+        assertThat(shadowOf(cardFired.single()).savedIntent.component).isEqualTo(launcherComponent)
+
+        val openAppBulb = render(TrackMatrixSelector.select(openAppTrack, bulbSurface), bulbSize)
+        val bulbFired = openAppBulb.clickAt(44.dpToPx(context), 44.dpToPx(context))
+        assertThat(bulbFired).hasSize(1)
+        assertThat(shadowOf(bulbFired.single()).savedIntent.component).isEqualTo(launcherComponent)
+
+        val customAction = GlanceAdaptiveAction.CallbackAction<NoOpCallback>()
+        val customTrack = trackTemplate {
+            smallVisual(ProgressRing(0.55f, AdaptiveIcon.fromResource(TEST_VECTOR_GLYPH)))
+            primary(AdaptiveText("11,056"))
+            action(customAction)
+        }
+        val customCard =
+            render(
+                TrackMatrixSelector.select(customTrack, cardSurface),
+                cardSize,
+                renderer = RemoteComposeMatrixRenderer.forWidget("track_steps"),
+            )
+        val customFired = customCard.clickAt(132.dpToPx(context), 66.dpToPx(context))
+        assertThat(customFired).hasSize(1)
+        assertThat(
+                shadowOf(customFired.single())
+                    .savedIntent
+                    .getStringExtra("androidx.glance.adaptive.core.extra.WIDGET_NAME")
+            )
+            .isEqualTo("track_steps")
+    }
+
     private suspend fun render(
         content: MatrixContent,
         dimensions: GlanceSurfaceSize,
@@ -1068,6 +1244,20 @@ class RemoteComposeMatrixRendererTest {
     }
 
     private fun RenderedDocument.cardColumn() = firstLayoutChild().layoutChildren().single()
+
+    private fun registerLauncherActivity(): ComponentName {
+        val component = ComponentName(context, LauncherTestActivity::class.java)
+        shadowOf(context.packageManager).apply {
+            addActivityIfNotPresent(component)
+            addIntentFilterForActivity(
+                component,
+                IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) },
+            )
+        }
+        return component
+    }
+
+    private class LauncherTestActivity : Activity()
 
     private object DummyTemplate : GlanceAdaptiveTemplate(templateId = 0)
 
