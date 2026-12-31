@@ -49,6 +49,20 @@ public class ComposeNavigator constructor() : Navigator<Destination>(NAME) {
 
     internal val isPop = mutableStateOf(false)
 
+    private val onBackStackChangedListeners = mutableListOf<() -> Unit>()
+
+    internal fun addOnBackStackChangedListener(listener: () -> Unit) {
+        onBackStackChangedListeners.add(listener)
+    }
+
+    internal fun removeOnBackStackChangedListener(listener: () -> Unit) {
+        onBackStackChangedListeners.remove(listener)
+    }
+
+    private fun dispatchBackStackChanged() {
+        onBackStackChangedListeners.toList().forEach { it() }
+    }
+
     override fun navigate(
         entries: List<NavBackStackEntry>,
         navOptions: NavOptions?,
@@ -56,6 +70,7 @@ public class ComposeNavigator constructor() : Navigator<Destination>(NAME) {
     ) {
         entries.forEach { entry -> state.pushWithTransition(entry) }
         isPop.value = false
+        dispatchBackStackChanged()
     }
 
     override fun createDestination(): Destination {
@@ -65,6 +80,7 @@ public class ComposeNavigator constructor() : Navigator<Destination>(NAME) {
     override fun popBackStack(popUpTo: NavBackStackEntry, savedState: Boolean) {
         state.popWithTransition(popUpTo, savedState)
         isPop.value = true
+        dispatchBackStackChanged()
     }
 
     /**

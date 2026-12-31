@@ -340,6 +340,35 @@ class NavHostPredictiveBackTest {
 
         return PredictiveBackDuringForwardAnimation(owner, navController, secondDuringGesture)
     }
+
+    @Test
+    fun testImmediateBackAfterNavigateBeforeRecomposition() {
+        lateinit var navController: NavHostController
+        val owner = TestNavigationEventDispatcherOwner()
+
+        composeTestRule.setContent {
+            navController = rememberNavController()
+            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                NavHost(navController, startDestination = first) {
+                    composable(first) { BasicText(first) }
+                    composable(second) { BasicText(second) }
+                }
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            assertThat(owner.navigationEventInput.hasEnabledHandlers).isFalse()
+            navController.navigate(second)
+            // Back handling must be enabled synchronously before the next recomposition.
+            assertThat(owner.navigationEventInput.hasEnabledHandlers).isTrue()
+            owner.navigationEventInput.backCompleted()
+        }
+
+        composeTestRule.waitForIdle()
+        assertThat(owner.onBackCompletedFallbackInvocations).isEqualTo(0)
+        assertThat(navController.currentDestination?.route).isEqualTo(first)
+        assertThat(owner.navigationEventInput.hasEnabledHandlers).isFalse()
+    }
 }
 
 private const val first = "first"

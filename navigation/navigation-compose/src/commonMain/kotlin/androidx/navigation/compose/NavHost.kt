@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
@@ -822,8 +821,7 @@ public fun NavHost(
 
     val currentBackStack by composeNavigator.backStack.collectAsState()
 
-    val backHandler =
-        rememberNavHostEventHandler(composeNavigator, enabled = currentBackStack.size > 1)
+    val backHandler = rememberNavHostEventHandler(composeNavigator)
     val inPredictiveBack = backHandler.inPredictiveBack
     val progress = backHandler.progress
     val swipeEdge = backHandler.swipeEdge
@@ -834,16 +832,7 @@ public fun NavHost(
         onDispose {}
     }
 
-    SideEffect {
-        backHandler.isBackEnabled = currentBackStack.size > 1
-        backHandler.setInfo(
-            currentInfo = NavBackStackEntryInfo(currentBackStack.lastOrNull()),
-            backInfo =
-                currentBackStack.dropLast(1).reversed().fastMap { entry ->
-                    NavBackStackEntryInfo(entry)
-                },
-        )
-    }
+    SideEffect { backHandler.updateBackStack(currentBackStack) }
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
