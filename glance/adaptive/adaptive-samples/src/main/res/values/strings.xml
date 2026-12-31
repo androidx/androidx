@@ -24,6 +24,8 @@
     <string name="track_widget_description">Adaptive Track template widget for fitness metrics</string>
     <string name="track_remoteviews_widget_name">Track Activity Widget (RemoteViews)</string>
     <string name="track_remotecompose_widget_name">Track Activity Widget (RemoteCompose)</string>
+    <string name="track_minimal_widget_description">Minimal adaptive Track template widget with required slots only</string>
+    <string name="track_minimal_remotecompose_widget_name">Track Minimal Widget (RemoteCompose)</string>
     <string name="remotecompose_unsupported_sdk">RemoteCompose widgets require Android 17 (API 37) or higher.</string>
     <string name="remotecompose_quick_actions_unavailable">RemoteCompose renderer is not yet available for Quick Actions.</string>
 
@@ -31,6 +33,8 @@
     <string name="quick_actions_workouts_widget_description">Adaptive Quick Actions template widget with workout shortcuts under a header</string>
     <string name="quick_actions_contacts_widget_name">Contacts Quick Actions Widget</string>
     <string name="quick_actions_contacts_widget_description">Adaptive Quick Actions template widget with favorite contacts and no header</string>
+    <string name="quick_actions_minimal_widget_name">Minimal Quick Actions Widget</string>
+    <string name="quick_actions_minimal_widget_description">Minimal adaptive Quick Actions template widget with a single required action</string>
     <!-- Shown when a Quick Actions demo widget opens the demo. %1$s is the tapped tile's label. -->
     <string name="quick_actions_action_tapped">Quick Actions: %1$s</string>
 
@@ -41,14 +45,18 @@
     <string name="track_steps_use_case_subtitle">11,056 steps, progress ring, 7-day average bar chart &amp; zone badge</string>
     <string name="track_health_connect_use_case_title">Steps Tracker - Health Connect</string>
     <string name="track_health_connect_use_case_subtitle">Live daily steps &amp; 7-day bar chart powered by Health Connect</string>
+    <string name="track_minimal_use_case_title">Minimal Data</string>
+    <string name="track_minimal_use_case_subtitle">Required slots only: progress ring without icon &amp; primary value</string>
 
     <string name="quick_actions_template_entry">Quick Actions Template</string>
-    <string name="quick_actions_template_entry_subtitle">Workouts &amp; Favorite Contacts</string>
+    <string name="quick_actions_template_entry_subtitle">Workouts, Favorite Contacts &amp; Minimal</string>
     <string name="quick_actions_use_case_instructions">Choose a Quick Actions Template use case to configure and pin.</string>
     <string name="quick_actions_workouts_use_case_title">Workouts</string>
     <string name="quick_actions_workouts_use_case_subtitle">Eight workout shortcuts under a header with a trailing Log action</string>
     <string name="quick_actions_contacts_use_case_title">Contacts</string>
     <string name="quick_actions_contacts_use_case_subtitle">Eight favorite contacts with no header &amp; lock-screen redaction</string>
+    <string name="quick_actions_minimal_use_case_title">Minimal Data</string>
+    <string name="quick_actions_minimal_use_case_subtitle">Required slots only: single action with icon &amp; label</string>
 
     <string name="widget_config_renderer_section">Renderer</string>
     <string name="widget_config_renderer_remotecompose">RemoteCompose (API 37+)</string>
@@ -93,8 +101,11 @@
     <string name="checklist_list_widget_name">Checklist Widget</string>
     <string name="checklist_list_remoteviews_widget_name">Checklist Widget (RemoteViews)</string>
 
+    <string name="minimal_list_widget_description">Minimal adaptive List template widget with a single required item</string>
+    <string name="minimal_list_widget_name">Minimal List Widget</string>
+
     <string name="list_template_entry">List Template</string>
-    <string name="list_template_entry_subtitle">Calendar, Morning Brief, Notes &amp; Checklist</string>
+    <string name="list_template_entry_subtitle">Calendar, Morning Brief, Notes, Checklist &amp; Minimal</string>
     <string name="list_use_case_instructions">Choose a List Template use case to configure and pin.</string>
     <string name="list_config_scrollable_label">Scrollable list</string>
     <string name="list_config_scrollable_description">Scroll vertically on home screens; turn off for fixed non-scrollable slicing (XR / Auto / Lockscreen style).</string>
@@ -107,6 +118,8 @@
     <string name="notes_list_use_case_subtitle">Detail cards, inline checklist preview &amp; adaptive action rail</string>
     <string name="checklist_list_use_case_title">Checklist</string>
     <string name="checklist_list_use_case_subtitle">Interactive checklist with live check &amp; strikethrough toggle</string>
+    <string name="minimal_list_use_case_title">Minimal Data</string>
+    <string name="minimal_list_use_case_subtitle">Required slots only: single item title with no header or optional metadata</string>
 
     <!-- Shown when a List demo widget opens the demo. %1$s is the tapped item or button label. -->
     <string name="list_action_tapped">List: %1$s</string>

@@ -25,6 +25,7 @@ import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRe
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.list.ListMatrixSelector
+import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
@@ -76,10 +77,24 @@ class SamplesApplication : Application() {
         if (!isApi37Plus) return
 
         val trackRemoteViewsRenderer = pairRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
-        val trackRemoteComposeRenderer =
+        val trackRemoteComposeRenderers =
+            listOf(
+                    TrackRemoteComposeWidgetReceiver.WIDGET_NAME,
+                    MinimalTrackRemoteComposeWidgetReceiver.WIDGET_NAME,
+                )
+                .map { widgetName ->
+                    widgetName to
+                        pairRenderer(
+                            TrackMatrixSelector,
+                            RemoteComposeMatrixRenderer.forWidget(widgetName),
+                        )
+                }
+        val minimalQuickActionsRemoteComposeRenderer =
             pairRenderer(
-                TrackMatrixSelector,
-                RemoteComposeMatrixRenderer.forWidget(TrackRemoteComposeWidgetReceiver.WIDGET_NAME),
+                QuickActionsMatrixSelector,
+                RemoteComposeMatrixRenderer.forWidget(
+                    MinimalQuickActionsWidgetReceiver.WIDGET_NAME
+                ),
             )
         val listRemoteViewsRenderers =
             listOf(
@@ -101,10 +116,17 @@ class SamplesApplication : Application() {
                 surface = surface,
                 renderer = trackRemoteViewsRenderer,
             )
+            for ((widgetName, renderer) in trackRemoteComposeRenderers) {
+                manager.registerRenderer(
+                    widgetName = widgetName,
+                    surface = surface,
+                    renderer = renderer,
+                )
+            }
             manager.registerRenderer(
-                widgetName = TrackRemoteComposeWidgetReceiver.WIDGET_NAME,
+                widgetName = MinimalQuickActionsWidgetReceiver.WIDGET_NAME,
                 surface = surface,
-                renderer = trackRemoteComposeRenderer,
+                renderer = minimalQuickActionsRemoteComposeRenderer,
             )
             for ((widgetName, renderer) in listRemoteViewsRenderers) {
                 manager.registerRenderer(
