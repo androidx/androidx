@@ -38,13 +38,17 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 private const val REMOTE_COMPOSE_MIN_SDK = Build.VERSION_CODES.CINNAMON_BUN
 
 /**
- * Bundles the built-in default [AppWidgetRenderResult] renderer and [AppWidgetSelectionResult]
- * selector registrations for a [GlanceAdaptiveTemplate] of type [T] so both registries in
- * [androidx.glance.adaptive.appwidget.AppWidgetTemplateRegistry] stay in sync by construction.
+ * Built-in runtime renderer, selector, and optional RemoteCompose preview renderer for a
+ * [GlanceAdaptiveTemplate] of type [T].
+ *
+ * [previewRenderer] is nullable only while built-in templates can be registered without a
+ * RemoteCompose renderer (currently `QuickActionsTemplate`, tracked in b/599604417), since Compose
+ * previews are RemoteCompose-only.
  */
 internal class AppWidgetTemplateRegistration<T : GlanceAdaptiveTemplate>(
     val renderer: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetRenderResult>,
     val selector: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetSelectionResult>,
+    val previewRenderer: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetRenderResult>?,
 )
 
 /**
@@ -74,8 +78,7 @@ internal fun <T : GlanceAdaptiveTemplate, A : SelectedLayoutPlan<T>> selectBacke
 }
 
 /**
- * Creates the built-in [AppWidgetTemplateRegistration] for a matrix-based template [T] driven by
- * [selector], choosing the backend via [selectBackendRenderer].
+ * Creates a matrix-based [AppWidgetTemplateRegistration] for [T] using [selector].
  *
  * @throws IllegalArgumentException if both [remoteViews] and [remoteCompose] are `null`.
  */
@@ -89,5 +92,6 @@ internal inline fun <reified T : GlanceAdaptiveTemplate> matrixTemplateRegistrat
     return AppWidgetTemplateRegistration(
         renderer = defaultRenderer(templateRenderer(selector, archetypeRenderer)),
         selector = defaultRenderer(selector::select),
+        previewRenderer = remoteCompose?.let { defaultRenderer(templateRenderer(selector, it)) },
     )
 }

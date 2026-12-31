@@ -23,6 +23,7 @@ import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
+import androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
@@ -38,17 +39,28 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import kotlin.math.roundToInt
 
 /**
- * Render result backed by a [@RemoteComposable][RemoteComposable] `@Composable` lambda.
+ * [AppWidgetRenderResult] backed by a [@RemoteComposable][RemoteComposable] lambda.
  *
- * Kept as a concrete internal class so preview tooling can inspect [content] directly after
- * resolving a template through
- * [androidx.glance.adaptive.appwidget.AppWidgetTemplateRegistry.render], while the runtime pipeline
- * invokes [toRemoteViews] to capture the document into `RemoteViews(DrawInstructions)` on API 37+.
- *
- * @property content The `@RemoteComposable @Composable` UI definition to capture.
+ * Call [captureDocumentBytes] for raw RemoteCompose bytes, or [toRemoteViews] on API 37+ to wrap
+ * the captured document in [RemoteViews].
  */
-internal class RemoteComposeRenderResult(val content: @RemoteComposable @Composable () -> Unit) :
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class RemoteComposeRenderResult
+internal constructor(internal val content: @RemoteComposable @Composable () -> Unit) :
     AppWidgetRenderResult() {
+
+    /**
+     * Captures [content] into RemoteCompose document bytes sized to [size] using
+     * [GlanceAppWidgetProfiles.widgetsV7].
+     *
+     * @param isInspectionMode Sets `LocalInspectionMode` during capture (pass `true` in previews).
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    public suspend fun captureDocumentBytes(
+        context: Context,
+        size: GlanceSurfaceSize,
+        isInspectionMode: Boolean = false,
+    ): ByteArray = Api29Impl.captureDocumentBytes(context, size, content, isInspectionMode)
 
     override suspend fun toRemoteViews(context: Context, size: GlanceSurfaceSize): RemoteViews {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
@@ -57,7 +69,59 @@ internal class RemoteComposeRenderResult(val content: @RemoteComposable @Composa
                     "but current SDK is ${Build.VERSION.SDK_INT}."
             )
         }
-        return Api37Impl.composeRemoteCompose(context, size, content)
+        return Api37Impl.toRemoteViews(context, size, content)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private object Api29Impl {
+        @OptIn(ExperimentalRemoteCreationComposeApi::class)
+        suspend fun captureDocumentBytes(
+            context: Context,
+            size: GlanceSurfaceSize,
+            content: @RemoteComposable @Composable () -> Unit,
+            isInspectionMode: Boolean = false,
+        ): ByteArray = captureDocument(context, size, content, isInspectionMode).bytes
+
+        @OptIn(ExperimentalRemoteCreationComposeApi::class)
+        suspend fun captureDocument(
+            context: Context,
+            size: GlanceSurfaceSize,
+            content: @RemoteComposable @Composable () -> Unit,
+            isInspectionMode: Boolean = false,
+        ): RemoteCapturedDocument =
+            captureSingleRemoteDocument(
+                context = context,
+                creationDisplayInfo = creationDisplayInfo(context, size, isInspectionMode),
+                density = RemoteDensity.Host,
+                // TODO(b/590734152): Confirm whether XR Glasses SysUI requires a dedicated
+                //  RemoteCompose Profile instead of GlanceAppWidgetProfiles.widgetsV7.
+                profile = GlanceAppWidgetProfiles.widgetsV7,
+                content = content,
+            )
+
+        /** Virtual display sized to [size] in px, or the full display if non-positive. */
+        private fun creationDisplayInfo(
+            context: Context,
+            size: GlanceSurfaceSize,
+            isInspectionMode: Boolean,
+        ): RemoteCreationDisplayInfo {
+            if (size.widthDp <= 0 || size.heightDp <= 0) {
+                return RemoteCreationDisplayInfo(
+                    context = context,
+                    isInspectionMode = isInspectionMode,
+                )
+            }
+            val density = context.resources.displayMetrics.density
+            return RemoteCreationDisplayInfo(
+                context = context,
+                size =
+                    IntSize(
+                        width = (size.widthDp * density).roundToInt(),
+                        height = (size.heightDp * density).roundToInt(),
+                    ),
+                isInspectionMode = isInspectionMode,
+            )
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
@@ -69,21 +133,12 @@ internal class RemoteComposeRenderResult(val content: @RemoteComposable @Composa
         private const val FIRST_PENDING_INTENT_ACTION_ID = 0x7E000000
 
         @OptIn(ExperimentalRemoteCreationComposeApi::class)
-        suspend fun composeRemoteCompose(
+        suspend fun toRemoteViews(
             context: Context,
-            dimensions: GlanceSurfaceSize,
+            size: GlanceSurfaceSize,
             content: @RemoteComposable @Composable () -> Unit,
         ): RemoteViews {
-            val captured =
-                captureSingleRemoteDocument(
-                    context = context,
-                    creationDisplayInfo = creationDisplayInfo(context, dimensions),
-                    density = RemoteDensity.Host,
-                    // TODO(b/590734152): Confirm whether XR Glasses SysUI requires a dedicated
-                    //  RemoteCompose Profile instead of GlanceAppWidgetProfiles.widgetsV7.
-                    profile = GlanceAppWidgetProfiles.widgetsV7,
-                    content = content,
-                )
+            val captured = Api29Impl.captureDocument(context, size, content)
             val drawInstructions =
                 RemoteViews.DrawInstructions.Builder(listOf(captured.bytes)).build()
             val remoteViews = RemoteViews(drawInstructions)
@@ -95,34 +150,6 @@ internal class RemoteComposeRenderResult(val content: @RemoteComposable @Composa
                 )
             }
             return remoteViews
-        }
-
-        /**
-         * Describes the virtual display [captureSingleRemoteDocument] lays the content out on.
-         *
-         * Sized to the host-reported container [dimensions] (the same ones the renderer received as
-         * [GlanceSurface.dimensions]), converted from dp to px using [context]'s density as a
-         * guide. Actual unit conversions resolve against the playback host via
-         * [RemoteDensity.Host], so documents render at the target display's density and font scale
-         * even when projected to another device such as XR Glasses. When the host has not reported
-         * a size, falls back to the library default, which is the full display.
-         */
-        private fun creationDisplayInfo(
-            context: Context,
-            dimensions: GlanceSurfaceSize,
-        ): RemoteCreationDisplayInfo {
-            if (dimensions.widthDp <= 0 || dimensions.heightDp <= 0) {
-                return RemoteCreationDisplayInfo(context)
-            }
-            val density = context.resources.displayMetrics.density
-            return RemoteCreationDisplayInfo(
-                context = context,
-                size =
-                    IntSize(
-                        width = (dimensions.widthDp * density).roundToInt(),
-                        height = (dimensions.heightDp * density).roundToInt(),
-                    ),
-            )
         }
     }
 }

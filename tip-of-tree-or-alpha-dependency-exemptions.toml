@@ -143,6 +143,18 @@ validThroughLibraryVersion = "1.0.0-beta01"
 reason = "b/584168021 - Remote Glimmer has no beta release yet and adaptive-appwidget uses its unreleased RemoteGlimmerTheme, surface, and RemoteIcon APIs for XR template rendering."
 
 [[exemption]]
+library = "androidx.glance.adaptive:adaptive-tooling-preview"
+dependsOn = "androidx.compose.remote:remote-creation-compose"
+validThroughLibraryVersion = "1.0.0-beta01"
+reason = "b/564452586 - Remote Compose has no beta release yet and adaptive-tooling-preview passes GlanceAppWidgetProfiles.widgetsV7 (RemoteProfile) to RemoteDocumentPreview."
+
+[[exemption]]
+library = "androidx.glance.adaptive:adaptive-tooling-preview"
+dependsOn = "androidx.compose.remote:remote-tooling-preview"
+validThroughLibraryVersion = "1.0.0-beta01"
+reason = "b/564452586 - Remote Compose has no beta release yet and adaptive-tooling-preview uses RemoteDocumentPreview."
+
+[[exemption]]
 library = "androidx.glance.adaptive:adaptive-wear"
 dependsOn = "androidx.compose.remote:remote-creation-compose"
 validThroughLibraryVersion = "1.0.0-beta01"
