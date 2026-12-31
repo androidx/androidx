@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation.NavBackStackEntry
 import androidx.navigationevent.NavigationEvent
@@ -32,10 +33,7 @@ import androidx.navigationevent.NavigationEventHandler
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 
 @Composable
-internal fun rememberNavHostEventHandler(
-    navigator: ComposeNavigator,
-    enabled: Boolean,
-): NavHostEventHandler {
+internal fun rememberNavHostEventHandler(navigator: ComposeNavigator): NavHostEventHandler {
     val dispatcher =
         checkNotNull(LocalNavigationEventDispatcherOwner.current) {
                 "No NavigationEventDispatcher was provided via LocalNavigationEventDispatcherOwner"
@@ -44,14 +42,18 @@ internal fun rememberNavHostEventHandler(
 
     val handler = remember(navigator) { NavHostEventHandler(navigator) }
 
-    LifecycleStartEffect(enabled, handler) {
-        handler.isBackEnabled = enabled
-        onStopOrDispose { handler.isBackEnabled = false }
+    LifecycleStartEffect(handler) {
+        handler.setStarted(true)
+        onStopOrDispose { handler.setStarted(false) }
     }
 
     DisposableEffect(dispatcher, handler) {
         dispatcher.addHandler(handler)
-        onDispose { handler.remove() }
+        handler.startListening()
+        onDispose {
+            handler.stopListening()
+            handler.remove()
+        }
     }
 
     return handler
@@ -74,9 +76,43 @@ internal fun rememberNavHostEventHandler(
 internal class NavHostEventHandler(private val navigator: ComposeNavigator) :
     NavigationEventHandler<NavBackStackEntryInfo>(
         initialInfo = NavBackStackEntryInfo(navigator.backStack.value.lastOrNull()),
-        isBackEnabled = true,
+        isBackEnabled = false,
         isForwardEnabled = false,
     ) {
+
+    private var isStarted: Boolean = false
+    private var backStack: List<NavBackStackEntry> = navigator.backStack.value
+    private val onBackStackChangedListener: () -> Unit = {
+        updateBackStack(navigator.backStack.value)
+    }
+
+    fun setStarted(started: Boolean) {
+        isStarted = started
+        syncBackState()
+    }
+
+    fun updateBackStack(backStack: List<NavBackStackEntry>) {
+        this.backStack = backStack
+        syncBackState()
+    }
+
+    fun startListening() {
+        navigator.addOnBackStackChangedListener(onBackStackChangedListener)
+        updateBackStack(navigator.backStack.value)
+    }
+
+    fun stopListening() {
+        navigator.removeOnBackStackChangedListener(onBackStackChangedListener)
+    }
+
+    private fun syncBackState() {
+        isBackEnabled = isStarted && backStack.size > 1
+        setInfo(
+            currentInfo = NavBackStackEntryInfo(backStack.lastOrNull()),
+            backInfo =
+                backStack.dropLast(1).reversed().fastMap { entry -> NavBackStackEntryInfo(entry) },
+        )
+    }
 
     /** The destination that is currently being swiped away. */
     private var currentBackStackEntry: NavBackStackEntry? = null
