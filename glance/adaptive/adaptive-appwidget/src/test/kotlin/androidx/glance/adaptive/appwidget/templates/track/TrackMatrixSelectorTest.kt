@@ -138,11 +138,15 @@ class TrackMatrixSelectorTest {
     }
 
     @Test
-    fun card_heroGraphKeepsItsDescriptionFromH3() {
+    fun card_heroGraphKeepsItsDescriptionFromH4() {
         assertThat(card(WidthTier.W4, HeightTier.H2).hero).isNull()
         assertThat(card(WidthTier.W1, HeightTier.H3).hero).isNull()
 
-        for (height in listOf(HeightTier.H3, HeightTier.H4)) {
+        for (width in listOf(WidthTier.W2, WidthTier.W3, WidthTier.W4)) {
+            val hero = card(width, HeightTier.H3).hero as Graph
+            assertThat(hero.hasDescription).isFalse()
+        }
+        for (height in listOf(HeightTier.H4, HeightTier.H5)) {
             val hero = card(WidthTier.W4, height).hero as Graph
             assertThat(hero.startLabel?.text).isEqualTo(START_LABEL)
             assertThat(hero.endLabel?.text).isEqualTo(END_LABEL)
@@ -155,15 +159,16 @@ class TrackMatrixSelectorTest {
         val week = weekTemplate(bars = 7)
         val shown =
             mapOf(
-                WidthTier.W2 to ("SMTW" to "4 Day Avg"),
-                WidthTier.W3 to ("SSMTW" to "5 Day Avg"),
-                WidthTier.W4 to ("TFSSMTW" to START_LABEL),
+                WidthTier.W2 to "SMTW",
+                WidthTier.W3 to "SSMTW",
+                WidthTier.W4 to "TFSSMTW",
             )
-        for ((width, expected) in shown) {
+        for ((width, expectedDays) in shown) {
             val graph = card(width, HeightTier.H4, week).hero as Graph
-            assertThat(graph.labels.joinToString("")).isEqualTo(expected.first)
-            assertThat(graph.values.size).isEqualTo(expected.first.length)
-            assertThat(graph.startLabel?.text).isEqualTo(expected.second)
+            assertThat(graph.labels.joinToString("")).isEqualTo(expectedDays)
+            assertThat(graph.values.size).isEqualTo(expectedDays.length)
+            // Keep the app's own caption so it still matches the app's reported value.
+            assertThat(graph.startLabel?.text).isEqualTo(START_LABEL)
             assertThat(graph.startLabel?.sensitiveReplacement).isEqualTo("--")
             assertThat(graph.endLabel?.text).isEqualTo(END_LABEL)
             // Only the last day met its goal, at any width.
@@ -191,10 +196,12 @@ class TrackMatrixSelectorTest {
             for (height in listOf(HeightTier.H3, HeightTier.H4, HeightTier.H5)) {
                 val card = card(width, height, week)
                 val isWide = width == WidthTier.W4
-                assertThat(card.graphOverlay?.goalLabel != null)
-                    .isEqualTo(isWide && height >= HeightTier.H4)
+                val expectGoal = isWide && height >= HeightTier.H4
+                val expectValues = isWide && height == HeightTier.H5
+                assertThat(card.graphOverlay != null).isEqualTo(expectGoal || expectValues)
+                assertThat(card.graphOverlay?.goalLabel != null).isEqualTo(expectGoal)
                 assertThat(card.graphOverlay?.barValues.orEmpty().isNotEmpty())
-                    .isEqualTo(isWide && height == HeightTier.H5)
+                    .isEqualTo(expectValues)
                 assertThat(card.footer != null).isEqualTo(height == HeightTier.H5)
             }
         }
@@ -202,7 +209,7 @@ class TrackMatrixSelectorTest {
         assertThat(narrow.footer).isNull()
         assertThat(narrow.graphOverlay?.goalLabel).isNull()
         assertThat(narrow.graphOverlay?.barValues).hasSize(7)
-        assertThat(card(WidthTier.W1, HeightTier.H4, week).graphOverlay?.barValues).isEmpty()
+        assertThat(card(WidthTier.W1, HeightTier.H4, week).graphOverlay).isNull()
     }
 
     @Test

@@ -27,6 +27,7 @@ import androidx.compose.remote.core.operations.DrawRoundRect
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.modifiers.BackgroundModifierOperation
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
@@ -116,6 +117,109 @@ class RemoteComposeTrackComponentsTest {
                 week.Content(layout(widthDp = 47, values))
             }
         assertThat(slim.texts()).containsExactly("S", "M", "T", "W").inOrder()
+        val emptyValues =
+            captureAndRender(context, widthDp = 72, heightDp = 108) {
+                week.Content(
+                    GraphLayout(
+                        tiers = SizeTiers(WidthTier.W1, HeightTier.H5),
+                        rows = layout(widthDp = 72, values).rows,
+                    )
+                )
+            }
+        assertThat(emptyValues.texts()).containsExactly("S", "M", "T", "W").inOrder()
+    }
+
+    @Test
+    fun colors_followTheDesignsRoles() = runTest {
+        fun themePair(rendered: RenderedDocument, colorId: Int): Pair<Int, Int> {
+            val theme = checkNotNull(rendered.document.themedColors).first { it.mId == colorId }
+            return AndroidSystemColorMap.getResourceId(theme.mLightModeIndex.toInt()) to
+                AndroidSystemColorMap.getResourceId(theme.mDarkModeIndex.toInt())
+        }
+        val primary = android.R.color.system_accent1_600 to android.R.color.system_accent1_200
+        val onPrimary = android.R.color.system_accent1_0 to android.R.color.system_accent1_800
+        val onSecondaryContainer =
+            android.R.color.system_accent2_700 to android.R.color.system_accent2_100
+        val tertiary = android.R.color.system_accent3_600 to android.R.color.system_accent3_200
+        val onTertiary = android.R.color.system_accent3_0 to android.R.color.system_accent3_800
+        val outlineVariant =
+            android.R.color.system_neutral2_200 to android.R.color.system_neutral2_700
+
+        val ring =
+            captureAndRender(context, widthDp = 56, heightDp = 56) {
+                Ring(progress = 0f, icon = null).Content(56.dp)
+            }
+        val trackTheme = checkNotNull(ring.document.themedColors).single()
+        assertThat(themePair(ring, trackTheme.mId)).isEqualTo(outlineVariant)
+
+        val graph =
+            Graph(
+                values = floatListOf(0.5f, 1f),
+                labels = listOf("M", "T"),
+                emphasized = booleanArrayOf(false, true),
+                startLabel = ChartLabel("7 Day Avg"),
+                endLabel = ChartLabel("13,843"),
+            )
+        val w4h5 = SizeTiers(WidthTier.W4, HeightTier.H5)
+        val graphLayout =
+            GraphDefaults.layout(
+                graph = graph,
+                overlay = GraphOverlay(listOf("5K", "10K")),
+                width = 308.dp,
+                height = 140.dp,
+                tiers = w4h5,
+                lineHeight = 15.dp,
+                fontScale = 1f,
+            )
+        val rendered =
+            captureAndRender(context, widthDp = 308, heightDp = 140) { graph.Content(graphLayout) }
+        assertThat(themePair(rendered, rendered.coreText("M").colorId))
+            .isEqualTo(onSecondaryContainer)
+        assertThat(themePair(rendered, rendered.coreText("7 Day Avg").colorId)).isEqualTo(primary)
+        assertThat(themePair(rendered, rendered.coreText("13,843").colorId))
+            .isEqualTo(onSecondaryContainer)
+        assertThat(themePair(rendered, rendered.coreText("5K").colorId)).isEqualTo(onPrimary)
+        assertThat(themePair(rendered, rendered.coreText("10K").colorId)).isEqualTo(onTertiary)
+        val barBackgrounds =
+            rendered.operationsOfType<BackgroundModifierOperation>().map {
+                themePair(rendered, it.colorId)
+            }
+        assertThat(barBackgrounds).containsExactly(primary, tertiary).inOrder()
+
+        val rowLayout =
+            GraphDefaults.layout(
+                graph = graph,
+                overlay = GraphOverlay(listOf("5K", "10K")),
+                width = 72.dp,
+                height = 108.dp,
+                tiers = SizeTiers(WidthTier.W1, HeightTier.H5),
+                lineHeight = 15.dp,
+                fontScale = 1f,
+            )
+        val renderedRows =
+            captureAndRender(context, widthDp = 72, heightDp = 108) { graph.Content(rowLayout) }
+        assertThat(themePair(renderedRows, renderedRows.coreText("5K").colorId))
+            .isEqualTo(onPrimary)
+        assertThat(themePair(renderedRows, renderedRows.coreText("10K").colorId))
+            .isEqualTo(onTertiary)
+
+        for (goal in listOf(0f, 1f)) {
+            val goalLayout =
+                GraphDefaults.layout(
+                    graph = graph,
+                    overlay = GraphOverlay(goalLabel = "10K GOAL", goalFraction = goal),
+                    width = 308.dp,
+                    height = 140.dp,
+                    tiers = w4h5,
+                    lineHeight = 15.dp,
+                    fontScale = 1f,
+                )
+            val goalRendered =
+                captureAndRender(context, widthDp = 308, heightDp = 140) {
+                    graph.Content(goalLayout)
+                }
+            assertThat(goalRendered.texts()).contains("10K GOAL")
+        }
     }
 
     @Test
@@ -493,6 +597,10 @@ class RemoteComposeTrackComponentsTest {
                     RemoteComposePalette.secondaryContainer
                 },
             "glance_adaptive_appwidget_remoteviews_tertiary" to { RemoteComposePalette.tertiary },
+            "glance_adaptive_appwidget_remoteviews_on_tertiary" to
+                {
+                    RemoteComposePalette.onTertiary
+                },
             "glance_adaptive_appwidget_remoteviews_tertiary_container" to
                 {
                     RemoteComposePalette.tertiaryContainer

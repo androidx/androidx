@@ -38,6 +38,7 @@ import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.collection.floatListOf
 import androidx.compose.ui.unit.dp
@@ -215,6 +216,26 @@ class RemoteViewsMatrixRendererTest {
                     context.getColor(R.color.glance_adaptive_appwidget_remoteviews_on_surface)
                 )
         }
+        val withoutHero =
+            render(
+                MatrixCardContent(actions = listOf(TemplateText("Goal 55%"))),
+                GlanceSurfaceSize(176, 132),
+            )
+        val withHero =
+            render(
+                MatrixCardContent(hero = week, actions = listOf(TemplateText("Goal 55%"))),
+                GlanceSurfaceSize(176, 264),
+            )
+        assertThat(
+                (actionRow(withoutHero) as LinearLayout).gravity and
+                    Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK
+            )
+            .isEqualTo(Gravity.CENTER_HORIZONTAL)
+        assertThat(
+                (actionRow(withHero) as LinearLayout).gravity and
+                    Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK
+            )
+            .isEqualTo(Gravity.START)
     }
 
     @Test
@@ -271,6 +292,35 @@ class RemoteViewsMatrixRendererTest {
                 GlanceSurfaceSize(352, 264),
             )
         assertThat(secondary(plain).currentTextColor).isEqualTo(primary)
+
+        val onTertiary = color(R.color.glance_adaptive_appwidget_remoteviews_on_tertiary)
+        val onPrimary = color(R.color.glance_adaptive_appwidget_remoteviews_on_primary)
+        val emphasized =
+            Graph(
+                values = floatListOf(0.5f, 1f),
+                labels = listOf("M", "T"),
+                emphasized = booleanArrayOf(false, true),
+            )
+        val overlay = GraphOverlay(listOf("5K", "10K"))
+        for (size in listOf(GlanceSurfaceSize(352, 352), GlanceSurfaceSize(88, 352))) {
+            val bars =
+                render(MatrixCardContent(hero = emphasized, graphOverlay = overlay), size)
+                    .findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
+            assertThat(
+                    textColor(
+                        bars.getChildAt(0),
+                        R.id.glance_adaptive_appwidget_remoteviews_bar_value,
+                    )
+                )
+                .isEqualTo(onPrimary)
+            assertThat(
+                    textColor(
+                        bars.getChildAt(1),
+                        R.id.glance_adaptive_appwidget_remoteviews_bar_value,
+                    )
+                )
+                .isEqualTo(onTertiary)
+        }
     }
 
     @Test
@@ -451,6 +501,7 @@ class RemoteViewsMatrixRendererTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun trackCard_w2PlacesSecondaryUnderPrimary() {
         val track = trackTemplate {
             smallVisual(ProgressRing(0.55f))
@@ -611,6 +662,63 @@ class RemoteViewsMatrixRendererTest {
                     .getChildAt(6)
                     .findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_bar_value)
             assertThat(value.visibility).isEqualTo(View.VISIBLE)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "420dpi", fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun graph_inANarrowColumnWithLargeFontScaleDoesNotOverflow() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f),
+                primary = TemplateText("11,056"),
+                secondary = TemplateText("Steps"),
+                hero = Graph(week.values, week.labels, week.goal),
+                actions = listOf(TemplateText("Goal 55%")),
+                slotSpacing = 6.dp,
+                wideHeadline = true,
+            )
+        val root = render(content, GlanceSurfaceSize(88, 352))
+        val bars = root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
+        if (bars != null && bars.childCount > 0) {
+            assertThat(bars.getChildAt(bars.childCount - 1).bottom).isAtMost(bars.height)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "420dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun graph_inANarrowColumnDoesNotOverflowOrEllipsizeLabelsAt420Dpi() {
+        val content =
+            MatrixCardContent(
+                hero = Graph(week.values, week.labels, week.goal),
+                graphOverlay = GraphOverlay(List(7) { "10K" }),
+            )
+        // 136 dp hero height (152 dp card with 8 dp vertical padding) holds seven 16 dp rows and
+        // six 4 dp gaps without rounding overflow at 2.625 density.
+        for (heightDp in listOf(220, 308, 352)) {
+            val rows =
+                render(content, GlanceSurfaceSize(88, heightDp))
+                    .findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
+            assertThat(rows.childCount).isEqualTo(7)
+            assertThat(rows.getChildAt(0).top).isAtLeast(0)
+            assertThat(rows.getChildAt(6).bottom).isAtMost(rows.height)
+            val label =
+                rows
+                    .getChildAt(0)
+                    .findViewById<TextView>(R.id.glance_adaptive_appwidget_remoteviews_bar_label)
+            assertThat(label.ellipsize).isNull()
+        }
+        // Extreme goal fractions (0f and 1f) also render without invalid weight sums.
+        for (goal in listOf(0f, 1f)) {
+            render(
+                MatrixCardContent(
+                    hero = Graph(week.values, week.labels),
+                    graphOverlay = GraphOverlay(goalLabel = "10K GOAL", goalFraction = goal),
+                ),
+                GlanceSurfaceSize(352, 352),
+            )
         }
     }
 

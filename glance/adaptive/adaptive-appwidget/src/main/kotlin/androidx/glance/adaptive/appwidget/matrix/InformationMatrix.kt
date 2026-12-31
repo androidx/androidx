@@ -80,9 +80,6 @@ private const val PADDED_LINE_HEIGHT_RATIO = 1.33f
 /** Width of a supporting value, which mixes words and digits, compared to a run of bold digits. */
 private const val SUPPORTING_WIDTH_RATIO = 0.97f
 
-/** Width that each dot beside a badge takes, with the gap to the next one. */
-private const val BADGE_DOT_SLOT_DP = 8.4f
-
 /** Least gap between two actions of the bottom row. */
 private const val MIN_ACTION_SPACING_DP = 8f
 
@@ -555,11 +552,13 @@ internal class ResolvedMatrixBulb(val component: BulbComponent, val containerSiz
  * @param content The components to lay out.
  * @param surface The target surface, carrying the container size as
  *   [androidx.glance.adaptive.core.selection.GlanceSurface.dimensions].
- * @param fontScale The user's font scale, by which text lines are taller in height estimates.
- * @param spToDp Converts a text size from SP to DP, for width estimates. The platform does not
- *   scale every size alike from API 34, so the renderers pass its own conversion.
+ * @param fontScale The user's font scale, used when [spToDp] is omitted and for scaled graph
+ *   widths.
+ * @param spToDp Converts a text size from SP to DP, for width and height estimates. The platform
+ *   does not scale every size alike from API 34, so the renderers pass its own conversion.
  * @param headlineFontFor Font the backend draws a [MatrixCardContent.wideHeadline] with at a width.
- * @param headlineWidthDp Width of a headline in a font at a type size, both in DP.
+ * @param headlineWidthDp Optional override returning the width of a headline in a font at a type
+ *   size, both in DP. When `null`, each font reuses one [android.graphics.Paint] across calls.
  * @return The laid out card.
  */
 internal fun resolve(
@@ -568,7 +567,7 @@ internal fun resolve(
     fontScale: Float = 1f,
     spToDp: (Float) -> Float = { it * fontScale },
     headlineFontFor: (WidthTier) -> WideEmphasizedFont = { WideEmphasizedFont.Default },
-    headlineWidthDp: (WideEmphasizedFont, String, Float) -> Float = WideEmphasizedFont::textWidthDp,
+    headlineWidthDp: ((WideEmphasizedFont, String, Float) -> Float)? = null,
 ): ResolvedMatrixCard {
     val dimensions = surface.dimensions
     val tiers = SizeTiers.from(dimensions, surface)
@@ -664,9 +663,9 @@ internal fun resolve(
             !compactHeader ||
             stacked ||
             heightDp <= 0f ||
-            lineHeightDp(primaryTextSize.value, fontScale) +
+            lineHeightDp(primaryTextSize.value, spToDp) +
                 MatrixDefaults.HeadlineSpacing.value +
-                lineHeightDp(MatrixDefaults.SecondaryTextSize.value, fontScale) +
+                lineHeightDp(MatrixDefaults.SecondaryTextSize.value, spToDp) +
                 actionRowHeightDp <= contentHeightDp
     }
     val secondaryBeside = !stacked && !compactHeader
@@ -747,39 +746,46 @@ internal fun resolve(
                 headerRowMinHeightDp = headerRowMinHeightDp,
                 leadingSizeDp = if (leading != null) leadingSizeDp else 0f,
                 trailingSizeDp = resolvedTrailingSizeDp,
-                primaryTextSizeSp = if (content.primary != null) primaryTextSize.value else 0f,
+                primaryTextSizeSp = primaryTextSize.value,
+                hasPrimary = content.primary != null,
                 hasSecondary = secondary != null,
                 isHeadline = isHeadline,
-                fontScale = fontScale,
+                spToDp = spToDp,
             )
         } else {
             null
         }
     // A column too short for its header and its action keeps the header, rather than clip either.
+    val hasHero = content.hero != null
     val actionsFit =
         !stacked ||
-            content.hero != null ||
+            hasHero ||
             heightDp <= 0f ||
             (headerHeightDp ?: 0f) + actionRowHeightDp <= contentHeightDp
-    val actions = if (actionsFit) shownActions else emptyList()
+    val initialActions = if (actionsFit) shownActions else emptyList()
     val quickActions = content.quickActions?.redactedIf(locked)
     val resolvedContentHeightDp = if (heightDp > 0f) contentHeightDp else null
     // What the header and the actions leave of the card's height.
     val slackDp = resolvedContentHeightDp?.let {
         var slack = it
-        if (headerHeightDp != null) slack -= spacingDp + headerHeightDp
-        if (actionRowHeightDp > 0f) slack -= spacingDp + actionRowHeightDp
+        if (headerHeightDp != null) {
+            slack -= headerHeightDp
+            if (hasHero) slack -= spacingDp
+        }
+        if (initialActions.isNotEmpty() && actionRowHeightDp > 0f) {
+            slack -= actionRowHeightDp
+            if (hasHero) slack -= spacingDp
+        }
         slack
     }
-    val graphLineHeight =
-        (GraphDefaults.LabelTextSize.value * fontScale * PADDED_LINE_HEIGHT_RATIO).dp
+    val graphLineHeight = (spToDp(GraphDefaults.LabelTextSize.value) * PADDED_LINE_HEIGHT_RATIO).dp
     // Only the plain card has a footer slot.
     val hasFooterSlot =
         content.quickActions == null && (content.hero as? ItemList)?.isScrollable != true
     val availableFooter = content.footer?.takeIf { hasFooterSlot }?.redactedIf(locked)
     val footerHeightDp =
         if (availableFooter != null) {
-            estimatedFooterHeightDp(availableFooter, contentWidthDp, fontScale)
+            estimatedFooterHeightDp(availableFooter, contentWidthDp, spToDp)
         } else {
             0f
         }
@@ -797,22 +803,34 @@ internal fun resolve(
             }
     val footer = availableFooter?.takeIf { footerFits }
     val heroHeightDp =
-        if (content.hero != null && slackDp != null) {
+        if (hasHero && slackDp != null) {
             (if (footer != null) slackDp - footerHeightDp else slackDp).coerceAtLeast(0f)
         } else {
             null
         }
     val hero = content.hero?.shownOn(locked)?.fitTo(heroHeightDp, tiers, graphLineHeight)
+    val actions =
+        if (
+            stacked &&
+                hero == null &&
+                heightDp > 0f &&
+                (headerHeightDp ?: 0f) + actionRowHeightDp > contentHeightDp
+        ) {
+            emptyList()
+        } else {
+            initialActions
+        }
     val graphLayout =
         if (hero is Graph) {
             GraphDefaults.layout(
                 graph = hero,
-                overlay = content.graphOverlay,
+                overlay = content.graphOverlay?.takeUnless { locked },
                 width = contentWidthDp.dp,
                 height = heroHeightDp?.dp ?: Dp.Unspecified,
                 tiers = tiers,
                 lineHeight = graphLineHeight,
                 fontScale = fontScale,
+                spToDp = spToDp,
             )
         } else {
             GraphLayout(tiers)
@@ -820,16 +838,29 @@ internal fun resolve(
 
     val primary = content.primary?.shownOn(locked)
     val primaryTextSizeDp = spToDp(primaryTextSize.value)
-    fun primaryWidthDp(font: WideEmphasizedFont?): (String) -> Float = { text ->
-        if (font != null) headlineWidthDp(font, text, primaryTextSizeDp)
-        else estimateTextWidthDp(text, primaryTextSizeDp)
-    }
-    var headlineFont = if (isHeadline) headlineFontFor(tiers.width) else null
-    // On the narrower W4 cards, the type of W3 keeps digits that the wider one has no room for.
-    if (tiers.width == WidthTier.W4 && headlineFont != null && primary is TemplateText) {
-        if (primaryWidthDp(headlineFont)(primary.value) > primaryMaxWidthDp) {
-            headlineFont = headlineFontFor(WidthTier.W3)
+    fun primaryWidthDp(font: WideEmphasizedFont?): (String) -> Float =
+        when {
+            font == null -> { text ->
+                estimateTextWidthDp(text, primaryTextSizeDp)
+            }
+            headlineWidthDp != null -> { text ->
+                headlineWidthDp(font, text, primaryTextSizeDp)
+            }
+            else -> font.widthMeasurer(primaryTextSizeDp)
         }
+    var headlineFont = if (isHeadline) headlineFontFor(tiers.width) else null
+    var fittedPrimary = primary
+    if (primary != null) {
+        var measurePrimary = primaryWidthDp(headlineFont)
+        // On the narrower W4 cards, the type of W3 keeps digits that the wider one has no room for.
+        if (tiers.width == WidthTier.W4 && headlineFont != null && primary is TemplateText) {
+            val w3Font = headlineFontFor(WidthTier.W3)
+            if (w3Font != headlineFont && measurePrimary(primary.value) > primaryMaxWidthDp) {
+                headlineFont = w3Font
+                measurePrimary = primaryWidthDp(w3Font)
+            }
+        }
+        fittedPrimary = primary.fitTo(primaryMaxWidthDp, measurePrimary)
     }
 
     return ResolvedMatrixCard(
@@ -840,7 +871,7 @@ internal fun resolve(
         leading = leading,
         leadingSize = leadingSizeDp.dp,
         compactHeader = compactHeader,
-        primary = primary?.fitTo(primaryMaxWidthDp, primaryWidthDp(headlineFont)),
+        primary = fittedPrimary,
         primaryTextSize = primaryTextSize,
         headlineFont = headlineFont,
         secondary = secondary,
@@ -1162,9 +1193,9 @@ private fun ListItem.redacted(): ListItem =
         else -> error("Unsupported ListItem type: ${this::class.java.name}")
     }
 
-/** Conservative height of a line of text [sizeSp] large, in DP, scaled linearly by [fontScale]. */
-private fun lineHeightDp(sizeSp: Float, fontScale: Float): Float =
-    sizeSp * fontScale * LINE_HEIGHT_RATIO
+/** Conservative height of a line of text [sizeSp] large, in DP, scaled via [spToDp]. */
+private fun lineHeightDp(sizeSp: Float, spToDp: (Float) -> Float): Float =
+    spToDp(sizeSp) * LINE_HEIGHT_RATIO
 
 /**
  * Height of a header, in DP, estimated from its slots: a stacked header runs them down, a compact
@@ -1178,25 +1209,36 @@ private fun estimatedHeaderHeightDp(
     leadingSizeDp: Float,
     trailingSizeDp: Float,
     primaryTextSizeSp: Float,
+    hasPrimary: Boolean,
     hasSecondary: Boolean,
     isHeadline: Boolean,
-    fontScale: Float,
+    spToDp: (Float) -> Float,
 ): Float {
-    val primaryDp = if (primaryTextSizeSp > 0f) lineHeightDp(primaryTextSizeSp, fontScale) else 0f
+    val primaryDp =
+        when {
+            hasPrimary -> lineHeightDp(primaryTextSizeSp, spToDp)
+            // Stacked and compact renderers keep an unscaled primary-height placeholder when
+            // primary is absent so secondary text does not jump into the headline slot.
+            hasSecondary && (stacked || compact) -> primaryTextSizeSp
+            else -> 0f
+        }
     val secondaryDp =
-        if (hasSecondary) lineHeightDp(MatrixDefaults.SecondaryTextSize.value, fontScale) else 0f
+        if (hasSecondary) lineHeightDp(MatrixDefaults.SecondaryTextSize.value, spToDp) else 0f
     return when {
         stacked -> {
             val leadingDp =
                 if (leadingSizeDp > 0f) leadingSizeDp + MatrixDefaults.HeaderSpacing.value else 0f
+            val spacingDp = if (hasSecondary) MatrixDefaults.HeaderSpacing.value else 0f
             if (isHeadline) {
                 // What is under it fits itself to the height that is left, so this one has to count
                 // everything.
-                val spacingDp = if (hasSecondary) MatrixDefaults.HeaderSpacing.value else 0f
-                val textDp = primaryDp + secondaryDp
-                leadingDp + textDp * PADDED_LINE_HEIGHT_RATIO / LINE_HEIGHT_RATIO + spacingDp
+                val primaryLineDp =
+                    if (hasPrimary) primaryDp * PADDED_LINE_HEIGHT_RATIO / LINE_HEIGHT_RATIO
+                    else primaryDp
+                val secondaryLineDp = secondaryDp * PADDED_LINE_HEIGHT_RATIO / LINE_HEIGHT_RATIO
+                leadingDp + primaryLineDp + secondaryLineDp + spacingDp
             } else {
-                leadingDp + primaryDp + secondaryDp
+                leadingDp + primaryDp + secondaryDp + spacingDp
             }
         }
         compact -> {
@@ -1282,19 +1324,18 @@ private fun List<ActionComponent?>.fitToWidth(
 private fun Badge.widthDp(textSizeDp: Float): Float =
     estimateTextWidthDp(label, textSizeDp) * SUPPORTING_WIDTH_RATIO +
         2 * BadgeDefaults.HorizontalPadding.value +
-        dotColors.size * BADGE_DOT_SLOT_DP
+        dotColors.size * BadgeDefaults.DotSlotWidth.value
 
 /** Height of [footer] with the gap above it, in DP, on a card [widthDp] wide inside its padding. */
 private fun estimatedFooterHeightDp(
     footer: TemplateText,
     widthDp: Float,
-    fontScale: Float,
+    spToDp: (Float) -> Float,
 ): Float {
-    val textSizeSp = MatrixDefaults.FooterTextSize.value
-    val fitsOneLine = estimateTextWidthDp(footer.value, textSizeSp * fontScale) <= widthDp
+    val textSizeDp = spToDp(MatrixDefaults.FooterTextSize.value)
+    val fitsOneLine = estimateTextWidthDp(footer.value, textSizeDp) <= widthDp
     val lines = if (fitsOneLine) 1 else MatrixDefaults.FooterMaxLines
-    return MatrixDefaults.FooterSpacing.value +
-        lines * textSizeSp * fontScale * PADDED_LINE_HEIGHT_RATIO
+    return MatrixDefaults.FooterSpacing.value + lines * textSizeDp * PADDED_LINE_HEIGHT_RATIO
 }
 
 /** Width this component takes beside the primary slot, in DP. */

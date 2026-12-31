@@ -101,7 +101,8 @@ public class TemplateText(
  *
  * @property progress Normalized progress in `[0.0, 1.0]`.
  * @property icon Optional glyph drawn at the center, tinted with the primary color. Its drawable
- *   must be declared at least as large as the glyph is drawn, about 55% of the ring.
+ *   must be declared at least as large as the glyph is drawn: up to 24 dp, shrinking proportionally
+ *   when the ring is smaller than 48 dp.
  * @throws IllegalArgumentException if [progress] is outside `[0.0, 1.0]`.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

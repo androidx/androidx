@@ -80,6 +80,7 @@
             </FrameLayout>
 
             <FrameLayout
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_goal_spacer"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
@@ -90,33 +91,47 @@
         android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_description"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_caption_start_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="2dp"
-            android:adjustViewBounds="true"
-            android:importantForAccessibility="no"
-            android:scaleType="fitCenter"
-            android:tint="@color/glance_adaptive_appwidget_remoteviews_primary"
-            android:visibility="gone"
-            tools:ignore="UseAppTint" />
-
-        <TextView
-            android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_caption_start"
-            style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
-            android:textColor="@color/glance_adaptive_appwidget_remoteviews_primary" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_caption_start_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="2dp"
+                android:adjustViewBounds="true"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:tint="@color/glance_adaptive_appwidget_remoteviews_primary"
+                android:visibility="gone"
+                tools:ignore="UseAppTint" />
+
+            <TextView
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_caption_start"
+                style="@style/GlanceAdaptiveAppwidgetRemoteviews.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
+                android:textColor="@color/glance_adaptive_appwidget_remoteviews_primary" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_chart_caption_gap"
+            android:layout_width="4dp"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:gravity="end|center_vertical"
             android:orientation="horizontal">
 

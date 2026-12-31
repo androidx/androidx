@@ -266,12 +266,13 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
         List(actions.size) { i -> actions[i]?.toRemoteViews(taps, card.stacked) },
         tappable = List(actions.size) { i -> actions[i]?.isTappable(taps) == true },
     )
-    // The cards for a list or an action rail have no footer, so this does nothing there.
-    views.setOptionalText(
-        R.id.glance_adaptive_appwidget_remoteviews_footer,
-        card.footer?.styledText(),
-        MatrixDefaults.FooterTextSize.value,
-    )
+    if (rail == null && scrollableList == null) {
+        views.setOptionalText(
+            R.id.glance_adaptive_appwidget_remoteviews_footer,
+            card.footer?.styledText(),
+            MatrixDefaults.FooterTextSize.value,
+        )
+    }
     return views
 }
 

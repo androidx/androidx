@@ -177,8 +177,17 @@ internal enum class WideEmphasizedFont(
     }
 
     /** Width, in DP, of [text] drawn [textSizeDp] large. */
-    fun textWidthDp(text: String, textSizeDp: Float): Float =
-        measuringPaint().measureText(text) * textSizeDp / MEASURE_TEXT_SIZE
+    fun textWidthDp(text: String, textSizeDp: Float): Float = widthMeasurer(textSizeDp)(text)
+
+    /**
+     * Returns a function measuring the width, in DP, of text drawn [textSizeDp] large, reusing one
+     * [Paint] across calls.
+     */
+    fun widthMeasurer(textSizeDp: Float): (String) -> Float {
+        val paint = measuringPaint()
+        val scale = textSizeDp / MEASURE_TEXT_SIZE
+        return { text -> paint.measureText(text) * scale }
+    }
 
     /**
      * Returns the size, in DP, to draw [text] at below a glyph: [fontSize] at the user's font

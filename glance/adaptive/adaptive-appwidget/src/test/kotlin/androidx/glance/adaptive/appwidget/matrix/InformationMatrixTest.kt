@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.appwidget.components.TestNoOpActionCallback
 import androidx.glance.adaptive.appwidget.components.WideEmphasizedFont
 import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
+import androidx.glance.adaptive.appwidget.components.graph.GraphOverlay
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
@@ -202,9 +203,10 @@ class InformationMatrixTest {
                 actions = listOf(TemplateText("Goal 55%")),
                 wideHeadline = true,
             )
-        // 48 dp of ring, 8 dp above and 8 dp below the empty headline, 16 dp of text, and the row.
-        assertThat(resolve(content, at(88, 121)).actions).hasSize(1)
-        assertThat(resolve(content, at(88, 119)).actions).isEmpty()
+        // 48 dp of ring, 8 dp gap, 20 dp empty headline placeholder, 8 dp gap, 16 dp of text, and
+        // the row.
+        assertThat(resolve(content, at(88, 141)).actions).hasSize(1)
+        assertThat(resolve(content, at(88, 139)).actions).isEmpty()
     }
 
     @Test
@@ -269,6 +271,104 @@ class InformationMatrixTest {
         val short = resolve(content, at(264, 154), fontScale = 2f)
         assertThat(short.hero).isNull()
         assertThat(short.heroHeight).isNull()
+    }
+
+    @Test
+    fun card_nonLinearSpToDpKeepsGraphAndCaptionsAtLargeFontScale() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f),
+                primary = TemplateText("11,056"),
+                secondary = TemplateText("Steps"),
+                hero =
+                    Graph(
+                        values = floatListOf(1f, 2f),
+                        labels = listOf("M", "T"),
+                        startLabel = ChartLabel("7 Day Avg"),
+                        endLabel = ChartLabel("13,843 steps"),
+                    ),
+                actions = listOf(TemplateText("Goal 55%")),
+                slotSpacing = 8.dp,
+                wideHeadline = true,
+            )
+        val measureHeadline: (WideEmphasizedFont, String, Float) -> Float = { _, text, sizeDp ->
+            text.length * sizeDp * 0.62f
+        }
+        // Approximate API 34+ non-linear scaling where large headlines grow less than 2x.
+        val nonLinear2x: (Float) -> Float = { sp ->
+            when (sp) {
+                40f -> 58.6f
+                16f -> 32f
+                12f -> 24f
+                else -> sp * 2f
+            }
+        }
+        val w4h4 =
+            resolve(
+                content,
+                at(344, 264),
+                fontScale = 2f,
+                spToDp = nonLinear2x,
+                headlineWidthDp = measureHeadline,
+            )
+        assertThat((w4h4.hero as Graph?)?.hasDescription).isTrue()
+
+        val nonLinear15x: (Float) -> Float = { sp ->
+            when (sp) {
+                40f -> 49f
+                16f -> 24f
+                12f -> 18f
+                else -> sp * 1.5f
+            }
+        }
+        val w4h3 =
+            resolve(
+                content,
+                at(344, 176),
+                fontScale = 1.5f,
+                spToDp = nonLinear15x,
+                headlineWidthDp = measureHeadline,
+            )
+        assertThat(w4h3.hero).isNotNull()
+    }
+
+    @Test
+    fun card_columnDropsActionsWhenHeroDoesNotFit() {
+        val content =
+            MatrixCardContent(
+                leading = Ring(progress = 0.55f),
+                primary = TemplateText("11,056"),
+                secondary = TemplateText("Steps"),
+                hero = Graph(floatListOf(1f, 2f), listOf("M", "T")),
+                actions = listOf(TemplateText("Goal 55%")),
+                slotSpacing = 6.dp,
+                wideHeadline = true,
+            )
+        val card =
+            resolve(
+                content,
+                at(88, 220),
+                fontScale = 2f,
+                headlineWidthDp = { _, text, sizeDp -> text.length * sizeDp * 0.62f },
+            )
+        assertThat(card.hero).isNull()
+        assertThat(card.actions).isEmpty()
+    }
+
+    @Test
+    fun card_graphOverlayIsOmittedOnTheLockScreen() {
+        val content =
+            MatrixCardContent(
+                hero = Graph(floatListOf(0.5f, 1f), listOf("M", "T")),
+                graphOverlay = GraphOverlay(listOf("5K", "10K"), "10K GOAL", goalFraction = 0.8f),
+            )
+        val home = resolve(content, at(352, 352))
+        assertThat(home.graphLayout.goalLabel).isEqualTo("10K GOAL")
+        assertThat(home.graphLayout.barValues).containsExactly("5K", "10K").inOrder()
+
+        val locked = resolve(content, at(352, 352, AppWidgetSurface.MOBILE_LOCK_SCREEN))
+        assertThat(locked.graphLayout.goalLabel).isNull()
+        assertThat(locked.graphLayout.barValues).isEmpty()
     }
 
     @Test
@@ -363,7 +463,7 @@ class InformationMatrixTest {
     }
 
     @Test
-    fun card_wideHeadlineIsDrawnWithTheBackendsFontUnlessTheHeaderIsCompact() {
+    fun card_wideHeadlineIsDrawnWithTheBackendsFontIncludingCompactHeaders() {
         fun font(content: MatrixCardContent) =
             resolve(content, at(352, 132), headlineFontFor = { WideEmphasizedFont.RobotoFlex })
                 .headlineFont

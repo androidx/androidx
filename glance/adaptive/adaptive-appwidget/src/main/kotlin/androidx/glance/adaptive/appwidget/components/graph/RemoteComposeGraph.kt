@@ -41,6 +41,7 @@ import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -53,6 +54,9 @@ import androidx.glance.adaptive.core.slots.Graph
 
 /** Horizontal gap between an optional caption icon and its caption text. */
 private const val CHART_CAPTION_ICON_GAP_DP = 2f
+
+/** Minimum horizontal gap between start and end description captions. */
+private const val CHART_CAPTION_GAP_DP = 4f
 
 /**
  * Draws the graph for the hero slot — the RemoteCompose counterpart of [Graph.buildRemoteViews].
@@ -80,7 +84,7 @@ internal fun Graph.Content(layout: GraphLayout) {
             Bars(layout, barsModifier)
         } else {
             RemoteBox(modifier = barsModifier) {
-                Bars(layout, RemoteModifier.fillMaxSize())
+                Bars(layout, RemoteModifier.fillMaxSize().padding(top = layout.goalTopInset.rdp))
                 GoalLine(layout.goalLabel, layout)
             }
         }
@@ -93,12 +97,26 @@ internal fun Graph.Content(layout: GraphLayout) {
                 modifier = RemoteModifier.fillMaxWidth(),
                 verticalAlignment = RemoteAlignment.CenterVertically,
             ) {
-                startLabel?.let { ChartCaption(it, RemoteComposePalette.primary) }
-                RemoteBox(
-                    modifier = RemoteModifier.weight(1f.rf),
-                    contentAlignment = RemoteAlignment.CenterEnd,
-                ) {
-                    endLabel?.let { ChartCaption(it, RemoteComposePalette.onSecondaryContainer) }
+                startLabel?.let {
+                    RemoteBox(
+                        modifier = RemoteModifier.weight(1f.rf),
+                        contentAlignment = RemoteAlignment.CenterStart,
+                    ) {
+                        ChartCaption(it, RemoteComposePalette.primary)
+                    }
+                }
+                if (startLabel != null && endLabel != null) {
+                    RemoteBox(modifier = RemoteModifier.width(CHART_CAPTION_GAP_DP.rdp))
+                }
+                endLabel?.let {
+                    RemoteBox(
+                        modifier =
+                            if (startLabel == null) RemoteModifier.weight(1f.rf)
+                            else RemoteModifier,
+                        contentAlignment = RemoteAlignment.CenterEnd,
+                    ) {
+                        ChartCaption(it, RemoteComposePalette.onSecondaryContainer)
+                    }
                 }
             }
         }
@@ -133,6 +151,9 @@ private fun Graph.Rows(layout: GraphLayout, rows: GraphRows) {
                                 fontSize = GraphDefaults.LabelTextSize,
                                 fontWeight = RemoteComposeFonts.SemiBold,
                                 color = RemoteComposePalette.onSurfaceVariant,
+                                modifier = RemoteModifier.fillMaxWidth(),
+                                textAlign = RemoteTextAlign.Center,
+                                overflow = RemoteTextOverflow.Visible,
                             )
                         }
                         RemoteBox(
@@ -151,7 +172,9 @@ private fun Graph.Rows(layout: GraphLayout, rows: GraphRows) {
                                 .background(barColor(index)),
                         contentAlignment = RemoteAlignment.Center,
                     ) {
-                        layout.barValues[index]?.let { BarValue(it) }
+                        layout.barValues.getOrNull(index)?.let {
+                            BarValue(it, barValueColor(index))
+                        }
                     }
                 }
             }
@@ -165,15 +188,21 @@ private fun Graph.Rows(layout: GraphLayout, rows: GraphRows) {
 private fun Graph.barColor(index: Int): RemoteColor =
     if (isEmphasizedAt(index)) RemoteComposePalette.tertiary else RemoteComposePalette.primary
 
+/** Color of the value inside the bar at [index], paired with [barColor]. */
+@Composable
+@ReadOnlyComposable
+private fun Graph.barValueColor(index: Int): RemoteColor =
+    if (isEmphasizedAt(index)) RemoteComposePalette.onTertiary else RemoteComposePalette.onPrimary
+
 /** Draws the value in a bar. */
 @RemoteComposable
 @Composable
-private fun BarValue(value: String, modifier: RemoteModifier = RemoteModifier) {
+private fun BarValue(value: String, color: RemoteColor, modifier: RemoteModifier = RemoteModifier) {
     SlotText(
         text = value,
         fontSize = GraphDefaults.LabelTextSize,
         fontWeight = RemoteComposeFonts.SemiBold,
-        color = RemoteComposePalette.onPrimary,
+        color = color,
         modifier = modifier,
     )
 }
@@ -182,7 +211,7 @@ private fun BarValue(value: String, modifier: RemoteModifier = RemoteModifier) {
 @RemoteComposable
 @Composable
 private fun Graph.Bars(layout: GraphLayout, modifier: RemoteModifier) {
-    val barSpacing = GraphDefaults.barSpacing(layout.tiers)
+    val barSpacing = layout.barSpacing
     RemoteRow(modifier = modifier, verticalAlignment = RemoteAlignment.Bottom) {
         for (index in values.indices) {
             if (index > 0) {
@@ -209,6 +238,8 @@ private fun Graph.Bars(layout: GraphLayout, modifier: RemoteModifier) {
                         fontSize = GraphDefaults.LabelTextSize,
                         fontWeight = RemoteComposeFonts.Medium,
                         color = RemoteComposePalette.onSecondaryContainer,
+                        modifier = RemoteModifier.fillMaxWidth(),
+                        textAlign = RemoteTextAlign.Center,
                         // A letter wider than its column is cut by the player, but not replaced by
                         // dots.
                         overflow = RemoteTextOverflow.Visible,
@@ -266,7 +297,9 @@ private fun GoalLine(label: String, layout: GraphLayout) {
                         ),
             )
         }
-        RemoteBox(modifier = RemoteModifier.weight(layout.goalWeight.rf))
+        if (layout.goalWeight > 0f) {
+            RemoteBox(modifier = RemoteModifier.weight(layout.goalWeight.rf))
+        }
     }
 }
 
@@ -326,6 +359,7 @@ private fun RemoteColumnScope.GraphColumnIndicator(graph: Graph, index: Int, val
                 if (value != null) {
                     BarValue(
                         value,
+                        graph.barValueColor(index),
                         RemoteModifier.padding(bottom = GraphDefaults.ValueBottomSpacing.rdp),
                     )
                 }

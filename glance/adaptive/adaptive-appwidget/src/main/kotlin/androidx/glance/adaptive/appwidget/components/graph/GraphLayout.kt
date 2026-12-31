@@ -19,7 +19,6 @@ import androidx.collection.MutableFloatList
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.core.selection.SizeTiers
-import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
 
 /**
@@ -44,12 +43,15 @@ internal class GraphOverlay(
  *   tall slot.
  * @property barValues The value drawn in each bar, or `null` where it has no room.
  * @property goalLabel Label of the goal line, or `null` when it is hidden.
+ * @property goalTopInset Space reserved above the bars when a high goal line's label pill extends
+ *   past the top of the bars, keeping the dashed line aligned with the goal fraction.
  * @property goalBottomInset Space between the bottom of the axis labels and that of the box holding
  *   the goal line. The box reaches half the label's height below the bars, or the bottom of the
  *   axis labels where there is less than that.
  * @property goalWeight Share of that box, less the label's height, that is under the label. It puts
  *   the center of the label, and the line, at the goal's height.
  * @property goalDashes Number of dashes in the goal line, for a backend that draws them one by one.
+ * @property barSpacing Horizontal gap between adjacent vertical bar or dot columns.
  * @property rows Sizes of the rows of a graph whose bars run across, or `null` when they stand up.
  */
 internal class GraphLayout(
@@ -57,9 +59,11 @@ internal class GraphLayout(
     val verticalInset: Dp = 0.dp,
     val barValues: List<String?> = emptyList(),
     val goalLabel: String? = null,
+    val goalTopInset: Dp = 0.dp,
     val goalBottomInset: Dp = 0.dp,
     val goalWeight: Float = 0f,
     val goalDashes: Int = 0,
+    val barSpacing: Dp = GraphDefaults.barSpacing(tiers),
     val rows: GraphRows? = null,
 )
 
@@ -75,16 +79,26 @@ internal class GraphLayout(
  */
 internal class GraphRows(val height: Dp, val barFractions: FloatArray, val labelWidth: Dp)
 
-/** This graph with only its last [count] bars, captioned with [startLabel]. */
-internal fun Graph.lastBars(count: Int, startLabel: ChartLabel?): Graph {
+/** This graph with only its last [count] bars, keeping its captions. */
+internal fun Graph.lastBars(count: Int): Graph {
     val first = values.size - count
     if (first <= 0) return this
+    var hasLabel = false
+    if (labels.isNotEmpty()) {
+        for (i in 0 until count) {
+            if (labels[first + i].isNotBlank()) {
+                hasLabel = true
+                break
+            }
+        }
+    }
+    val slicedLabels = if (hasLabel) List(count) { labels[first + it] } else emptyList()
     return Graph(
         values =
             MutableFloatList(count).apply {
                 for (i in first until this@lastBars.values.size) add(this@lastBars.values[i])
             },
-        labels = if (labels.isEmpty()) labels else List(count) { labels[first + it] },
+        labels = slicedLabels,
         goal = goal,
         emphasized = emphasized?.copyOfRange(first, values.size),
         dotted = dotted,

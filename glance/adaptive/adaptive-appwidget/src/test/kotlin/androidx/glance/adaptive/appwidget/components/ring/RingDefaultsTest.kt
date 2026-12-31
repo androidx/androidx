@@ -48,6 +48,7 @@ class RingDefaultsTest {
         assertThat(RingDefaults.strokeRatio(5.dp)).isEqualTo(0.5f)
         assertThat(RingDefaults.iconSize(8.dp)).isEqualTo(0.dp)
         assertThat(RingDefaults.gapDegrees(0.dp)).isEqualTo(0f)
+        assertThat(RingDefaults.gapDegrees(6.dp)).isEqualTo(360f)
     }
 
     @Test

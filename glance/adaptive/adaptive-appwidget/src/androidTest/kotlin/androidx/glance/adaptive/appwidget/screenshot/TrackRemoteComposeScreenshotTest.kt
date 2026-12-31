@@ -173,6 +173,14 @@ class TrackRemoteComposeScreenshotTest(private val case: Case) {
             )
             add(
                 Case(
+                    "track_remotecompose_active_minutes_w4h5_dark",
+                    ActiveMinutes,
+                    TierSize.W4H5,
+                    nightMode = true,
+                )
+            )
+            add(
+                Case(
                     "track_remotecompose_active_minutes_mini_bulb_redacted",
                     RedactedActiveMinutes,
                     TierSize.MINI_BULB,
