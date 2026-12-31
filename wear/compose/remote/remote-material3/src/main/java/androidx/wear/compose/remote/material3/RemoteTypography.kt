@@ -20,7 +20,11 @@ import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.remote.creation.compose.text.toRemoteTextStyle
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.material3.Typography
 
 /**
@@ -400,3 +404,27 @@ private fun RemoteTextStyle.withDefaultFontFamily(default: RemoteFontFamily): Re
     return if (default == RemoteFontFamily.Default && fontFamily != null) this
     else copy(fontFamily = default)
 }
+
+internal fun CurvedTextStyle.toRemoteTextStyle(): RemoteTextStyle {
+    val resolvedFontSize = if (fontSize.isSp) fontSize else TextUnit.Unspecified
+    return TextStyle(
+            color = color,
+            fontSize = resolvedFontSize,
+            fontWeight = fontWeight,
+            fontStyle = fontStyle,
+            fontSynthesis = fontSynthesis,
+            fontFamily = fontFamily,
+            letterSpacing = letterSpacing.resolveToSpOrUnspecified(resolvedFontSize),
+            background = background,
+            lineHeight = lineHeight.resolveToSpOrUnspecified(resolvedFontSize),
+        )
+        .toRemoteTextStyle()
+}
+
+private fun TextUnit.resolveToSpOrUnspecified(fontSize: TextUnit): TextUnit =
+    when {
+        isSp -> this
+        isEm && value == 0f -> 0f.sp
+        isEm && fontSize.isSp -> (value * fontSize.value).sp
+        else -> TextUnit.Unspecified
+    }
