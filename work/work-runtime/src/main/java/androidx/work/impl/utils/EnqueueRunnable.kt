@@ -166,30 +166,33 @@ public object EnqueueRunnable {
         // chains.
         val shouldApplyExistingWorkPolicy = isNamed && !hasPrerequisite
         if (shouldApplyExistingWorkPolicy) {
-            // Get everything with the unique tag.
+            val isAppending =
+                existingWorkPolicy == ExistingWorkPolicy.APPEND ||
+                    existingWorkPolicy == ExistingWorkPolicy.APPEND_OR_REPLACE
+            // When appending, only the leaves of the existing graph matter. Let the database find
+            // them, because checking every WorkSpec one by one gets slow for long chains.
+            // Otherwise, get everything with the unique tag.
             val existingWorkSpecIdAndStates: List<WorkSpec.IdAndState> =
-                workDatabase.workSpecDao().getWorkSpecIdAndStatesForName(name!!)
+                if (isAppending) {
+                    workDatabase.workSpecDao().getLeafWorkSpecIdAndStatesForName(name!!)
+                } else {
+                    workDatabase.workSpecDao().getWorkSpecIdAndStatesForName(name!!)
+                }
 
             if (!existingWorkSpecIdAndStates.isEmpty()) {
                 // If appending, these are the new prerequisites.
-                if (
-                    existingWorkPolicy == ExistingWorkPolicy.APPEND ||
-                        existingWorkPolicy == ExistingWorkPolicy.APPEND_OR_REPLACE
-                ) {
-                    val dependencyDao = workDatabase.dependencyDao()
+                if (isAppending) {
                     var newPrerequisiteIds: MutableList<String> = ArrayList()
                     for (idAndState in existingWorkSpecIdAndStates) {
-                        if (!dependencyDao.hasDependents(idAndState.id)) {
-                            hasCompletedAllPrerequisites =
-                                hasCompletedAllPrerequisites and
-                                    (idAndState.state == WorkInfo.State.SUCCEEDED)
-                            if (idAndState.state == WorkInfo.State.FAILED) {
-                                hasFailedPrerequisites = true
-                            } else if (idAndState.state == WorkInfo.State.CANCELLED) {
-                                hasCancelledPrerequisites = true
-                            }
-                            newPrerequisiteIds.add(idAndState.id)
+                        hasCompletedAllPrerequisites =
+                            hasCompletedAllPrerequisites and
+                                (idAndState.state == WorkInfo.State.SUCCEEDED)
+                        if (idAndState.state == WorkInfo.State.FAILED) {
+                            hasFailedPrerequisites = true
+                        } else if (idAndState.state == WorkInfo.State.CANCELLED) {
+                            hasCancelledPrerequisites = true
                         }
+                        newPrerequisiteIds.add(idAndState.id)
                     }
                     if (existingWorkPolicy == ExistingWorkPolicy.APPEND_OR_REPLACE) {
                         if (hasCancelledPrerequisites || hasFailedPrerequisites) {

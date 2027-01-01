@@ -23,6 +23,7 @@ import androidx.test.filters.MediumTest
 import androidx.work.Configuration
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkInfo
 import androidx.work.impl.Scheduler
 import androidx.work.impl.WorkContinuationImpl
 import androidx.work.impl.constraints.trackers.Trackers
@@ -72,4 +73,57 @@ class EnqueueRunnableTest {
         EnqueueRunnable.enqueue(impl2)
         assertThat(scheduled).isFalse()
     }
+
+    @Test
+    fun testAppend_dependsOnAllLeaves() {
+        for (policy in listOf(ExistingWorkPolicy.APPEND, ExistingWorkPolicy.APPEND_OR_REPLACE)) {
+            val name = "fan-out-$policy"
+            val root = createRequest()
+            val leaves = listOf(createRequest(), createRequest())
+            val chain = WorkContinuationImpl(wm, name, ExistingWorkPolicy.KEEP, listOf(root))
+            EnqueueRunnable.enqueue(chain.then(leaves) as WorkContinuationImpl)
+
+            val appended = append(name, policy)
+
+            assertThat(prerequisitesOf(appended))
+                .containsExactlyElementsIn(leaves.map { it.stringId })
+            assertThat(stateOf(appended)).isEqualTo(WorkInfo.State.BLOCKED)
+        }
+    }
+
+    @Test
+    fun testAppend_repeatedly_buildsLinearChain() {
+        val requests = List(20) { append("linear", ExistingWorkPolicy.APPEND_OR_REPLACE) }
+
+        assertThat(prerequisitesOf(requests.first())).isEmpty()
+        requests.zipWithNext { previous, next ->
+            assertThat(prerequisitesOf(next)).containsExactly(previous.stringId)
+        }
+        val leaves = env.db.workSpecDao().getLeafWorkSpecIdAndStatesForName("linear")
+        assertThat(leaves.map { it.id }).containsExactly(requests.last().stringId)
+    }
+
+    @Test
+    fun testAppend_ignoresWorkWithOtherNames() {
+        append("other", ExistingWorkPolicy.APPEND)
+
+        val appended = append("name", ExistingWorkPolicy.APPEND)
+
+        assertThat(prerequisitesOf(appended)).isEmpty()
+        assertThat(stateOf(appended)).isEqualTo(WorkInfo.State.ENQUEUED)
+    }
+
+    private fun createRequest() = OneTimeWorkRequest.Builder(TestWorker::class.java).build()
+
+    private fun append(name: String, policy: ExistingWorkPolicy): OneTimeWorkRequest {
+        val request = createRequest()
+        EnqueueRunnable.enqueue(WorkContinuationImpl(wm, name, policy, listOf(request)))
+        return request
+    }
+
+    private fun prerequisitesOf(request: OneTimeWorkRequest) =
+        env.db.dependencyDao().getPrerequisites(request.stringId)
+
+    private fun stateOf(request: OneTimeWorkRequest) =
+        env.db.workSpecDao().getState(request.stringId)
 }
