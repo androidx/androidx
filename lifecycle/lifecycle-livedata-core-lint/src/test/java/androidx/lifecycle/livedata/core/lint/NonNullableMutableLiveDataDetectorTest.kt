@@ -1216,6 +1216,93 @@ Fix for src/com/example/test.kt line 9: Add non-null asserted (!!) call:
     }
 
     @Test
+    fun withContextNonNullable() {
+        check(
+                COROUTINES_STUB,
+                kotlin(
+                        """
+                package com.example
+
+                import androidx.lifecycle.MutableLiveData
+                import kotlinx.coroutines.Dispatchers
+                import kotlinx.coroutines.withContext
+
+                class Foo(val target: MutableLiveData<String>) {
+                    suspend fun foo() {
+                        target.value = withContext(Dispatchers.IO) { "value" }
+                    }
+                }
+                """
+                    )
+                    .indented(),
+            )
+            .expectClean()
+    }
+
+    @Test
+    fun withContextInsideLaunch() {
+        check(
+                COROUTINES_STUB,
+                kotlin(
+                        """
+                package com.example
+
+                import androidx.lifecycle.MutableLiveData
+                import kotlinx.coroutines.CoroutineScope
+                import kotlinx.coroutines.Dispatchers
+                import kotlinx.coroutines.launch
+                import kotlinx.coroutines.withContext
+
+                class Foo(val scope: CoroutineScope) {
+                    private val state = MutableLiveData<Long>()
+
+                    fun load() {
+                        scope.launch {
+                            state.value = withContext(Dispatchers.IO) { 0L }
+                        }
+                    }
+                }
+                """
+                    )
+                    .indented(),
+            )
+            .expectClean()
+    }
+
+    @Test
+    fun withContextNullable() {
+        check(
+                COROUTINES_STUB,
+                kotlin(
+                        """
+                package com.example
+
+                import androidx.lifecycle.MutableLiveData
+                import kotlinx.coroutines.Dispatchers
+                import kotlinx.coroutines.withContext
+
+                class Foo(val target: MutableLiveData<String>) {
+                    suspend fun foo() {
+                        target.value = withContext(Dispatchers.IO) { nullable() }
+                    }
+
+                    fun nullable(): String? = null
+                }
+                """
+                    )
+                    .indented(),
+            )
+            .expect(
+                """
+src/com/example/Foo.kt:9: Error: Expected non-nullable value [NullSafeMutableLiveData]
+        target.value = withContext(Dispatchers.IO) { nullable() }
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 errors, 0 warnings
+                """
+            )
+    }
+
+    @Test
     fun unresolvedSetValueCall() {
         check(
                 kotlin(
@@ -1233,6 +1320,29 @@ Fix for src/com/example/test.kt line 9: Add non-null asserted (!!) call:
     }
 
     private companion object {
+        val COROUTINES_STUB: TestFile =
+            kotlin(
+                    """
+                package kotlinx.coroutines
+
+                import kotlin.coroutines.CoroutineContext
+
+                object Dispatchers {
+                    val IO: CoroutineContext = TODO()
+                }
+
+                suspend fun <T> withContext(
+                    context: CoroutineContext,
+                    block: suspend CoroutineScope.() -> T,
+                ): T = TODO()
+
+                interface CoroutineScope
+
+                fun CoroutineScope.launch(block: suspend CoroutineScope.() -> Unit) {}
+                """
+                )
+                .indented()
+
         val DATA_LIB: TestFile =
             bytecode(
                 "libs/data.jar",
