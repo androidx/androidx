@@ -55,6 +55,28 @@ class A2uiFormatStringFunctionTest {
     }
 
     @Test
+    fun execute_withObjectAndArrayBindings_returnsCompactJson() {
+        val result =
+            A2uiFormatStringFunction.INSTANCE.execute(
+                mapOf("value" to "Object: ${'$'}{/object}; Array: ${'$'}{/array}"),
+                createSpyContext(
+                    mutableListOf(),
+                    mapOf(
+                        mapOf("path" to "/object") to
+                            linkedMapOf("name" to "A2UI", "tags" to listOf("android", null)),
+                        mapOf("path" to "/array") to
+                            listOf(mapOf("enabled" to true), emptyList<Any?>()),
+                    ),
+                ),
+            )
+
+        assertThat(result)
+            .isEqualTo(
+                """Object: {"name":"A2UI","tags":["android",null]}; Array: [{"enabled":true},[]]"""
+            )
+    }
+
+    @Test
     fun execute_withMultipleBindings_returnsResolvedBindings() {
         val capturedPayloads = mutableListOf<Any?>()
         val result =
