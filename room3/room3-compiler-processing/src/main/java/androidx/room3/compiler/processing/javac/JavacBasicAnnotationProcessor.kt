@@ -16,6 +16,7 @@
 
 package androidx.room3.compiler.processing.javac
 
+import androidx.room3.compiler.codegen.ensureXTypeNameInitialized
 import androidx.room3.compiler.processing.CommonProcessorDelegate
 import androidx.room3.compiler.processing.XBasicAnnotationProcessor
 import androidx.room3.compiler.processing.XProcessingEnv
@@ -78,5 +79,11 @@ constructor(
         }
 
         return false
+    }
+
+    private companion object {
+        init {
+            ensureXTypeNameInitialized()
+        }
     }
 }

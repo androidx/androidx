@@ -16,6 +16,7 @@
 
 package androidx.room3.compiler.processing.ksp
 
+import androidx.room3.compiler.codegen.ensureXTypeNameInitialized
 import androidx.room3.compiler.processing.CommonProcessorDelegate
 import androidx.room3.compiler.processing.XBasicAnnotationProcessor
 import androidx.room3.compiler.processing.XProcessingEnv
@@ -97,6 +98,12 @@ constructor(
         override fun exception(e: Throwable) {
             hasError = true
             delegate.exception(e)
+        }
+    }
+
+    private companion object {
+        init {
+            ensureXTypeNameInitialized()
         }
     }
 }
