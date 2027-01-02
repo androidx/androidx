@@ -270,6 +270,51 @@ class AndroidComposeViewScreenCoordinatesTest {
         }
     }
 
+    @Test
+    fun transformToScreen_fromScaledMatrix_withWindowOffset() {
+        assertTransformToScreenWithWindowOffset(Matrix().apply { scale(x = 2f, y = 3f) })
+    }
+
+    @Test
+    fun transformToScreen_fromRotatedMatrix_withWindowOffset() {
+        assertTransformToScreenWithWindowOffset(Matrix().apply { rotateZ(90f) })
+    }
+
+    @Test
+    fun transformToScreen_fromPerspectiveMatrix_withWindowOffset() {
+        assertTransformToScreenWithWindowOffset(
+            Matrix().apply {
+                this[0, 3] = 0.01f
+                this[1, 3] = 0.02f
+            }
+        )
+    }
+
+    private fun assertTransformToScreenWithWindowOffset(matrix: Matrix) {
+        rule.runOnIdle {
+            updateLayoutParams {
+                it.x = 10
+                it.y = 20
+            }
+        }
+
+        rule.waitUntil { view.locationOnScreen == Offset(10f, 20f) }
+
+        rule.runOnIdle {
+            val coordinates = assertNotNull(view.coordinates)
+            val points = listOf(Offset.Zero, Offset(10f, 20f))
+            val expected = points.map { coordinates.localToScreen(matrix.map(it)) }
+
+            coordinates.transformToScreen(matrix)
+
+            points.forEachIndexed { index, point ->
+                val actual = matrix.map(point)
+                assertThat(actual.x).isWithin(0.001f).of(expected[index].x)
+                assertThat(actual.y).isWithin(0.001f).of(expected[index].y)
+            }
+        }
+    }
+
     private fun updateLayoutParams(block: (LayoutParams) -> Unit) {
         view.updateLayoutParams(block)
         windowManager.updateViewLayout(view, view.layoutParams)
